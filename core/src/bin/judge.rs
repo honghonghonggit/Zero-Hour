@@ -15,14 +15,13 @@ fn main() {
         (format!("{home}Photos\\a.bin"), noise(9000, 7)),
         (format!("{home}Documents\\b.txt"), text),
     ];
-    let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.exe"), files, ..Default::default() }).unwrap();
+    let slice = a.get(3).map_or(0, |x| x.parse().unwrap()); // 스레드를 얼마나 잘게 번갈아 돌릴지
+    let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.exe"), files, slice, ..Default::default() }).unwrap();
     m.every = a.get(2).map_or(100_000, |x| x.parse().unwrap()); // 저장 간격이 달라도 결과는 같아야 한다
     while m.n < 1_000_000_000 {
         m.run(10_000_000);
-        match m.end {
-            Some(Stop::Wait(_)) => m.answer(1),
-            Some(_) => break,
-            None => {}
+        if !m.unattended() {
+            break;
         }
     }
     assert_eq!(std::mem::discriminant(m.end.as_ref().unwrap()), std::mem::discriminant(&Stop::Exit(0)), "{:?}", m.end);

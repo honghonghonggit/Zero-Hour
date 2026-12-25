@@ -4,7 +4,7 @@
 //!   zh app a.exe 작업폴더 결과폴더 입력 한도 인자   진짜 프로그램 채점용(score/apps/run.py)
 use std::path::Path;
 use zero_hour::machine::*;
-use zero_hour::win::{Input, Stop};
+use zero_hour::win::Stop;
 
 /// 진짜 폴더의 내용을 가짜 PC에 넣을 모양으로 읽는다.
 fn read_dir(d: &Path, to: &str, deep: bool, files: &mut Vec<(String, Vec<u8>)>, dirs: &mut Vec<String>) {
@@ -64,16 +64,13 @@ fn main() {
     }
     m.log = std::env::var("ZH_LOG").is_ok();
     let t = std::time::Instant::now();
-    while m.end.is_none() && m.n < limit {
+    while m.n < limit {
         m.run(5_000_000);
         if let Some(Stop::Wait(d)) = &m.end {
             eprintln!("[알림창] {} | {}", d.title, d.text);
-            m.answer(1);
         }
-        // 바깥에서 들어올 것이 없으니 시계만 앞으로 보낸다.
-        if let Some(Stop::Idle(Some(t))) = m.end {
-            let d = t.saturating_sub(m.k.ms(m.n)).max(1);
-            m.input(Input::Tick(d as u32));
+        if !m.unattended() {
+            break;
         }
     }
     let sec = t.elapsed().as_secs_f64();

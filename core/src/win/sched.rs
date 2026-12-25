@@ -134,7 +134,7 @@ impl Kernel {
             self.cur = i;
             self.teb = self.threads[i].teb;
         }
-        self.turn = if self.alive() > 1 { n + TURN } else { u64::MAX };
+        self.turn = if self.alive() > 1 { n + self.slice } else { u64::MAX };
         true
     }
     pub fn finish(&mut self, code: u32) {
@@ -147,7 +147,7 @@ impl Kernel {
         // 쥐고 있던 잠금은 버려진 것으로 풀린다.
         let held: Vec<u32> = self.objs.iter().filter(|(_, o)| matches!(o, Obj::Mutex { owner, .. } if *owner == tid)).map(|x| *x.0).collect();
         for id in held {
-            Rc::make_mut(&mut self.objs).insert(id, Obj::Mutex { owner: 0, count: 0 });
+            Rc::make_mut(&mut self.objs).insert(id, Obj::Mutex { owner: 0, count: LEFT });
             self.wake(OBJ | id as u64, false);
         }
     }
@@ -172,13 +172,15 @@ impl Ctx<'_> {
     }
 }
 
+/// 쥐고 있던 스레드가 놓지 않고 끝난 잠금
+const LEFT: u32 = u32::MAX;
 /// 신호가 왔는가. 왔으면 받아 간다(자동 이벤트는 꺼지고 세마포어는 줄어든다).
 fn take(k: &mut Kernel, o: u32, really: bool) -> Option<bool> {
     let tid = k.tid();
     let v = k.objs.get(&o)?.clone();
     let (ok, new) = match v {
         Obj::Event { manual, on } => (on, Obj::Event { manual, on: on && manual }),
-        Obj::Mutex { owner, count } => (owner == 0 || owner == tid, Obj::Mutex { owner: tid, count: count + 1 }),
+        Obj::Mutex { owner, count } => (owner == 0 || owner == tid, Obj::Mutex { owner: tid, count: if count == LEFT { 1 } else { count + 1 } }),
         Obj::Sem { count, max } => (count > 0, Obj::Sem { count: count - 1, max }),
         Obj::Thread(t) => return Some(k.threads.iter().find(|x| x.id == t).is_none_or(|x| x.state == TState::Dead)),
         Obj::Timer { manual, on, at, every } => (on, Obj::Timer { manual, on: on && manual, at, every }),
@@ -206,18 +208,22 @@ pub fn wait(x: &mut Ctx, handles: &[u32], all: bool, t: u32, alert: bool) -> R {
         }
     }
     let ready: Vec<bool> = ids.iter().map(|o| o.is_none_or(|o| take(x.k, o, false).unwrap_or(true))).collect();
+    // 쥔 채로 끝난 스레드가 남긴 잠금이면 결과에 0x80을 더해 알린다.
+    let left = |k: &Kernel, o: u32| if matches!(k.objs.get(&o), Some(Obj::Mutex { count: LEFT, .. })) { 0x80 } else { 0 };
     if all && !ready.is_empty() && ready.iter().all(|r| *r) {
+        let v = ids.iter().flatten().map(|o| left(x.k, *o)).max().unwrap_or(0);
         for o in ids.iter().flatten() {
             take(x.k, *o, true);
         }
-        return Ok(0);
+        return Ok(v);
     }
     if !all {
         if let Some(i) = ready.iter().position(|r| *r) {
+            let v = ids[i].map_or(0, |o| left(x.k, o));
             if let Some(o) = ids[i] {
                 take(x.k, o, true);
             }
-            return Ok(i as u32);
+            return Ok(v + i as u32);
         }
     }
     if t == 0 || x.timed_out() {
@@ -328,7 +334,7 @@ pub fn create_thread(x: &mut Ctx, size: u32, f: u32, arg: u32, flags: u32) -> Re
     cpu.r[ESP] = sp;
     let obj = x.k.new_obj(Obj::Thread(id));
     x.k.threads.push(Thread { cpu, suspend: flags >> 2 & 1, ..Thread::new(id, teb, (stack, size), obj) });
-    x.k.turn = x.k.turn.min(x.n + TURN);
+    x.k.turn = x.k.turn.min(x.n + x.k.slice);
     x.k.resched = true;
     let h = x.k.open(Handle::Obj(obj));
     Ok(Some((h, id)))

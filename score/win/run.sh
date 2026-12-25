@@ -7,11 +7,12 @@ ZH=$PWD/../../core/target/release/zh; HERE=$PWD; T=$(mktemp -d); trap 'rm -rf $T
 wn() { env -i HOME=$HOME PATH=$PATH LANG=C.UTF-8 WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-/tmp/zh-wine} timeout 60 wine "$@"; }
 wn cmd /c exit >/dev/null 2>&1
 same=0; bad=0
-for c in t_*.c; do
+for c in t_*.c t_*.cpp; do
   for o in O0 O2 Os; do
-    e=$T/${c%.c}-$o.exe
-    i686-w64-mingw32-gcc -$o -w "$c" -o "$e" || exit 1
-    D=$T/${c%.c}-$o; mkdir $D # 앞 시험이 남긴 파일에 영향받지 않게 새 폴더에서
+    e=$T/${c%.c*}-$o.exe
+    case $c in *.cpp) CC="i686-w64-mingw32-g++ -static";; *) CC=i686-w64-mingw32-gcc;; esac
+    $CC -$o -w "$c" -o "$e" || exit 1
+    D=$T/${c%.c*}-$o; mkdir $D # 앞 시험이 남긴 파일에 영향받지 않게 새 폴더에서
     (cd $D && wn "$e" >$T/w.txt 2>/dev/null; echo "종료 $?" >>$T/w.txt)
     ($ZH run "$e" >$T/z.txt 2>$T/z.err; echo "종료 $?" >>$T/z.txt)
     if cmp -s $T/w.txt $T/z.txt; then same=$((same+1)); else bad=$((bad+1)); echo "다름: $c -$o"; tail -1 $T/z.err; diff $T/w.txt $T/z.txt | head -${LINES_MAX:-10}; fi

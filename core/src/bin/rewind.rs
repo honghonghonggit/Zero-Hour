@@ -2,7 +2,7 @@
 //! rewind a.exe [시점 수] [저장점 간격]
 use std::collections::BTreeMap;
 use std::time::Instant;
-use zero_hour::{machine::*, win::Stop};
+use zero_hour::machine::*;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -23,10 +23,8 @@ fn main() {
     let finish = |m: &mut Machine| {
         while m.n < 3_000_000_000 {
             m.run(u32::MAX as u64);
-            match m.end {
-                Some(Stop::Wait(_)) => m.answer(1),
-                Some(_) => break,
-                None => {}
+            if !m.unattended() {
+                break;
             }
         }
     };
@@ -52,9 +50,7 @@ fn main() {
     for p in &pts {
         while w.n < *p {
             w.run(*p - w.n);
-            if let Some(Stop::Wait(_)) = w.end {
-                w.answer(1);
-            }
+            w.unattended();
         }
         truth.insert(*p, w.hash());
     }

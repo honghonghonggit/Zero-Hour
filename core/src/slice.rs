@@ -47,6 +47,7 @@ struct Rec {
 impl Rec {
     fn clear(&mut self, start: u64) {
         self.start = start;
+        self.now = start.wrapping_sub(1); // 첫 명령 앞에서 바뀐 스레드가 그 명령보다 먼저인 것으로 보이게
         self.ins.clear();
         self.acc.clear();
         self.apis.clear();
@@ -335,7 +336,7 @@ fn backward(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Back {
         for i in (0..=rec.ins.len()).rev() {
             // 같은 자리에 둘 다 있으면 시각이 늦은 것부터 되짚는다.
             while turn > 0 && rec.turns[turn - 1].0 == i || api > 0 && rec.apis[api - 1].at == i {
-                let t_last = turn > 0 && rec.turns[turn - 1].0 == i && (api == 0 || rec.apis[api - 1].at != i || rec.turns[turn - 1].3 > rec.apis[api - 1].n);
+                let t_last = turn > 0 && rec.turns[turn - 1].0 == i && (api == 0 || rec.apis[api - 1].at != i || rec.turns[turn - 1].3 >= rec.apis[api - 1].n);
                 if t_last {
                     turn -= 1;
                     live.swap(rec.turns[turn].2, rec.turns[turn].1);
@@ -535,7 +536,7 @@ fn forward(m: &mut Machine, n: u64, buf: u32, len: u32, b: &Back, wide: bool) ->
         for i in 0..=rec.ins.len() {
             loop {
                 let a = rec.apis.get(api).filter(|a| a.at == i);
-                if let Some(t) = rec.turns.get(turn).filter(|t| t.0 == i && a.is_none_or(|a| t.3 < a.n || t.3 == a.n)) {
+                if let Some(t) = rec.turns.get(turn).filter(|t| t.0 == i && a.is_none_or(|a| t.3 < a.n)) {
                     let new = sh.bank.remove(&t.2).unwrap_or([0; LOCS]);
                     let old = std::mem::replace(&mut sh.reg, new);
                     sh.bank.insert(t.1, old);

@@ -106,6 +106,8 @@ pub struct Kernel {
     pub cur: usize,
     /// 다음 스레드로 넘어갈 명령 번호
     pub turn: u64,
+    /// 한 번에 몇 명령씩 도는가. 채점에서 더 잘게 섞어 볼 때만 바꾼다
+    pub slice: u64,
     pub resched: bool,
     pub objs: Rc<BTreeMap<u32, Obj>>,
     pub next_obj: u32,
@@ -173,6 +175,7 @@ impl Kernel {
             threads: vec![],
             cur: 0,
             turn: u64::MAX,
+            slice: super::sched::TURN,
             resched: false,
             objs: Rc::default(),
             next_obj: 0,

@@ -52,6 +52,8 @@ pub struct Machine {
 #[derive(Default)]
 pub struct Setup {
     pub exe_path: String,
+    /// 스레드가 한 번에 도는 명령 수. 0이면 평소대로
+    pub slice: u64,
     pub files: Vec<(String, Vec<u8>)>,
     pub dirs: Vec<String>,
     /// 프로그램에 넘길 말과 키보드 대신 넣어 줄 내용
@@ -82,6 +84,9 @@ impl Machine {
         k.mkdirs(win::parent(&s.exe_path));
         k.create(&s.exe_path, exe.to_vec(), 0x20, 0);
         k.exe = s.exe_path.clone();
+        if s.slice > 0 {
+            k.slice = s.slice;
+        }
         k.cwd = if s.cwd.is_empty() { win::parent(&s.exe_path).into() } else { s.cwd };
         k.cmdline = if s.args.is_empty() { format!("\"{}\"", s.exe_path) } else { format!("{} {}", s.exe_path, s.args) };
         k.stdin = Rc::new(s.stdin);
@@ -484,6 +489,17 @@ impl Machine {
         let n = self.inputs.last().map_or(self.n, |l| self.n.max(l.0 + 1));
         self.inputs.push((n, v));
         self.end = None;
+    }
+
+    /// 사람 없이 돌릴 때: 알림창은 확인을 누르고, 할 일이 없으면 시계를 보낸다. 더 할 것이 없으면 거짓
+    pub fn unattended(&mut self) -> bool {
+        match self.end {
+            None => {}
+            Some(Stop::Wait(_)) => self.answer(1),
+            Some(Stop::Idle(Some(t))) => self.input(Input::Tick(t.saturating_sub(self.k.ms(self.n)).max(1) as u32)),
+            _ => return false,
+        }
+        true
     }
 
     // ---- 되감기 ----

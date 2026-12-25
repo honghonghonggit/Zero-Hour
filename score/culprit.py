@@ -27,9 +27,9 @@ KIND = ["색 뒤집기", "표로 밝기", "대문자", "합치기(시각·난수
 OPTS = ["-O0", "-O1", "-O2", "-Os", "-O3 -funroll-loops", "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer"]
 
 def bad(job):
-    d, c, k, oi = job
-    e, syms = build(d, "locker.c", f"l{c}{k}{oi}", OPTS[oi], [f"-DCIPHER={c}", f"-DKEY={k}"])
-    j = json.loads(subprocess.run([ZH, e], capture_output=True, text=True, check=True).stdout)
+    d, c, k, oi, th = job
+    e, syms = build(d, "locker.c", f"l{c}{k}{oi}{th}", OPTS[oi], [f"-DCIPHER={c}", f"-DKEY={k}"] + ["-DTHREADS"] * th)
+    j = json.loads(subprocess.run([ZH, e, *(["100000", "700"] if th else [])], capture_output=True, text=True, check=True).stdout)
     f, key = list(spans(syms, "_mix_bytes")), next(spans(syms, "_g_key"))
     want = "Scrambled" if k == 2 else "Locked"
     w = [x for x in j["writes"] if "읽어보세요" not in x["path"]]
@@ -40,7 +40,7 @@ def bad(job):
         secret = [s for s in x["sources"] if s["kind"] == ["random", "clock", "baked"][k]]
         ok[2] += bool(secret) and (k == 1 or any(set(s["addrs"]) and all(key[0] <= a < key[0] + 32 for a in s["addrs"]) for s in secret))
     note = [x for x in j["writes"] if "읽어보세요" in x["path"]]
-    return dict(cipher=CIPHER[c], key=KEY[k], opt=OPTS[oi], writes=len(w), verdict=ok[0], func=ok[1], keyok=ok[2],
+    return dict(threads=bool(th), cipher=CIPHER[c], key=KEY[k], opt=OPTS[oi], writes=len(w), verdict=ok[0], func=ok[1], keyok=ok[2],
                 note_ok=all(x["verdict"] == "New" for x in note) and len(note) == 1, seen=sorted({x["verdict"] for x in w}))
 
 def good(job):
@@ -53,9 +53,11 @@ def good(job):
 
 with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(4) as ex:
     d = pathlib.Path(t)
-    B = list(ex.map(bad, [(d, c, k, o) for c in range(6) for k in range(3) for o in range(len(OPTS))]))
+    B = list(ex.map(bad, [(d, c, k, o, 0) for c in range(6) for k in range(3) for o in range(len(OPTS))]))
+    # 파일마다 스레드를 띄워 한꺼번에 잠그는 것. 700명령마다 번갈아 돌려 섞는 도중에 끊기게 한다
+    P = list(ex.map(bad, [(d, c, k, o, 1) for c in range(6) for k in range(3) for o in (0, 2, 5)]))
     G = list(ex.map(good, [(d, k, o) for k in range(-1, 6) for o in range(len(OPTS))]))
-out = dict(lockers=B, harmless=G)
+out = dict(lockers=B, threads=P, harmless=G)
 (R / "results").mkdir(exist_ok=True)
 (R / "results/culprit.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
 for key in KEY:
@@ -67,3 +69,5 @@ print("쪽지를 '새로 썼다'로:", sum(x["note_ok"] for x in B), "/", len(B)
 for x in KIND + ["백업"]:
     s = [y for y in G if y["kind"] == x]
     print(f'착한 {x}: 쓰기 {sum(y["writes"] for y in s)} 누명 {sum(y["framed"] for y in s)}', sorted({z for y in s for z in y["seen"]}))
+s = lambda k: sum(x[k] for x in P)
+print(f'스레드 여럿: 쓰기 {s("writes")} 판정 {s("verdict")} 함수 {s("func")} 열쇠 {s("keyok")}')
