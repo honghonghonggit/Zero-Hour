@@ -2,7 +2,7 @@
 //! rewind a.exe [시점 수] [저장점 간격]
 use std::collections::BTreeMap;
 use std::time::Instant;
-use zero_hour::machine::*;
+use zero_hour::check;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -10,27 +10,13 @@ fn main() {
     let count: usize = a[2].parse().unwrap();
     let every: u64 = a[3].parse().unwrap();
     let start = || {
-        let h = "C:\\Zero-Hour\\";
-        let mut files = vec![(format!("{h}FAKE-PC.txt"), b"This is the Zero-Hour fake PC. Nothing here is real.".to_vec())];
-        for i in 0..6u32 {
-            files.push((format!("{h}Photos\\{i}.bmp"), (0..40_000 + i * 777).map(|k| (k * (i + 3) >> 5) as u8).collect()));
-        }
-        files.push((format!("{h}Documents\\a.txt"), b"hello ".repeat(900)));
-        let mut m = Machine::new(&exe, Setup { exe_path: format!("{h}Desktop\\sample.exe"), files, ..Default::default() }).unwrap();
+        let mut m = check::pc(&exe);
         m.every = every;
         m
     };
-    let finish = |m: &mut Machine| {
-        while m.n < 3_000_000_000 {
-            m.run(u32::MAX as u64);
-            if !m.unattended() {
-                break;
-            }
-        }
-    };
     let mut m = start();
     let t = Instant::now();
-    finish(&mut m);
+    check::finish(&mut m);
     let run = t.elapsed().as_secs_f64();
     let total = m.n;
     let end = format!("{:?}", m.end);

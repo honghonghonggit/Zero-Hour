@@ -34,7 +34,8 @@ pub const TOKENS: &[Api] = apis! { "advapi32.dll";
     IsWellKnownSid 2 |_| Ok(FALSE);
     AllocateAndInitializeSid 11 |x| { let (auth, n) = (x.a(0)?, x.a(1)? & 255); let mut b = vec![1, n as u8]; b.extend(x.m.read_bytes(auth, 6)?); for i in 0..n.min(8) { b.extend(x.a(2 + i)?.to_le_bytes()); } let p = alloc(x, b.len() as u32, false)?; x.put(p, &b, Origin::Other)?; x.put32(x.a(10)?, p)?; Ok(TRUE) };
     FreeSid 1 |x| { let a = x.a(0)?; x.k.heap.free(a); Ok(0) };
-    LookupAccountSidW 7 |x| { let (n, cn, d, cd) = (x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?); for (p, c, s) in [(n, cn, "visitor"), (d, cd, COMPUTER)] { let have = x.m.read(c, 4)?; let k = x.out_s::<true>(p, have, s)?; x.put32(c, k)?; if k > have { return Ok(x.err(122)); } } x.put32(x.a(6)?, 1)?; Ok(TRUE) };
+    LookupAccountSidA 7 account::<false>;
+    LookupAccountSidW 7 account::<true>;
     ConvertSidToStringSidW 2 |x| { let p = text_w(x, "S-1-5-21-23112-8230-4645-1000")?; x.put32(x.a(1)?, p)?; Ok(TRUE) };
     // 파일 주인과 접근 목록은 흉내 내지 않는다.
     GetNamedSecurityInfoW 8 |_| Ok(5);
@@ -78,6 +79,22 @@ pub const TOKENS: &[Api] = apis! { "advapi32.dll";
     SystemFunction041 3 |_| Ok(0);
 };
 
+/// 번호(SID)의 이름과 컴퓨터 이름. 자리가 모자라면 둘 다 얼마나 필요한지 적어 준다.
+fn account<const W: bool>(x: &mut Ctx) -> R {
+    let mut short = false;
+    for (i, s) in [(2, "visitor"), (4, COMPUTER)] {
+        let (p, c) = (x.a(i)?, x.a(i + 1)?);
+        let have = x.m.read(c, 4)?;
+        let n = x.out_s::<W>(p, have, s)?;
+        x.put32(c, n)?;
+        short |= n >= have;
+    }
+    if short {
+        return Ok(x.err(122));
+    }
+    x.put32(x.a(6)?, 1)?;
+    Ok(TRUE)
+}
 fn token_info(x: &mut Ctx) -> R {
     let (class, p, n, need) = (x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?);
     let mut b = vec![];
@@ -436,8 +453,14 @@ fn file_op<const W: bool>(x: &mut Ctx) -> R {
         let dest = to.get(i).or(to.first()).map(|t| if x.k.is_dir(t) && op != 4 { format!("{t}\\{}", base(p)) } else { t.clone() });
         for k in all {
             let f = x.k.fs[&k].clone();
+            if op != 2 && x.guarded(&k, if op == 3 { "지우기를 막음" } else { "이름 바꾸기를 막음" }) {
+                return Ok(5);
+            }
             if let Some(d) = &dest {
                 let q = format!("{d}{}", &f.path[p.len()..]);
+                if x.guarded(&q.to_lowercase(), "갈아치우기를 막음") {
+                    return Ok(5);
+                }
                 let n = x.n;
                 x.k.create(&q, f.data.to_vec(), f.attr, n);
                 x.event(if op == 2 { "복사" } else { "이름 바꾸기" }, &f.path, q);
@@ -454,14 +477,6 @@ fn file_op<const W: bool>(x: &mut Ctx) -> R {
     Ok(0)
 }
 
-pub const VERSION: &[Api] = apis! { "version.dll";
-    GetFileVersionInfoSizeA 2 |x| Ok(x.err(1813));
-    GetFileVersionInfoSizeW 2 |x| Ok(x.err(1813));
-    GetFileVersionInfoA 4 |x| Ok(x.err(1813));
-    GetFileVersionInfoW 4 |x| Ok(x.err(1813));
-    VerQueryValueA 4 |x| Ok(x.err(1813));
-    VerQueryValueW 4 |x| Ok(x.err(1813));
-};
 pub const USERENV: &[Api] = apis! { "userenv.dll";
     GetUserProfileDirectoryW 3 |x| { let (p, c) = (x.a(1)?, x.a(2)?); let have = x.m.read(c, 4)?; let n = x.out_s::<true>(p, have, "C:\\Zero-Hour")?; if n >= have { x.put32(c, n)?; return Ok(x.err(122)); } x.put32(c, n + 1)?; Ok(TRUE) };
 };
@@ -488,6 +503,8 @@ pub const WINMM: &[Api] = apis! { "winmm.dll";
     waveOutPause 1 |_| Ok(5);
     waveOutRestart 1 |_| Ok(5);
     waveOutReset 1 |_| Ok(5);
+    mciGetErrorStringA 3 |x| { x.out_s::<false>(x.a(1)?, x.a(2)?, "The MCI device is not available.")?; Ok(TRUE) };
+    mciGetErrorStringW 3 |x| { x.out_s::<true>(x.a(1)?, x.a(2)?, "The MCI device is not available.")?; Ok(TRUE) };
     waveOutSetVolume 2 |_| Ok(5);
     waveOutGetPosition 3 |_| Ok(5);
     waveOutPrepareHeader 3 |_| Ok(5);

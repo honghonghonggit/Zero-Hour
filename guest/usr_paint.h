@@ -45,14 +45,14 @@ static u32 screen_bmp;
 /** 화면 전체를 달라고 할 때만 창들을 한 장에 모은다 */
 static void STD compose(void) {
   if (!screen_bmp) return;
-  u32 *d = ZhBits(screen_bmp);
-  for (int i = 0; i < SCREEN_W * SCREEN_H; i++) d[i] = 0x3a6ea5;
+  u32 *d = ZhBits(screen_bmp); int sw = SCREEN_W;
+  for (int i = 0, k = sw * SCREEN_H; i < k; i++) d[i] = 0x3a6ea5;
   Wnd *v[128]; int n = 0;
   for (Wnd *w = desk->child; w && n < 128; w = w->next) if ((w->style & (S_VIS | S_MIN)) == S_VIS && w->bmp) v[n++] = w;
   while (n--) {
     Wnd *w = v[n]; Rect r;
     u32 *s = ZhBits(w->bmp);
-    if (cross(&r, &w->win, &desk->win)) for (int y = r.t; y < MIN(r.b, w->win.t + w->bh); y++) memcpy(d + y * SCREEN_W + r.l, s + (y - w->win.t) * w->bw + r.l - w->win.l, 4 * (MIN(r.r, w->win.l + w->bw) - r.l));
+    if (cross(&r, &w->win, &desk->win)) for (int y = r.t; y < MIN(r.b, w->win.t + w->bh); y++) memcpy(d + y * sw + r.l, s + (y - w->win.t) * w->bw + r.l - w->win.l, 4 * (MIN(r.r, w->win.l + w->bw) - r.l));
   }
 }
 static u32 clip_flags(Wnd *w, u32 f) { return (f & 1) | (f & 2) | (f & 0x10 ? 8 : 0); }

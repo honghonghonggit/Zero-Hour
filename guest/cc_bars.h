@@ -239,6 +239,13 @@ static u32 STD status_proc(u32 h, u32 m, u32 a, u32 b) {
 u32 API CreateStatusWindowW(u32 st, const wch *t, u32 p, u32 id) { return CreateWindowExW(0, L"msctls_statusbar32", t, st, 0, 0, 0, 0, p, id, 0, NULL); }
 u32 API CreateStatusWindowA(u32 st, const char *t, u32 p, u32 id) { wch *w = wide(t); u32 h = CreateStatusWindowW(st, w, p, id); release(w); return h; }
 static void draw_stat(u32 dc, const Rect *r, const wch *s, u32 f) { if (!(f & 0x100)) box(dc, *r, 0xd5dae2); Rect q = inset(*r, 3); int al = 0; while (s && *s == '\t' && al < 2) s++, al++; if (s) text(dc, face, C_INK, s, q, 0x824 | al); }
+int API DrawShadowText(u32 dc, const wch *s, u32 n, Rect *r, u32 f, u32 c, u32 sc, int dx, int dy) {
+  Rect q = {r->l + dx, r->t + dy, r->r + dx, r->b + dy};
+  int bk = SetBkMode(dc, 1); u32 was = SetTextColor(dc, sc);
+  DrawTextW(dc, s, n, &q, f); SetTextColor(dc, c);
+  int h = DrawTextW(dc, s, n, r, f); SetTextColor(dc, was); SetBkMode(dc, bk);
+  return h;
+}
 void API DrawStatusTextW(u32 dc, const Rect *r, const wch *s, u32 f) { draw_stat(dc, r, s, f); }
 void API DrawStatusTextA(u32 dc, const Rect *r, const char *s, u32 f) { wch *w = wide(s); draw_stat(dc, r, w, f); release(w); }
 void API MenuHelp(u32 m, u32 a, u32 b, u32 menu, u32 inst, u32 st, u32 *ids) { if (m == 0x11f) { wch t[256] = {0}; int f = a >> 16; if (f == 0xffff && !b) { SendMessageW(st, 0x409, 0, 0); return; } if (!(f & 0x810)) LoadStringW(inst, (a & 0xffff) + ids[0], t, 256); SendMessageW(st, 0x409, 1, 0); SendMessageW(st, 0x40b, 0x1ff, (u32)t); } }

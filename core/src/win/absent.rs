@@ -57,6 +57,19 @@ fn none_at(x: &mut Ctx, i: u32, v: R) -> R {
     v
 }
 
+fn url<const W: bool>(x: &mut Ctx) -> R {
+    let (s, cap) = (x.s::<W>(x.a(0)?)?.replace(' ', "%20"), x.a(2)?);
+    let have = x.m.read(cap, 4)?;
+    let n = s.encode_utf16().count() as u32;
+    if n >= have {
+        x.put32(cap, n + 1)?;
+        return Ok(x.err(122));
+    }
+    x.out_s::<W>(x.a(1)?, have, &s)?;
+    x.put32(cap, n)?;
+    Ok(TRUE)
+}
+
 pub const DISKS: &[Api] = apis! { "kernel32.dll";
     DefineDosDeviceA 3 |x| Ok(x.err(5));
     DefineDosDeviceW 3 |x| Ok(x.err(5));
@@ -90,6 +103,13 @@ pub const DISKS: &[Api] = apis! { "kernel32.dll";
     SetThreadUILanguage 1 |x| x.a(0);
     EnumUILanguagesA 3 |_| Ok(TRUE);
     EnumUILanguagesW 3 |_| Ok(TRUE);
+    FindFirstChangeNotificationA 3 |x| Ok(x.k.open(Handle::Crypt));
+    FindFirstChangeNotificationW 3 |x| Ok(x.k.open(Handle::Crypt));
+    FindNextChangeNotification 1 |_| Ok(TRUE);
+    FindCloseChangeNotification 1 |x| { let h = x.a(0)?; x.k.close(h); Ok(TRUE) };
+    CreateMailslotA 4 |x| { x.err(5); Ok(INVALID) };
+    CreateMailslotW 4 |x| { x.err(5); Ok(INVALID) };
+    GetMailslotInfo 5 |x| Ok(x.err(6));
     VirtualFreeEx 4 |x| Ok(x.err(5));
 };
 /// 서비스 관리자에 이을 수 없으니(OpenSCManager가 거절한다) 그 뒤의 것도 모두 잘못된 손잡이다.
@@ -158,6 +178,13 @@ pub const NET_MORE: &[Api] = apis! { "wininet.dll";
     InternetReadFile 4 |x| { x.err(6); none_at(x, 3, Ok(FALSE)) };
     InternetReadFileExA 4 |x| Ok(x.err(6));
     InternetReadFileExW 4 |x| Ok(x.err(6));
+    InternetCanonicalizeUrlA 4 url::<false>;
+    InternetCanonicalizeUrlW 4 url::<true>;
+    InternetSetStatusCallbackA 2 |_| Ok(0);
+    InternetSetStatusCallbackW 2 |_| Ok(0);
+    HttpQueryInfoA 5 |x| Ok(x.err(12150));
+    HttpQueryInfoW 5 |x| Ok(x.err(12150));
+    FtpGetFileSize 2 |x| { x.err(6); Ok(INVALID) };
     InternetAttemptConnect 1 |_| Ok(12029);
     InternetQueryOptionA 4 |x| Ok(x.err(12009));
     InternetQueryOptionW 4 |x| Ok(x.err(12009));
@@ -177,9 +204,37 @@ pub const SHELL_REST: &[Api] = apis! { "shell32.dll";
     SHBrowseForFolderA 1 |_| Ok(0);
     SHSimpleIDListFromPath 1 |_| Ok(0);
     SHGetDesktopFolder 1 |x| none_at(x, 0, Ok(0x8000_4001));
+    SHGetFolderLocation 5 |x| none_at(x, 4, Ok(0x8000_4001));
     SHGetKnownFolderPath 4 |x| none_at(x, 3, Ok(0x8007_0002));
     DragQueryFileA 4 |_| Ok(0);
     ExtractIconA 3 |_| Ok(0);
     ExtractIconExA 5 |_| Ok(0);
     SHEmptyRecycleBinA 3 |x| { x.event("휴지통 비우기", "", String::new()); Ok(0) };
+};
+/// 보안 정책은 관리자만 만진다.
+pub const POLICY: &[Api] = apis! { "advapi32.dll";
+    LsaOpenPolicy 4 |x| none_at(x, 3, Ok(0xc000_0022));
+    LsaClose 1 |_| Ok(0);
+    LsaAddAccountRights 4 |_| Ok(0xc000_0022);
+    LsaNtStatusToWinError 1 |_| Ok(5);
+    LookupAccountNameW 7 |x| Ok(x.err(1332));
+    LookupAccountNameA 7 |x| Ok(x.err(1332));
+    EncryptFileA 1 |x| Ok(x.err(5));
+    EncryptFileW 1 |x| Ok(x.err(5));
+    DecryptFileA 2 |x| Ok(x.err(5));
+    DecryptFileW 2 |x| Ok(x.err(5));
+    GetNamedSecurityInfoA 8 |_| Ok(5);
+    SetNamedSecurityInfoA 7 |_| Ok(5);
+};
+/// GDI+는 켜지지 않는다고 답한다. 없는 윈도우(98, 2000)도 있어서 프로그램들이 대비해 둔다.
+pub const GDIPLUS: &[Api] = apis! { "gdiplus.dll";
+    GdiplusStartup 3 |x| none_at(x, 0, Ok(17));
+    GdiplusShutdown 1 |_| Ok(0);
+};
+pub const COM: &[Api] = apis! { "ole32.dll";
+    CoRegisterMessageFilter 2 |x| none_at(x, 1, Ok(0));
+    CoLockObjectExternal 3 |_| Ok(0);
+    CoRevokeClassObject 1 |_| Ok(0);
+    OleIsCurrentClipboard 1 |_| Ok(1);
+    CoGetObject 4 |x| none_at(x, 3, Ok(0x8000_4001));
 };

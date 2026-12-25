@@ -21,6 +21,7 @@ pub const USER32: &[Api] = apis! { "user32.dll";
 };
 
 pub const GDI32: &[Api] = apis! { "gdi32.dll";
+    ZhScreenSize 0 |x| Ok(x.k.screen.0 | x.k.screen.1 << 16);
     ZhGlyph 6 glyph;
 };
 

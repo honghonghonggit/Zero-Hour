@@ -75,7 +75,7 @@ fn trace(m: &mut Machine, limit: u64) {
 
 /// 화면을 PPM으로 저장한다.
 fn shot(m: &Machine, to: &str) {
-    let mut b = format!("P6\n{} {}\n255\n", zero_hour::gui::W, zero_hour::gui::H).into_bytes();
+    let mut b = format!("P6\n{} {}\n255\n", m.k.screen.0, m.k.screen.1).into_bytes();
     b.extend(m.screen());
     std::fs::write(to, b).unwrap();
 }
@@ -184,6 +184,7 @@ fn main() {
         if system {
             s.files.clear();
         }
+        s.files.push(("C:\\Zero-Hour\\FAKE-PC.txt".into(), zero_hour::check::MARK.to_vec()));
         if let Some(d) = a.get(5) {
             s.dirs.push("C:\\t".into());
             read_dir(Path::new(d), "C:\\t", true, &mut s.files, &mut s.dirs);

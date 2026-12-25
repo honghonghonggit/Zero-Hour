@@ -1,13 +1,15 @@
 //! 브라우저와 주고받는 문. 글자와 JSON을 메모리에 놓고 길이를 알려 주는 단순한 약속만 쓴다.
 use crate::machine::{Machine, Setup};
 use crate::slice;
-use crate::win::{advapi, Origin, Stop, DIR};
+use crate::win::{advapi, Input, Origin, Stop, DIR};
 use std::cell::RefCell;
 use std::fmt::Write;
 
 #[derive(Default)]
 struct App {
     m: Option<Machine>,
+    /// "그때 막았다면"의 다른 한쪽
+    other: Option<Machine>,
     out: Vec<u8>,
 }
 thread_local!(static APP: RefCell<App> = RefCell::default());
@@ -73,13 +75,15 @@ pub unsafe extern "C" fn boot(p: *mut u8, n: usize) -> *const u8 {
     let exe_path = String::from_utf8(part()).unwrap();
     let count = u32::from_le_bytes(part().try_into().unwrap());
     let files = (0..count).map(|_| (String::from_utf8(part()).unwrap(), part())).collect();
-    let r = Machine::new(&exe, Setup { exe_path, files, ..Default::default() });
+    let size = part();
+    let side = |i: usize| u32::from_le_bytes(size[i..i + 4].try_into().unwrap());
+    let r = Machine::new(&exe, Setup { exe_path, files, screen: Some((side(0), side(4))), ..Default::default() });
     APP.with_borrow_mut(|a| {
         a.out = match &r {
             Ok(_) => b"{\"ok\":true}".to_vec(),
             Err(e) => format!("{{\"ok\":false,\"why\":{}}}", q(e)).into_bytes(),
         };
-        a.m = r.ok();
+        (a.m, a.other) = (r.ok(), None);
         a.out.as_ptr()
     })
 }
@@ -103,6 +107,66 @@ pub extern "C" fn answer(v: u32) {
         m.answer(v);
         vec![]
     });
+}
+
+/// 마우스나 글쇠. wait는 앞의 입력 뒤로 흐른 시간(ms)이다.
+#[no_mangle]
+pub extern "C" fn input(wait: u32, msg: u32, w: u32, l: u32) {
+    reply(|m| {
+        if wait > 0 {
+            m.input(Input::Tick(wait));
+        }
+        if msg > 0 {
+            m.input(Input::Msg(msg, w, l));
+        }
+        vec![]
+    });
+}
+/// n번째 명령부터 원래 파일을 지키는 세상을 갈라내고 그쪽으로 간다. 원래 세상은 그대로 남는다.
+#[no_mangle]
+pub extern "C" fn branch(n: f64) {
+    APP.with_borrow_mut(|a| {
+        let from = if a.other.is_some() { a.other.take() } else { a.m.take() };
+        a.m = from.as_ref().map(|m| m.guarded_from(n as u64));
+        a.other = from;
+    });
+}
+/// 두 세상을 오간다.
+#[no_mangle]
+pub extern "C" fn swap() {
+    APP.with_borrow_mut(|a| {
+        if a.other.is_some() {
+            std::mem::swap(&mut a.m, &mut a.other);
+        }
+    });
+}
+/// 갈라져 나온 세상을 사람 없이 steps만큼 돌린다. 더 할 일이 없으면 0
+#[no_mangle]
+pub extern "C" fn follow(steps: f64) -> u32 {
+    let mut more = false;
+    reply(|m| {
+        m.run(steps as u64);
+        more = m.unattended();
+        vec![]
+    });
+    more as u32
+}
+/// 창 목록
+#[no_mangle]
+pub extern "C" fn windows() -> *const u8 {
+    reply(|m| {
+        let (cursor, v) = m.windows();
+        let w: Vec<String> = v
+            .iter()
+            .map(|w| format!("{{\"id\":{},\"x\":{},\"y\":{},\"w\":{},\"h\":{},\"front\":{},\"title\":{}}}", w.id, w.x, w.y, w.w, w.h, w.front, q(&w.title)))
+            .collect();
+        format!("{{\"cursor\":{cursor},\"gen\":{},\"list\":[{}]}}", m.painted(), w.join(",")).into_bytes()
+    })
+}
+/// i번째 창의 그림(RGBA)
+#[no_mangle]
+pub extern "C" fn pixels(i: usize) -> *const u8 {
+    reply(|m| m.windows().1.get(i).map_or(vec![], |w| m.pixels(w)))
 }
 
 /// 지금 시점의 가짜 PC

@@ -191,7 +191,7 @@ i64 API InterlockedCompareExchange64(i64 *p, i64 n, i64 c) { return __sync_val_c
 
 typedef struct { u32 a, t; u16 v, w, named, ids; struct { u32 name, off; } e[]; } Dir;
 static Dir *res_root(u32 base) {
-  if (*(u16 *)base != 0x5A4D) return NULL;
+  if (base >> 24 == 0x7b || *(u16 *)base != 0x5A4D) return NULL; // 0x7b……은 본체가 대신하는 DLL이라 파일이 없다
   u32 pe = base + *(u32 *)(base + 60), rva = *(u32 *)(pe + 24 + 96 + 16);
   return rva && *(u32 *)(pe + 24 + 92) > 2 ? (Dir *)(base + rva) : NULL;
 }

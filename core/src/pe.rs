@@ -30,6 +30,19 @@ fn rd(b: &[u8], o: usize, n: usize) -> Result<u32, String> {
 }
 
 impl<'a> Image<'a> {
+    /// 파일에서 그 종류의 첫 자원을 꺼낸다(16은 버전 정보).
+    pub fn resource(&self, kind: u32) -> Option<&'a [u8]> {
+        let file = |va: u32| self.sections.iter().find(|s| (s.va..s.va + s.rsize).contains(&va)).map(|s| (s.raw + va - s.va) as usize);
+        let top = file(self.dirs[2].0)?;
+        let mut at = top;
+        for level in 0..3 {
+            let n = rd(self.b, at + 12, 2).ok()? + rd(self.b, at + 14, 2).ok()?;
+            let e = (0..n as usize).map(|i| at + 16 + 8 * i).find(|e| level > 0 || rd(self.b, *e, 4) == Ok(kind))?;
+            at = top + (rd(self.b, e + 4, 4).ok()? & 0x7fff_ffff) as usize;
+        }
+        let (a, n) = (file(rd(self.b, at, 4).ok()?)?, rd(self.b, at + 4, 4).ok()? as usize);
+        self.b.get(a..a + n)
+    }
     pub fn parse(b: &'a [u8]) -> Result<Self, String> {
         if b.get(..2) != Some(b"MZ") {
             return Err("윈도우 실행 파일(.exe)이 아니에요".into());
@@ -229,7 +242,7 @@ const BUILTIN: &[(&str, &[u8])] = &[
     ("riched20.dll", include_bytes!("../assets/riched20.dll")),
 ];
 /// 여러 이름으로 불리는 C 라이브러리는 하나가 대신한다.
-fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
+pub fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
     let crt = matches!(name, "ucrtbase.dll" | "vcruntime140.dll" | "crtdll.dll" | "msvcrt40.dll" | "msvcrt20.dll") || name.starts_with("msvcr") && !name.contains('d');
     let want = match name {
         _ if crt => "msvcrt.dll",
@@ -332,6 +345,8 @@ pub fn text(m: &Mem, a: u32) -> String {
 pub fn export(m: &mut Mem, k: &mut Kernel, base: u32, name: &str, inits: &mut Vec<(u32, u32)>) -> Result<Option<u32>, String> {
     let Some(d) = k.modules.iter().find(|d| d.base == base).cloned() else { return Ok(None) };
     let o = match name.strip_prefix('#') {
+        // 우리가 만든 DLL의 번호는 진짜와 다르다. 진짜 번호의 이름은 win::by_number가 안다.
+        Some(_) if builtin(&d.name).is_some() && d.path.starts_with("C:\\Windows\\") => None,
         Some(n) => n.parse().ok(),
         None => d.exports.get(name).copied(),
     };

@@ -32,6 +32,7 @@ impl PageRec {
 }
 pub type Log = Vec<PageRec>;
 
+#[derive(Clone)]
 pub struct Mem {
     slots: Vec<Box<[u8; PAGE]>>,
     free: Vec<u32>,

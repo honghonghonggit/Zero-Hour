@@ -1,5 +1,6 @@
 //! 가짜 윈도우. 진짜 파일, 레지스트리, 네트워크에는 손이 닿지 않는다.
 mod absent;
+mod version;
 pub mod advapi;
 pub mod kernel;
 pub mod misc;
@@ -43,6 +44,8 @@ pub enum Input {
     Tick(u32),
     /// 마우스와 글쇠: 윈도우 메시지 번호, 인자 둘
     Msg(u32, u32, u32),
+    /// 이때부터 원래 있던 파일을 지킨다("그때 막았다면")
+    Guard,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -134,7 +137,7 @@ pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
         kernel::K32, sched::SCHED, os::OS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, advapi::BCRYPT, PRNG, WS2, WSOCK, WININET, SENSAPI, SECUR32,
-        CRYPT32, WINTRUST, OLE32, OLEAUT32, VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, HHCTRL, DBGHELP, SETUPAPI, PSAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::NET_MORE, absent::SIGNED, absent::SHELL_REST,
+        CRYPT32, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, HHCTRL, DBGHELP, SETUPAPI, PSAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::NET_MORE, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::GDIPLUS, absent::COM,
     ]
 }
 pub fn api(id: u32) -> Option<&'static Api> {
@@ -199,6 +202,13 @@ impl Ctx<'_> {
     pub fn err(&mut self, code: u32) -> u32 {
         let _ = self.m.write(self.k.teb + 0x34, code, 4);
         FALSE
+    }
+    /// 지키는 중인 원래 파일이면 참. 막은 일을 기록하고, 프로그램에는 "거절됨"(오류 5)이라고 답하면 된다.
+    pub fn guarded(&mut self, key: &str, what: &str) -> bool {
+        let Some(path) = self.k.fs.get(key).filter(|f| self.k.guard && f.id < self.k.born).map(|f| f.path.clone()) else { return false };
+        self.event("막음", &path, what.into());
+        self.err(5);
+        true
     }
     pub fn event(&mut self, kind: &'static str, path: &str, detail: String) {
         self.event_io(kind, path, detail, 0, 0, 0);

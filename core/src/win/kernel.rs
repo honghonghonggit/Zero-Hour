@@ -227,6 +227,9 @@ fn create_file<const W: bool>(x: &mut Ctx) -> R {
         x.err(fail);
         return Ok(INVALID);
     }
+    if (write || matches!(how, 2 | 5)) && x.guarded(&path.to_lowercase(), "덮어쓰려고 여는 것을 막음") {
+        return Ok(INVALID);
+    }
     let share = x.a(2)?;
     let want = (access & 0x9000_0001 != 0) as u32 | (write as u32) << 1;
     if exists && !x.k.shared(&path, want, share) {
@@ -357,6 +360,9 @@ pub fn io_write(x: &mut Ctx, h: u32, buf: u32, n: u32, done: u32, o: u32, place:
             if access & 0x5000_0006 == 0 {
                 return Ok(x.err(5));
             }
+            if n > 0 && x.guarded(&key, "덮어쓰기를 막음") {
+                return Ok(FALSE);
+            }
             let b = x.m.read_bytes(buf, n)?;
             let now = x.n;
             let t = START + x.ms() * 10_000;
@@ -470,6 +476,9 @@ fn file_size_ex(x: &mut Ctx) -> R {
 }
 fn set_end(x: &mut Ctx) -> R {
     let Some(Handle::File { key, pos, .. }) = x.k.hnd(x.a(0)?).cloned() else { return Ok(x.err(6)) };
+    if x.guarded(&key, "길이 바꾸기를 막음") {
+        return Ok(FALSE);
+    }
     let n = x.n;
     if let Some(f) = Rc::make_mut(&mut x.k.fs).get_mut(&key) {
         Rc::make_mut(&mut f.data).resize(pos as usize, 0);
@@ -504,6 +513,9 @@ fn close(x: &mut Ctx) -> R {
     // 닫으면 지우기로 약속한 파일
     if x.k.doomed.contains(&key) && !x.k.handles.values().any(|v| matches!(v, Handle::File { key: k, .. } if *k == key)) {
         Rc::make_mut(&mut x.k.doomed).retain(|d| *d != key);
+        if x.guarded(&key, "지우기를 막음") {
+            return Ok(TRUE);
+        }
         if let Some(f) = Rc::make_mut(&mut x.k.fs).remove(&key) {
             x.event("지우기", &f.path, String::new());
         }
@@ -613,6 +625,9 @@ fn rename(x: &mut Ctx, wide: bool, replace: bool) -> R {
     if !x.k.is_dir(parent(&b)) {
         return Ok(x.err(3));
     }
+    if x.guarded(&a.to_lowercase(), "이름 바꾸기를 막음") || !same && x.guarded(&b.to_lowercase(), "갈아치우기를 막음") {
+        return Ok(FALSE);
+    }
     let dir = f.attr & DIR != 0;
     f.path = b.clone();
     f.ver = x.n;
@@ -647,6 +662,9 @@ fn copy_file<const W: bool>(x: &mut Ctx) -> R {
     if x.k.file(&b).is_some_and(|f| f.attr & (DIR | 1) != 0) {
         return Ok(x.err(5));
     }
+    if x.guarded(&b.to_lowercase(), "갈아치우기를 막음") {
+        return Ok(FALSE);
+    }
     let n = x.n;
     x.k.create(&b, f.data.to_vec(), f.attr, n);
     x.k.file_mut(&b).unwrap().mtime = f.mtime;
@@ -665,6 +683,9 @@ fn delete_file<const W: bool>(x: &mut Ctx) -> R {
     }
     if !x.k.shared(&p, 4, 7) {
         return Ok(x.err(32));
+    }
+    if x.guarded(&p.to_lowercase(), "지우기를 막음") {
+        return Ok(FALSE);
     }
     let f = Rc::make_mut(&mut x.k.fs).remove(&p.to_lowercase()).unwrap();
     x.event("지우기", &f.path, String::new());

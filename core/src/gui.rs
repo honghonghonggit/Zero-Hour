@@ -2,9 +2,6 @@
 use crate::machine::Machine;
 use crate::mem::{Fault, Mem};
 
-pub const W: u32 = 1024;
-pub const H: u32 = 768;
-
 /// 맨 위 창 하나. 앞에 있는 창부터 적힌다.
 #[derive(Clone, Debug)]
 pub struct Win {
@@ -80,6 +77,10 @@ impl Machine {
     pub fn windows(&self) -> (u32, Vec<Win>) {
         if self.k.desk == 0 { (0, vec![]) } else { read(&self.mem, self.k.desk).unwrap_or_default() }
     }
+    /// 그림이 바뀔 때마다 늘어나는 번호
+    pub fn painted(&self) -> u32 {
+        if self.k.desk == 0 { 0 } else { self.mem.read(self.k.desk + 8, 4).unwrap_or(0) }
+    }
     /// 창 하나의 그림(RGBA)
     pub fn pixels(&self, w: &Win) -> Vec<u8> {
         let mut v = Vec::with_capacity((w.w * w.h * 4) as usize);
@@ -93,14 +94,15 @@ impl Machine {
     }
     /// 모든 창을 겹쳐 그린 화면(RGB). 채점과 눈으로 보는 확인에 쓴다.
     pub fn screen(&self) -> Vec<u8> {
-        let mut v = [0x2b, 0x5a, 0x8c].repeat((W * H) as usize);
+        let (sw, sh) = (self.k.screen.0 as i32, self.k.screen.1 as i32);
+        let mut v = [0x2b, 0x5a, 0x8c].repeat((sw * sh) as usize);
         for w in self.windows().1.iter().rev() {
             let p = self.pixels(w);
             for y in 0..w.h as i32 {
                 for x in 0..w.w as i32 {
                     let (sx, sy) = (w.x + x, w.y + y);
-                    if (0..W as i32).contains(&sx) && (0..H as i32).contains(&sy) {
-                        let (d, s) = ((sy * W as i32 + sx) as usize * 3, (y * w.w as i32 + x) as usize * 4);
+                    if (0..sw).contains(&sx) && (0..sh).contains(&sy) {
+                        let (d, s) = ((sy * sw + sx) as usize * 3, (y * w.w as i32 + x) as usize * 4);
                         v[d..d + 3].copy_from_slice(&p[s..s + 3]);
                     }
                 }

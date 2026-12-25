@@ -19,7 +19,7 @@ ros/reactos/system32/vgafontedit.exe
 ros/reactos/system32/sndrec32.exe
 ros/reactos/system32/dxdiag.exe
 npp/notepad++.exe
-# 나중에 더한 것. 이름의 sha1 첫 바이트가 짝수면 안 본 문제
+# 나중에 더한 것. 이 가운데 19개는 처음에 보지 않고 재었다(10개가 뜨고 6개가 Wine과 같음). 그 뒤에 열어 보고 고쳤다
 ros/reactos/hh.exe
 ros/reactos/winhlp32.exe
 ros/reactos/explorer_old.exe
@@ -51,3 +51,18 @@ gui/nsis/nsis-3.10/NSIS.exe
 gui/nsis/nsis-3.10/makensisw.exe
 gui/rufus/rufus-3.22.exe
 gui/wds/windirstat1_1_2_setup.exe
+# 안 본 문제
+gui2/Git-2.40.0-32-bit/Git-2.40.0-32-bit.exe
+gui2/Notepad2-mod/Notepad2-mod.exe
+gui2/OBS-27.2.4-x86/OBS-27.2.4-x86.exe
+gui2/Rainmeter-4.5.17/Rainmeter-4.5.17.exe
+gui2/expp/Explorer++.exe
+gui2/fceux/fceux.exe
+gui2/innosetup-6.2.2/innosetup-6.2.2.exe
+gui2/pea/peazip_portable-8.6.0.WINDOWS/pea.exe
+gui2/pea/peazip_portable-8.6.0.WINDOWS/peazip.exe
+gui2/ph/x86/ProcessHacker.exe
+gui2/ph/x86/peview.exe
+gui2/snes/snes9x.exe
+gui2/vba/visualboyadvance-m.exe
+gui2/wm/WinMerge/WinMergeU.exe

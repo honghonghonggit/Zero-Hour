@@ -156,7 +156,8 @@ int API DrawStateA(u32 dc, u32 br, void *f, u32 l, u32 n, int x, int y, int w, i
 // ---- 화면 크기와 설정 ----
 
 int API GetSystemMetrics(int i) {
-  static const i16 v[] = {SCREEN_W, SCREEN_H, BAR, BAR, CAPTION + 1, 1, 1, 3, 3, BAR, BAR, 32, 32, 32, 32, MENU_H, SCREEN_W, SCREEN_H - CAPTION, 0, 1, BAR, BAR, 0, 0, 0, 0, 0, 0, 132, CAPTION + 8, 34, 26, 4, 4, 132, CAPTION + 8, 4, 4, 75, 75, 0, 0, 0, 5, 0, 2, 2, 160, CAPTION, 16, 16, 21, 22, 20, 20, MENU_H, 0, 160, CAPTION, SCREEN_W + 12, SCREEN_H + 12, SCREEN_W + 8, SCREEN_H + 8, 3, 0, 0, 0, 0, 4, 4, 0, 16, 16, 0, 0, 1, 0, 0, SCREEN_W, SCREEN_H, 1, 1};
+  int sw = SCREEN_W, sh = SCREEN_H;
+  i16 v[] = {sw, sh, BAR, BAR, CAPTION + 1, 1, 1, 3, 3, BAR, BAR, 32, 32, 32, 32, MENU_H, sw, sh - CAPTION, 0, 1, BAR, BAR, 0, 0, 0, 0, 0, 0, 132, CAPTION + 8, 34, 26, 4, 4, 132, CAPTION + 8, 4, 4, 75, 75, 0, 0, 0, 5, 0, 2, 2, 160, CAPTION, 16, 16, 21, 22, 20, 20, MENU_H, 0, 160, CAPTION, sw + 12, sh + 12, sw + 8, sh + 8, 3, 0, 0, 0, 0, 4, 4, 0, 16, 16, 0, 0, 1, 0, 0, sw, sh, 1, 1};
   return (u32)i < countof(v) ? v[i] : i == 0x1000 ? 0 : 0;
 }
 static int spi(u32 a, u32 u, u32 *p, int wide_) {
@@ -192,6 +193,8 @@ int API EnumDisplayMonitors(u32 dc, const Rect *r, int (STD *f)(u32, u32, Rect *
 int API EnumDisplayDevicesW(const wch *d, u32 i, u32 *p, u32 f) { if (i) return 0; memset(p + 1, 0, p[0] - 4); put_text((wch *)(p + 1), L"\\\\.\\DISPLAY1", 32); put_text((wch *)(p + 17), L"Zero-Hour Display", 128); if (p[0] > 324) p[81] = 5; return 1; }
 int API EnumDisplaySettingsW(const wch *d, u32 i, u8 *p) { if (i && i < 0xfffffffe) return 0; *(u32 *)(p + 72) = 0x5c0000; *(u32 *)(p + 168) = 32; *(u32 *)(p + 172) = SCREEN_W; *(u32 *)(p + 176) = SCREEN_H; *(u32 *)(p + 184) = 60; return 1; }
 int API EnumDisplaySettingsA(const char *d, u32 i, u8 *p) { if (i && i < 0xfffffffe) return 0; *(u32 *)(p + 40) = 0x5c0000; *(u32 *)(p + 104) = 32; *(u32 *)(p + 108) = SCREEN_W; *(u32 *)(p + 112) = SCREEN_H; *(u32 *)(p + 120) = 60; return 1; }
+int API EnumDisplaySettingsExW(const wch *d, u32 i, u8 *p, u32 f) { return EnumDisplaySettingsW(d, i, p); }
+int API EnumDisplaySettingsExA(const char *d, u32 i, u8 *p, u32 f) { return EnumDisplaySettingsA(d, i, p); }
 int API ChangeDisplaySettingsW(void *p, u32 f) { return 0; }
 int API ChangeDisplaySettingsA(void *p, u32 f) { return 0; }
 int API ChangeDisplaySettingsExW(const wch *d, void *p, u32 h, u32 f, void *l) { return 0; }

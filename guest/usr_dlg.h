@@ -50,6 +50,7 @@ u32 API DefDlgProcA(u32 h, u32 m, u32 a, u32 b) { return dlg_proc(h, m, a, b, 0)
 
 static const u16 *word(const u16 *p, const wch **o) { if (*p == 0) { *o = NULL; return p + 1; } if (*p == 0xffff) { *o = (wch *)(u32)p[1]; return p + 2; } *o = p; return p + lenw(p) + 1; }
 static u32 create_dlg(u32 inst, const void *t, u32 owner, void *proc, u32 param, int ansi, int modal) {
+  if (owner == desk->h) owner = 0; // 바탕 창을 주인으로 삼으면 주인이 없는 것과 같다
   const u16 *p = t; int ex = p[1] == 0xffff && p[0] == 1; u32 style, exs; const wch *menu, *cls, *title;
   if (ex) { p += 4; exs = *(u32 *)p; style = *(u32 *)(p + 2); p += 4; } else { style = *(u32 *)p; exs = *(u32 *)(p + 2); p += 4; }
   int n = *p++; i16 x = p[0], y = p[1], cx = p[2], cy = p[3]; p += 4;

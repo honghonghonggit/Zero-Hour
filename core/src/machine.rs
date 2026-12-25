@@ -15,12 +15,14 @@ const PEB: u32 = 0x7ffd_f000;
 const PARAMS: u32 = 0x0023_0000;
 const HEAP: u32 = 0x3000_0000;
 
+#[derive(Clone)]
 struct Snap {
     n: u64,
     cpu: Cpu,
     k: Kernel,
 }
 
+#[derive(Clone)]
 pub struct Machine {
     pub cpu: Cpu,
     pub mem: Mem,
@@ -47,6 +49,8 @@ pub struct Machine {
     pub every: u64,
     /// 되감기 기록까지 합쳐 이만큼만 쓴다. 브라우저의 한계는 4GB다.
     pub room: usize,
+    /// 갈라져 나온 세상에서 원래 세상의 사람이 하던 대로 따라 할 일: 가짜 시각과 입력
+    later: std::collections::VecDeque<(u64, Input)>,
 }
 
 #[derive(Default)]
@@ -61,6 +65,8 @@ pub struct Setup {
     pub stdin: Vec<u8>,
     /// 비워 두면 실행 파일이 있는 폴더
     pub cwd: String,
+    /// 화면 크기. 비워 두면 1024x768
+    pub screen: Option<(u32, u32)>,
 }
 
 impl Machine {
@@ -92,6 +98,8 @@ impl Machine {
         k.cmdline = if s.args.is_empty() { format!("\"{}\"", s.exe_path) } else { format!("{} {}", s.exe_path, s.args) };
         k.stdin = Rc::new(s.stdin);
         k.teb = TEB;
+        k.born = k.next_file;
+        k.screen = s.screen.unwrap_or(k.screen);
         k.heap.next = HEAP;
         k.heap.end = HEAP;
         k.next_handle = 0x40;
@@ -227,7 +235,9 @@ impl Machine {
             frontier: 0,
             end: None,
             events: vec![],
-            inputs: vec![], log: false,
+            inputs: vec![],
+            log: false,
+            later: Default::default(),
             calls: BTreeSet::new(),
             recent: vec![0; 1024],
             cache: Cache::new(),
@@ -390,6 +400,7 @@ impl Machine {
                 self.k.wake(win::sched::INPUT, false);
             }
             Input::Tick(ms) => self.nap(ms as u64),
+            Input::Guard => self.k.guard = true,
             v => {
                 self.k.queue.push(v);
                 self.k.wake(win::sched::INPUT, false);
@@ -499,18 +510,51 @@ impl Machine {
         self.end = None;
     }
 
-    /// 사람 없이 돌릴 때: 알림창은 확인을 누르고, 할 일이 없으면 시계를 보낸다. 더 할 것이 없으면 거짓
+    /// 사람 없이 돌릴 때: 알림창은 엔터를 누르고, 할 일이 없으면 시계를 보낸다. 더 할 것이 없으면 거짓.
+    /// 갈라져 나온 세상이면 원래 세상에서 하던 대로 누른다.
     pub fn unattended(&mut self) -> bool {
+        let now = self.k.ms(self.frontier);
+        let next = self.later.front().copied();
         match &self.end {
-            None => {}
             Some(Stop::Wait(d)) => {
-                let v = d.usual();
-                self.answer(v)
-            },
-            Some(Stop::Idle(Some(t))) => self.input(Input::Tick(t.saturating_sub(self.k.ms(self.n)).max(1) as u32)),
+                let usual = d.usual();
+                let i = self.later.iter().position(|l| matches!(l.1, Input::Answer(_)));
+                let said = i.and_then(|i| self.later.remove(i));
+                self.input(said.map_or(Input::Answer(usual), |l| l.1));
+            }
+            None | Some(Stop::Idle(_)) if next.is_some_and(|l| l.0 <= now) => {
+                self.later.pop_front();
+                self.input(next.unwrap().1);
+            }
+            None => {}
+            Some(Stop::Idle(t)) => {
+                let Some(t) = [*t, next.map(|l| l.0)].into_iter().flatten().min() else { return false };
+                self.input(Input::Tick(t.saturating_sub(now).max(1) as u32));
+            }
             _ => return false,
         }
         true
+    }
+
+    /// n번째 명령에서 갈라져 나온 다른 세상. 그때부터 원래 있던 파일을 지킨다.
+    pub fn guarded_from(&self, n: u64) -> Machine {
+        let mut m = self.clone();
+        m.seek(n);
+        m.later = m.inputs[m.k.inputs_used..].iter().filter(|i| !matches!(i.1, Input::Tick(_))).map(|i| (self.ms_at(i.0), i.1)).collect();
+        m.inputs.truncate(m.k.inputs_used);
+        m.events.retain(|e| e.n < m.n);
+        let i = m.at;
+        m.snaps.truncate(i + 1);
+        for l in m.logs.drain(i..) {
+            m.mem.drop_log(l);
+        }
+        (m.frontier, m.end) = (m.n, None);
+        m.input(Input::Guard);
+        m
+    }
+    /// n번째 명령의 가짜 시각(ms). 잠든 시간은 일지에 남아 있다.
+    fn ms_at(&self, n: u64) -> u64 {
+        n / win::state::PER_MS + self.events.iter().filter(|e| e.kind == "잠" && e.n < n).map(|e| e.len as u64).sum::<u64>()
     }
 
     // ---- 되감기 ----

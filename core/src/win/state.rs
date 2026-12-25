@@ -85,6 +85,11 @@ pub struct Kernel {
     pub packed: bool,
     /// 실행 파일이 관리자 권한을 달라고 적어 두었으면 켠 사람이 "예"를 눌렀다고 본다.
     pub admin: bool,
+    /// 원래 있던 파일을 지키는 중인가. 번호가 born보다 작은 것이 원래 있던 파일이다.
+    pub guard: bool,
+    pub born: u32,
+    /// 화면의 크기
+    pub screen: (u32, u32),
     pub exe: String,
     pub cwd: String,
     pub cmdline: String,
@@ -161,6 +166,9 @@ impl Kernel {
             missing: Rc::default(),
             packed: false,
             admin: false,
+            guard: false,
+            born: 0,
+            screen: (1024, 768),
             exe: String::new(),
             cwd: "C:\\Zero-Hour".into(),
             cmdline: String::new(),

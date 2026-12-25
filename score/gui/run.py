@@ -2,7 +2,7 @@
 필요: wine, xvfb, gcc-mingw-w64-i686. 프로그램은 저장소에 없다(score/apps/gui.txt에 적힌 자리에 받아 둔 폴더를 준다).
 python3 score/gui/run.py /tmp/apps/x 결과.json [--held | 이름…]
 --held는 만드는 동안 보지 않는 '안 본 문제'만 돌리고 합계만 보여 준다."""
-import concurrent.futures as cf, difflib, hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile
+import concurrent.futures as cf, difflib, json, os, pathlib, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(sys.argv[1])
@@ -23,7 +23,7 @@ def parse(s):
 
 def key(n):
     d, c, t, vis, en, i, w, h = n
-    return (d, c, "" if c.startswith(NOTEXT) else "" if t.startswith("\uffff") else t.strip(), vis, en, i)
+    return (d, c, "" if c.startswith(NOTEXT) else "" if t[:1] in ("\uffff", "\xff") else t.strip().replace("VM\\root", "ZERO-HOUR\\visitor"), vis, en, i)
 
 
 def one(rel):
@@ -41,7 +41,6 @@ def one(rel):
     raw = f.read_text("utf8", "replace") if f.exists() else ""
     if f.exists():
         f.unlink()
-    (T / "s.txt").write_text("wait 60000\ntree\n")
     r = subprocess.run([ZH, "gui", src, T / "s.txt", T / name], capture_output=True, text=True, timeout=120)
     a, b = parse(raw), parse(r.stdout)
     (T / f"{name}.wine").write_text(raw)
@@ -55,15 +54,10 @@ def one(rel):
     return name, {"Wine 창": len(a), "가짜 PC 창": len(b), "같은 창": hit, "완전히 같음": bool(a) and x == y, "끝": r.stderr.strip().splitlines()[-1:], "차이": [l for l in difflib.unified_diff([str(k) for k in x], [str(k) for k in y], lineterm="", n=0) if l[:2] not in ("--", "++", "@@")][:40]}
 
 
+(T / "s.txt").write_text("wait 60000\ntree\n")
 subprocess.run(["i686-w64-mingw32-gcc", "-O1", "-o", T / "tree.exe", HERE / "tree.c", "-luser32"], check=True)
-first, later = [[l.strip() for l in part.splitlines() if l.strip() and l[0] != "#"] for part in (HERE.parent / "apps/gui.txt").read_text().split("# 나중에")]
-later = later[1:] if later and later[0].startswith("더한") else later
-unseen = [a for a in later if hashlib.sha1(a.encode()).digest()[0] % 2 == 0]
-apps = first + [a for a in later if a not in unseen]
-if "--held" in sys.argv:
-    apps = unseen
-elif len(sys.argv) > 3:
-    apps = [a for a in apps if pathlib.Path(a).stem in sys.argv[3:]]
+seen, unseen = [[l.strip() for l in part.splitlines() if l.strip() and l[0] != "#"] for part in (HERE.parent / "apps/gui.txt").read_text().split("# 안 본 문제\n")]
+apps = unseen if "--held" in sys.argv else [a for a in seen if len(sys.argv) < 4 or pathlib.Path(a).stem in sys.argv[3:]]
 xv = subprocess.Popen(["Xvfb", ":97", "-screen", "0", "1024x768x24"], stderr=subprocess.DEVNULL)
 try:
     subprocess.run(["wine", "cmd", "/c", "exit"], env=ENV, capture_output=True)

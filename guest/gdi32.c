@@ -928,7 +928,8 @@ int API GetDIBits(u32 dc, u32 h, u32 first, u32 lines, u8 *bits, u32 *bi, u32 us
     int y = b.up ? s->h - 1 - (int)(first + i) : (int)(first + i);
     if (y < 0 || y >= s->h) continue;
     int to = b.up ? (int)lines - 1 - (int)i : (int)i;
-    for (int x = 0; x < MIN(b.w, s->w); x++) wr(&b, x, to, rd(s, x, y));
+    if (b.bpp == 32 && !b.mask[0]) rd_row(s, 0, y, MIN(b.w, s->w), (u32 *)row(&b, to));
+    else for (int x = 0; x < MIN(b.w, s->w); x++) wr(&b, x, to, rd(s, x, y));
     done++;
   }
   (void)full;

@@ -7,8 +7,11 @@ typedef struct { int x, y; } Pt;
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 enum { PEN = 1, BRUSH, DC, META, PAL, FONT, BITMAP, REGION, META_DC, MEM_DC, EXT_PEN, ENH_DC, ENH_META };
 typedef struct Rgn { int type, stock, n, cap; Rect *r; Rect box; } Rgn;
-#define SCREEN_W 1024
-#define SCREEN_H 768
+/** 화면 크기는 가짜 PC를 켤 때 정해진다 */
+// from gdi32.dll
+u32 K ZhScreenSize(void);
+#define SCREEN_W ((int)(ZhScreenSize() & 0xffff))
+#define SCREEN_H ((int)(ZhScreenSize() >> 16))
 
 static inline int empty(const Rect *r) { return r->l >= r->r || r->t >= r->b; }
 static inline int cross(Rect *d, const Rect *a, const Rect *b) {

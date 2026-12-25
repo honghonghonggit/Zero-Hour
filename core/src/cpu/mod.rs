@@ -65,6 +65,7 @@ impl From<Fault> for Trap {
 }
 
 /// 해독해 둔 명령. 주소의 아래 비트로 칸을 고르는 단순한 표다.
+#[derive(Clone)]
 pub struct Cache {
     v: Vec<Insn>,
 }

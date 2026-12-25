@@ -408,6 +408,9 @@ fn map_new<const W: bool>(x: &mut Ctx) -> R {
             if !write {
                 return Ok(x.err(8));
             }
+            if x.guarded(&key, "길이 바꾸기를 막음") {
+                return Ok(FALSE);
+            }
             if let Some(f) = Rc::make_mut(&mut x.k.fs).get_mut(&key) {
                 Rc::make_mut(&mut f.data).resize(lo as usize, 0);
             }
@@ -464,6 +467,10 @@ fn flush_view(x: &mut Ctx, a: u32) -> Result<(), Stop> {
     let Some(key) = v.key else { return Ok(()) };
     let b = x.m.read_bytes(a, v.len)?;
     let (n, t) = (x.n, START + x.ms() * 10_000);
+    if x.k.guard && x.k.fs.get(&key).is_some_and(|f| f.id < x.k.born && f.data.get(v.off as usize..).is_some_and(|d| !d.starts_with(&b) && !b.starts_with(d))) {
+        x.guarded(&key, "덮어쓰기를 막음");
+        return Ok(());
+    }
     let Some(f) = Rc::make_mut(&mut x.k.fs).get_mut(&key) else { return Ok(()) };
     let end = (v.off as usize + b.len()).min(f.data.len());
     let now = &f.data[(v.off as usize).min(end)..end];
