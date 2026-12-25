@@ -23,5 +23,6 @@ one comctl32 0x77b00000 kernel32 gdi32 user32 &
 one comdlg32 0x77a00000 kernel32 gdi32 user32 &
 one shell32 0x77900000 kernel32 gdi32 user32 shell32 &
 one shlwapi 0x77800000 kernel32 user32 advapi32 &
+one riched20 0x77700000 kernel32 gdi32 user32 &
 for j in $(jobs -p); do wait $j; done # 하나라도 실패하면 멈춘다
 ls -l ../core/assets/*.dll

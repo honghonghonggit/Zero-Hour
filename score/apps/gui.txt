@@ -1,7 +1,7 @@
 # 창이 뜨는 프로그램
 ros/reactos/system32/winmine.exe
-ros/reactos/system32/sol.exe
-ros/reactos/system32/spider.exe
+ros/cards/sol.exe
+ros/cards/spider.exe
 ros/reactos/system32/calc.exe
 ros/reactos/notepad.exe
 ros/reactos/system32/mspaint.exe

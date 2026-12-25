@@ -244,9 +244,9 @@ int API TranslateAcceleratorA(u32 h, u32 t, Msg *m) { return TranslateAccelerato
 
 // ---- 클립보드 ----
 
-static struct { u32 f, h; int made; } clip[64]; static int nclip; static u32 clip_owner, clip_open, clip_by, clip_view, clip_seq;
+static struct { u32 f, h; int made; } clip[64]; static int nclip; static u32 clip_owner, clip_open, clip_by, clip_view, clip_seq, clip_told;
 int API OpenClipboard(u32 h) { if (clip_open && clip_open != fs_get(0x24)) return 0; clip_open = fs_get(0x24); clip_by = h; return 1; }
-int API CloseClipboard(void) { if (!clip_open) return 0; clip_open = 0; if (clip_view && W(clip_view)) SendMessageW(clip_view, 0x308, clip_owner, 0); return 1; }
+int API CloseClipboard(void) { if (!clip_open) return 0; clip_open = 0; if (clip_told != clip_seq && (clip_told = clip_seq, clip_view) && W(clip_view)) SendMessageW(clip_view, 0x308, clip_owner, 0); return 1; }
 int API EmptyClipboard(void) { if (!clip_open) return 0; if (clip_owner && W(clip_owner)) SendMessageW(clip_owner, 0x307, 0, 0); for (int i = 0; i < nclip; i++) if (clip[i].h) { u32 f = clip[i].f; if (f == 2 || f == 9) DeleteObject(clip[i].h); else if (f != 3 && f != 14) GlobalFree((void *)clip[i].h); } nclip = 0; clip_owner = clip_by; clip_seq++; return 1; }
 u32 API SetClipboardData(u32 f, u32 h) { int i = 0; while (i < nclip && clip[i].f != f) i++; if (i == 64) return 0; if (i == nclip) nclip++; clip[i].f = f; clip[i].h = h; clip[i].made = 0; clip_seq++; return h; }
 static int clip_find(u32 f) { for (int i = 0; i < nclip; i++) if (clip[i].f == f) return i; return -1; }

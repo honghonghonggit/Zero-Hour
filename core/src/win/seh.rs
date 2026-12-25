@@ -8,7 +8,7 @@ pub const NTDLL: &[Api] = apis! { "ntdll.dll";
     NtReadFile 9 |x| nt_io(x, false);
     NtWriteFile 9 |x| nt_io(x, true);
     NtQueryInformationProcess 5 |_| Ok(0xc000_0003);
-    NtQuerySystemInformation 4 |_| Ok(0xc000_0003);
+    NtQuerySystemInformation 4 super::os::system_information;
     NtShutdownSystem 1 |_| Ok(0xc000_0061);
     NtSetSystemPowerState 3 |_| Ok(0xc000_0061);
     NtClose 1 |x| { let h = x.a(0)?; Ok(if x.k.close(h) { 0 } else { 0xc000_0008 }) };

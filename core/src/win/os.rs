@@ -92,10 +92,10 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     WriteProcessMemory 5 |x| { let (to, from, n, done) = (x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?); if x.a(0)? != INVALID { return Ok(x.err(5)); } let b = x.m.read_bytes(from, n)?; x.put(to, &b, Origin::Copy(from))?; if done != 0 { x.put32(done, n)?; } Ok(TRUE) };
     FlushInstructionCache 3 |_| Ok(TRUE);
     CreateToolhelp32Snapshot 2 |x| Ok(x.k.open(Handle::Crypt));
-    Process32FirstW 2 |x| Ok(x.err(18));
-    Process32NextW 2 |x| Ok(x.err(18));
-    Process32First 2 |x| Ok(x.err(18));
-    Process32Next 2 |x| Ok(x.err(18));
+    Process32FirstW 2 process32::<true, true>;
+    Process32NextW 2 process32::<true, false>;
+    Process32First 2 process32::<false, true>;
+    Process32Next 2 process32::<false, false>;
     Module32FirstW 2 |x| Ok(x.err(18));
     SetThreadStackGuarantee 1 |_| Ok(TRUE);
     SetThreadExecutionState 1 |_| Ok(0x8000_0000);
@@ -571,4 +571,86 @@ fn open_file(x: &mut Ctx) -> R {
     }
     let access = [0x8000_0000, 0x4000_0000, 0xc000_0000, 0x8000_0000][m as usize & 3];
     Ok(x.k.open(Handle::File { key: p.to_lowercase(), pos: 0, access, append: false, share: 3 }))
+}
+
+/// 가짜 PC에서 돌고 있는 것으로 보이는 프로그램: (번호, 부모, 이름, 스레드 수, 우선순위, 메모리 KB)
+pub fn processes(x: &Ctx) -> Vec<(u32, u32, String, u32, u32, u32)> {
+    let own = x.k.exe.rsplit('\\').next().unwrap_or("").to_string();
+    let v = [(0, 0, "System Idle Process", 1, 0, 28), (4, 0, "System", 8, 8, 236), (380, 4, "smss.exe", 1, 11, 400), (604, 380, "csrss.exe", 4, 13, 3000), (628, 380, "winlogon.exe", 6, 13, 2400), (672, 628, "services.exe", 5, 9, 3300), (848, 672, "svchost.exe", 7, 8, 4800), (1100, 1080, "explorer.exe", 9, 8, 14600)];
+    let mut v: Vec<_> = v.into_iter().map(|(a, b, n, t, p, m)| (a, b, n.to_string(), t, p, m)).collect();
+    v.push((1204, 1100, own, x.k.threads.iter().filter(|t| t.exit == 259).count().max(1) as u32, 8, x.m.used_bytes() as u32 >> 10));
+    v
+}
+fn process32<const W: bool, const FIRST: bool>(x: &mut Ctx) -> R {
+    let a = x.a(1)?;
+    let last = x.m.read(a + 8, 4)?;
+    let v = processes(x);
+    let at = if FIRST { 0 } else { v.iter().position(|p| p.0 == last).map_or(v.len(), |i| i + 1) };
+    let Some(p) = v.get(at) else { return Ok(x.err(18)) };
+    for (i, d) in [0, p.0, 0, 0, p.3, p.1, p.4, 0].into_iter().enumerate() {
+        x.put32(a + 4 + 4 * i as u32, d)?;
+    }
+    x.out_s::<W>(a + 36, 260, &p.2)?;
+    Ok(TRUE)
+}
+/// 작업 관리자 같은 프로그램이 PC의 상태를 물어보는 창구
+pub fn system_information(x: &mut Ctx) -> R {
+    let (class, to, cap, got) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?);
+    let time = x.ms() * 10_000;
+    let mut b: Vec<u8> = vec![];
+    let words = |b: &mut Vec<u8>, v: &[u32]| v.iter().for_each(|v| b.extend(v.to_le_bytes()));
+    match class {
+        0 => words(&mut b, &[0, 156_250, 4096, 0x20000, 1, 0x1ffff, 0x10000, 0x10000, 0x7ffe_ffff, 1, 1]),
+        2 => {
+            b = vec![0; 312];
+            for (at, v) in [(44, 0x18000u32), (48, 0x9000), (52, 0x4c000), (56, 0xa000), (112, 0x900), (116, 0x500)] {
+                b[at..at + 4].copy_from_slice(&v.to_le_bytes());
+            }
+        }
+        3 => {
+            let now = super::kernel::now(x, 0);
+            b.extend((now - time).to_le_bytes());
+            b.extend(now.to_le_bytes());
+            b.resize(48, 0);
+        }
+        5 => {
+            let v = processes(x);
+            let sizes: Vec<u32> = v.iter().map(|p| (184 + 64 * p.3 + 2 * p.2.len() as u32 + 2 + 7) & !7).collect();
+            if sizes.iter().sum::<u32>() > cap {
+                if got != 0 {
+                    x.put32(got, sizes.iter().sum())?;
+                }
+                return Ok(0xc000_0004);
+            }
+            for (i, p) in v.iter().enumerate() {
+                let start = b.len();
+                let name: Vec<u8> = p.2.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
+                let name_at = to + start as u32 + 184 + 64 * p.3;
+                words(&mut b, &[if i + 1 < v.len() { sizes[i] } else { 0 }, p.3, 0, 0, 0, 0, 0, 0, 0, 0]);
+                b.extend((if p.0 == 1204 { time } else { 0 }).to_le_bytes());
+                b.extend((if p.0 == 0 { time / 2 } else { 0 }).to_le_bytes());
+                words(&mut b, &[name.len() as u32 * 0x10001 + 0x20000, if p.0 == 0 { 0 } else { name_at }, p.4, p.0, p.1, 40, 0, 0]);
+                let m = p.5 << 10;
+                words(&mut b, &[2 * m, 2 * m, m >> 12, m, m, 0, 0, 0, 0, m, m, m]);
+                b.resize(start + 184 + 64 * p.3 as usize, 0);
+                b.extend(name);
+                b.resize(start + sizes[i] as usize, 0);
+            }
+        }
+        8 => {
+            for t in [time / 2, time / 2 + time / 8, time - time / 2 - time / 8, 0, 0, time / 100_000] {
+                b.extend(t.to_le_bytes());
+            }
+        }
+        0x15 => b = vec![0; 36],
+        _ => return Ok(0xc000_0003),
+    }
+    if got != 0 {
+        x.put32(got, b.len() as u32)?;
+    }
+    if (cap as usize) < b.len() {
+        return Ok(0xc000_0004);
+    }
+    x.put(to, &b, Origin::Other)?;
+    Ok(0)
 }

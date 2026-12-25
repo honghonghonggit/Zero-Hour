@@ -217,11 +217,16 @@ const BUILTIN: &[(&str, &[u8])] = &[
     ("comdlg32.dll", include_bytes!("../assets/comdlg32.dll")),
     ("shell32.dll", include_bytes!("../assets/shell32.dll")),
     ("shlwapi.dll", include_bytes!("../assets/shlwapi.dll")),
+    ("riched20.dll", include_bytes!("../assets/riched20.dll")),
 ];
 /// 여러 이름으로 불리는 C 라이브러리는 하나가 대신한다.
 fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
     let crt = matches!(name, "ucrtbase.dll" | "vcruntime140.dll" | "crtdll.dll" | "msvcrt40.dll" | "msvcrt20.dll") || name.starts_with("msvcr") && !name.contains('d');
-    let want = if crt { "msvcrt.dll" } else { name };
+    let want = match name {
+        _ if crt => "msvcrt.dll",
+        "riched32.dll" | "msftedit.dll" => "riched20.dll",
+        _ => name,
+    };
     BUILTIN.iter().find(|b| b.0 == want)
 }
 
@@ -334,8 +339,10 @@ pub fn export(m: &mut Mem, k: &mut Kernel, base: u32, name: &str, inits: &mut Ve
 fn resolve(m: &mut Mem, k: &mut Kernel, dll: &str, name: &str, inits: &mut Vec<(u32, u32)>) -> Result<u32, String> {
     let base = k.modules.iter().find(|d| d.name == dll).map(|d| d.base);
     if let Some(b) = base {
-        if let Some(a) = export(m, k, b, name, inits)? {
-            return Ok(a);
+        for n in [name, win::by_number(dll, name)] {
+            if let Some(a) = export(m, k, b, n, inits)? {
+                return Ok(a);
+            }
         }
     }
     let name = win::by_number(dll, name);

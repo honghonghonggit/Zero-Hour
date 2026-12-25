@@ -659,6 +659,12 @@ static void fill_clip(Bitmap *b, const Rect *r, const Paint *p, u32 code) {
     }
     return;
   }
+  if (b->bpp >= 8 && p->kind == 0 && code == 0xf0 && r->t < r->b) { // 첫 줄만 칠하고 나머지 줄은 베낀다
+    int n = b->bpp / 8;
+    for (int x = r->l; x < r->r; x++) wr(b, x, r->t, p->color);
+    for (int y = r->t + 1; y < r->b; y++) memcpy(row(b, y) + n * r->l, row(b, r->t) + n * r->l, n * (r->r - r->l));
+    return;
+  }
   for (int y = r->t; y < r->b; y++) for (int x = r->l; x < r->r; x++) {
     u32 c;
     if (!paint_at(p, x, y, &c)) continue;

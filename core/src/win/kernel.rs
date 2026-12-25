@@ -944,7 +944,7 @@ fn tls_alloc(x: &mut Ctx) -> R {
 
 // ---- 시계 ----
 
-fn now(x: &Ctx, hours: u64) -> u64 {
+pub fn now(x: &Ctx, hours: u64) -> u64 {
     START + x.ms() * 10_000 + hours * HOUR
 }
 fn u64_at(x: &Ctx, a: u32) -> Result<u64, Stop> {
@@ -1076,14 +1076,15 @@ fn proc_address(x: &mut Ctx) -> R {
     let (h, a) = (x.a(0)?, x.a(1)?);
     let name = if a < 0x10000 { format!("#{a}") } else { x.s::<false>(a)? };
     let h = if h == 0 { x.k.modules[0].base } else { h };
-    let mut inits = vec![];
-    if let Some(p) = crate::pe::export(x.m, x.k, h, &name, &mut inits).map_err(Stop::Missing)? {
-        return Ok(p);
-    }
     let dll = match x.k.modules.iter().find(|m| m.base == h) {
         Some(m) => m.name.clone(),
         None => tables().iter().flat_map(|t| t.iter()).map(|a| a.dll).find(|d| fake(d) == Some(h)).unwrap_or("").to_string(),
     };
+    for n in [&name[..], by_number(&dll, &name)] {
+        if let Some(p) = crate::pe::export(x.m, x.k, h, n, &mut vec![]).map_err(Stop::Missing)? {
+            return Ok(p);
+        }
+    }
     Ok(match find_api(&dll, by_number(&dll, &name)) {
         Some(i) => API_BASE + 16 * i,
         None => {

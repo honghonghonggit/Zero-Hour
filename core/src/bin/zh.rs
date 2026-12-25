@@ -2,6 +2,7 @@
 //!   zh run a.exe [명령 수 한도]
 //!   zh events a.exe [한도]            사건까지 보여 준다
 //!   zh gui a.exe 각본 결과이름 [작업폴더]   창 프로그램을 각본대로 만지고 화면을 찍는다
+//!   zh trace a.exe [한도]             프로그램이 부른 윈도우 함수를 인자, 결과와 함께 적는다
 //!   zh app a.exe 작업폴더 결과폴더 입력 한도 인자   진짜 프로그램 채점용(score/apps/run.py)
 use std::path::Path;
 use zero_hour::machine::*;
@@ -19,6 +20,56 @@ fn read_dir(d: &Path, to: &str, deep: bool, files: &mut Vec<(String, Vec<u8>)>, 
             dirs.push(name.clone());
             read_dir(&p, &name, deep, files, dirs);
         }
+    }
+}
+
+/// 한 명령씩 가며, 프로그램이 제 모듈 바깥의 함수를 부르고 돌아오는 순간을 적는다.
+fn trace(m: &mut Machine, limit: u64) {
+    let mut names = std::collections::HashMap::new();
+    let mut open: Vec<(u32, u32, String)> = vec![];
+    let mut mods = 0;
+    let show = |m: &Machine, v: u32| {
+        let (a, w) = (m.mem.read_bytes(v, 24).unwrap_or_default(), v > 0x10000);
+        let plain = |c: u8| (32..127).contains(&c);
+        if w && a.len() == 24 && a[..3].iter().all(|c| plain(*c)) {
+            format!("{v:x}\"{}\"", a.iter().take_while(|c| plain(**c)).map(|c| *c as char).collect::<String>())
+        } else if w && a.len() == 24 && plain(a[0]) && a[1] == 0 && plain(a[2]) && a[3] == 0 {
+            format!("{v:x}L\"{}\"", a.chunks(2).take_while(|c| plain(c[0]) && c[1] == 0).map(|c| c[0] as char).collect::<String>())
+        } else {
+            format!("{v:x}")
+        }
+    };
+    while m.n < limit {
+        if m.k.modules.len() != mods {
+            mods = m.k.modules.len();
+            for d in m.k.modules.iter().skip(1) {
+                names.extend(d.exports.iter().filter_map(|(n, o)| Some((*d.ords.get(o)?, format!("{}!{n}", d.name.trim_end_matches(".dll"))))));
+            }
+        }
+        m.run(1);
+        if m.end.is_some() && !m.unattended() {
+            break;
+        }
+        let (eip, esp) = (m.cpu.eip, m.cpu.r[4]);
+        while let Some((back, at, name)) = open.last() {
+            if eip == *back && esp > *at {
+                println!("{:>9} {}= {:x}  {}", m.n, "  ".repeat(open.len()), m.cpu.r[0], name);
+            } else if esp <= at.wrapping_add(0x4000) {
+                break;
+            }
+            open.pop();
+        }
+        let api = eip.wrapping_sub(0x7a00_0000) / 16;
+        let name = if eip % 16 == 0 && api < zero_hour::win::api_count() { zero_hour::win::api(api).map(|f| f.name.to_string()) } else { names.get(&eip).cloned() };
+        let Some(name) = name else { continue };
+        let back = m.mem.read(esp, 4).unwrap_or(0);
+        let exe = &m.k.modules[0];
+        if back.wrapping_sub(exe.base) >= exe.size {
+            continue;
+        }
+        let args: Vec<String> = (1..7).map(|i| show(m, m.mem.read(esp + 4 * i, 4).unwrap_or(0))).collect();
+        println!("{:>9} {}{} {:x}: {}", m.n, "  ".repeat(open.len() + 1), name, back, args.join(" "));
+        open.push((back, esp, name));
     }
 }
 
@@ -107,7 +158,10 @@ fn main() {
     let mut limit = 2_000_000_000u64;
     if app {
         s.exe_path = format!("C:\\app\\{name}");
-        read_dir(path.parent().unwrap(), "C:\\app", false, &mut s.files, &mut s.dirs);
+        // 윈도우 폴더째로 받은 것이면 곁의 파일은 윈도우의 부품이지 프로그램의 것이 아니다.
+        let near = path.parent().unwrap();
+        let system = near.join("ntdll.dll").exists() || near.join("system32").exists();
+        read_dir(near, "C:\\app", false, &mut s.files, &mut s.dirs);
         s.files.retain(|f| f.0.to_lowercase().ends_with(".dll"));
         s.dirs.push("C:\\t".into());
         read_dir(Path::new(&a[3]), "C:\\t", true, &mut s.files, &mut s.dirs);
@@ -117,12 +171,13 @@ fn main() {
         }
         limit = a[6].parse().unwrap();
         s.args = a[7].clone();
-    } else if a[1] == "gui" || a[1] == "missing" {
+    } else if matches!(&a[1][..], "gui" | "missing" | "trace") {
         s.exe_path = format!("C:\\app\\{name}");
-        read_dir(path.parent().unwrap(), "C:\\app", false, &mut s.files, &mut s.dirs);
-        s.files.retain(|f| f.0.to_lowercase().ends_with(".dll"));
-        // 윈도우 폴더째로 받은 것이면 그 안의 DLL은 윈도우의 부품이지 프로그램의 것이 아니다.
-        if s.files.iter().any(|f| f.0.to_lowercase().ends_with("ntdll.dll")) {
+        // 윈도우 폴더째로 받은 것이면 곁의 파일은 윈도우의 부품이지 프로그램의 것이 아니다.
+        let near = path.parent().unwrap();
+        let system = near.join("ntdll.dll").exists() || near.join("system32").exists();
+        read_dir(near, "C:\\app", !system, &mut s.files, &mut s.dirs);
+        if system {
             s.files.clear();
         }
         if let Some(d) = a.get(5) {
@@ -164,6 +219,10 @@ fn main() {
                 break;
             }
         }
+        limit = 0;
+    }
+    if a[1] == "trace" {
+        trace(&mut m, a.get(3).map_or(5_000_000, |x| x.parse().unwrap()));
         limit = 0;
     }
     while m.n < limit {

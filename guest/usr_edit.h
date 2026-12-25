@@ -69,7 +69,7 @@ static void ed_bars(Wnd *w) {
 }
 static void ed_paint(Wnd *w, u32 dc) {
   Edit *e = ED(w); Rect r; GetClientRect(w->h, &r); u32 of = SelectObject(dc, ctl_font(w));
-  int off = w->style & S_OFF; u32 br = ctl_brush(w, off || w->style & ES_RO ? 0x138 : 0x133, dc), ink = off ? rgb(0x8b93a1) : GetTextColor(dc), bk = GetBkColor(dc);
+  int off = w->style & S_OFF; u32 br = SendMessageW(w->h, 0x1ffe, dc, 0); if (!br) br = ctl_brush(w, off || w->style & ES_RO ? 0x138 : 0x133, dc); u32 ink = off ? rgb(0x8b93a1) : GetTextColor(dc), bk = GetBkColor(dc);
   FillRect(dc, &r, br);
   if (w->style & S_BORDER && 0) box(dc, r, 0xaab1be);
   int s = SaveDC(dc); IntersectClipRect(dc, e->r.l - 1, e->r.t, e->r.r + 1, e->r.b); Rect clip_; GetClipBox(dc, &clip_);
