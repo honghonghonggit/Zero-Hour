@@ -102,6 +102,8 @@ pub struct Kernel {
     pub env: Rc<Vec<(String, String)>>,
     pub teb: u32,
     pub heap: Heap,
+    /// VirtualAlloc이 내준 덩어리: 시작 주소와 크기
+    pub blocks: Rc<BTreeMap<u32, u32>>,
     pub rng: u64,
     /// 잠든 시간(ms)
     pub slept: u64,
@@ -181,6 +183,7 @@ impl Kernel {
             env: Rc::default(),
             teb: 0,
             heap: Heap::default(),
+            blocks: Rc::default(),
             rng: 0x5a65_726f_486f_7572,
             slept: 0,
             tls: 0,
@@ -213,6 +216,10 @@ impl Kernel {
             last_io: 0,
             doomed: Rc::default(),
         }
+    }
+    /// 주소 a가 들어 있는 VirtualAlloc 덩어리
+    pub fn block(&self, a: u32) -> Option<(u32, u32)> {
+        self.blocks.range(..=a).next_back().map(|(b, n)| (*b, *n)).filter(|(b, n)| a - b < *n)
     }
     pub fn ms(&self, n: u64) -> u64 {
         n / PER_MS + self.slept

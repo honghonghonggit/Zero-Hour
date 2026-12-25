@@ -183,9 +183,6 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
 
 const HOUR: u64 = 36_000_000_000;
 
-fn ok(b: bool) -> R {
-    Ok(b as u32)
-}
 
 // ---- 파일 ----
 
@@ -867,16 +864,19 @@ fn virtual_alloc(x: &mut Ctx) -> R {
     if n == 0 || n > 0x4000_0000 {
         return Ok(x.err(87));
     }
-    let a = if a == 0 {
+    let (a, n) = if a == 0 {
         match x.m.find_free(0x0100_0000, n) {
-            Some(a) => a,
+            Some(a) => (a, n),
             None => return Ok(x.err(8)),
         }
     } else {
-        a & !0xfff
+        (a & !0xfff, n + (a & 0xfff))
     };
     // 예약만 해도 바로 연결한다. 예약한 칸을 건드려 오류를 내는 프로그램은 다르게 움직일 수 있다.
     x.m.map(a, n, prot(p));
+    if x.k.block(a).is_none() {
+        Rc::make_mut(&mut x.k.blocks).insert(a, n.div_ceil(4096) * 4096);
+    }
     Ok(a)
 }
 fn virtual_free(x: &mut Ctx) -> R {
@@ -885,19 +885,13 @@ fn virtual_free(x: &mut Ctx) -> R {
         x.m.unmap(a, n);
         return Ok(TRUE);
     }
-    // 크기를 0으로 준 해제: 이어진 쪽을 끝까지 푼다. 할당은 64KB 간격이라 옆 덩어리와 붙는 일이 드물다.
-    let mut e = a;
-    while x.m.prot(e).is_some() && (e == a || e & 0xffff != 0 || e - a < 0x10000) {
-        e += 4096;
-        if e & 0xffff == 0 && x.m.prot(e).is_none() {
-            break;
-        }
+    if n != 0 {
+        return Ok(x.err(87));
     }
-    while x.m.prot(e).is_some() {
-        e += 4096;
-    }
-    x.m.unmap(a, e - a);
-    ok(e > a)
+    // 바로 옆에 다른 덩어리가 붙어 있을 수 있어서 받아 간 크기만큼만 푼다.
+    let Some(n) = Rc::make_mut(&mut x.k.blocks).remove(&a) else { return Ok(x.err(487)) };
+    x.m.unmap(a, n);
+    Ok(TRUE)
 }
 fn virtual_protect(x: &mut Ctx) -> R {
     let (a, n, p, old) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?);
@@ -910,13 +904,15 @@ fn virtual_query(x: &mut Ctx) -> R {
     let (a, out) = (x.a(0)? & !0xfff, x.a(1)?);
     let p = x.m.prot(a);
     let mut e = a;
-    while e < 0x7fff_0000 && x.m.prot(e) == p {
+    let block = x.k.block(a);
+    while e < block.map_or(0x7fff_0000, |b| b.0 + b.1) && x.m.prot(e) == p {
         e += 4096;
     }
-    let base = x.k.modules.iter().find(|m| (m.base..m.base + m.size).contains(&a)).map_or(a, |m| m.base);
+    let base = x.k.modules.iter().find(|m| (m.base..m.base + m.size).contains(&a)).map(|m| m.base);
+    let (base, ty) = (base.or(block.map(|b| b.0)).unwrap_or(a), if base.is_some() { 0x100_0000 } else { 0x20000 });
     let (state, pr, ty) = match p {
         None => (0x10000, 1, 0),
-        Some(p) => (0x1000, prot_code(p), if base != a { 0x100_0000 } else { 0x20000 }),
+        Some(p) => (0x1000, prot_code(p), ty),
     };
     for (i, v) in [a, base, 0x40, e - a, state, pr, ty].into_iter().enumerate() {
         x.put32(out + 4 * i as u32, v)?;

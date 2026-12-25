@@ -13,7 +13,7 @@ async function open(name) {
   const put = (b) => { const p = x.alloc(b.length); new Uint8Array(x.memory.buffer, p, b.length).set(b); return [p, b.length]; };
   const raw = (p) => new Uint8Array(x.memory.buffer, p, x.out_len());
   const js = (p) => JSON.parse(dec.decode(raw(p)));
-  const parts = [fs.readFileSync(new URL('samples/' + name, root)), enc.encode(H + 'Desktop\\a.exe'), new Uint8Array(new Uint32Array([files.length]).buffer), ...files.flatMap(([p, b]) => [enc.encode(p), b])];
+  const parts = [fs.readFileSync(new URL('samples/' + name, root)), enc.encode(H + 'Desktop\\a.exe'), new Uint8Array(new Uint32Array([files.length]).buffer), ...files.flatMap(([p, b]) => [enc.encode(p), b]), new Uint8Array(new Uint32Array([1024, 768]).buffer)];
   const all = Buffer.concat(parts.flatMap((b) => { const n = Buffer.alloc(4); n.writeUInt32LE(b.length); return [n, b]; }));
   if (!js(x.boot(...put(all))).ok) throw new Error('켜지지 않음');
   const print = () => {

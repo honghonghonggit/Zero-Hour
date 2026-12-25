@@ -2,350 +2,338 @@
  {
   "app": "jq/jq.exe",
   "args": "-c \"{n:.name,s:(.list|length),k:.list[2].k,f:(.f*2)}\" a.json",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __wgetmainargs\"))] 명령 3847 · 0.00초 · 초당 3886만 · 메모리 2MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "7zr/7zr.exe",
   "args": "a -mx=5 o.7z big.txt in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 121164 · 0.00초 · 초당 10019만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "7za/7za.exe",
   "args": "x -y -oout p.zip",
-  "ok": false,
-  "why": "[Some(Missing(\"kernel32.dll의 GetStringTypeW\"))] 명령 5377 · 0.00초 · 초당 3659만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "rg/*/rg.exe",
   "args": "-n --no-heading --sort path apple .",
-  "ok": false,
-  "why": "[Some(Missing(\"kernel32.dll의 GetStringTypeW\"))] 명령 12733 · 0.00초 · 초당 4448만 · 메모리 5MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "fd/*/fd.exe",
   "args": "-e txt . --threads 1",
-  "ok": false,
-  "why": "[Some(Missing(\"ucrtbase.dll의 _initterm_e\"))] 명령 2858 · 0.00초 · 초당 3369만 · 메모리 3MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "bat/*/bat.exe",
   "args": "--plain --color=never --paging=never in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"ucrtbase.dll의 _initterm_e\"))] 명령 3690 · 0.00초 · 초당 3884만 · 메모리 6MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "hexyl/*/hexyl.exe",
   "args": "--color=never in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"ucrtbase.dll의 _initterm_e\"))] 명령 2939 · 0.00초 · 초당 2717만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "lz4/lz4.exe",
   "args": "-9 -f -q big.txt o.lz4",
-  "ok": false,
-  "why": "[Some(Crash(\"읽을 수 없는 주소 0x00000086 (주소 0x004302fb)\"))] 명령 3095 · 0.00초 · 초당 3719만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "zstd/*/zstd.exe",
   "args": "-f -q -T1 big.txt -o o.zst",
-  "ok": false,
-  "why": "[Some(Missing(\"CPU 명령 f3 0f 6f 05 60 a4 (주소 0x004ed9be)\"))] 명령 4055 · 0.00초 · 초당 1254만 · 메모리 2MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "upx/*/upx.exe",
   "args": "-q -1 -o o.exe hi.exe",
-  "ok": false,
-  "why": "[Some(Exit(0))] 명령 21488411 · 0.17초 · 초당 12613만 · 메모리 6MB · 저장점 43"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "grep/bin/egrep.exe",
   "args": "-c \"a+\" big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2757 · 0.00초 · 초당 3388만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "grep/bin/fgrep.exe",
   "args": "-v apple in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2790 · 0.00초 · 초당 3022만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "sed/bin/sed.exe",
   "args": "-e \"s/apple/pear/\" -e \"$d\" in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_sprintf\"))] 명령 3572 · 0.00초 · 초당 3685만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "gawk/bin/gawk.exe",
   "args": "\"{s+=$2; print NR, toupper($1)} END{printf(\\\"%d %.3f\\\\n\\\",s,s/7)}\" in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _fstati64\"))] 명령 5388 · 0.00초 · 초당 2618만 · 메모리 1MB · 저장점 1"
- },
- {
-  "app": "bc/bin/bc.exe",
-  "args": "-l",
-  "ok": false,
-  "why": "[Some(Crash(\"읽을 수 없는 주소 0x00000064 (주소 0x00409b48)\"))] 명령 8092 · 0.00초 · 초당 3639만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "bc/bin/dc.exe",
   "args": "-e \"20k 2 v p 3 4 * p\"",
-  "ok": false,
-  "why": "[Some(Crash(\"읽을 수 없는 주소 0x00000064 (주소 0x00404118)\"))] 명령 5329 · 0.00초 · 초당 3713만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "lua/lua53.exe",
   "args": "a.lua",
-  "ok": false,
-  "why": "[Some(Missing(\"lua53.dll의 luaL_newstate\"))] 명령 3128 · 0.00초 · 초당 2747만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "lua/luac53.exe",
-  "args": "-l -o o.luac a.lua",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _setjmp3\"))] 명령 4404 · 0.00초 · 초당 3198만 · 메모리 1MB · 저장점 1"
+  "args": "-s -o o.luac a.lua",
+  "ok": true,
+  "why": ""
  },
  {
   "app": "nasm/*/nasm.exe",
   "args": "-f bin -o o.com -l o.lst a.asm",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 localtime\"))] 명령 6806 · 0.00초 · 초당 1921만 · 메모리 2MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/basename.exe",
   "args": "C:/a/b.txt .txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2843 · 0.00초 · 초당 3784만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/cat.exe",
   "args": "-n in.txt b.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2720 · 0.00초 · 초당 3571만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/cksum.exe",
   "args": "in.txt big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2703 · 0.00초 · 초당 4052만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/comm.exe",
   "args": "s1.txt s2.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2632 · 0.00초 · 초당 3865만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/cp.exe",
   "args": "in.txt o.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2534 · 0.00초 · 초당 3284만 · 메모리 1MB · 저장점 1"
- },
- {
-  "app": "core/bin/dd.exe",
-  "args": "if=big.txt of=o.bin bs=512 count=7 skip=3",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 3567 · 0.00초 · 초당 4944만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/dirname.exe",
   "args": "C:/a/b.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2624 · 0.00초 · 초당 4002만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/echo.exe",
   "args": "-e \"a\\tb\" c",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2903 · 0.00초 · 초당 2787만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/env.exe",
   "args": "-i A=1 B=2",
   "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2502 · 0.00초 · 초당 2030만 · 메모리 1MB · 저장점 1"
+  "why": "[Some(Exit(0))] 명령 88723 · 0.00초 · 초당 8866만 · 메모리 2MB · 저장점 1"
  },
  {
   "app": "core/bin/expand.exe",
   "args": "makefile",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2521 · 0.00초 · 초당 3843만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/expr.exe",
   "args": "7 * 6 + 1",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2517 · 0.00초 · 초당 3760만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/factor.exe",
   "args": "1234567890 97",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2702 · 0.00초 · 초당 2764만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/false.exe",
   "args": "",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2094 · 0.00초 · 초당 2995만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/fmt.exe",
   "args": "-w 40 big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2608 · 0.00초 · 초당 3739만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/fold.exe",
   "args": "-w 20 big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2642 · 0.00초 · 초당 4047만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/join.exe",
   "args": "s1.txt s2.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2633 · 0.00초 · 초당 3810만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/ls.exe",
   "args": "-1 -R",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2283 · 0.00초 · 초당 3114만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/md5sum.exe",
   "args": "in.txt big.txt a.png",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2960 · 0.00초 · 초당 3759만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/mv.exe",
   "args": "in.txt moved.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2673 · 0.00초 · 초당 3633만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/nl.exe",
   "args": "in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2310 · 0.00초 · 초당 3344만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/od.exe",
   "args": "-A x -t x1z in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 3136 · 0.00초 · 초당 4016만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/pr.exe",
   "args": "-t -2 in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2912 · 0.00초 · 초당 3605만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/printenv.exe",
   "args": "NOTHING",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2555 · 0.00초 · 초당 2922만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/printf.exe",
   "args": "\"%05d|%s|%.3f\\n\" 42 abc 3.14159",
   "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 3205 · 0.00초 · 초당 3965만 · 메모리 1MB · 저장점 1"
+  "why": "[Some(Exit(0))] 명령 76537 · 0.00초 · 초당 7339만 · 메모리 2MB · 저장점 1"
  },
  {
   "app": "core/bin/ptx.exe",
   "args": "in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2344 · 0.00초 · 초당 3293만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/pwd.exe",
   "args": "",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2043 · 0.00초 · 초당 2808만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/rm.exe",
   "args": "-r sub",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2319 · 0.00초 · 초당 3254만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/seq.exe",
   "args": "1 0.5 5",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2396 · 0.00초 · 초당 3270만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/sort.exe",
   "args": "-k2 -n in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 3409 · 0.00초 · 초당 4136만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/sum.exe",
   "args": "big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2381 · 0.00초 · 초당 2632만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/tac.exe",
   "args": "in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2344 · 0.00초 · 초당 3289만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/tee.exe",
   "args": "o1.txt o2.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2597 · 0.00초 · 초당 2786만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/test.exe",
   "args": "3 -gt 2",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2430 · 0.00초 · 초당 3138만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/touch.exe",
   "args": "new.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2453 · 0.00초 · 초당 3931만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/tsort.exe",
   "args": "pairs.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2519 · 0.00초 · 초당 3137만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/unexpand.exe",
   "args": "-a big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2670 · 0.00초 · 초당 3779만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/uniq.exe",
   "args": "-c s1.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2880 · 0.00초 · 초당 3559만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "core/bin/unlink.exe",
   "args": "b.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"libintl3.dll의 libintl_bindtextdomain\"))] 명령 2414 · 0.00초 · 초당 3769만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/agrep.exe",
   "args": "-1 aple in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2680 · 0.00초 · 초당 3734만 · 메모리 2MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/bunzip2.exe",
@@ -356,14 +344,14 @@
  {
   "app": "unx/usr/local/wbin/bzip2.exe",
   "args": "-k big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _stat\"))] 명령 19091 · 0.00초 · 초당 6947만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/cat.exe",
   "args": "-A in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _fstat\"))] 명령 3722 · 0.00초 · 초당 3491만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/cksum.exe",
@@ -374,20 +362,20 @@
  {
   "app": "unx/usr/local/wbin/comm.exe",
   "args": "-12 s1.txt s2.txt",
-  "ok": false,
-  "why": "[Some(Exit(0))] 명령 13602 · 0.00초 · 초당 4459만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/compress.exe",
   "args": "-c big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _stat\"))] 명령 2945 · 0.00초 · 초당 3672만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/egrep.exe",
   "args": "\"^[a-c]\" in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 strcoll\"))] 명령 10927 · 0.00초 · 초당 4539만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/expand.exe",
@@ -398,14 +386,14 @@
  {
   "app": "unx/usr/local/wbin/fgrep.exe",
   "args": "-n fig in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _open\"))] 명령 8603 · 0.00초 · 초당 4504만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/find.exe",
   "args": ". -name \"*.txt\" -size -2",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2949 · 0.00초 · 초당 3797만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/fmt.exe",
@@ -422,68 +410,68 @@
  {
   "app": "unx/usr/local/wbin/gawk.exe",
   "args": "\"BEGIN{for(i=0;i<5;i++)printf \\\"%d %s\\\\n\\\",i*i,substr(\\\"abcdef\\\",i,2)}\"",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _fstat\"))] 명령 12123 · 0.00초 · 초당 4986만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/grep.exe",
   "args": "-c zero big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _open\"))] 명령 27575 · 0.00초 · 초당 5662만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/gsar.exe",
   "args": "-sapple in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2641 · 0.00초 · 초당 3732만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/gunzip.exe",
   "args": "-c g.gz",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _stat\"))] 명령 4465 · 0.00초 · 초당 3232만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/gzip.exe",
   "args": "-n -c big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _stat\"))] 명령 4783 · 0.00초 · 초당 3311만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/head.exe",
   "args": "-c 100 big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _open\"))] 명령 4367 · 0.00초 · 초당 3140만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/indent.exe",
   "args": "-kr a.c -o o.c",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _open\"))] 명령 39639 · 0.00초 · 초당 9360만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/join.exe",
   "args": "s1.txt s2.txt",
-  "ok": false,
-  "why": "[Some(Exit(0))] 명령 22241 · 0.00초 · 초당 5091만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/ls.exe",
   "args": "-1",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _stat\"))] 명령 5833 · 0.00초 · 초당 3485만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/m4.exe",
   "args": "a.m4",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2211 · 0.00초 · 초당 3337만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/make.exe",
   "args": "-n",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2207 · 0.00초 · 초당 3306만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/md5sum.exe",
@@ -494,8 +482,8 @@
  {
   "app": "unx/usr/local/wbin/mv.exe",
   "args": "b.txt c.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2462 · 0.00초 · 초당 3302만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/nl.exe",
@@ -518,14 +506,14 @@
  {
   "app": "unx/usr/local/wbin/pr.exe",
   "args": "-t -3 num.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _fstat\"))] 명령 4712 · 0.00초 · 초당 3184만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/printf.exe",
   "args": "\"%s-%x\\n\" a 255",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2671 · 0.00초 · 초당 3434만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/recode.exe",
@@ -536,14 +524,14 @@
  {
   "app": "unx/usr/local/wbin/rm.exe",
   "args": "b.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2244 · 0.00초 · 초당 3082만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/rman.exe",
   "args": "-v",
-  "ok": false,
-  "why": "[Some(Missing(\"kernel32.dll의 GetStringTypeW\"))] 명령 32746 · 0.00초 · 초당 2480만 · 메모리 5MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/sort.exe",
@@ -554,67 +542,67 @@
  {
   "app": "unx/usr/local/wbin/split.exe",
   "args": "-b 50000 big.txt q",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _open\"))] 명령 4483 · 0.00초 · 초당 3277만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/sum.exe",
   "args": "-s big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _open\"))] 명령 3757 · 0.00초 · 초당 3200만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/tac.exe",
   "args": "in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _lseek\"))] 명령 3709 · 0.00초 · 초당 2906만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/tar.exe",
   "args": "-tf p.tar",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2427 · 0.00초 · 초당 3741만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/tee.exe",
   "args": "o.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2281 · 0.00초 · 초당 3147만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/tr.exe",
   "args": "-d aeiou",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _read\"))] 명령 5251 · 0.00초 · 초당 2878만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/uuencode.exe",
   "args": "in.txt in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 2746 · 0.00초 · 초당 4151만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/wc.exe",
   "args": "-w big.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _open\"))] 명령 4103 · 0.00초 · 초당 3499만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/xargs.exe",
   "args": "-t",
   "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 __p___initenv\"))] 명령 3013 · 0.00초 · 초당 4099만 · 메모리 1MB · 저장점 1"
+  "why": "[Some(Exit(1))] 명령 39304 · 0.00초 · 초당 4945만 · 메모리 1MB · 저장점 1"
  },
  {
   "app": "unx/usr/local/wbin/zcat.exe",
   "args": "g.gz",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _stat\"))] 명령 4021 · 0.00초 · 초당 3094만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "unx/usr/local/wbin/zip.exe",
   "args": "-q -0 -X o.zip in.txt",
-  "ok": false,
-  "why": "[Some(Missing(\"msvcrt.dll의 _tzset\"))] 명령 4489 · 0.00초 · 초당 4914만 · 메모리 1MB · 저장점 1"
+  "ok": true,
+  "why": ""
  }
 ]

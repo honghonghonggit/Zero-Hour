@@ -585,6 +585,7 @@ pub fn by_number<'a>(dll: &str, name: &'a str) -> &'a str {
         "ws2_32.dll" => &[(10, "ioctlsocket"), (11, "inet_addr"), (12, "inet_ntoa")],
         "wsock32.dll" => &[(10, "inet_addr"), (11, "inet_ntoa"), (12, "ioctlsocket")],
         "oleaut32.dll" => &[(2, "SysAllocString"), (4, "SysAllocStringLen"), (6, "SysFreeString"), (7, "SysStringLen"), (8, "VariantInit"), (9, "VariantClear"), (10, "VariantCopy"), (149, "SysStringByteLen"), (150, "SysAllocStringByteLen")],
+        "shlwapi.dll" => &[(437, "IsOS")],
         "shell32.dll" => &[(165, "SHCreateDirectory"), (680, "IsUserAnAdmin")],
         "comctl32.dll" => &[
             (2, "MenuHelp"), (3, "ShowHideMenuCtl"), (4, "GetEffectiveClientRect"), (5, "DrawStatusTextA"), (6, "CreateStatusWindowA"), (7, "CreateToolbar"), (8, "CreateMappedBitmap"), (13, "MakeDragList"), (14, "LBItemFromPt"), (15, "DrawInsert"),

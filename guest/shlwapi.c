@@ -190,3 +190,5 @@ int API DllMain(u32 h, u32 why, void *r) { return 1; }
 void API PathRemoveBlanksA(char *s) { int i = 0, n; while (s[i] == ' ') i++; for (n = 0; (s[n] = s[i + n]); n++); while (n && s[n - 1] == ' ') s[--n] = 0; }
 u32 API SHDeleteKeyA(u32 r, const char *k) { wch *w = wide(k); u32 e = SHDeleteKeyW(r, w); release(w); return e; }
 u32 API SHGetValueA(u32 r, const char *k, const char *v, u32 *ty, u8 *d, u32 *n) { wch *a = wide(k), *b = wide(v); u32 t, z = 0, e = SHGetValueW(r, a, b, &t, NULL, &z); if (!e) { u8 *p = alloc(z + 2); SHGetValueW(r, a, b, &t, p, &z); int str = t == 1 || t == 2; char *s = str ? narrow((wch *)p) : (char *)p; u32 k2 = str ? lena(s) + 1 : z; if (ty) *ty = t; if (n) { if (d && *n < k2) e = 234; else if (d) memcpy(d, s, k2); *n = k2; } if (str) release(s); release(p); } release(a); release(b); return e; }
+/** 어떤 윈도우인가: NT 계열, 2000 이후, XP 이후, 프로 판만 맞다고 한다 */
+u32 API IsOS(u32 what) { return what == 1 || what == 7 || what == 18 || what == 20; }

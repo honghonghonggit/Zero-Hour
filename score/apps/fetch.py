@@ -1,6 +1,6 @@
 """공개된 32비트 윈도우 프로그램을 받아 푼다. 프로그램 자체는 저장소에 싣지 않고 주소와 지문(sha256)만 둔다.
 쓰는 법: python fetch.py 받을폴더 [--pin]   (--pin은 지문을 새로 적는다)"""
-import hashlib, json, pathlib, subprocess, sys, urllib.request, zipfile
+import hashlib, json, pathlib, shutil, subprocess, sys, urllib.request, zipfile
 
 HERE = pathlib.Path(__file__).parent
 GH, SF = "https://github.com/", "https://downloads.sourceforge.net/project/"
@@ -31,6 +31,27 @@ SRC = {
     "lua": SF + "luabinaries/5.3.6/Tools%20Executables/lua-5.3.6_Win32_bin.zip",
     "opti": SF + "optipng/OptiPNG/optipng-0.7.7/optipng-0.7.7-win32.zip",
     "nasm": SF + "nasm/Win32%20binaries/2.07/nasm-2.07-win32.zip",
+    # 창이 뜨는 프로그램(gui.txt)
+    "gui/7zinst/7z2408.exe": GH + "ip7z/7zip/releases/download/24.08/7z2408.exe",
+    "gui/ahk": GH + "AutoHotkey/AutoHotkey/releases/download/v1.1.37.02/AutoHotkey_1.1.37.02.zip",
+    "gui/dosbox/DOSBox0.74-3-win32-installer.exe": SF + "dosbox/dosbox/0.74-3/DOSBox0.74-3-win32-installer.exe",
+    "gui/keepass": SF + "keepass/KeePass%201.x/1.42/KeePass-1.42.zip",
+    "gui/nsis": SF + "nsis/NSIS%203/3.10/nsis-3.10.zip",
+    "gui/rufus/rufus-3.22.exe": GH + "pbatard/rufus/releases/download/v3.22/rufus-3.22.exe",
+    "gui/wds/windirstat1_1_2_setup.exe": SF + "windirstat/windirstat/1.1.2%20installer%20re-release%20%28more%20languages%21%29/windirstat1_1_2_setup.exe",
+    "gui2/Git-2.40.0-32-bit/Git-2.40.0-32-bit.exe": GH + "git-for-windows/git/releases/download/v2.40.0.windows.1/Git-2.40.0-32-bit.exe",
+    "gui2/OBS-27.2.4-x86/OBS-27.2.4-x86.exe": GH + "obsproject/obs-studio/releases/download/27.2.4/OBS-Studio-27.2.4-Full-Installer-x86.exe",
+    "gui2/Rainmeter-4.5.17/Rainmeter-4.5.17.exe": GH + "rainmeter/rainmeter/releases/download/v4.5.17.3700/Rainmeter-4.5.17.exe",
+    "gui2/innosetup-6.2.2/innosetup-6.2.2.exe": GH + "jrsoftware/issrc/releases/download/is-6_2_2/innosetup-6.2.2.exe",
+    "gui2/Notepad2-mod/Notepad2-mod.exe": GH + "XhmikosR/notepad2-mod/releases/download/4.2.25.998/Notepad2-mod.4.2.25.998.exe",
+    "gui2/expp": GH + "derceg/explorerplusplus/releases/download/version-1.4.0/explorerpp_x86.zip",
+    "gui2/fceux": GH + "TASEmulators/fceux/releases/download/v2.6.6/fceux-2.6.6-win32.zip",
+    "gui2/pea": GH + "peazip/PeaZip/releases/download/8.6.0/peazip_portable-8.6.0.WINDOWS.zip",
+    "gui2/ph": GH + "processhacker/processhacker/releases/download/v2.39/processhacker-2.39-bin.zip",
+    "gui2/snes": GH + "snes9xgit/snes9x/releases/download/1.60/snes9x-1.60-win32.zip",
+    "gui2/vba": GH + "visualboyadvance-m/visualboyadvance-m/releases/download/v2.1.4/visualboyadvance-m-Win-32bit.zip",
+    "gui2/wm": GH + "WinMerge/winmerge/releases/download/v2.16.14/winmerge-2.16.14-exe.zip",
+    "gui/7zip": GH + "ip7z/7zip/releases/download/24.08/7z2408.exe",
 }
 
 def main():
@@ -38,7 +59,7 @@ def main():
     pins = json.loads((HERE / "sha256.json").read_text()) if (HERE / "sha256.json").exists() else {}
     (out / "dl").mkdir(parents=True, exist_ok=True)
     for name, url in SRC.items():
-        f = out / "dl" / (name + (".exe" if url.endswith(".exe") else ".zip"))
+        f = out / "dl" / (name.replace("/", "+").removesuffix(".exe") + (".exe" if url.endswith(".exe") else ".zip"))
         if not f.exists():
             print("받는 중", name)
             f.write_bytes(urllib.request.urlopen(url).read())
@@ -48,13 +69,17 @@ def main():
         elif pins.get(name) != h:
             sys.exit(f"{name}: 지문이 달라요. 받은 파일이 바뀌었을 수 있어요")
         to = out / "x" / name
-        if (out / "dl" / (name + ".done")).exists():
+        if f.with_suffix(".done").exists():
             continue
         if name.endswith("-dep"):  # 딸린 DLL은 그 프로그램 폴더에 함께 푼다
             to = to.with_name(name[:-4])
+        if name.endswith(".exe"):  # 내려받은 것이 프로그램 자체이고 자리까지 정해져 있다
+            to = to.parent
         to.mkdir(parents=True, exist_ok=True)
-        if f.suffix == ".exe":
-            (to / (name + ".exe")).write_bytes(f.read_bytes())
+        if name == "gui/7zip":  # 설치 파일을 풀면 나온다
+            subprocess.run(["7z", "x", "-y", "-bso0", f"-o{to}", str(f)], check=True)
+        elif f.suffix == ".exe":
+            (to / (name.split("/")[-1].removesuffix(".exe") + ".exe")).write_bytes(f.read_bytes())
         else:
             zipfile.ZipFile(f).extractall(to)
         if name == "ros":
@@ -62,8 +87,13 @@ def main():
             iso = next(to.glob("*.iso"))
             subprocess.run(["7z", "x", "-y", "-bso0", f"-o{to}", str(iso), "reactos/*.exe", "reactos/system32/*.exe", "reactos/system32/*.dll"], check=True)
             iso.unlink()
-        (out / "dl" / (name + ".done")).touch()
+            # 카드놀이는 cards.dll을 곁에 두어야 한다. 윈도우 부품이 가득한 폴더에서 따로 빼 둔다
+            (to / "cards").mkdir(exist_ok=True)
+            for n in ("sol.exe", "spider.exe", "cards.dll"):
+                shutil.copy(to / "reactos/system32" / n, to / "cards")
+        f.with_suffix(".done").touch()
     if "--pin" in sys.argv:
+        pins = {n: pins[n] for n in SRC}
         (HERE / "sha256.json").write_text(json.dumps(pins, indent=1) + "\n")
     print("준비 끝", len(SRC), "꾸러미")
 
