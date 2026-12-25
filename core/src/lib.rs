@@ -1,3 +1,5 @@
+pub mod font;
+pub mod gui;
 pub mod cpu;
 pub mod machine;
 pub mod mem;

@@ -1,16 +1,59 @@
 use super::*;
-use crate::apis;
+use crate::{apis, font};
 
 pub const USER32: &[Api] = apis! { "user32.dll";
     MessageBoxA 4 message_box::<false>;
     MessageBoxW 4 message_box::<true>;
-    SystemParametersInfoA 4 spi::<false>;
-    SystemParametersInfoW 4 spi::<true>;
-    GetDesktopWindow 0 |_| Ok(0x10010);
-    GetForegroundWindow 0 |_| Ok(0x10010);
-    GetSystemMetrics 1 |x| Ok(match x.a(0)? { 0 => 1024, 1 => 768, _ => 0 });
     MessageBeep 1 |_| Ok(TRUE);
+    // 아래는 user32.c가 쓰는 문
+    ZhInput 3 input;
+    ZhPoke 1 |x| {
+        let id = x.a(0)?;
+        if let Some(t) = x.k.threads.iter_mut().find(|t| t.id == id) { t.poked = true; }
+        x.k.wake(sched::POKE | id as u64, false);
+        Ok(0)
+    };
+    ZhMs 0 |x| Ok(x.ms() as u32);
+    ZhDesk 1 |x| { x.k.desk = x.a(0)?; Ok(0) };
+    ZhWallpaper 1 |x| { let p = x.path::<true>(x.a(0)?)?; x.k.wallpaper = Some(p.clone()); x.event("배경화면", &p, String::new()); Ok(TRUE) };
 };
+
+pub const GDI32: &[Api] = apis! { "gdi32.dll";
+    ZhGlyph 6 glyph;
+};
+
+/// 마우스와 글쇠, 또는 다른 스레드의 알림을 기다린다. 방식 1은 입력 하나를 꺼내고, 2는 왔는지만 보고, 0은 알림만 기다린다.
+fn input(x: &mut Ctx) -> R {
+    let (buf, wait, mode) = (x.a(0)?, x.a(1)?, x.a(2)?);
+    if mode != 0 && !x.k.queue.is_empty() {
+        if mode == 1 {
+            if let Input::Msg(m, w, l) = x.k.queue.remove(0) {
+                x.put(buf, &[m, w, l].map(u32::to_le_bytes).concat(), Origin::Other)?;
+            }
+        }
+        return Ok(1);
+    }
+    if wait == 0 || x.timed_out() || std::mem::take(&mut x.k.me().poked) {
+        return Ok(0);
+    }
+    let mut keys = vec![sched::POKE | x.k.tid() as u64];
+    if mode != 0 {
+        keys.push(sched::INPUT);
+    }
+    x.block(keys, wait)
+}
+/// 글자 하나의 그림. gdi32.c가 한 번 받아 두고 다시 쓴다.
+fn glyph(x: &mut Ctx) -> R {
+    let (face, em, sx, c, to, cap) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
+    let Some(g) = font::face(face).glyph(c, em as f32, sx as f32 / 1000.0) else { return Ok(0) };
+    if 20 + g.cover.len() as u32 > cap {
+        return Ok(0);
+    }
+    let mut b = [g.adv, g.left, g.top, g.w, g.h].map(i32::to_le_bytes).concat();
+    b.extend(g.cover);
+    x.put(to, &b, Origin::Other)?;
+    Ok(1)
+}
 
 pub const SHELL32: &[Api] = apis! { "shell32.dll";
     SHGetFolderPathA 5 folder::<false>;
@@ -37,18 +80,6 @@ fn message_box<const W: bool>(x: &mut Ctx) -> R {
             x.block(vec![sched::INPUT], INVALID)
         }
         _ => x.block(vec![sched::INPUT], INVALID),
-    }
-}
-
-fn spi<const W: bool>(x: &mut Ctx) -> R {
-    match x.a(0)? {
-        0x14 => {
-            let p = x.path::<W>(x.a(2)?)?;
-            x.k.wallpaper = Some(p.clone());
-            x.event("배경화면", &p, String::new());
-            Ok(TRUE)
-        }
-        n => Err(Stop::Missing(format!("SystemParametersInfo({n:#x})"))),
     }
 }
 

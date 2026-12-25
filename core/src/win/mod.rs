@@ -125,7 +125,7 @@ macro_rules! apis {
 pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
-        kernel::K32, sched::SCHED, os::OS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::SHELL32, SHELL_MORE, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, advapi::BCRYPT, PRNG, WS2, WSOCK, WININET, SENSAPI, SECUR32,
+        kernel::K32, sched::SCHED, os::OS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, advapi::BCRYPT, PRNG, WS2, WSOCK, WININET, SENSAPI, SECUR32,
         CRYPT32, WINTRUST, OLE32, OLEAUT32, VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, HHCTRL, DBGHELP, SETUPAPI, PSAPI,
     ]
 }

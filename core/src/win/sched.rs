@@ -12,6 +12,8 @@ pub const TURN: u64 = 50_000;
 /// 사람의 입력을 기다리는 열쇠
 pub const INPUT: u64 = 1 << 40;
 const OBJ: u64 = 1 << 32;
+/// 메시지가 오기를 기다리는 스레드의 열쇠. 아래쪽은 스레드 번호
+pub const POKE: u64 = 1 << 42;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TState {
@@ -38,13 +40,15 @@ pub struct Thread {
     pub exit: u32,
     pub obj: u32,
     pub prio: i32,
+    /// 다른 스레드가 메시지를 보냈다고 알렸다(ZhPoke)
+    pub poked: bool,
     /// 이 스레드에 맡긴 일(QueueUserAPC): 함수와 인자
     pub apc: Vec<(u32, [u32; 3])>,
 }
 
 impl Thread {
     pub fn new(id: u32, teb: u32, stack: (u32, u32), obj: u32) -> Self {
-        Thread { id, cpu: Cpu::new(), teb, stack, state: TState::Run, suspend: 0, deadline: None, keys: vec![], woken: false, phase: 0, exit: 259, obj, prio: 0, apc: vec![] }
+        Thread { id, cpu: Cpu::new(), teb, stack, state: TState::Run, suspend: 0, deadline: None, keys: vec![], woken: false, phase: 0, exit: 259, obj, prio: 0, poked: false, apc: vec![] }
     }
 }
 

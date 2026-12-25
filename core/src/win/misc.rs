@@ -280,6 +280,24 @@ pub const OLEAUT32: &[Api] = apis! { "oleaut32.dll";
     VariantCopy 2 |x| { let (to, a) = (x.a(0)?, x.a(1)?); let mut b = x.m.read_bytes(a, 16)?; if b[0] == 8 { let s = u32::from_le_bytes(b[8..12].try_into().unwrap()); let n = if s == 0 { 0 } else { x.m.read(s - 4, 4)? }; let p = bstr(x, s, n)?; b[8..12].copy_from_slice(&p.to_le_bytes()); } x.put(to, &b, Origin::Copy(a))?; Ok(0) };
 };
 
+// ---- 글자의 이름 ----
+
+pub const GETUNAME: &[Api] = apis! { "getuname.dll";
+    // 이름표를 통째로 싣는 대신, 규칙으로 말할 수 있는 영문자와 숫자만 이름을 붙인다
+    GetUName 2 |x| {
+        let c = x.a(0)? & 0xffff;
+        let s = match char::from_u32(c) {
+            Some(c @ 'A'..='Z') => format!("Latin Capital Letter {c}"),
+            Some(c @ 'a'..='z') => format!("Latin Small Letter {}", c.to_ascii_uppercase()),
+            Some(c @ '0'..='9') => format!("Digit {}", ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][c as usize - 48]),
+            Some(' ') => "Space".into(),
+            _ => format!("U+{c:04X}"),
+        };
+        x.out_s::<true>(x.a(1)?, 256, &s)?;
+        Ok(s.len() as u32)
+    };
+};
+
 // ---- 셸과 장치 ----
 
 pub const SHELL_MORE: &[Api] = apis! { "shell32.dll";
@@ -548,6 +566,12 @@ pub fn by_number<'a>(dll: &str, name: &'a str) -> &'a str {
         "wsock32.dll" => &[(10, "inet_addr"), (11, "inet_ntoa"), (12, "ioctlsocket")],
         "oleaut32.dll" => &[(2, "SysAllocString"), (4, "SysAllocStringLen"), (6, "SysFreeString"), (7, "SysStringLen"), (8, "VariantInit"), (9, "VariantClear"), (10, "VariantCopy"), (149, "SysStringByteLen"), (150, "SysAllocStringByteLen")],
         "shell32.dll" => &[(165, "SHCreateDirectory"), (680, "IsUserAnAdmin")],
+        "comctl32.dll" => &[
+            (2, "MenuHelp"), (3, "ShowHideMenuCtl"), (4, "GetEffectiveClientRect"), (5, "DrawStatusTextA"), (6, "CreateStatusWindowA"), (7, "CreateToolbar"), (8, "CreateMappedBitmap"), (13, "MakeDragList"), (14, "LBItemFromPt"), (15, "DrawInsert"),
+            (16, "CreateUpDownControl"), (17, "InitCommonControls"), (71, "Alloc"), (72, "ReAlloc"), (73, "Free"), (236, "Str_SetPtrW"), (320, "DSA_Create"), (321, "DSA_Destroy"), (322, "DSA_GetItem"), (323, "DSA_GetItemPtr"), (324, "DSA_InsertItem"),
+            (325, "DSA_SetItem"), (326, "DSA_DeleteItem"), (327, "DSA_DeleteAllItems"), (328, "DPA_Create"), (329, "DPA_Destroy"), (330, "DPA_Grow"), (331, "DPA_Clone"), (332, "DPA_GetPtr"), (333, "DPA_GetPtrIndex"), (334, "DPA_InsertPtr"),
+            (335, "DPA_SetPtr"), (336, "DPA_DeletePtr"), (337, "DPA_DeleteAllPtrs"), (338, "DPA_Sort"), (339, "DPA_Search"), (340, "DPA_CreateEx"), (410, "SetWindowSubclass"), (411, "GetWindowSubclass"), (412, "RemoveWindowSubclass"), (413, "DefSubclassProc"),
+        ],
         _ => &[],
     };
     let sock: &[(u32, &str)] = &[

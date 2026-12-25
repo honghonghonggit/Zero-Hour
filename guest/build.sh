@@ -14,7 +14,14 @@ one() { # 이름 주소 가져오는DLL들…
   $CC -Wl,--entry,_DllMain@12,--image-base,$b $n.c $def -o ../core/assets/$n.dll -L$T $libs -lgcc
 }
 python3 imports.py $T
-one ntdll 0x77f00000 kernel32 ntdll
-one kernel32 0x77e00000 ntdll kernel32
-one msvcrt 0x78000000 kernel32 ntdll
+one ntdll 0x77f00000 kernel32 ntdll &
+one kernel32 0x77e00000 ntdll kernel32 &
+one msvcrt 0x78000000 kernel32 ntdll &
+one gdi32 0x77d00000 kernel32 gdi32 &
+one user32 0x77c00000 kernel32 gdi32 user32 &
+one comctl32 0x77b00000 kernel32 gdi32 user32 &
+one comdlg32 0x77a00000 kernel32 gdi32 user32 &
+one shell32 0x77900000 kernel32 gdi32 user32 shell32 &
+one shlwapi 0x77800000 kernel32 user32 advapi32 &
+for j in $(jobs -p); do wait $j; done # 하나라도 실패하면 멈춘다
 ls -l ../core/assets/*.dll

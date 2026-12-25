@@ -3,7 +3,7 @@
 import pathlib, re, subprocess, sys
 
 out = pathlib.Path(sys.argv[1])
-SIZE = {"double": 8, "u64": 8, "i64": 8}
+SIZE = {"double": 8, "u64": 8, "i64": 8, "Pt": 8}
 libs = {}
 for f in sorted(pathlib.Path(".").glob("*.[ch]")):
     dll = "kernel32"
@@ -17,7 +17,7 @@ for f in sorted(pathlib.Path(".").glob("*.[ch]")):
             n = sum(8 if "*" not in a and a.split()[-1 if len(a.split()) == 1 else 0] in SIZE else 4 for a in args)
             d = "ntdll" if m[1] in ("NtContinue", "ZhRaise", "ZhCrash", "RtlCaptureContext", "ZhFilter") or m[1].startswith("Rtl") else dll
             libs.setdefault(d, set()).add(f"{m[1]}@{n}")
-for d in ("kernel32", "ntdll", "user32", "gdi32", "advapi32", "shell32", "comctl32", "msvcrt"):
+for d in ("kernel32", "ntdll", "user32", "gdi32", "advapi32", "shell32", "comctl32", "comdlg32", "shlwapi", "msvcrt"):
     libs.setdefault(d, set())
 for d, names in libs.items():
     (out / f"{d}.def").write_text(f"LIBRARY {d}.dll\nEXPORTS\n" + "".join(f"{n}\n" for n in sorted(names)))

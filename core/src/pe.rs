@@ -211,6 +211,12 @@ const BUILTIN: &[(&str, &[u8])] = &[
     ("ntdll.dll", include_bytes!("../assets/ntdll.dll")),
     ("kernel32.dll", include_bytes!("../assets/kernel32.dll")),
     ("msvcrt.dll", include_bytes!("../assets/msvcrt.dll")),
+    ("gdi32.dll", include_bytes!("../assets/gdi32.dll")),
+    ("user32.dll", include_bytes!("../assets/user32.dll")),
+    ("comctl32.dll", include_bytes!("../assets/comctl32.dll")),
+    ("comdlg32.dll", include_bytes!("../assets/comdlg32.dll")),
+    ("shell32.dll", include_bytes!("../assets/shell32.dll")),
+    ("shlwapi.dll", include_bytes!("../assets/shlwapi.dll")),
 ];
 /// 여러 이름으로 불리는 C 라이브러리는 하나가 대신한다.
 fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {

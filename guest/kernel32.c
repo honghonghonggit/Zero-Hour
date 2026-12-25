@@ -933,6 +933,9 @@ u32 API GetProfileStringA(const char *s, const char *k, const char *d, char *o, 
 int API WriteProfileStringW(const wch *s, const wch *k, const wch *v) { return WritePrivateProfileStringW(s, k, v, NULL); }
 int API WriteProfileStringA(const char *s, const char *k, const char *v) { return WritePrivateProfileStringA(s, k, v, NULL); }
 
+/** 진짜처럼 ntdll의 것으로 그대로 넘긴다. 쌓인 값을 건드리지 않고 뛰어야 해서 어셈블리로 쓴다. */
+__asm__(".globl _KUnwind\n_KUnwind:\n jmp *__imp__RtlUnwind@16\n .section .drectve\n .ascii \" -export:RtlUnwind=KUnwind\"\n .text\n");
+
 int API DllMain(void *h, u32 why, void *r) { return 1; }
 
 #define SHARED

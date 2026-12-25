@@ -127,6 +127,8 @@ pub struct Kernel {
     pub answer: Option<u32>,
     /// 아직 프로그램이 가져가지 않은 마우스와 글쇠
     pub queue: Vec<Input>,
+    /// 창 목록이 적힌 자리(user32.c의 board)
+    pub desk: u32,
     /// 표준 입출력을 다른 곳으로 돌린 것
     pub std: [u32; 3],
     pub pipes: Rc<BTreeMap<u32, (Vec<u8>, u32)>>,
@@ -189,6 +191,7 @@ impl Kernel {
             dialog: None,
             answer: None,
             queue: vec![],
+            desk: 0,
             std: [0x10, 0x14, 0x18],
             pipes: Rc::default(),
             views: Rc::default(),
