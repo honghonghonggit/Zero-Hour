@@ -189,10 +189,12 @@ time { font: 12.5px var(--mono); color: var(--soft); }
   #panel { padding: 18px 16px; overflow: visible; }
   #panel .log { flex: none; max-height: 300px; }
   #tape { position: fixed; inset: auto 0 0; border-radius: 16px 16px 0 0; grid-template-columns: 1fr; gap: 6px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 20px #3a2c1a22; z-index: 5; }
-  .tools { grid-template-columns: 34px 1fr auto; }
+  .tools { grid-template-columns: 34px minmax(0, 1fr) auto; }
   #play { width: 34px; height: 34px; }
   #play::before { scale: .7; }
-  .now { display: flex; gap: 10px; align-items: baseline; }
+  .now { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
+  .now small { overflow: hidden; text-overflow: ellipsis; }
+  :is(#fast, #guard) { white-space: nowrap; }
   .now b { font-size: 16px; }
   :is(#fast, #guard) { grid-column: auto; padding: 5px 10px; }
   #track { height: 58px; }

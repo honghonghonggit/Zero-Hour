@@ -86,10 +86,12 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('원래 일어난 일은 그대로 남아 있음', (await p.locator('.locked').count()) === 11);
     const t = await p.locator('#track').boundingBox();
     await p.mouse.click(t.x + t.width * 0.55, t.y + 80);
-    const safe = 11 - (await p.locator('.locked').count());
+    // 쓰다 만 사진도 망가진 것이므로 이름이 아니라 그림으로 센다.
+    const now = (await pixels(p)).split(',data:'), was = clean.split(',data:');
+    const safe = now.filter((v, i) => v === was[i]).length + 3 - (await p.locator('.doc.locked').count());
     await p.click('#guard');
     await p.waitForSelector('.side');
-    ok(`가운데에서 막으면 그때 멀쩡하던 ${safe}개를 지킴`, safe > 0 && safe < 11 && (await p.textContent('#panel h2')) === `${safe}개를 지켰어요` && (await p.locator('.locked').count()) === 11 - safe);
+    ok(`가운데에서 막으면 그때 멀쩡하던 ${safe}개를 지킴`, safe > 0 && safe < 11 && (await p.textContent('#panel h2')) === `${safe}개를 지켰어요`);
     await shot(p, '8-middle');
   };
   await Promise.all([locker(), backup(), phone(), windowed()]);

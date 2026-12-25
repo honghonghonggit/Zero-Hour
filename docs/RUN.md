@@ -20,13 +20,24 @@ npm run single
 
 ## 본체와 견본 다시 만들기, 채점 (Linux)
 ```
-sudo apt install gcc-mingw-w64-i686 gcc-multilib wine wine32
+sudo apt install gcc-mingw-w64-i686 g++-mingw-w64-i686 gcc-multilib wine wine32 xvfb p7zip-full
 rustup target add wasm32-unknown-unknown
+guest/build.sh          # 가짜 PC 속 DLL(guest/를 고쳤을 때만)
 scripts/build.sh        # 본체와 견본을 web/public에 넣는다
-score/all.sh            # 전체 채점, 약 3분. docs/RESULTS.md를 다시 만든다
+python3 score/apps/fetch.py /tmp/apps   # 채점에 쓰는 공개 프로그램 받기(약 350MB, 7z 필요). 없으면 그 채점만 건너뛴다
+score/all.sh            # 전체 채점. docs/RESULTS.md를 다시 만든다
 ```
 화면을 브라우저로 눌러 보는 시험(playwright 필요):
 ```
 cd web && npm run build && npx vite preview --port 4173
 node score/web.cjs      # 다른 터미널, 저장소 맨 위에서
 ```
+
+프로그램 하나를 자세히 볼 때(core에서 `cargo build --release` 뒤):
+```
+core/target/release/zh events a.exe              # 한 일 목록
+core/target/release/zh trace a.exe               # 부른 윈도우 함수 전부
+core/target/release/zh gui a.exe 각본.txt 그림   # 창을 각본대로 누르고 화면 찍기
+core/target/release/whatif a.exe 40              # 40개 순간에서 막아 보기
+```
+안 본 문제는 `score/apps/run.py 폴더 --held`와 `score/gui/run.py 폴더/x 결과.json --held`로 재고, 합계만 본다.

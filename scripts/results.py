@@ -3,23 +3,40 @@
 import json, pathlib
 from collections import defaultdict
 R = pathlib.Path(__file__).resolve().parent.parent
-c, k = (json.loads((R / "results" / f).read_text()) for f in ("checks.json", "culprit.json"))
+load = lambda f: json.loads((R / "results" / f).read_text())
+c, k = load("checks.json"), load("culprit.json")
 o = ["# 채점 결과", "", "이 문서는 scripts/results.py가 results/에서 만든다. 다시 재려면 `score/all.sh`.", ""]
 def table(head, rows):
     o.extend(["| " + " | ".join(head) + " |", "|" + "---|" * len(head), *("| " + " | ".join(str(x) for x in r) + " |" for r in rows), ""])
 o += ["## 1. 가짜 CPU와 실제 CPU", "", "무작위로 만든 명령을 양쪽에서 실행해 레지스터, 플래그, 메모리를 비교했다. 규격에 정해지지 않은 플래그와, 비교용 프로세스가 자기 스택을 두는 높은 주소를 건드리는 명령은 뺐다.", ""]
 table(["비교한 명령", "다른 것", "명령 종류"], [[f"{sum(x['같음'] + x['다름'] for x in c['cpu']):,}", sum(x["다름"] for x in c["cpu"]), max(x["명령 종류"] for x in c["cpu"])]])
 w = c["win"][0]
-o += ["## 2. 가짜 윈도우와 Wine", "", "같은 exe를 양쪽에서 돌려 출력과 종료 코드를 비교했다. 시험 프로그램 4개를 세 가지 최적화로 컴파일했다. 실제 윈도우와 비교한 것은 아니다.", ""]
+o += ["## 2. 가짜 윈도우와 Wine", "", "같은 exe를 양쪽에서 돌려 출력과 종료 코드를 비교했다. 시험 프로그램 7개(파일, 글자, 시스템, 출력, 스레드, 예외, 창)를 세 가지 최적화로 컴파일했다. 실제 윈도우와 비교한 것은 아니다.", ""]
 table(["exe", "같음", "다름"], [[w["같음"] + w["다름"], w["같음"], w["다름"]]])
-o += ["## 3. 되감기", "", "앞으로만 간 가짜 PC에서 적어 둔 상태 전체의 지문과, 무작위 순서로 되감아 도착한 상태의 지문을 비교했다.", ""]
+o += ["## 3. 실제 프로그램", "", "인터넷에 공개된 32비트 윈도우 프로그램을 고치지 않고 켜서 Wine과 비교했다. 주소와 지문은 score/apps/fetch.py에 있고 프로그램 자체는 저장소에 없다. \"안 본 것\"은 만드는 동안 결과를 열어 보지 않은 것이다.", ""]
+count = lambda f: (lambda v: (len(v), sum(x["ok"] for x in v)))(load(f))
+(n0, g0), (n1, g1), (h0, a0), (h1, a1) = map(count, ("apps-before.json", "apps.json", "held-before.json", "held.json"))
+o += ["명령줄 프로그램: 출력, 종료 코드, 남긴 파일이 모두 Wine과 같아야 \"돌아감\"으로 셌다.", ""]
+table(["", "1단계가 끝났을 때", "지금"], [["보면서 고친 것", f"{n0}개 중 {g0}개", f"{n1}개 중 {g1}개"], ["안 본 것", f"{h0}개 중 {a0}개", f"{h1}개 중 {a1}개"]])
+if n0 != n1: o += [f"보면서 고친 것이 {n0}개에서 {n1}개로 준 까닭은 문제 셋(luac -l, dd, bc -l)을 빼고 하나(luac -s)를 넣었기 때문이다. luac -l은 메모리 주소를, dd는 걸린 시간을 출력에 섞어 비교할 수 없다.", ""]
+g, gh = load("gui.json"), load("gui-held.json")
+shown = lambda v: sum(x["가짜 PC 창"] > 0 for x in v.values())
+equal = lambda v: sum(x["완전히 같음"] for x in v.values())
+o += ["창이 뜨는 프로그램: 켜고 1분 뒤의 창 구성(종류, 번호, 글, 보임, 켜짐)을 Wine과 비교했다. 1단계에서는 창을 띄우는 기능이 없어 하나도 뜨지 않았다.", ""]
+table(["", "전체", "창이 뜸", "창 구성이 Wine과 완전히 같음"], [["보면서 고친 것", len(g), shown(g), equal(g)], ["안 본 것", len(gh), shown(gh), equal(gh)]])
+bad = lambda v: [f"{n}(Wine {x['Wine 창']}, 가짜 PC {x['가짜 PC 창']}, 같음 {x['같은 창']})" for n, x in v.items() if not x["완전히 같음"]]
+o += [f"보면서 고친 것 가운데 다른 것: {', '.join(bad(g))}.", ""]
+o += ["## 4. 되감기", "", "앞으로만 간 가짜 PC에서 적어 둔 상태 전체의 지문과, 무작위 순서로 되감아 도착한 상태의 지문을 비교했다.", ""]
 table(["견본", "저장 간격", "실행한 명령", "되감은 시점", "완전히 같음", "되감기 중앙값", "가장 오래 걸린 것"],
       [[r["견본"], f"{r['간격']:,}", f"{r['명령']:,}", r["시점"], r["같음"], f"{r['되감기 중앙 ms']}ms", f"{r['되감기 최대 ms']}ms"] for r in c["rewind"]])
 o += ["화면에 들어가는 WebAssembly 본체로도 따로 확인했다(Node.js, 파일 내용과 화면에 보이는 상태 비교).", ""]
 table(["견본", "실행한 명령", "되감은 시점", "완전히 같음", "되감기 중앙값", "범인 찾기 가장 오래 걸린 것"],
       [[r["name"], f"{r['instructions']:,}", r["points"], r["same"], f"{r['rewind_median_ms']}ms", f"{r['investigate_max_ms']}ms"] for r in c["wasm"]])
-L, G = k["lockers"], k["harmless"]
-o += ["## 4. 범인 찾기", "", f"잠그는 견본을 암호 6종, 열쇠 3종, 컴파일 방식 6종으로 만들어 {len(L)}개를 돌렸다. 정답(함수 자리와 열쇠 자리)은 심볼 표에서 가져왔고, 가짜 PC에는 심볼을 지운 exe를 넣었다.", ""]
+o += ["## 5. 그때 막았다면", "", "실행을 고르게 나눈 순간마다 세상을 갈라 그때부터 원래 있던 파일을 지키게 하고 끝까지 돌렸다. 세 가지를 본다. 막은 뒤로 원래 파일이 하나도 더 바뀌지 않았는가, 갈라져 나온 세상이 같은 입력으로 처음부터 따로 살아 본 것과 1비트까지 같은가, 원래 세상은 그대로인가.", ""]
+table(["견본", "막아 본 순간", "더 바뀌지 않음", "따로 산 것과 같음", "원래 세상 그대로", "막지 않으면 망가지는 파일", "지킨 파일(일찍 막을 때 → 늦게 막을 때)"],
+      [[r["견본"], r["moments"], r["kept"], r["exact"], r["untouched"], r["lost"], f"{r['saved'][0] + r['lost'] - r['files']} → {r['saved'][-1] + r['lost'] - r['files']}"] for r in c["whatif"]])
+L, P, G = k["lockers"], k["threads"], k["harmless"]
+o += ["## 6. 범인 찾기", "", f"잠그는 견본을 암호 6종, 열쇠 3종, 컴파일 방식 6종으로 만들어 {len(L)}개를 돌렸다. 정답(함수 자리와 열쇠 자리)은 심볼 표에서 가져왔고, 가짜 PC에는 심볼을 지운 exe를 넣었다.", ""]
 g = defaultdict(lambda: [0] * 4)
 for x in L:
     for i, f in enumerate(("writes", "verdict", "func", "keyok")): g[x["key"], x["cipher"]][i] += x[f]
@@ -27,6 +44,7 @@ table(["열쇠", "암호", "파일 쓰기", "판정 맞음", "함수 맞음", "�
 table(["합계: 파일 쓰기", "판정 맞음", "함수 맞음", "열쇠 맞음"], [[sum(b[i] for b in g.values()) for i in range(4)]])
 miss = [" + ".join(a) for a, b in g.items() if b[1] < b[0]]
 if miss: o += [f"놓친 것: {', '.join(miss)}. 누명을 씌우지 않으려고 간접 증거만 있을 때는 \"잠갔다\"고 하지 않고 \"내용이 바뀌었다\"까지만 말한다.", ""]
+o += [f"파일마다 스레드를 하나씩 띄워 한꺼번에 잠그는 견본도 봤다. 파일 쓰기 {sum(x['writes'] for x in P)}번 가운데 판정이 맞은 것이 {sum(x['verdict'] for x in P)}번, 함수와 열쇠까지 맞은 것이 {sum(min(x['func'], x['keyok']) for x in P)}번이다.", ""]
 o += ["평범한 프로그램에 누명을 씌우는지도 봤다.", ""]
 h = defaultdict(lambda: [0, 0])
 for x in G: h[x["kind"]][0] += x["writes"]; h[x["kind"]][1] += x["framed"]
