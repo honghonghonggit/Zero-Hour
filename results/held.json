@@ -1,0 +1,164 @@
+[
+ {
+  "app": "grep/bin/grep.exe",
+  "args": "-n -i -E \"app|egg\" in.txt b.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "tree/bin/tree.exe",
+  "args": "-a sub",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "opti/*/optipng.exe",
+  "args": "-o1 -out o.png a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "nasm/*/ndisasm.exe",
+  "args": "-b16 a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/csplit.exe",
+  "args": "in.txt /cherry/",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/cut.exe",
+  "args": "-d \" \" -f 2 in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/head.exe",
+  "args": "-n 5 big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/mkdir.exe",
+  "args": "-p x/y/z",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/paste.exe",
+  "args": "in.txt b.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/rmdir.exe",
+  "args": "sub",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/sha1sum.exe",
+  "args": "in.txt big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/split.exe",
+  "args": "-l 1000 big.txt part",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/tail.exe",
+  "args": "-n 3 big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/tr.exe",
+  "args": "a-z A-Z",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/true.exe",
+  "args": "",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "core/bin/wc.exe",
+  "args": "in.txt big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/cmp.exe",
+  "args": "in.txt b.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/cp.exe",
+  "args": "b.txt o.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/cut.exe",
+  "args": "-c 2-5 in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/diff.exe",
+  "args": "-c in.txt s1.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/expr.exe",
+  "args": "6 + 7",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/flex.exe",
+  "args": "-t a.l",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/mkdir.exe",
+  "args": "newdir",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/sed.exe",
+  "args": "-n \"2,4p\" in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/tail.exe",
+  "args": "-c 50 big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/uniq.exe",
+  "args": "-d s1.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "unx/usr/local/wbin/unzip.exe",
+  "args": "-l p.zip",
+  "ok": true,
+  "why": ""
+ }
+]

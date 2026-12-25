@@ -153,7 +153,7 @@
   "app": "core/bin/env.exe",
   "args": "-i A=1 B=2",
   "ok": false,
-  "why": "[Some(Exit(0))] 명령 88723 · 0.00초 · 초당 8866만 · 메모리 2MB · 저장점 1"
+  "why": "[Some(Exit(0))] 명령 88723 · 0.00초 · 초당 9139만 · 메모리 2MB · 저장점 1"
  },
  {
   "app": "core/bin/expand.exe",
@@ -243,7 +243,7 @@
   "app": "core/bin/printf.exe",
   "args": "\"%05d|%s|%.3f\\n\" 42 abc 3.14159",
   "ok": false,
-  "why": "[Some(Exit(0))] 명령 76537 · 0.00초 · 초당 7339만 · 메모리 2MB · 저장점 1"
+  "why": "[Some(Exit(0))] 명령 76537 · 0.00초 · 초당 7309만 · 메모리 2MB · 저장점 1"
  },
  {
   "app": "core/bin/ptx.exe",
@@ -591,7 +591,7 @@
   "app": "unx/usr/local/wbin/xargs.exe",
   "args": "-t",
   "ok": false,
-  "why": "[Some(Exit(1))] 명령 39304 · 0.00초 · 초당 4945만 · 메모리 1MB · 저장점 1"
+  "why": "[Some(Exit(1))] 명령 39304 · 0.00초 · 초당 6587만 · 메모리 1MB · 저장점 1"
  },
  {
   "app": "unx/usr/local/wbin/zcat.exe",
