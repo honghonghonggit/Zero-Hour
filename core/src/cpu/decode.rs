@@ -16,7 +16,7 @@ pub enum Op {
     Movs, Cmps, Stos, Lods, Scas,
     Cbw, Cwd, Clc, Stc, Cmc, Cld, Std, Lahf, Sahf, Salc, Xlat,
     Daa, Das, Aaa, Aas, Aam, Aad,
-    Nop, Int3, Int, Cpuid, Rdtsc, Hlt, Fpu, Fwait,
+    Nop, Int3, Int, Cpuid, Rdtsc, Hlt, Fpu, Fwait, Sse, SseState,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -427,6 +427,25 @@ pub fn decode(m: &Mem, eip: u32) -> Result<Insn, Trap> {
 fn two(d: &mut D, big: u8) -> Result<(), Trap> {
     let o = d.u8()?;
     let w: u8 = if o & 1 == 1 { big } else { 1 };
+    let pre = match (d.i.rep, big) {
+        (1, _) => 2,
+        (2, _) => 3,
+        (_, 2) => 1,
+        _ => 0,
+    };
+    if super::sse::known(pre, o) {
+        d.i.op = Op::Sse;
+        d.i.ext = pre << 8 | o;
+        if o != 0x77 {
+            let x = d.modrm()?;
+            d.a(x);
+            d.i.rb = d.reg;
+            if super::sse::has_imm(o) {
+                d.i.imm = d.u8()?;
+            }
+        }
+        return Ok(());
+    }
     match o {
         0x0b => return Err(Trap::Unknown),
         0x18..=0x1f | 0x0d => {
@@ -481,6 +500,12 @@ fn two(d: &mut D, big: u8) -> Result<(), Trap> {
             if o & 1 == 0 {
                 d.i.ext = d.u8()?;
             }
+        }
+        0xae => {
+            d.i.op = Op::SseState;
+            let x = d.modrm()?;
+            d.a(x);
+            d.i.ext = d.reg as u32;
         }
         0xaf => {
             d.i.op = Op::Imul2;

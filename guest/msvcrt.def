@@ -1,0 +1,24 @@
+LIBRARY msvcrt.dll
+EXPORTS
+"??2@YAPAXI@Z" = cxx_new
+"??_U@YAPAXI@Z" = cxx_new
+"??3@YAXPAX@Z" = cxx_delete
+"??_V@YAXPAX@Z" = cxx_delete
+"??3@YAXPAXI@Z" = cxx_delete
+"?_set_new_handler@@YAP6AHI@ZP6AHI@Z@Z" = cxx_set_new
+"?set_new_handler@@YAP6AXXZP6AXXZ@Z" = cxx_set_new
+"?set_terminate@@YAP6AXXZP6AXXZ@Z" = set_terminate
+"?terminate@@YAXXZ" = terminate
+"??0exception@@QAE@XZ" = exc_ctor0
+"??0exception@@QAE@ABQBD@Z" = exc_ctor1
+"??0exception@@QAE@ABQBDH@Z" = exc_ctor2
+"??0exception@@QAE@ABV0@@Z" = exc_copy
+"??1exception@@UAE@XZ" = exc_dtor
+"??4exception@@QAEAAV0@ABV0@@Z" = exc_set
+"?what@exception@@UBEPBDXZ" = exc_what_x
+"??_7exception@@6B@" = exc_vt DATA
+"??1type_info@@UAE@XZ" = ti_dtor
+"??_7type_info@@6B@" = ti_vt DATA
+"??8type_info@@QBEHABV0@@Z" = ti_eq
+"??9type_info@@QBEHABV0@@Z" = ti_ne
+"?raw_name@type_info@@QBEPBDXZ" = ti_raw

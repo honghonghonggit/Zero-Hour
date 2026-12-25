@@ -23,11 +23,21 @@ fn message_box<const W: bool>(x: &mut Ctx) -> R {
         if a == 0 { Ok(String::new()) } else { x.s::<W>(a) }
     };
     let d = Dialog { text: get(x, 1)?, title: get(x, 2)?, style: x.a(3)? };
-    let Some(v) = x.input else { return Err(Stop::Wait(d)) };
-    x.used_input = true;
-    let (title, text) = (d.title, d.text);
-    x.event("알림창", &title, text);
-    Ok(v)
+    let me = x.k.tid();
+    match (&x.k.dialog, x.k.answer) {
+        // 내 알림창에 답이 왔다
+        (Some((t, _)), Some(v)) if *t == me => {
+            (x.k.dialog, x.k.answer) = (None, None);
+            x.k.wake(sched::INPUT, false); // 차례를 기다리던 다른 알림창
+            x.event("알림창", &d.title, d.text);
+            Ok(v)
+        }
+        (None, _) => {
+            x.k.dialog = Some((me, d));
+            x.block(vec![sched::INPUT], INVALID)
+        }
+        _ => x.block(vec![sched::INPUT], INVALID),
+    }
 }
 
 fn spi<const W: bool>(x: &mut Ctx) -> R {
@@ -42,17 +52,20 @@ fn spi<const W: bool>(x: &mut Ctx) -> R {
     }
 }
 
-fn folder<const W: bool>(x: &mut Ctx) -> R {
-    let p = match x.a(1)? & 0xff {
+/// 정해진 폴더 번호(CSIDL)의 자리
+pub fn folder_name(id: u32) -> &'static str {
+    match id & 0xff {
         0x05 => "C:\\Zero-Hour\\Documents",
         0x27 => "C:\\Zero-Hour\\Photos",
-        0x00 | 0x10 => "C:\\Zero-Hour\\Desktop",
-        0x1a | 0x1c => "C:\\Zero-Hour\\AppData",
+        0x00 | 0x10 | 0x19 => "C:\\Zero-Hour\\Desktop",
+        0x1a | 0x1c | 0x23 => "C:\\Zero-Hour\\AppData",
         0x24 => "C:\\Windows",
-        0x25 => "C:\\Windows\\System32",
-        0x28 => "C:\\Zero-Hour",
-        _ => return Ok(0x8007_0057),
-    };
-    x.out_s::<W>(x.a(4)?, 260, p)?;
+        0x25 | 0x29 => "C:\\Windows\\System32",
+        0x26 | 0x2a => "C:\\Program Files",
+        _ => "C:\\Zero-Hour",
+    }
+}
+fn folder<const W: bool>(x: &mut Ctx) -> R {
+    x.out_s::<W>(x.a(4)?, 260, folder_name(x.a(1)?))?;
     Ok(0)
 }

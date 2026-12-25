@@ -41,6 +41,8 @@ struct Rec {
     ins: Vec<Ins>,
     acc: Vec<Acc>,
     apis: Vec<ApiRec>,
+    /// 스레드가 바뀐 자리: 다음 명령의 자리, 앞의 스레드, 뒤의 스레드, 시각
+    turns: Vec<(usize, usize, usize, u64)>,
 }
 impl Rec {
     fn clear(&mut self, start: u64) {
@@ -48,6 +50,7 @@ impl Rec {
         self.ins.clear();
         self.acc.clear();
         self.apis.clear();
+        self.turns.clear();
     }
     fn accs(&self, i: usize) -> &[Acc] {
         let e = self.ins.get(i + 1).map_or(self.acc.len(), |x| x.from as usize);
@@ -58,6 +61,9 @@ impl Trace for Rec {
     const ON: bool = true;
     fn tick(&mut self, n: u64) {
         self.now = n;
+    }
+    fn switch(&mut self, from: usize, to: usize) {
+        self.turns.push((self.ins.len(), from, to, self.now));
     }
     fn insn(&mut self, eip: u32, kind: Kind) {
         self.ins.push(Ins { eip, n: (self.now - self.start) as u32, from: self.acc.len() as u32, kind });
@@ -81,9 +87,19 @@ struct Live {
     mem: HashMap<u32, Box<[u64; 64]>>,
     count: usize,
     reg: [bool; LOCS],
+    /// 쉬고 있는 스레드의 레지스터 가운데 좇는 것
+    bank: HashMap<usize, [bool; LOCS]>,
     regs: usize,
 }
 impl Live {
+    /// 레지스터는 스레드마다 따로다. from의 것을 치워 두고 to의 것을 꺼낸다.
+    fn swap(&mut self, from: usize, to: usize) {
+        let new = self.bank.remove(&to).unwrap_or([false; LOCS]);
+        let old = std::mem::replace(&mut self.reg, new);
+        if old.contains(&true) {
+            self.bank.insert(from, old);
+        }
+    }
     fn has(&self, a: &Acc, i: u32) -> bool {
         let l = a.loc.wrapping_add(i);
         if a.bits & REG != 0 {
@@ -287,7 +303,7 @@ fn attempt(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Report {
 }
 
 fn backward(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Back {
-    let mut live = Live { mem: HashMap::new(), count: 0, reg: [false; LOCS], regs: 0 };
+    let mut live = Live { mem: HashMap::new(), count: 0, reg: [false; LOCS], bank: HashMap::new(), regs: 0 };
     for i in 0..len {
         live.set_mem(buf.wrapping_add(i), true);
     }
@@ -315,9 +331,16 @@ fn backward(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Back {
         out.epochs.insert(e);
         rec.clear(m.epoch_start(e));
         m.retrace(e, if e == first { n } else { m.epoch_end(e) }, &mut rec);
-        let mut api = rec.apis.len();
+        let (mut api, mut turn) = (rec.apis.len(), rec.turns.len());
         for i in (0..=rec.ins.len()).rev() {
-            while api > 0 && rec.apis[api - 1].at == i {
+            // 같은 자리에 둘 다 있으면 시각이 늦은 것부터 되짚는다.
+            while turn > 0 && rec.turns[turn - 1].0 == i || api > 0 && rec.apis[api - 1].at == i {
+                let t_last = turn > 0 && rec.turns[turn - 1].0 == i && (api == 0 || rec.apis[api - 1].at != i || rec.turns[turn - 1].3 > rec.apis[api - 1].n);
+                if t_last {
+                    turn -= 1;
+                    live.swap(rec.turns[turn].2, rec.turns[turn].1);
+                    continue;
+                }
                 api -= 1;
                 back_api(&rec.apis[api], &mut live, &mut found);
             }
@@ -447,6 +470,7 @@ struct Fwd {
 struct Shadow {
     mem: HashMap<u32, Box<[u8; 4096]>>,
     reg: [u8; LOCS],
+    bank: HashMap<usize, [u8; LOCS]>,
 }
 /// 옮기기만 했는지 보려고 표의 한 비트를 "계산을 거쳤음"에 쓴다.
 const COOKED: u8 = 8;
@@ -475,7 +499,7 @@ impl Shadow {
 }
 
 fn forward(m: &mut Machine, n: u64, buf: u32, len: u32, b: &Back, wide: bool) -> Fwd {
-    let mut sh = Shadow { mem: HashMap::new(), reg: [0; LOCS] };
+    let mut sh = Shadow { mem: HashMap::new(), reg: [0; LOCS], bank: HashMap::new() };
     let mut want: HashMap<u64, u8> = HashMap::new();
     let mut first = n;
     for s in &b.sources {
@@ -501,15 +525,24 @@ fn forward(m: &mut Machine, n: u64, buf: u32, len: u32, b: &Back, wide: bool) ->
             continue;
         }
         if before.wrapping_add(1) != e {
+            sh.bank.clear();
             sh.reg = [0; LOCS]; // 건너뛰었다면 그 경계에서 좇던 레지스터는 없었다
         }
         before = e;
         rec.clear(m.epoch_start(e));
         m.retrace(e, if e == last { n } else { m.epoch_end(e) }, &mut rec);
-        let mut api = 0;
+        let (mut api, mut turn) = (0, 0);
         for i in 0..=rec.ins.len() {
-            while api < rec.apis.len() && rec.apis[api].at == i {
-                let r = &rec.apis[api];
+            loop {
+                let a = rec.apis.get(api).filter(|a| a.at == i);
+                if let Some(t) = rec.turns.get(turn).filter(|t| t.0 == i && a.is_none_or(|a| t.3 < a.n || t.3 == a.n)) {
+                    let new = sh.bank.remove(&t.2).unwrap_or([0; LOCS]);
+                    let old = std::mem::replace(&mut sh.reg, new);
+                    sh.bank.insert(t.1, old);
+                    turn += 1;
+                    continue;
+                }
+                let Some(r) = a else { break };
                 let tag = want.get(&r.n).copied().unwrap_or(0);
                 let v = |o: &Origin| match o {
                     Origin::File { .. } => FILE & tag,

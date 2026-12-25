@@ -3,6 +3,7 @@ pub mod decode;
 pub mod disasm;
 pub mod exec;
 pub mod fpu;
+pub mod sse;
 
 use crate::mem::{Fault, Mem};
 use crate::win::{Origin, Out};
@@ -33,11 +34,15 @@ pub struct Cpu {
     pub fl: u32,
     pub fs: u32,
     pub fpu: fpu::Fpu,
+    /// XMM 레지스터
+    pub x: [[u8; 16]; 8],
+    pub mm: [u64; 8],
+    pub mxcsr: u32,
 }
 
 impl Cpu {
     pub fn new() -> Self {
-        Cpu { r: [0; 8], eip: 0, fl: 0x202, fs: 0, fpu: fpu::Fpu::new() }
+        Cpu { r: [0; 8], eip: 0, fl: 0x202, fs: 0, fpu: fpu::Fpu::new(), x: [[0; 16]; 8], mm: [0; 8], mxcsr: 0x1f80 }
     }
 }
 
@@ -106,6 +111,8 @@ pub trait Trace {
     /// 메모리 주소를 고르는 데 쓴 레지스터
     fn addr(&mut self, _loc: u32, _size: u32) {}
     fn tick(&mut self, _n: u64) {}
+    /// 여기서부터 다른 스레드가 돈다
+    fn switch(&mut self, _from: usize, _to: usize) {}
     /// 윈도우 함수 하나가 메모리와 EAX에 남긴 것
     fn api(&mut self, _id: u32, _outs: Vec<Out>, _ret: Origin) {}
 }
@@ -132,10 +139,11 @@ impl Trace for Off {
     fn mem(&mut self, _: bool, _: u32, _: u32) {}
 }
 
-/// 레지스터를 바이트 단위로 센 자리. 범용 0..32, 플래그 32, FPU 40..104.
+/// 레지스터를 바이트 단위로 센 자리. 범용 0..32, 플래그 32, FPU와 MMX 40..104, XMM 104..232, XMM용 임시 232..264.
 pub const LOC_FLAGS: u32 = 32;
 pub const LOC_FPU: u32 = 40;
-pub const LOCS: usize = 104;
+pub const LOC_X: u32 = 104;
+pub const LOCS: usize = 264;
 
 /// 윈도우 함수가 놓인 주소. 여기로 뛰어들면 에뮬레이터가 대신 처리한다.
 pub const API_BASE: u32 = 0x7a00_0000;

@@ -16,7 +16,7 @@ fn main() {
             files.push((format!("{h}Photos\\{i}.bmp"), (0..40_000 + i * 777).map(|k| (k * (i + 3) >> 5) as u8).collect()));
         }
         files.push((format!("{h}Documents\\a.txt"), b"hello ".repeat(900)));
-        let mut m = Machine::new(&exe, Setup { exe_path: format!("{h}Desktop\\sample.exe"), files, dirs: vec![] }).unwrap();
+        let mut m = Machine::new(&exe, Setup { exe_path: format!("{h}Desktop\\sample.exe"), files, ..Default::default() }).unwrap();
         m.every = every;
         m
     };

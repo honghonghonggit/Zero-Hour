@@ -1,4 +1,6 @@
 //! 가짜 윈도우의 상태. 저장점은 이 구조체를 통째로 `clone` 한다. 큰 것은 Rc라서 값이 싸다.
+use super::sched::{Obj, Thread};
+use super::{Dialog, Input};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -23,8 +25,14 @@ pub enum Handle {
     File { key: String, pos: u64, access: u32, append: bool, share: u32 },
     Find { items: Rc<Vec<File>>, i: usize },
     Key(String),
-    Mutex,
-    Event(bool),
+    /// 스레드가 기다릴 수 있는 것(sched.rs)
+    Obj(u32),
+    /// 이름 없는 통로. 번호와, 쓰는 쪽인가
+    Pipe(u32, bool),
+    Dir(String),
+    Map { key: Option<String>, name: String, size: u32, write: bool, id: u32 },
+    /// 다른 손잡이를 복제한 것. 읽는 자리까지 함께 쓴다.
+    Same(u32),
     Crypt,
 }
 
@@ -35,7 +43,31 @@ pub struct Module {
     pub base: u32,
     pub entry: u32,
     pub size: u32,
+    /// 이름 → 번호, 번호 → 주소, 번호 → 넘겨받을 "DLL.함수"
     pub exports: Rc<BTreeMap<String, u32>>,
+    pub ords: Rc<BTreeMap<u32, u32>>,
+    pub fwd: Rc<BTreeMap<u32, String>>,
+    pub tls: Option<Tls>,
+    /// 시작 함수보다 먼저 불러야 할 함수
+    pub calls: Vec<u32>,
+}
+/// 메모리에 펼쳐 놓은 파일
+#[derive(Clone, Debug, PartialEq)]
+pub struct View {
+    /// 바뀌면 되돌려 적을 파일
+    pub key: Option<String>,
+    pub off: u32,
+    pub len: u32,
+    pub id: u32,
+    pub count: u32,
+}
+/// 스레드마다 한 벌씩 가지는 변수의 초기값
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tls {
+    pub slot: u32,
+    pub index: u32,
+    pub init: Rc<Vec<u8>>,
+    pub zero: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +83,8 @@ pub struct Kernel {
     pub exe: String,
     pub cwd: String,
     pub cmdline: String,
+    pub stdin: Rc<Vec<u8>>,
+    pub stdin_at: usize,
     pub cmd_a: u32,
     pub cmd_w: u32,
     pub env_a: u32,
@@ -67,6 +101,38 @@ pub struct Kernel {
     pub inputs_used: usize,
     pub events: usize,
     pub last: u32,
+    // 스레드
+    pub threads: Vec<Thread>,
+    pub cur: usize,
+    /// 다음 스레드로 넘어갈 명령 번호
+    pub turn: u64,
+    pub resched: bool,
+    pub objs: Rc<BTreeMap<u32, Obj>>,
+    pub next_obj: u32,
+    pub names: Rc<BTreeMap<String, u32>>,
+    pub timers: bool,
+    pub next_teb: u32,
+    pub next_tid: u32,
+    /// 다음 스레드 저장소(TLS) 번호
+    pub next_slot: u32,
+    /// ntdll의 KiUserExceptionDispatcher
+    pub dispatch: u32,
+    /// ntdll의 ZhThreadStart
+    pub starter: u32,
+    // 사람과 주고받는 것
+    /// 떠 있는 알림창과 그것을 띄운 스레드
+    pub dialog: Option<(u32, Dialog)>,
+    pub answer: Option<u32>,
+    /// 아직 프로그램이 가져가지 않은 마우스와 글쇠
+    pub queue: Vec<Input>,
+    /// 표준 입출력을 다른 곳으로 돌린 것
+    pub std: [u32; 3],
+    pub pipes: Rc<BTreeMap<u32, (Vec<u8>, u32)>>,
+    pub views: Rc<BTreeMap<u32, View>>,
+    /// 마지막으로 읽거나 쓴 크기
+    pub last_io: u32,
+    /// 닫으면 지우기로 한 파일
+    pub doomed: Rc<Vec<String>>,
 }
 
 /// 가짜 PC는 1ms에 명령 1만 개를 실행하는 느린 컴퓨터다.
@@ -87,6 +153,8 @@ impl Kernel {
             exe: String::new(),
             cwd: "C:\\Zero-Hour".into(),
             cmdline: String::new(),
+            stdin: Rc::default(),
+            stdin_at: 0,
             cmd_a: 0,
             cmd_w: 0,
             env_a: 0,
@@ -102,6 +170,27 @@ impl Kernel {
             inputs_used: 0,
             events: 0,
             last: 0,
+            threads: vec![],
+            cur: 0,
+            turn: u64::MAX,
+            resched: false,
+            objs: Rc::default(),
+            next_obj: 0,
+            names: Rc::default(),
+            timers: false,
+            next_teb: 0,
+            next_tid: 0,
+            next_slot: 0,
+            dispatch: 0,
+            starter: 0,
+            dialog: None,
+            answer: None,
+            queue: vec![],
+            std: [0x10, 0x14, 0x18],
+            pipes: Rc::default(),
+            views: Rc::default(),
+            last_io: 0,
+            doomed: Rc::default(),
         }
     }
     pub fn ms(&self, n: u64) -> u64 {
@@ -128,8 +217,10 @@ impl Kernel {
     /// 이미 연 쪽과 새로 여는 쪽이 서로를 허락하는가. 비트는 읽기 1, 쓰기 2, 지우기 4.
     pub fn shared(&self, path: &str, want: u32, allow: u32) -> bool {
         let p = path.to_lowercase();
-        self.handles.values().all(|h| match h {
-            Handle::File { key, access, share, .. } if *key == p => {
+        // 날짜나 속성만 보려고 여는 것은 서로 막지 않는다.
+        let real = |a: u32| a & 0xd001_0007 != 0;
+        want == 0 || self.handles.values().all(|h| match h {
+            Handle::File { key, access, share, .. } if *key == p && real(*access) => {
                 let has = (access & 0x9000_0001 != 0) as u32 | ((access & 0x5000_0006 != 0) as u32) << 1;
                 want & !share == 0 && has & !allow == 0
             }
@@ -172,6 +263,10 @@ impl Kernel {
     }
     pub fn is_dir(&self, path: &str) -> bool {
         path.ends_with(":\\") || self.file(path).is_some_and(|f| f.attr & DIR != 0)
+    }
+    /// 없는 파일을 물었을 때의 오류: 폴더부터 없으면 3, 파일만 없으면 2
+    pub fn absent(&self, path: &str) -> u32 {
+        if self.is_dir(parent(path)) { 2 } else { 3 }
     }
     pub fn create(&mut self, path: &str, data: Vec<u8>, attr: u32, n: u64) {
         let t = START + self.ms(n) * 10_000;

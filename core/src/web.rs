@@ -73,7 +73,7 @@ pub unsafe extern "C" fn boot(p: *mut u8, n: usize) -> *const u8 {
     let exe_path = String::from_utf8(part()).unwrap();
     let count = u32::from_le_bytes(part().try_into().unwrap());
     let files = (0..count).map(|_| (String::from_utf8(part()).unwrap(), part())).collect();
-    let r = Machine::new(&exe, Setup { exe_path, files, dirs: vec![] });
+    let r = Machine::new(&exe, Setup { exe_path, files, ..Default::default() });
     APP.with_borrow_mut(|a| {
         a.out = match &r {
             Ok(_) => b"{\"ok\":true}".to_vec(),
@@ -114,9 +114,11 @@ pub extern "C" fn state() -> *const u8 {
         let end = match &m.end {
             None => "null".into(),
             Some(Stop::Wait(d)) => format!("{{\"kind\":\"wait\",\"title\":{},\"text\":{},\"style\":{}}}", q(&d.title), q(&d.text), d.style),
+            Some(Stop::Idle(t)) => format!("{{\"kind\":\"idle\",\"until\":{}}}", t.map_or("null".into(), |t| t.to_string())),
             Some(Stop::Exit(c)) => format!("{{\"kind\":\"exit\",\"code\":{}}}", *c as i32),
             Some(Stop::Crash(w)) => format!("{{\"kind\":\"crash\",\"text\":{}}}", q(w)),
             Some(Stop::Missing(w)) => format!("{{\"kind\":\"missing\",\"text\":{}}}", q(w)),
+            Some(s) => unreachable!("{s:?}"),
         };
         let _ = write!(s, "\"end\":{end},\"wallpaper\":{},\"out\":{},", k.wallpaper.as_ref().map_or("null".into(), |w| q(w)), q(&String::from_utf8_lossy(&k.out)));
         let files: Vec<String> = k

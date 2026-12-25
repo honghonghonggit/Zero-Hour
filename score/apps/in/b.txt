@@ -1,0 +1,5 @@
+apple 3
+banana 13
+cherry 7
+grape 9
+fig 0

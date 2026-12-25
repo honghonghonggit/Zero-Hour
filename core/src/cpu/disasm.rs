@@ -79,6 +79,7 @@ pub fn text(i: &Insn) -> String {
         Op::Rol | Op::Ror | Op::Rcl | Op::Rcr | Op::Shl | Op::Shr | Op::Sal | Op::Sar => {
             format!("{name} {a}, {}", if i.b == Arg::Imm { hex(i.imm) } else { "cl".into() })
         }
+        Op::Sse | Op::SseState => format!("sse {:x} xmm{}, {}", i.ext, i.rb, if i.a == Arg::Mem { mem(i) } else { format!("xmm{}", i.ra) }),
         Op::Fpu => format!("x87 {:x}", 0xd800 + i.ext),
         Op::Cbw => if i.size == 4 { "cwde".into() } else { name },
         Op::Cwd => if i.size == 4 { "cdq".into() } else { name },

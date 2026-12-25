@@ -1,8 +1,20 @@
 #!/bin/bash
-# 가짜 PC에 넣을 msvcrt.dll을 만든다. 필요: apt install gcc-mingw-w64-i686
+# 가짜 PC에 넣을 DLL들을 만든다. 필요: apt install gcc-mingw-w64-i686
 set -e
 cd "$(dirname "$0")"
 mkdir -p ../core/assets
-i686-w64-mingw32-gcc -O2 -fno-builtin -ffreestanding -fno-asynchronous-unwind-tables -mno-sse -march=i686 -w -shared -nostdlib \
-  -Wl,--entry,_DllMain@12,--image-base,0x78000000,--no-insert-timestamp,--exclude-all-symbols -s msvcrt.c -o ../core/assets/msvcrt.dll -lkernel32 -lgcc
-ls -l ../core/assets/msvcrt.dll
+T=$(mktemp -d); trap 'rm -rf $T' EXIT
+CC="i686-w64-mingw32-gcc -O2 -fno-builtin -ffreestanding -fno-asynchronous-unwind-tables -fno-ident -mno-sse -march=i686 -mpreferred-stack-boundary=2 -w -shared -nostdlib -Wl,--no-insert-timestamp,--enable-stdcall-fixup,--kill-at -s"
+# 서로를 부르는 DLL이 있어서, 가져올 함수의 이름표(.a)는 부르는 소스에서 뽑아 만든다.
+one() { # 이름 주소 가져오는DLL들…
+  local n=$1 b=$2; shift 2
+  local libs=""
+  for d in "$@"; do libs="$libs $T/$d.a"; done
+  local def=""; [ -f $n.def ] && def=$n.def
+  $CC -Wl,--entry,_DllMain@12,--image-base,$b $n.c $def -o ../core/assets/$n.dll -L$T $libs -lgcc
+}
+python3 imports.py $T
+one ntdll 0x77f00000 kernel32 ntdll
+one kernel32 0x77e00000 ntdll kernel32
+one msvcrt 0x78000000 kernel32 ntdll
+ls -l ../core/assets/*.dll

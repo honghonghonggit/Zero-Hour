@@ -1,0 +1,130 @@
+# 프로그램 | 명령줄 인자 | 표준 입력으로 넣을 파일(없으면 비움)
+# 작업 폴더는 C:\t 이고 in/ 폴더의 내용이 들어 있다. 시각이나 난수가 출력에 섞이는 명령은 쓰지 않는다.
+jq/jq.exe | -c "{n:.name,s:(.list|length),k:.list[2].k,f:(.f*2)}" a.json |
+7zr/7zr.exe | a -mx=5 o.7z big.txt in.txt |
+7za/7za.exe | x -y -oout p.zip |
+rg/*/rg.exe | -n --no-heading --sort path apple . |
+fd/*/fd.exe | -e txt . --threads 1 |
+bat/*/bat.exe | --plain --color=never --paging=never in.txt |
+hexyl/*/hexyl.exe | --color=never in.txt |
+lz4/lz4.exe | -9 -f -q big.txt o.lz4 |
+zstd/*/zstd.exe | -f -q -T1 big.txt -o o.zst |
+upx/*/upx.exe | -q -1 -o o.exe hi.exe |
+grep/bin/grep.exe | -n -i -E "app|egg" in.txt b.txt |
+grep/bin/egrep.exe | -c "a+" big.txt |
+grep/bin/fgrep.exe | -v apple in.txt |
+sed/bin/sed.exe | -e "s/apple/pear/" -e "$d" in.txt |
+gawk/bin/gawk.exe | "{s+=$2; print NR, toupper($1)} END{printf(\"%d %.3f\\n\",s,s/7)}" in.txt |
+tree/bin/tree.exe | -a sub |
+bc/bin/dc.exe | -e "20k 2 v p 3 4 * p" |
+lua/lua53.exe | a.lua |
+lua/luac53.exe | -s -o o.luac a.lua |
+opti/*/optipng.exe | -o1 -out o.png a.png |
+nasm/*/nasm.exe | -f bin -o o.com -l o.lst a.asm |
+nasm/*/ndisasm.exe | -b16 a.png |
+core/bin/basename.exe | C:/a/b.txt .txt |
+core/bin/cat.exe | -n in.txt b.txt |
+core/bin/cksum.exe | in.txt big.txt |
+core/bin/comm.exe | s1.txt s2.txt |
+core/bin/cp.exe | in.txt o.txt |
+core/bin/csplit.exe | in.txt /cherry/ |
+core/bin/cut.exe | -d " " -f 2 in.txt |
+core/bin/dirname.exe | C:/a/b.txt |
+core/bin/echo.exe | -e "a\tb" c |
+core/bin/env.exe | -i A=1 B=2 |
+core/bin/expand.exe | makefile |
+core/bin/expr.exe | 7 * 6 + 1 |
+core/bin/factor.exe | 1234567890 97 |
+core/bin/false.exe | |
+core/bin/fmt.exe | -w 40 big.txt |
+core/bin/fold.exe | -w 20 big.txt |
+core/bin/head.exe | -n 5 big.txt |
+core/bin/join.exe | s1.txt s2.txt |
+core/bin/ls.exe | -1 -R |
+core/bin/md5sum.exe | in.txt big.txt a.png |
+core/bin/mkdir.exe | -p x/y/z |
+core/bin/mv.exe | in.txt moved.txt |
+core/bin/nl.exe | in.txt |
+core/bin/od.exe | -A x -t x1z in.txt |
+core/bin/paste.exe | in.txt b.txt |
+core/bin/pr.exe | -t -2 in.txt |
+core/bin/printenv.exe | NOTHING |
+core/bin/printf.exe | "%05d|%s|%.3f\n" 42 abc 3.14159 |
+core/bin/ptx.exe | in.txt |
+core/bin/pwd.exe | |
+core/bin/rm.exe | -r sub |
+core/bin/rmdir.exe | sub |
+core/bin/seq.exe | 1 0.5 5 |
+core/bin/sha1sum.exe | in.txt big.txt |
+core/bin/sort.exe | -k2 -n in.txt |
+core/bin/split.exe | -l 1000 big.txt part |
+core/bin/sum.exe | big.txt |
+core/bin/tac.exe | in.txt |
+core/bin/tail.exe | -n 3 big.txt |
+core/bin/tee.exe | o1.txt o2.txt | in.txt
+core/bin/test.exe | 3 -gt 2 |
+core/bin/touch.exe | new.txt |
+core/bin/tr.exe | a-z A-Z | in.txt
+core/bin/true.exe | |
+core/bin/tsort.exe | pairs.txt |
+core/bin/unexpand.exe | -a big.txt |
+core/bin/uniq.exe | -c s1.txt |
+core/bin/unlink.exe | b.txt |
+core/bin/wc.exe | in.txt big.txt |
+unx/usr/local/wbin/agrep.exe | -1 aple in.txt |
+unx/usr/local/wbin/bunzip2.exe | -c z.bz2 |
+unx/usr/local/wbin/bzip2.exe | -k big.txt |
+unx/usr/local/wbin/cat.exe | -A in.txt |
+unx/usr/local/wbin/cksum.exe | big.txt |
+unx/usr/local/wbin/cmp.exe | in.txt b.txt |
+unx/usr/local/wbin/comm.exe | -12 s1.txt s2.txt |
+unx/usr/local/wbin/compress.exe | -c big.txt |
+unx/usr/local/wbin/cp.exe | b.txt o.txt |
+unx/usr/local/wbin/cut.exe | -c 2-5 in.txt |
+unx/usr/local/wbin/diff.exe | -c in.txt s1.txt |
+unx/usr/local/wbin/egrep.exe | "^[a-c]" in.txt |
+unx/usr/local/wbin/expand.exe | makefile |
+unx/usr/local/wbin/expr.exe | 6 + 7 |
+unx/usr/local/wbin/fgrep.exe | -n fig in.txt |
+unx/usr/local/wbin/find.exe | . -name "*.txt" -size -2 |
+unx/usr/local/wbin/flex.exe | -t a.l |
+unx/usr/local/wbin/fmt.exe | -w 50 big.txt |
+unx/usr/local/wbin/fold.exe | -w 33 big.txt |
+unx/usr/local/wbin/gawk.exe | "BEGIN{for(i=0;i<5;i++)printf \"%d %s\\n\",i*i,substr(\"abcdef\",i,2)}" |
+unx/usr/local/wbin/grep.exe | -c zero big.txt |
+unx/usr/local/wbin/gsar.exe | -sapple in.txt |
+unx/usr/local/wbin/gunzip.exe | -c g.gz |
+unx/usr/local/wbin/gzip.exe | -n -c big.txt |
+unx/usr/local/wbin/head.exe | -c 100 big.txt |
+unx/usr/local/wbin/indent.exe | -kr a.c -o o.c |
+unx/usr/local/wbin/join.exe | s1.txt s2.txt |
+unx/usr/local/wbin/ls.exe | -1 |
+unx/usr/local/wbin/m4.exe | a.m4 |
+unx/usr/local/wbin/make.exe | -n |
+unx/usr/local/wbin/md5sum.exe | big.txt |
+unx/usr/local/wbin/mkdir.exe | newdir |
+unx/usr/local/wbin/mv.exe | b.txt c.txt |
+unx/usr/local/wbin/nl.exe | in.txt |
+unx/usr/local/wbin/od.exe | -c in.txt |
+unx/usr/local/wbin/paste.exe | in.txt num.txt |
+unx/usr/local/wbin/pr.exe | -t -3 num.txt |
+unx/usr/local/wbin/printf.exe | "%s-%x\n" a 255 |
+unx/usr/local/wbin/recode.exe | -l |
+unx/usr/local/wbin/rm.exe | b.txt |
+unx/usr/local/wbin/rman.exe | -v |
+unx/usr/local/wbin/sed.exe | -n "2,4p" in.txt |
+unx/usr/local/wbin/sort.exe | -r big.txt |
+unx/usr/local/wbin/split.exe | -b 50000 big.txt q |
+unx/usr/local/wbin/sum.exe | -s big.txt |
+unx/usr/local/wbin/tac.exe | in.txt |
+unx/usr/local/wbin/tail.exe | -c 50 big.txt |
+unx/usr/local/wbin/tar.exe | -tf p.tar |
+unx/usr/local/wbin/tee.exe | o.txt | in.txt
+unx/usr/local/wbin/tr.exe | -d aeiou | in.txt
+unx/usr/local/wbin/uniq.exe | -d s1.txt |
+unx/usr/local/wbin/unzip.exe | -l p.zip |
+unx/usr/local/wbin/uuencode.exe | in.txt in.txt |
+unx/usr/local/wbin/wc.exe | -w big.txt |
+unx/usr/local/wbin/xargs.exe | -t | num.txt
+unx/usr/local/wbin/zcat.exe | g.gz |
+unx/usr/local/wbin/zip.exe | -q -0 -X o.zip in.txt |

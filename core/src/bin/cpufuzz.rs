@@ -6,8 +6,10 @@ use zero_hour::mem::*;
 
 const DATA: u32 = 0x1000_0000;
 const CODE: u32 = 0x2000_0000;
-const CASE: usize = 4 + 60 + 32 + 4 + 256;
-const ANS: usize = 8 + 32 + 4 + 256;
+const CASE: usize = 4 + 60 + 32 + 4 + 256 + VEC;
+const ANS: usize = 8 + 32 + 4 + 256 + VEC;
+/// XMM 여덟 개와 MMX 여덟 개
+const VEC: usize = 128 + 64;
 
 struct Rng(u64);
 impl Rng {
@@ -36,6 +38,46 @@ struct Case {
     r: [u32; 8],
     fl: u32,
     win: Vec<u8>,
+    vec: Vec<u8>,
+}
+
+/// 실수로도 정수로도 그럴듯한 16바이트
+fn lane(g: &mut Rng) -> Vec<u8> {
+    let mut v = vec![];
+    match g.below(4) {
+        0 => (0..2).for_each(|_| v.extend(real(g).to_le_bytes())),
+        1 => (0..4).for_each(|_| v.extend((real(g) as f32).to_le_bytes())),
+        2 => (0..4).for_each(|_| v.extend(g.val().to_le_bytes())),
+        _ => (0..16).for_each(|_| v.push(g.n() as u8)),
+    }
+    v
+}
+fn real(g: &mut Rng) -> f64 {
+    match g.below(8) {
+        0 => [0.0, -0.0, f64::INFINITY, f64::NEG_INFINITY, f64::NAN, 1e300, -1e-300, 2147483648.0][g.below(8) as usize],
+        1 => g.below(9) as f64 / 2.0 - 2.0,
+        _ => g.val() as i32 as f64 / 16.0,
+    }
+}
+fn vectors(g: &mut Rng) -> Vec<u8> {
+    let mut v: Vec<u8> = (0..12).flat_map(|_| lane(g)).collect();
+    if g.below(3) == 0 {
+        v[8..16].fill(0); // 미는 횟수로 쓰일 만한 작은 수
+        v[1..8].fill(0);
+    }
+    v
+}
+/// SSE, SSE2, MMX 명령
+fn sse_op(g: &mut Rng) -> Vec<u8> {
+    loop {
+        let (pre, o) = (g.below(4), 0x10 + g.below(0xf0));
+        // rcp와 rsqrt는 어림값이라 CPU마다 답이 다르다. 비교하지 않는다.
+        if sse::known(pre, o) && !matches!(o, 0x52 | 0x53 | 0xf7 | 0x77) {
+            let mut v = [vec![], vec![0x66], vec![0xf3], vec![0xf2]][pre as usize].clone();
+            v.extend([0x0f, o as u8]);
+            return v;
+        }
+    }
 }
 
 /// 한 바이트 명령과 0F 명령 가운데 여기서 시험할 것
@@ -116,14 +158,14 @@ fn fpu_case(g: &mut Rng) -> Case {
         let v = if v.is_finite() && v.abs() < 1e100 && v.abs() > 1e-100 { v } else { 2.5 };
         win[at..at + 8].copy_from_slice(&v.to_le_bytes());
     }
-    Case { code: c, r: [1, 2, 3, 4, DATA + 0x8e0, 5, 6, 7], fl: g.n() & ARITH, win }
+    Case { code: c, r: [1, 2, 3, 4, DATA + 0x8e0, 5, 6, 7], fl: g.n() & ARITH, win, vec: vectors(g) }
 }
 
 fn gen(g: &mut Rng) -> Option<Case> {
     if g.below(8) == 0 {
         return Some(fpu_case(g));
     }
-    let mut code = opcode(g);
+    let mut code = if g.below(3) == 0 { sse_op(g) } else { opcode(g) };
     let op = code.len() - 1;
     if code[op] >> 4 == 7 && code[op.saturating_sub(1)] != 0x0f || code[op] >> 2 == 0x38 {
         if code[0] == 0x66 {
@@ -148,7 +190,7 @@ fn gen(g: &mut Rng) -> Option<Case> {
         return None;
     }
     code.truncate(i.len as usize);
-    let want = DATA + 0x820 + g.below(0x60);
+    let want = DATA + 0x820 + if i.op == Op::Sse && g.below(8) > 0 { g.below(5) * 16 } else { g.below(0x60) };
     if matches!(i.op, Op::Movs | Op::Cmps | Op::Stos | Op::Lods | Op::Scas) {
         r[6] = DATA + 0x820 + g.below(0x20);
         r[7] = DATA + 0x860 + g.below(0x20);
@@ -213,7 +255,12 @@ fn gen(g: &mut Rng) -> Option<Case> {
         // 한 걸음 실행(TF)이나 정렬 검사(AC)가 켜지면 진짜 CPU 쪽 시험틀이 무너진다.
         win[0xb0..0xb4].copy_from_slice(&(g.n() & (ARITH | DF) | 2).to_le_bytes());
     }
-    Some(Case { code, r, fl, win })
+    let vec = vectors(g);
+    if i.op == Op::Sse && g.below(2) == 0 {
+        let b: Vec<u8> = (0..8).flat_map(|_| lane(g)).collect();
+        win[0x20..0xa0].copy_from_slice(&b);
+    }
+    Some(Case { code, r, fl, win, vec })
 }
 
 /// 인텔 설명서가 "정해져 있지 않다"고 한 플래그는 비교에서 뺀다.
@@ -265,6 +312,7 @@ fn main() {
                 out.extend(x.to_le_bytes());
             }
             out.extend(c.win);
+            out.extend(c.vec);
             k += 1;
         }
         std::fs::write(&a[4], out).unwrap();
@@ -289,6 +337,10 @@ fn main() {
         }
         p.fl = u(c, 96) | 0x202;
         p.eip = CODE;
+        for k in 0..8 {
+            p.x[k].copy_from_slice(&c[356 + 16 * k..372 + 16 * k]);
+            p.mm[k] = u64::from_le_bytes(c[484 + 8 * k..492 + 8 * k].try_into().unwrap());
+        }
         let first = decode::decode(&m, CODE).unwrap();
         let mut fault = 0;
         let mut skip = 0;
@@ -322,7 +374,10 @@ fn main() {
         let name = if len > 11 && first.op == Op::Fpu {
             "Fpu".to_string()
         } else {
-            format!("{:?}{}", first.op, first.size * 8)
+            match first.op {
+                Op::Sse => format!("Sse{:03x}", first.ext),
+                o => format!("{o:?}{}", first.size * 8),
+            }
         };
         let e = stat.entry(name).or_default();
         let good = if u(w, 0) != 0 || fault != 0 {
@@ -332,7 +387,9 @@ fn main() {
             let fl = (p.fl ^ u(w, 40)) & (ARITH | DF) & !skip == 0;
             let mem = m.read_bytes(DATA + 0x800, 256).unwrap() == w[44..300];
             let taken = p.eip == CODE + len + 5;
-            regs && fl && mem && taken == (u(w, 4) == 1)
+            let xmm = (0..8).all(|k| p.x[k] == w[300 + 16 * k..316 + 16 * k]);
+            let mmx = first.op == Op::Fpu || (0..8).all(|k| p.mm[k].to_le_bytes() == w[428 + 8 * k..436 + 8 * k]);
+            regs && fl && mem && xmm && mmx && taken == (u(w, 4) == 1)
         };
         if good {
             e.0 += 1;
@@ -341,6 +398,11 @@ fn main() {
             shown += 1;
             if shown <= 12 {
                 println!("다름: {} {:x?} 횟수(cl)={}", disasm::text(&first), &c[4..4 + len as usize], u(c, 68) & 255);
+                if first.op == Op::Sse {
+                    for k in [first.ra as usize & 7, first.rb as usize & 7] {
+                        println!("  xmm{k} 전 {:02x?}\n     우리 {:02x?}\n     진짜 {:02x?}", &c[356 + 16 * k..372 + 16 * k], p.x[k], &w[300 + 16 * k..316 + 16 * k]);
+                    }
+                }
                 println!("  시작 {:x?} fl={:x}", (0..8).map(|k| u(c, 64 + 4 * k)).collect::<Vec<_>>(), u(c, 96));
                 println!("  우리 {:x?} fl={:x} 오류={fault} eip+{}", p.r, p.fl, p.eip - CODE);
                 println!("  진짜 {:x?} fl={:x} 오류={} 뜀={}", (0..8).map(|k| u(w, 8 + 4 * k)).collect::<Vec<_>>(), u(w, 40), u(w, 0), u(w, 4));

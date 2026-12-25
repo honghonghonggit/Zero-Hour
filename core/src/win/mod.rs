@@ -1,6 +1,11 @@
 //! 가짜 윈도우. 진짜 파일, 레지스트리, 네트워크에는 손이 닿지 않는다.
 pub mod advapi;
 pub mod kernel;
+pub mod misc;
+pub use misc::by_number;
+pub mod os;
+pub mod sched;
+pub mod seh;
 pub mod state;
 pub mod user;
 
@@ -11,12 +16,32 @@ pub use state::*;
 /// 프로그램이 멈춘 이유
 #[derive(Clone, Debug, PartialEq)]
 pub enum Stop {
-    /// 알림창이 떠서 사람을 기다린다. 상태는 바뀌지 않았다.
+    /// 프로그램이 할 일이 없어 사람을 기다린다. 있으면 저절로 깨어날 시각(ms).
+    Idle(Option<u64>),
+    /// 알림창이 떠서 사람을 기다린다.
     Wait(Dialog),
     Exit(u32),
     Crash(String),
     /// 아직 만들지 않은 기능. 이름을 밝히고 멈춘다.
     Missing(String),
+    // 아래 셋은 본체 안에서만 오간다.
+    /// 이 스레드가 잠들었다. 깨면 같은 함수를 다시 부른다.
+    Block,
+    /// 레지스터를 이미 새로 정했다. 평소처럼 돌아가지 않는다.
+    Jump,
+    /// 윈도우 함수가 만질 수 없는 메모리를 만졌다. 프로그램에 예외로 알린다.
+    Fault(Fault),
+}
+
+/// 바깥에서 들어온 것. 몇 번째 명령에서 들어왔는지와 함께 기록돼 되감아도 똑같이 들어온다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Input {
+    /// 알림창의 단추
+    Answer(u32),
+    /// 아무 일 없이 흐른 시간(ms)
+    Tick(u32),
+    /// 마우스와 글쇠: 윈도우 메시지 번호, 인자 둘
+    Msg(u32, u32, u32),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -28,7 +53,7 @@ pub struct Dialog {
 
 impl From<Fault> for Stop {
     fn from(f: Fault) -> Self {
-        Stop::Crash(format!("{} 수 없는 주소 0x{:08x}", if f.write { "쓸" } else { "읽을" }, f.addr))
+        Stop::Fault(f)
     }
 }
 
@@ -75,9 +100,6 @@ pub struct Ctx<'a> {
     pub outs: Vec<Out>,
     pub ret_from: Origin,
     pub events: Vec<Event>,
-    /// 지금 이 자리에서 사람이 고른 답
-    pub input: Option<u32>,
-    pub used_input: bool,
 }
 
 pub type R = Result<u32, Stop>;
@@ -100,8 +122,12 @@ macro_rules! apis {
     };
 }
 
-pub fn tables() -> [&'static [Api]; 6] {
-    [kernel::K32, user::USER32, user::SHELL32, advapi::ADVAPI32, advapi::BCRYPT, kernel::NTDLL]
+pub fn tables() -> &'static [&'static [Api]] {
+    use misc::*;
+    &[
+        kernel::K32, sched::SCHED, os::OS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::SHELL32, SHELL_MORE, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, advapi::BCRYPT, PRNG, WS2, WSOCK, WININET, SENSAPI, SECUR32,
+        CRYPT32, WINTRUST, OLE32, OLEAUT32, VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, HHCTRL, DBGHELP, SETUPAPI, PSAPI,
+    ]
 }
 pub fn api(id: u32) -> Option<&'static Api> {
     let mut i = id as usize;
@@ -119,7 +145,7 @@ pub fn api_count() -> u32 {
 pub fn find_api(dll: &str, name: &str) -> Option<u32> {
     let mut id = 0;
     for t in tables() {
-        for a in t {
+        for a in t.iter() {
             if a.dll == dll && a.name == name {
                 return Some(id);
             }
@@ -127,6 +153,17 @@ pub fn find_api(dll: &str, name: &str) -> Option<u32> {
         }
     }
     None
+}
+/// 본체가 직접 처리하는 DLL은 메모리에 내용이 없다. 구별할 수 있는 주소만 정해 준다.
+const FAKE_DLL: u32 = 0x7b00_0000;
+pub fn fake(name: &str) -> Option<u32> {
+    let mut seen: Vec<&str> = vec![];
+    for a in tables().iter().flat_map(|t| t.iter()) {
+        if !seen.contains(&a.dll) {
+            seen.push(a.dll);
+        }
+    }
+    seen.iter().position(|d| *d == name).map(|i| FAKE_DLL + i as u32 * 0x10000)
 }
 /// kernelbase, api-ms-win-… 같은 다른 이름을 하나로 모은다.
 pub fn dll_name(s: &str) -> String {

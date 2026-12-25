@@ -42,6 +42,29 @@ impl Fpu {
         self.top = w >> 11 & 7;
         self.cc = w >> 8 & 7 | (w >> 14 & 1) << 3;
     }
+    /// FXSAVE 모양의 앞 160바이트
+    pub fn save(&self) -> [u8; 512] {
+        let mut b = [0; 512];
+        b[0..2].copy_from_slice(&(self.cw as u16).to_le_bytes());
+        b[2..4].copy_from_slice(&(self.sw() as u16).to_le_bytes());
+        b[4] = (0..8).fold(0, |a, k| a | (self.st[k].full as u8) << k);
+        for k in 0..8 {
+            let (lo, se) = to80(self.st[(self.top as usize + k) & 7].v);
+            b[32 + 16 * k..40 + 16 * k].copy_from_slice(&lo.to_le_bytes());
+            b[40 + 16 * k..42 + 16 * k].copy_from_slice(&se.to_le_bytes());
+        }
+        b
+    }
+    pub fn load(&mut self, b: &[u8]) {
+        self.cw = u16::from_le_bytes([b[0], b[1]]) as u32;
+        self.set_sw(u16::from_le_bytes([b[2], b[3]]) as u32);
+        for k in 0..8 {
+            let p = (self.top as usize + k) & 7;
+            let lo = u64::from_le_bytes(b[32 + 16 * k..40 + 16 * k].try_into().unwrap());
+            let v = from80(lo, u16::from_le_bytes([b[40 + 16 * k], b[41 + 16 * k]]));
+            self.st[p] = St { v, raw: None, full: b[4] >> p & 1 == 1 };
+        }
+    }
     fn round(&self, v: f64) -> f64 {
         match self.cw >> 10 & 3 {
             0 => v.round_ties_even(),

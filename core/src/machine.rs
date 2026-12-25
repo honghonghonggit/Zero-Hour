@@ -1,20 +1,18 @@
 //! 가짜 PC 한 대. 앞으로 돌리고, 아무 시점으로나 되감는다.
 use crate::cpu::{decode::Op, exec::Run, *};
 use crate::mem::{self, Log, Mem};
-use crate::pe::Image;
-use crate::win::{self, Ctx, Event, Handle, Kernel, Module, Origin, Stop};
+use crate::pe::{self, Image};
+use crate::win::sched::{Obj, TState, Thread};
+use crate::win::{self, seh, Ctx, Event, Handle, Input, Kernel, Origin, Stop};
 use std::collections::BTreeSet;
 use std::rc::Rc;
-
-/// 우리가 C로 쓴 msvcrt.dll. guest/build.sh가 만든다.
-const MSVCRT: &[u8] = include_bytes!("../assets/msvcrt.dll");
 
 const STACK: (u32, u32) = (0x0010_0000, 0x000f_0000);
 const START_CODE: u32 = 0x0020_0000;
 const ENV: u32 = 0x0021_0000;
-const TLS_ROOM: u32 = 0x0022_0000;
 const TEB: u32 = 0x7ffd_e000;
 const PEB: u32 = 0x7ffd_f000;
+const PARAMS: u32 = 0x0023_0000;
 const HEAP: u32 = 0x3000_0000;
 
 struct Snap {
@@ -34,7 +32,9 @@ pub struct Machine {
     /// 맨 앞에서 멈춘 이유
     pub end: Option<Stop>,
     pub events: Vec<Event>,
-    pub inputs: Vec<(u64, u32)>,
+    pub inputs: Vec<(u64, Input)>,
+    /// 부르는 함수를 모두 화면에 찍는다(고칠 때만 켠다)
+    pub log: bool,
     /// 불린 적이 있는 함수의 시작 주소
     pub calls: BTreeSet<u32>,
     recent: Vec<u32>,
@@ -49,10 +49,16 @@ pub struct Machine {
     pub room: usize,
 }
 
+#[derive(Default)]
 pub struct Setup {
     pub exe_path: String,
     pub files: Vec<(String, Vec<u8>)>,
     pub dirs: Vec<String>,
+    /// 프로그램에 넘길 말과 키보드 대신 넣어 줄 내용
+    pub args: String,
+    pub stdin: Vec<u8>,
+    /// 비워 두면 실행 파일이 있는 폴더
+    pub cwd: String,
 }
 
 impl Machine {
@@ -76,8 +82,9 @@ impl Machine {
         k.mkdirs(win::parent(&s.exe_path));
         k.create(&s.exe_path, exe.to_vec(), 0x20, 0);
         k.exe = s.exe_path.clone();
-        k.cwd = win::parent(&s.exe_path).into();
-        k.cmdline = format!("\"{}\"", s.exe_path);
+        k.cwd = if s.cwd.is_empty() { win::parent(&s.exe_path).into() } else { s.cwd };
+        k.cmdline = if s.args.is_empty() { format!("\"{}\"", s.exe_path) } else { format!("{} {}", s.exe_path, s.args) };
+        k.stdin = Rc::new(s.stdin);
         k.teb = TEB;
         k.heap.next = HEAP;
         k.heap.end = HEAP;
@@ -90,31 +97,28 @@ impl Machine {
         const RW: u8 = mem::R | mem::W;
         m.map(STACK.0, STACK.1, RW);
         m.map(ENV, 0x4000, RW);
-        m.map(TLS_ROOM, 0x4000, RW);
         m.map(TEB, 0x2000, RW);
         // 함수 자리를 읽어 보는 프로그램이 있어서 빈 쪽을 깔아 둔다.
-        m.map(API_BASE, win::api_count() * 16 + 4096, mem::R);
-
-        // 실행 파일을 먼저 올려야 원하는 주소를 차지한다.
-        let main = img.load(&mut m, &s.exe_path)?;
-        let rt = Image::parse(MSVCRT)?;
-        let rtm = rt.load(&mut m, "C:\\Windows\\System32\\msvcrt.dll")?;
-        let (base, entry) = (main.base, main.entry);
-        k.modules = Rc::new(vec![main, rtm.clone()]);
-        rt.link(&mut m, &mut k, rtm.base)?;
-        img.link(&mut m, &mut k, base)?;
-        // 요즘 프로그램이 찾는 ucrtbase도 같은 DLL이 대신한다.
-        let alias = Module { name: "ucrtbase.dll".into(), ..rtm.clone() };
-        Rc::make_mut(&mut k.modules).push(alias);
+        m.map(API_BASE, win::api_count() * 16 + 0x4000, mem::R);
 
         let env: Vec<(String, String)> = [
+            ("APPDATA", "C:\\Zero-Hour\\AppData"),
             ("COMPUTERNAME", win::kernel::COMPUTER),
+            ("ComSpec", "C:\\Windows\\System32\\cmd.exe"),
             ("HOMEDRIVE", "C:"),
+            ("HOMEPATH", "\\Zero-Hour"),
+            ("NUMBER_OF_PROCESSORS", "1"),
+            ("OS", "Windows_NT"),
             ("Path", "C:\\Windows\\System32;C:\\Windows"),
+            ("PATHEXT", ".COM;.EXE;.BAT;.CMD"),
+            ("PROCESSOR_ARCHITECTURE", "x86"),
+            ("SystemDrive", "C:"),
             ("SystemRoot", "C:\\Windows"),
             ("TEMP", "C:\\Zero-Hour\\Temp"),
+            ("TMP", "C:\\Zero-Hour\\Temp"),
             ("USERNAME", "visitor"),
             ("USERPROFILE", "C:\\Zero-Hour"),
+            ("windir", "C:\\Windows"),
         ]
         .map(|(a, b)| (a.to_string(), b.to_string()))
         .to_vec();
@@ -140,29 +144,57 @@ impl Machine {
         w(&mut m, TEB + 0x18, TEB);
         w(&mut m, TEB + 0x20, 1204);
         w(&mut m, TEB + 0x24, 1208);
-        w(&mut m, TEB + 0x2c, TLS_ROOM);
         w(&mut m, TEB + 0x30, PEB);
-        w(&mut m, PEB + 8, base);
         w(&mut m, PEB + 0x18, 0x0030_0000);
+
+        m.map(pe::LDR, pe::LDR_ROOM, RW);
+        w(&mut m, PEB + 0x0c, pe::LDR);
+        w(&mut m, PEB + 0x64, 1); // CPU 수
+        for (o, v) in [(0xa4, 6), (0xa8, 1), (0xac, 7601), (0xb0, 2), (0xb4, 3), (0xb8, 5), (0xbc, 1)] {
+            w(&mut m, PEB + o, v);
+        }
+        // 켜질 때 받은 것들(RTL_USER_PROCESS_PARAMETERS)
+        m.map(PARAMS, 0x1000, RW);
+        w(&mut m, PEB + 0x10, PARAMS);
+        for (o, v) in [(0, 0x1000), (4, 0x298), (8, 1), (0x18, 0x10), (0x1c, 0x14), (0x20, 0x18), (0x48, k.env_w)] {
+            w(&mut m, PARAMS + o, v);
+        }
+        let mut at = PARAMS + 0x2a0;
+        for (o, s) in [(0x24, k.cwd.clone()), (0x38, s.exe_path.clone()), (0x40, k.cmdline.clone())] {
+            let b: Vec<u8> = s.encode_utf16().take(300).chain([0]).flat_map(|c| c.to_le_bytes()).collect();
+            let n = b.len() as u32 - 2;
+            m.write_bytes(at, &b).unwrap();
+            w(&mut m, PARAMS + o, n | (n + 2) << 16);
+            w(&mut m, PARAMS + o + 4, at);
+            at += n + 4 & !3;
+        }
+        k.next_teb = TEB;
+        k.next_tid = 1208;
+        let obj = k.new_obj(Obj::Thread(1208));
+        k.threads.push(Thread::new(1208, TEB, STACK, obj));
+
+        // 실행 파일을 먼저 올려야 원하는 주소를 차지한다. 기대는 DLL은 따라 올라온다.
+        let mut inits = vec![];
+        let base = pe::add(&mut m, &mut k, exe, &s.exe_path, &mut inits)?;
+        let entry = k.modules[0].entry;
+        for d in ["ntdll.dll", "kernel32.dll"] {
+            let b = pe::ensure(&mut m, &mut k, d, &mut inits)?.unwrap();
+            if d == "ntdll.dll" {
+                k.dispatch = pe::export(&mut m, &mut k, b, "KiUserExceptionDispatcher", &mut inits)?.unwrap_or(0);
+                k.starter = pe::export(&mut m, &mut k, b, "ZhThreadStart", &mut inits)?.unwrap_or(0);
+            }
+        }
+        pe::tls_room(&mut m, &mut k, TEB);
+        w(&mut m, PEB + 8, base);
 
         // 시작 코드: DLL 준비 → TLS 함수 → 프로그램 → 끝내기. 가짜 PC 안의 진짜 명령이다.
         let mut code = vec![];
-        let mut call3 = |f: u32, h: u32| {
-            code.extend([0x6a, 0, 0x6a, 1, 0x68]);
+        for (f, h) in inits {
+            code.extend([0x6a, 1, 0x6a, 1, 0x68]);
             code.extend(h.to_le_bytes());
             code.push(0xb8);
             code.extend(f.to_le_bytes());
             code.extend([0xff, 0xd0]);
-        };
-        for (i, (im, md)) in [(&rt, &k.modules[1].clone()), (&img, &k.modules[0].clone())].into_iter().enumerate() {
-            let room = TLS_ROOM + 0x1000 * (i as u32 + 1);
-            w(&mut m, TLS_ROOM + 4 * i as u32, room);
-            for f in im.tls(&mut m, md.base, i as u32, room) {
-                call3(f, md.base);
-            }
-            if im.dll && md.entry != 0 {
-                call3(md.entry, md.base);
-            }
         }
         for f in [entry, API_BASE + 16 * win::find_api("kernel32.dll", "ExitProcess").unwrap()] {
             code.push(0xb8);
@@ -189,7 +221,7 @@ impl Machine {
             frontier: 0,
             end: None,
             events: vec![],
-            inputs: vec![],
+            inputs: vec![], log: false,
             calls: BTreeSet::new(),
             recent: vec![0; 1024],
             cache: Cache::new(),
@@ -204,20 +236,85 @@ impl Machine {
     // ---- 실행 ----
 
     /// n이 to가 될 때까지 명령을 실행한다. 저장점은 신경 쓰지 않는다.
+    /// 상태가 바뀔 때마다 n이 적어도 1 늘어난다. 그래야 "n번째 시점"이 하나로 정해진다.
     fn exec<T: Trace>(&mut self, to: u64, t: &mut T) -> Option<Stop> {
         while self.n < to {
+            let next = self.inputs.get(self.k.inputs_used).map_or(u64::MAX, |i| i.0);
+            if next == self.n {
+                self.take_input();
+                self.n += 1;
+                continue;
+            }
+            let me = self.k.me();
+            if me.state != TState::Run || me.suspend > 0 || self.n >= self.k.turn {
+                self.k.expire(self.k.ms(self.n));
+                let from = self.k.cur;
+                if !self.k.switch(&mut self.cpu, self.n) {
+                    if self.k.alive() == 0 {
+                        return Some(Stop::Exit(self.k.me().exit));
+                    }
+                    if let Some((_, d)) = &self.k.dialog {
+                        return Some(Stop::Wait(d.clone()));
+                    }
+                    let e = self.k.earliest();
+                    if self.k.threads.iter().any(|t| t.state == TState::Wait && t.keys.contains(&win::sched::INPUT)) {
+                        return Some(Stop::Idle(e));
+                    }
+                    let Some(e) = e else { return Some(Stop::Crash("서로를 기다리다 멈췄어요. 깨워 줄 것이 없어요".into())) };
+                    let d = e.saturating_sub(self.k.ms(self.n)).max(1);
+                    self.nap(d);
+                    self.n += 1;
+                    continue;
+                }
+                if T::ON && from != self.k.cur {
+                    t.switch(from, self.k.cur);
+                }
+            }
+            self.k.resched = false;
+            if let Some(s) = self.stretch(to.min(self.k.turn).min(next), t) {
+                return Some(s);
+            }
+        }
+        None
+    }
+    /// 한 스레드를 lim까지 쭉 실행한다.
+    fn stretch<T: Trace>(&mut self, lim: u64, t: &mut T) -> Option<Stop> {
+        while self.n < lim {
             if T::ON {
                 t.tick(self.n);
             }
             let i = match self.cache.get(self.cpu.eip, &mut self.mem) {
                 Ok(i) => i,
-                Err(e) => return Some(self.crash(e)),
+                Err(e) => {
+                    if let Some(s) = self.trap(e) {
+                        return Some(s);
+                    }
+                    self.n += 1;
+                    continue;
+                }
             };
             match i.op {
                 Op::Api => {
                     let id = i.imm;
-                    if let Err(s) = self.call(id, t) {
-                        return Some(s);
+                    match self.call(id, t) {
+                        Ok(()) => {}
+                        // 잠들었거나, 누가 깨어났거나, 순서가 바뀌었다
+                        Err(Stop::Block) => {
+                            self.n += 1;
+                            return None;
+                        }
+                        Err(Stop::Jump) => {}
+                        Err(Stop::Fault(f)) => {
+                            if let Some(s) = self.trap(Trap::Mem(f)) {
+                                return Some(s);
+                            }
+                        }
+                        Err(s) => return Some(s),
+                    }
+                    if self.k.resched {
+                        self.n += 1;
+                        self.fresh();
+                        return None;
                     }
                 }
                 Op::Rdtsc => {
@@ -231,9 +328,10 @@ impl Machine {
                 }
                 op => {
                     if let Err(e) = (Run { c: &mut self.cpu, m: &mut self.mem, t }).step(i) {
-                        return Some(self.crash(e));
-                    }
-                    if op as u8 == Op::Call as u8 || op as u8 == Op::CallInd as u8 {
+                        if let Some(s) = self.trap(e) {
+                            return Some(s);
+                        }
+                    } else if op as u8 == Op::Call as u8 || op as u8 == Op::CallInd as u8 {
                         let e = self.cpu.eip;
                         let r = &mut self.recent[e as usize >> 2 & 1023];
                         if *r != e {
@@ -247,56 +345,19 @@ impl Machine {
             }
             self.n += 1;
             if !self.mem.code_writes.is_empty() {
-                for (a, n) in std::mem::take(&mut self.mem.code_writes) {
-                    self.cache.forget(a, n);
-                }
+                self.fresh();
             }
         }
         None
     }
-
-    fn crash(&self, t: Trap) -> Stop {
-        let e = self.cpu.eip;
-        let why = match t {
-            Trap::Mem(f) if f.addr == e && !f.write => format!("실행할 수 없는 주소 0x{e:08x}로 뛰었어요"),
-            Trap::Mem(f) => format!("{} 수 없는 주소 0x{:08x}", if f.write { "쓸" } else { "읽을" }, f.addr),
-            Trap::Divide => "0으로 나눴어요".into(),
-            Trap::Unknown => {
-                let b = self.mem.read_bytes(e, 6).unwrap_or_default();
-                let b: Vec<String> = b.iter().map(|x| format!("{x:02x}")).collect();
-                return Stop::Missing(format!("CPU 명령 {} (주소 0x{e:08x})", b.join(" ")));
-            }
-            Trap::Break => "디버거를 부르는 명령을 만났어요".into(),
-            Trap::Int(n) => return Stop::Missing(format!("인터럽트 {n:#x}")),
-            Trap::Halt | Trap::Api(_) => "허락되지 않은 명령이에요".into(),
-        };
-        Stop::Crash(format!("{why} (주소 0x{e:08x})"))
+    /// 고쳐진 코드의 해독 결과를 버린다.
+    fn fresh(&mut self) {
+        for (a, n) in std::mem::take(&mut self.mem.code_writes) {
+            self.cache.forget(a, n);
+        }
     }
 
-    fn call<T: Trace>(&mut self, id: u32, t: &mut T) -> Result<(), Stop> {
-        let Some(api) = win::api(id) else {
-            let name = self.k.missing.get((id - win::api_count()) as usize).cloned();
-            return Err(Stop::Missing(name.unwrap_or_else(|| "알 수 없는 함수".into())));
-        };
-        let n = self.n;
-        let input = self.inputs.get(self.k.inputs_used).filter(|i| i.0 == n).map(|i| i.1);
-        let mut x = Ctx {
-            c: &mut self.cpu,
-            m: &mut self.mem,
-            k: &mut self.k,
-            n,
-            outs: vec![],
-            ret_from: Origin::Other,
-            events: vec![],
-            input,
-            used_input: false,
-        };
-        let v = (api.f)(&mut x)?;
-        let (outs, from, events, used) = (x.outs, x.ret_from, x.events, x.used_input);
-        self.cpu.eip = self.mem.read(self.cpu.r[ESP], 4)?;
-        self.cpu.r[ESP] = self.cpu.r[ESP].wrapping_add(4 + 4 * api.args as u32);
-        self.cpu.r[EAX] = v;
-        self.k.inputs_used += used as usize;
+    fn log_events(&mut self, events: Vec<Event>) {
         for e in events {
             // 되감았다 다시 지나가는 길이면 이미 적혀 있다.
             if self.k.events == self.events.len() {
@@ -306,6 +367,85 @@ impl Machine {
             }
             self.k.events += 1;
         }
+    }
+    /// 할 일이 없는 시간을 건너뛴다. 시간 막대가 알 수 있게 사건으로 남긴다.
+    fn nap(&mut self, ms: u64) {
+        let from = self.mem.read(self.cpu.r[ESP], 4).unwrap_or(0);
+        let e = Event { n: self.n, ms: self.k.ms(self.n), kind: "잠", path: String::new(), detail: String::new(), from, buf: 0, len: ms as u32, off: 0, file: 0 };
+        self.log_events(vec![e]);
+        self.k.slept += ms;
+    }
+    fn take_input(&mut self) {
+        let v = self.inputs[self.k.inputs_used].1;
+        self.k.inputs_used += 1;
+        match v {
+            Input::Answer(v) => {
+                self.k.answer = Some(v);
+                self.k.wake(win::sched::INPUT, false);
+            }
+            Input::Tick(ms) => self.nap(ms as u64),
+            v => {
+                self.k.queue.push(v);
+                self.k.wake(win::sched::INPUT, false);
+            }
+        }
+    }
+
+    /// CPU 오류. 프로그램에 예외로 알릴 수 있으면 알리고, 아니면 멈출 이유를 돌려준다.
+    fn trap(&mut self, t: Trap) -> Option<Stop> {
+        let e = self.cpu.eip;
+        let bytes = || self.mem.read_bytes(e, 6).or_else(|_| self.mem.read_bytes(e, 2)).unwrap_or_default();
+        let (code, info) = match t {
+            Trap::Mem(f) if f.addr == e && !f.write => (0xc000_0005, vec![8, e]),
+            Trap::Mem(f) => (0xc000_0005, vec![f.write as u32, f.addr]),
+            Trap::Divide => (0xc000_0094, vec![]),
+            Trap::Break => (0x8000_0003, vec![0]),
+            Trap::Halt | Trap::Api(_) => (0xc000_0096, vec![]),
+            Trap::Unknown if bytes().starts_with(&[0x0f, 0x0b]) => (0xc000_001d, vec![]),
+            Trap::Unknown => {
+                let b: Vec<String> = bytes().iter().map(|x| format!("{x:02x}")).collect();
+                return Some(Stop::Missing(format!("CPU 명령 {} (주소 0x{e:08x})", b.join(" "))));
+            }
+            Trap::Int(0x29) => return Some(Stop::Crash(format!("프로그램이 이상을 느끼고 스스로 멈췄어요 (주소 0x{e:08x})"))),
+            Trap::Int(n) => return Some(Stop::Missing(format!("인터럽트 {n:#x}"))),
+        };
+        let text = seh::why(code, &[info.first().copied().unwrap_or(0), info.get(1).copied().unwrap_or(0)], e);
+        let ev = Event { n: self.n, ms: self.k.ms(self.n), kind: "예외", path: text, detail: String::new(), from: e, buf: 0, len: 0, off: 0, file: 0 };
+        self.log_events(vec![ev]);
+        seh::dispatch(&mut self.cpu, &mut self.mem, &self.k, &seh::record(code, e, &info)).err()
+    }
+
+    fn call<T: Trace>(&mut self, id: u32, t: &mut T) -> Result<(), Stop> {
+        let Some(api) = win::api(id) else {
+            let name = self.k.missing.get((id - win::api_count()) as usize).cloned();
+            return Err(Stop::Missing(name.unwrap_or_else(|| "알 수 없는 함수".into())));
+        };
+        let n = self.n;
+        if self.log {
+            let a: Vec<String> = (0..api.args.min(8) as u32).map(|i| {
+                let v = self.mem.read(self.cpu.r[ESP] + 4 + 4 * i, 4).unwrap_or(0);
+                let step = if v > 0x10000 && self.mem.read(v + 1, 1) == Ok(0) { 2 } else { 1 };
+                let t: String = (0..60).map_while(|j| self.mem.read(v.wrapping_add(j * step), 1).ok().filter(|c| (0x20..0x7f).contains(c))).map(|c| c as u8 as char).collect();
+                if v > 0x10000 && t.len() > 2 { format!("{v:x}\"{t}\"") } else { format!("{v:x}") }
+            }).collect();
+            eprintln!("{n} [{}] {}({}) ← {:x}", self.k.cur, api.name, a.join(","), self.mem.read(self.cpu.r[ESP], 4).unwrap_or(0));
+        }
+        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n, outs: vec![], ret_from: Origin::Other, events: vec![] };
+        let v = match (api.f)(&mut x) {
+            Ok(v) => v,
+            Err(s) => {
+                let events = x.events;
+                self.log_events(events);
+                return Err(s);
+            }
+        };
+        let (outs, from, events) = (x.outs, x.ret_from, x.events);
+        self.cpu.eip = self.mem.read(self.cpu.r[ESP], 4)?;
+        self.cpu.r[ESP] = self.cpu.r[ESP].wrapping_add(4 + 4 * api.args as u32);
+        self.cpu.r[EAX] = v;
+        let me = self.k.me();
+        (me.deadline, me.phase, me.woken) = (None, 0, false);
+        self.log_events(events);
         if T::ON {
             t.api(id, outs, from);
         }
@@ -331,10 +471,19 @@ impl Machine {
     /// 알림창의 단추를 누른다. 몇 번째 명령에서 눌렀는지도 함께 남는다.
     pub fn answer(&mut self, v: u32) {
         if matches!(self.end, Some(Stop::Wait(_))) {
-            self.seek(self.frontier);
-            self.inputs.push((self.n, v));
-            self.end = None;
+            self.input(Input::Answer(v));
         }
+    }
+    /// 바깥에서 무언가 들어온다. 지금(맨 앞)의 일로 기록한다.
+    pub fn input(&mut self, v: Input) {
+        if !matches!(self.end, None | Some(Stop::Wait(_) | Stop::Idle(_))) {
+            return;
+        }
+        self.seek(self.frontier);
+        // 한 명령에 하나씩만 들어온다. 앞의 것이 아직 처리되지 않았으면 그다음 번호로 미룬다.
+        let n = self.inputs.last().map_or(self.n, |l| self.n.max(l.0 + 1));
+        self.inputs.push((n, v));
+        self.end = None;
     }
 
     // ---- 되감기 ----
@@ -450,6 +599,12 @@ impl Machine {
             f(*r as u64);
         }
         self.cpu.fpu.feed(&mut |v| f(v as u64));
+        for v in self.cpu.x {
+            f(u128::from_le_bytes(v) as u64);
+            f((u128::from_le_bytes(v) >> 64) as u64);
+        }
+        self.cpu.mm.iter().for_each(|v| f(*v));
+        f(self.cpu.mxcsr as u64);
         for b in format!("{:?}", self.k).bytes() {
             f(b as u64);
         }

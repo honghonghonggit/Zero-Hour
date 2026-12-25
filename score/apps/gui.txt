@@ -1,0 +1,21 @@
+# 창이 뜨는 프로그램
+ros/reactos/system32/winmine.exe
+ros/reactos/system32/sol.exe
+ros/reactos/system32/spider.exe
+ros/reactos/system32/calc.exe
+ros/reactos/notepad.exe
+ros/reactos/system32/mspaint.exe
+ros/reactos/system32/charmap.exe
+ros/reactos/system32/clipbrd.exe
+ros/reactos/system32/magnify.exe
+ros/reactos/system32/winver.exe
+ros/reactos/system32/osk.exe
+ros/reactos/system32/wordpad.exe
+ros/reactos/regedit.exe
+ros/reactos/system32/eventvwr.exe
+ros/reactos/system32/taskmgr.exe
+ros/reactos/system32/fontview.exe
+ros/reactos/system32/vgafontedit.exe
+ros/reactos/system32/sndrec32.exe
+ros/reactos/system32/dxdiag.exe
+npp/notepad++.exe

@@ -1,0 +1,8 @@
+apple 3
+banana 12
+cherry 7
+apple 3
+date 41
+
+Egg plant 5
+fig 0

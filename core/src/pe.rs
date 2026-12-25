@@ -1,7 +1,7 @@
 //! 실행 파일(PE) 읽기와 메모리에 올리기.
 use crate::cpu::API_BASE;
 use crate::mem::{self, Mem};
-use crate::win::{self, dll_name, Kernel, Module};
+use crate::win::{self, dll_name, Kernel, Module, Tls};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -122,14 +122,40 @@ impl<'a> Image<'a> {
                 p += n;
             }
         }
-        let mut exports = BTreeMap::new();
-        if self.dirs[0].1 != 0 {
-            let d = self.dirs[0].0;
-            let (n, fns, names, ords) = (g(m, d + 24)?, g(m, d + 28)?, g(m, d + 32)?, g(m, d + 36)?);
+        let (mut exports, mut ords, mut fwd) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+        let (d, dn) = self.dirs[0];
+        if dn != 0 {
+            let (first, nf, n) = (g(m, d + 16)?, g(m, d + 20)?, g(m, d + 24)?);
+            let (fns, names, idx) = (g(m, d + 28)?, g(m, d + 32)?, g(m, d + 36)?);
+            for i in 0..nf.min(65536) {
+                let v = g(m, fns + 4 * i)?;
+                if v.wrapping_sub(d) < dn {
+                    // 다른 DLL로 넘기는 함수: "NTDLL.RtlAllocateHeap"
+                    fwd.insert(first + i, text(m, base + v));
+                } else if v != 0 {
+                    ords.insert(first + i, base + v);
+                }
+            }
             for i in 0..n.min(65536) {
                 let name = text(m, base.wrapping_add(g(m, names + 4 * i)?));
-                let o = m.read(base + ords + 2 * i, 2).map_err(|_| "내보내기 표가 이상해요")?;
-                exports.insert(name, base + g(m, fns + 4 * o)?);
+                let o = m.read(base + idx + 2 * i, 2).map_err(|_| "내보내기 표가 이상해요")?;
+                exports.insert(name, first + o);
+            }
+        }
+        let mut tls = None;
+        let mut calls = vec![];
+        if self.dirs[9].1 != 0 {
+            let d = base + self.dirs[9].0;
+            let g = |i: u32| m.read(d + 4 * i, 4).unwrap_or(0);
+            let (from, to, index, list, zero) = (g(0), g(1), g(2), g(3), g(4));
+            let init = m.read_bytes(from, to.saturating_sub(from).min(1 << 20)).unwrap_or_default();
+            tls = Some(Tls { slot: 0, index, init: Rc::new(init), zero: zero.min(1 << 20) });
+            if list != 0 {
+                let mut p = list;
+                while let Ok(f @ 1..) = m.read(p, 4) {
+                    calls.push(f);
+                    p += 4;
+                }
             }
         }
         Ok(Module {
@@ -139,11 +165,15 @@ impl<'a> Image<'a> {
             entry: if self.entry == 0 { 0 } else { base + self.entry },
             size: self.size,
             exports: Rc::new(exports),
+            ords: Rc::new(ords),
+            fwd: Rc::new(fwd),
+            tls,
+            calls,
         })
     }
 
     /// 가져다 쓰는 함수의 주소를 채우고, 구역마다 읽기·쓰기·실행 권한을 건다.
-    pub fn link(&self, m: &mut Mem, k: &mut Kernel, base: u32) -> Result<(), String> {
+    fn link(&self, m: &mut Mem, k: &mut Kernel, base: u32, inits: &mut Vec<(u32, u32)>) -> Result<(), String> {
         let bad = |_| "가져오기 표가 이상해요".to_string();
         if self.dirs[1].1 != 0 {
             let mut d = base + self.dirs[1].0;
@@ -153,6 +183,7 @@ impl<'a> Image<'a> {
                     break;
                 }
                 let dll = dll_name(&text(m, base + dll));
+                ensure(m, k, &dll, inits)?;
                 let names = if names == 0 { iat } else { names };
                 for i in (0..).step_by(4) {
                     let e = m.read(base + names + i, 4).map_err(bad)?;
@@ -160,7 +191,7 @@ impl<'a> Image<'a> {
                         break;
                     }
                     let name = if e >> 31 == 1 { format!("#{}", e & 0xffff) } else { text(m, base + e + 2) };
-                    let a = resolve(k, &dll, &name);
+                    let a = resolve(m, k, &dll, &name, inits)?;
                     m.poke(base + iat + i, &a.to_le_bytes());
                 }
                 d += 20;
@@ -173,29 +204,96 @@ impl<'a> Image<'a> {
         }
         Ok(())
     }
+}
 
-    /// 스레드 저장소(TLS). 번호를 받고, 초기값을 복사하고, 먼저 불러야 할 함수들을 돌려준다.
-    pub fn tls(&self, m: &mut Mem, base: u32, slot: u32, room: u32) -> Vec<u32> {
-        if self.dirs[9].1 == 0 {
-            return vec![];
-        }
-        let d = base + self.dirs[9].0;
-        let g = |m: &Mem, i: u32| m.read(d + 4 * i, 4).unwrap_or(0);
-        let (from, to, index, calls) = (g(m, 0), g(m, 1), g(m, 2), g(m, 3));
-        if to > from {
-            let v = m.read_bytes(from, (to - from).min(4096)).unwrap_or_default();
-            m.poke(room, &v);
-        }
-        m.poke(index, &slot.to_le_bytes());
-        let mut out = vec![];
-        if calls != 0 {
-            let mut p = calls;
-            while let Ok(f @ 1..) = m.read(p, 4) {
-                out.push(f);
-                p += 4;
+/// 우리가 C로 쓴 DLL들. guest/build.sh가 만든다.
+const BUILTIN: &[(&str, &[u8])] = &[
+    ("ntdll.dll", include_bytes!("../assets/ntdll.dll")),
+    ("kernel32.dll", include_bytes!("../assets/kernel32.dll")),
+    ("msvcrt.dll", include_bytes!("../assets/msvcrt.dll")),
+];
+/// 여러 이름으로 불리는 C 라이브러리는 하나가 대신한다.
+fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
+    let crt = matches!(name, "ucrtbase.dll" | "vcruntime140.dll" | "crtdll.dll" | "msvcrt40.dll" | "msvcrt20.dll") || name.starts_with("msvcr") && !name.contains('d');
+    let want = if crt { "msvcrt.dll" } else { name };
+    BUILTIN.iter().find(|b| b.0 == want)
+}
+
+/// DLL을 메모리에 올린다. 이미 있으면 그 자리를 돌려준다. 새로 올린 DLL의 시작 함수는 inits에 순서대로 쌓인다.
+pub fn ensure(m: &mut Mem, k: &mut Kernel, name: &str, inits: &mut Vec<(u32, u32)>) -> Result<Option<u32>, String> {
+    let key = dll_name(name);
+    if let Some(d) = k.modules.iter().find(|d| d.name == key) {
+        return Ok(Some(d.base));
+    }
+    let own = builtin(&key);
+    // 윈도우가 늘 제 것을 쓰는 DLL이 아니면, 프로그램이 함께 가져온 파일이 먼저다.
+    if !matches!(own, Some((n, _)) if *n == key) && win::fake(&key).is_none() {
+        let places = [k.full(name), format!("{}\\{key}", win::parent(&k.exe)), k.full(&key), format!("C:\\Windows\\System32\\{key}")];
+        for p in places {
+            if let Some(b) = k.file(&p).filter(|f| f.attr & win::DIR == 0).map(|f| f.data.clone()) {
+                return add(m, k, &b, &p, inits).map(Some);
             }
         }
-        out
+    }
+    if let Some((n, b)) = own {
+        if *n != key {
+            let base = ensure(m, k, n, inits)?.unwrap();
+            let same = k.modules.iter().find(|d| d.base == base).unwrap().clone();
+            Rc::make_mut(&mut k.modules).push(Module { name: key, tls: None, calls: vec![], ..same });
+            return Ok(Some(base));
+        }
+        return add(m, k, b, &format!("C:\\Windows\\System32\\{key}"), inits).map(Some);
+    }
+    Ok(win::fake(&key))
+}
+/// 실행 파일 하나를 올리고, 기대는 DLL까지 모두 이어 준다.
+pub fn add(m: &mut Mem, k: &mut Kernel, b: &[u8], path: &str, inits: &mut Vec<(u32, u32)>) -> Result<u32, String> {
+    let img = Image::parse(b)?;
+    let mut md = img.load(m, path)?;
+    if let Some(t) = &mut md.tls {
+        t.slot = k.next_slot;
+        k.next_slot += 1;
+        m.poke(t.index, &t.slot.to_le_bytes());
+    }
+    let (base, entry, tls, calls) = (md.base, md.entry, md.tls.is_some(), md.calls.clone());
+    Rc::make_mut(&mut k.modules).push(md);
+    list(m, k)?;
+    img.link(m, k, base, inits)?;
+    if tls && k.threads.len() + k.modules.len() > 1 {
+        let tebs: Vec<u32> = k.threads.iter().map(|t| t.teb).collect();
+        tebs.into_iter().for_each(|t| tls_room(m, k, t));
+    }
+    inits.extend(calls.into_iter().map(|f| (f, base)));
+    if img.dll && entry != 0 {
+        inits.push((entry, base));
+    }
+    Ok(base)
+}
+/// 스레드 저장소(TLS). 모듈마다 정해 둔 초기값을 스레드마다 한 벌씩 만든다.
+pub fn tls_room(m: &mut Mem, k: &mut Kernel, teb: u32) {
+    let get = |m: &mut Mem, k: &mut Kernel, n: u32| {
+        let (a, grow) = k.heap.alloc(n)?;
+        if let Some((from, len)) = grow {
+            m.map(from, len, mem::R | mem::W);
+        }
+        m.poke(a, &vec![0; n as usize]);
+        Some(a)
+    };
+    let mut table = m.read(teb + 0x2c, 4).unwrap_or(0);
+    if table == 0 {
+        let Some(t) = get(m, k, 256) else { return };
+        m.poke(teb + 0x2c, &t.to_le_bytes());
+        table = t;
+    }
+    let all: Vec<Tls> = k.modules.iter().filter_map(|d| d.tls.clone()).collect();
+    for t in all {
+        let at = table + 4 * t.slot.min(63);
+        if m.read(at, 4) != Ok(0) {
+            continue;
+        }
+        let Some(a) = get(m, k, t.init.len() as u32 + t.zero + 8) else { return };
+        m.poke(a, &t.init);
+        m.poke(at, &a.to_le_bytes());
     }
 }
 
@@ -210,14 +308,74 @@ pub fn text(m: &Mem, a: u32) -> String {
     s
 }
 
-fn resolve(k: &mut Kernel, dll: &str, name: &str) -> u32 {
-    if let Some(a) = k.modules.iter().find(|m| m.name == dll).and_then(|m| m.exports.get(name)) {
-        return *a;
+/// 모듈이 내놓은 함수의 주소. 이름 대신 "#번호"도 받는다.
+pub fn export(m: &mut Mem, k: &mut Kernel, base: u32, name: &str, inits: &mut Vec<(u32, u32)>) -> Result<Option<u32>, String> {
+    let Some(d) = k.modules.iter().find(|d| d.base == base).cloned() else { return Ok(None) };
+    let o = match name.strip_prefix('#') {
+        Some(n) => n.parse().ok(),
+        None => d.exports.get(name).copied(),
+    };
+    let Some(o) = o else { return Ok(None) };
+    if let Some(a) = d.ords.get(&o) {
+        return Ok(Some(*a));
     }
+    let Some((dll, f)) = d.fwd.get(&o).and_then(|f| f.rsplit_once('.')) else { return Ok(None) };
+    let dll = dll_name(dll);
+    ensure(m, k, &dll, inits)?;
+    resolve(m, k, &dll, f, inits).map(Some)
+}
+/// 함수를 찾는다. 가짜 PC 안의 DLL → 본체의 표 → 둘 다 없으면 부르는 순간 이름을 밝히고 멈추는 자리.
+fn resolve(m: &mut Mem, k: &mut Kernel, dll: &str, name: &str, inits: &mut Vec<(u32, u32)>) -> Result<u32, String> {
+    let base = k.modules.iter().find(|d| d.name == dll).map(|d| d.base);
+    if let Some(b) = base {
+        if let Some(a) = export(m, k, b, name, inits)? {
+            return Ok(a);
+        }
+    }
+    let name = win::by_number(dll, name);
     if let Some(i) = win::find_api(dll, name) {
-        return API_BASE + 16 * i;
+        return Ok(API_BASE + 16 * i);
     }
     let v = Rc::make_mut(&mut k.missing);
     v.push(format!("{dll}의 {name}"));
-    API_BASE + 16 * (win::api_count() + v.len() as u32 - 1)
+    Ok(API_BASE + 16 * (win::api_count() + v.len() as u32 - 1))
+}
+
+/// PEB가 가리키는 "올라온 DLL 목록". 운영체제에 묻지 않고 이 목록을 직접 더듬는 프로그램이 있다.
+pub const LDR: u32 = 0x0022_0000;
+pub const LDR_ROOM: u32 = 0x1_0000;
+fn list(m: &mut Mem, k: &Kernel) -> Result<(), String> {
+    // 진짜 윈도우처럼 프로그램, ntdll, kernel32, 나머지 순서
+    let mut all: Vec<&Module> = k.modules.iter().collect();
+    all.sort_by_key(|d| if d.base == k.modules[0].base { 0 } else { ["ntdll.dll", "kernel32.dll"].iter().position(|n| *n == d.name).map_or(9, |p| p + 1) });
+    all.dedup_by_key(|d| d.base);
+    let n = all.len().min(200) as u32;
+    let mut put = |a: u32, b: &[u8]| m.write_bytes(a, b).map_err(|_| "DLL 목록을 적지 못했어요".to_string());
+    let four = |v: &[u32]| v.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+    let at = |i: u32| LDR + 0x40 + 0x60 * i;
+    let mut text = at(n);
+    for (i, d) in all.iter().take(n as usize).enumerate() {
+        let i = i as u32;
+        let name: Vec<u8> = d.path.encode_utf16().chain([0]).flat_map(|c| c.to_le_bytes()).collect();
+        if text + name.len() as u32 > LDR + LDR_ROOM {
+            break;
+        }
+        put(text, &name)?;
+        let len = name.len() as u32 - 2;
+        let base = 2 * d.path.rsplit('\\').next().unwrap_or("").encode_utf16().count() as u32;
+        let mut e = vec![];
+        for o in [0, 8, 16] {
+            let head = LDR + 0x0c + o;
+            e.extend([if i + 1 < n { at(i + 1) + o } else { head }, if i > 0 { at(i - 1) + o } else { head }]);
+        }
+        e.extend([d.base, d.entry, d.size, len | (len + 2) << 16, text, base | (base + 2) << 16, text + len - base, 0x4004, 0xffff]);
+        put(at(i), &four(&e))?;
+        text += name.len() as u32 + 2 & !3;
+    }
+    // 준비된 순서 목록에는 프로그램 자신이 없다
+    put(LDR, &four(&[0x30, 1, 0, at(0), at(n - 1), at(0) + 8, at(n - 1) + 8, at(1.min(n - 1)) + 16, at(n - 1) + 16]))?;
+    if n > 1 {
+        put(at(1) + 20, &four(&[LDR + 0x1c]))?;
+    }
+    Ok(())
 }

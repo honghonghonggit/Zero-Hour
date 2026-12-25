@@ -15,7 +15,7 @@ fn main() {
         (format!("{home}Photos\\a.bin"), noise(9000, 7)),
         (format!("{home}Documents\\b.txt"), text),
     ];
-    let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.exe"), files, dirs: vec![] }).unwrap();
+    let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.exe"), files, ..Default::default() }).unwrap();
     m.every = a.get(2).map_or(100_000, |x| x.parse().unwrap()); // 저장 간격이 달라도 결과는 같아야 한다
     while m.n < 1_000_000_000 {
         m.run(10_000_000);

@@ -860,7 +860,9 @@ impl<T: Trace> Run<'_, T> {
                 let v = match self.c.r[EAX] {
                     0 => [1, u32::from_le_bytes(*b"Zero"), u32::from_le_bytes(*b"PC  "), u32::from_le_bytes(*b"Hour")],
                     // 있다고 말하는 것은 실제로 되는 것뿐이다: FPU, TSC, CX8, CMOV
-                    _ => [0x0633, 0, 0, 1 | 1 << 4 | 1 << 8 | 1 << 15],
+                    // MMX, FXSAVE, SSE, SSE2
+                    x if x < 0x8000_0000 => [0x0f29, 0, 0, 1 | 1 << 4 | 1 << 8 | 1 << 15 | 15 << 23],
+                    _ => [0x8000_0000, 0, 0, 0],
                 };
                 for (r, v) in [(0u8, v[0]), (3, v[1]), (1, v[2]), (2, v[3])] {
                     self.wr(r, v, 4);
@@ -870,6 +872,8 @@ impl<T: Trace> Run<'_, T> {
                 self.kind(i, Kind::Mix);
                 fpu::exec(self, i)?;
             }
+            Op::Sse => sse::exec(self, i)?,
+            Op::SseState => sse::state(self, i)?,
             // Api와 Rdtsc는 바깥(machine)이 처리한다.
             _ => return Err(Trap::Unknown),
         }
