@@ -675,3 +675,8 @@ int __stdcall DllMain(void *h, u32 why, void *r) {
   for (char *p = e; *p; p += strlen(p) + 1) _environ[n++] = p;
   return 1;
 }
+// 두 바이트 글자를 쓰지 않는 코드 페이지(1252)라서 늘 아니라고 답한다.
+X int _ismbblead(u32 c) { return 0; }
+X int _ismbtrail(const u8 *s, const u8 *p) { return 0; }
+X u8 *_mbsrchr(const u8 *s, u32 c) { return (u8 *)strrchr((const char *)s, c); }
+X u8 *_mbschr(const u8 *s, u32 c) { return (u8 *)strchr((const char *)s, c); }

@@ -103,6 +103,8 @@ pub trait Trace {
     fn insn(&mut self, eip: u32, kind: Kind);
     fn reg(&mut self, def: bool, loc: u32, size: u32);
     fn mem(&mut self, def: bool, addr: u32, size: u32);
+    /// 메모리 주소를 고르는 데 쓴 레지스터
+    fn addr(&mut self, _loc: u32, _size: u32) {}
     fn tick(&mut self, _n: u64) {}
     /// 윈도우 함수 하나가 메모리와 EAX에 남긴 것
     fn api(&mut self, _id: u32, _outs: Vec<Out>, _ret: Origin) {}

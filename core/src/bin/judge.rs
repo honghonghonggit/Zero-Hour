@@ -1,0 +1,51 @@
+//! 채점용. exe 하나를 끝까지 돌리고 파일 쓰기마다 범인 찾기 결과를 JSON으로 낸다.
+use zero_hour::machine::*;
+use zero_hour::slice::*;
+use zero_hour::win::{Origin, Stop};
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let exe = std::fs::read(&a[1]).unwrap();
+    let noise = |n: usize, s: u32| -> Vec<u8> { (0..n as u32).scan(s, |s, _| { *s = s.wrapping_mul(1103515245).wrapping_add(12345); Some((*s >> 16) as u8) }).collect() };
+    let text = "사진 목록과 여행 계획을 적어 둔 문서입니다. Zero-Hour test document. aaaaaaaabbbbbbbb\r\n".repeat(60).into_bytes();
+    let home = "C:\\Zero-Hour\\";
+    let files = vec![
+        (format!("{home}FAKE-PC.txt"), b"This is the Zero-Hour fake PC. Nothing here is real.".to_vec()),
+        (format!("{home}Photos\\a.bin"), noise(9000, 7)),
+        (format!("{home}Documents\\b.txt"), text),
+    ];
+    let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.exe"), files, dirs: vec![] }).unwrap();
+    m.every = 100_000;
+    while m.n < 1_000_000_000 {
+        m.run(10_000_000);
+        match m.end {
+            Some(Stop::Wait(_)) => m.answer(1),
+            Some(_) => break,
+            None => {}
+        }
+    }
+    assert_eq!(std::mem::discriminant(m.end.as_ref().unwrap()), std::mem::discriminant(&Stop::Exit(0)), "{:?}", m.end);
+    let ev: Vec<_> = m.events.iter().filter(|e| e.kind == "쓰기").cloned().collect();
+    let mut out = vec![];
+    for e in ev {
+        let before = m.hash();
+        let r = investigate(&mut m, e.n, e.buf, e.len);
+        assert_eq!(before, m.hash(), "조사한 뒤 원래 상태로 돌아오지 않음");
+        let src: Vec<String> = r.sources.iter().map(|s| {
+            let k = match s.origin {
+                _ if s.baked => "baked",
+                Origin::File { .. } => "file",
+                Origin::Random => "random",
+                Origin::Clock => "clock",
+                _ => "other",
+            };
+            format!("{{\"kind\":\"{k}\",\"n\":{},\"api\":\"{}\",\"addrs\":{:?}}}", s.n, s.api, s.addrs)
+        }).collect();
+        let mix = r.mix.map_or("null".into(), |x| format!("{{\"eip\":{},\"func\":{},\"text\":\"{}\",\"count\":{}}}", x.eip, x.func, x.text, x.count));
+        out.push(format!(
+            "{{\"path\":\"{}\",\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"walked\":{},\"skipped\":{},\"mix\":{mix},\"sources\":[{}]}}",
+            e.path.replace('\\', "/"), r.verdict, r.mixed, r.indirect, r.walked, r.skipped, src.join(",")
+        ));
+    }
+    println!("{{\"n\":{},\"writes\":[{}]}}", m.n, out.join(","));
+}

@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""범인 찾기 채점. 정답을 아는 견본을 여러 방식으로 컴파일해 지목한 함수와 열쇠가 맞는지 센다.
+정답은 심볼 표에서 온다. 가짜 PC에는 심볼을 지운 exe를 넣는다. 필요: gcc-mingw-w64-i686"""
+import json, pathlib, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+R = pathlib.Path(__file__).resolve().parent.parent
+CC, NM, STRIP = ("i686-w64-mingw32-" + x for x in ("gcc", "nm", "strip"))
+subprocess.run(["cargo", "build", "--release", "--bins", "-q"], cwd=R / "core", check=True)
+ZH = R / "core/target/release/judge"
+
+def build(d, src, name, opt, defs):
+    e = d / f"{name}.exe"
+    subprocess.run([CC, *opt.split(), "-w", "-mwindows", "-finput-charset=UTF-8", *defs, str(R / "samples" / src), "-o", str(e), "-ladvapi32"], check=True)
+    syms = sorted((int(a, 16), n) for a, _, n in re.findall(r"^([0-9a-f]+) (\w) (\S+)$", subprocess.run([NM, str(e)], capture_output=True, text=True, check=True).stdout, re.M))
+    subprocess.run([STRIP, str(e)], check=True)
+    return e, syms
+
+def spans(syms, name):
+    """컴파일러가 같은 함수를 여러 벌로 나누기도 한다(name.constprop.0 등). 모두 정답이다."""
+    for i, (a, n) in enumerate(syms):
+        if n == name or n.startswith(name + "."):
+            yield a, next(s[0] for s in syms[i + 1:] if s[0] > a)
+
+CIPHER = ["더하고 돌리는 흐름 암호", "반복 xor", "XTEA", "RC4(표)", "바이트 더하기", "이어지는 블록"]
+KEY = ["난수", "시계", "박힌 값"]
+KIND = ["색 뒤집기", "표로 밝기", "대문자", "합치기(시각·난수 이름표)", "16진수로", "간단한 압축"]
+OPTS = ["-O0", "-O1", "-O2", "-Os", "-O3 -funroll-loops", "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer"]
+
+def bad(job):
+    d, c, k, oi = job
+    e, syms = build(d, "locker.c", f"l{c}{k}{oi}", OPTS[oi], [f"-DCIPHER={c}", f"-DKEY={k}"])
+    j = json.loads(subprocess.run([ZH, e], capture_output=True, text=True, check=True).stdout)
+    f, key = list(spans(syms, "_mix_bytes")), next(spans(syms, "_g_key"))
+    want = "Scrambled" if k == 2 else "Locked"
+    w = [x for x in j["writes"] if "읽어보세요" not in x["path"]]
+    ok = [0, 0, 0]
+    for x in w:
+        ok[0] += x["verdict"] == want
+        ok[1] += bool(x["mix"]) and any(a <= x["mix"]["eip"] < b and x["mix"]["func"] == a for a, b in f)
+        secret = [s for s in x["sources"] if s["kind"] == ["random", "clock", "baked"][k]]
+        ok[2] += bool(secret) and (k == 1 or any(set(s["addrs"]) and all(key[0] <= a < key[0] + 32 for a in s["addrs"]) for s in secret))
+    note = [x for x in j["writes"] if "읽어보세요" in x["path"]]
+    return dict(cipher=CIPHER[c], key=KEY[k], opt=OPTS[oi], writes=len(w), verdict=ok[0], func=ok[1], keyok=ok[2],
+                note_ok=all(x["verdict"] == "New" for x in note) and len(note) == 1, seen=sorted({x["verdict"] for x in w}))
+
+def good(job):
+    d, k, oi = job
+    src, defs = ("backup.c", []) if k < 0 else ("harmless.c", [f"-DKIND={k}"])
+    e, _ = build(d, src, f"g{k}{oi}", OPTS[oi], defs)
+    j = json.loads(subprocess.run([ZH, e], capture_output=True, text=True, check=True).stdout)
+    v = [x["verdict"] for x in j["writes"]]
+    return dict(kind="백업" if k < 0 else KIND[k], opt=OPTS[oi], writes=len(v), framed=sum(x in ("Locked", "Scrambled") for x in v), seen=sorted(set(v)))
+
+with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(4) as ex:
+    d = pathlib.Path(t)
+    B = list(ex.map(bad, [(d, c, k, o) for c in range(6) for k in range(3) for o in range(len(OPTS))]))
+    G = list(ex.map(good, [(d, k, o) for k in range(-1, 6) for o in range(len(OPTS))]))
+out = dict(lockers=B, harmless=G)
+(R / "results").mkdir(exist_ok=True)
+(R / "results/culprit.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
+for key in KEY:
+    for c in CIPHER:
+        s = [x for x in B if x["key"] == key and x["cipher"] == c]
+        n = sum(x["writes"] for x in s)
+        print(f'{key:6} {c:14} 쓰기 {n:4}  판정 {sum(x["verdict"] for x in s):4}  함수 {sum(x["func"] for x in s):4}  열쇠 {sum(x["keyok"] for x in s):4}', sorted({y for x in s for y in x["seen"]}))
+print("쪽지를 '새로 썼다'로:", sum(x["note_ok"] for x in B), "/", len(B))
+for x in KIND + ["백업"]:
+    s = [y for y in G if y["kind"] == x]
+    print(f'착한 {x}: 쓰기 {sum(y["writes"] for y in s)} 누명 {sum(y["framed"] for y in s)}', sorted({z for y in s for z in y["seen"]}))

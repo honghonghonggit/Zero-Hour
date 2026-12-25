@@ -122,6 +122,13 @@ impl<T: Trace> Run<'_, T> {
     fn kind(&mut self, i: &Insn, k: Kind) {
         if T::ON {
             self.t.insn(i.eip, k);
+            if i.a == Arg::Mem || i.b == Arg::Mem && i.op != Op::Lea {
+                for r in [i.base, i.index] {
+                    if r != NOREG && r != ESP as u8 {
+                        self.t.addr(r as u32 * 4, 4);
+                    }
+                }
+            }
         }
     }
     #[inline(always)]
@@ -427,6 +434,14 @@ impl<T: Trace> Run<'_, T> {
         let dst = self.c.r[EDI];
         let (mut si, mut di, mut cmp) = (false, false, false);
         self.kind(i, if matches!(i.op, Op::Cmps | Op::Scas) { Kind::Mix } else { Kind::Move });
+        if T::ON {
+            if matches!(i.op, Op::Movs | Op::Lods) {
+                self.t.addr(ESI as u32 * 4, 4);
+            }
+            if matches!(i.op, Op::Movs | Op::Stos) {
+                self.t.addr(EDI as u32 * 4, 4);
+            }
+        }
         match i.op {
             Op::Movs => {
                 let v = self.rm(src, s)?;
@@ -829,6 +844,10 @@ impl<T: Trace> Run<'_, T> {
             Op::Xlat => {
                 self.kind(i, Kind::Move);
                 let base = if i.fs { self.c.fs } else { 0 };
+                if T::ON {
+                    self.t.addr(EBX as u32 * 4, 4);
+                    self.t.addr(0, 1);
+                }
                 let v = self.rm(self.c.r[EBX].wrapping_add(self.c.r[EAX] & 255).wrapping_add(base), 1)?;
                 self.wr(0, v, 1);
             }

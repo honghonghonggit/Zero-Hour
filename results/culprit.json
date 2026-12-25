@@ -1,0 +1,1794 @@
+{
+ "lockers": [
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "note_ok": true,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "note_ok": true,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "note_ok": true,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "note_ok": true,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "note_ok": true,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "note_ok": true,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O1",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-Os",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "note_ok": true,
+   "seen": [
+    "Scrambled"
+   ]
+  }
+ ],
+ "harmless": [
+  {
+   "kind": "백업",
+   "opt": "-O0",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "kind": "백업",
+   "opt": "-O1",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "kind": "백업",
+   "opt": "-O2",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "kind": "백업",
+   "opt": "-Os",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "kind": "백업",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "kind": "백업",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "kind": "색 뒤집기",
+   "opt": "-O0",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "색 뒤집기",
+   "opt": "-O1",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "색 뒤집기",
+   "opt": "-O2",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "색 뒤집기",
+   "opt": "-Os",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "색 뒤집기",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "색 뒤집기",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "표로 밝기",
+   "opt": "-O0",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "표로 밝기",
+   "opt": "-O1",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "표로 밝기",
+   "opt": "-O2",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "표로 밝기",
+   "opt": "-Os",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "표로 밝기",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "표로 밝기",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "대문자",
+   "opt": "-O0",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "대문자",
+   "opt": "-O1",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "대문자",
+   "opt": "-O2",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "대문자",
+   "opt": "-Os",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "대문자",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "대문자",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "합치기(시각·난수 이름표)",
+   "opt": "-O0",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "합치기(시각·난수 이름표)",
+   "opt": "-O1",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "합치기(시각·난수 이름표)",
+   "opt": "-O2",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "합치기(시각·난수 이름표)",
+   "opt": "-Os",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "합치기(시각·난수 이름표)",
+   "opt": "-O3 -funroll-loops",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "합치기(시각·난수 이름표)",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "16진수로",
+   "opt": "-O0",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "16진수로",
+   "opt": "-O1",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "16진수로",
+   "opt": "-O2",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "16진수로",
+   "opt": "-Os",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "16진수로",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "16진수로",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "간단한 압축",
+   "opt": "-O0",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "간단한 압축",
+   "opt": "-O1",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "간단한 압축",
+   "opt": "-O2",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "간단한 압축",
+   "opt": "-Os",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "간단한 압축",
+   "opt": "-O3 -funroll-loops",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "간단한 압축",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  }
+ ]
+}

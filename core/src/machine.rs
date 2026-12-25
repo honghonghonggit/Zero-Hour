@@ -45,6 +45,8 @@ pub struct Machine {
     at: usize,
     /// 저장점 간격
     pub every: u64,
+    /// 되감기 기록까지 합쳐 이만큼만 쓴다. 브라우저의 한계는 4GB다.
+    pub room: usize,
 }
 
 pub struct Setup {
@@ -195,6 +197,7 @@ impl Machine {
             logs: vec![],
             at: 0,
             every: 500_000,
+            room: 768 << 20,
         })
     }
 
@@ -340,7 +343,7 @@ impl Machine {
         self.logs.push(self.mem.take_log());
         self.snaps.push(Snap { n: self.n, cpu: self.cpu.clone(), k: self.k.clone() });
         self.at = self.snaps.len() - 1;
-        if self.snaps.len() > 1024 {
+        while self.snaps.len() > 1024 || self.mem.used_bytes() > self.room && self.snaps.len() > 8 {
             self.thin();
         }
     }

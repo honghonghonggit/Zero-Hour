@@ -1,0 +1,222 @@
+//! 브라우저와 주고받는 문. 글자와 JSON을 메모리에 놓고 길이를 알려 주는 단순한 약속만 쓴다.
+use crate::machine::{Machine, Setup};
+use crate::slice;
+use crate::win::{advapi, Origin, Stop, DIR};
+use std::cell::RefCell;
+use std::fmt::Write;
+
+#[derive(Default)]
+struct App {
+    m: Option<Machine>,
+    out: Vec<u8>,
+}
+thread_local!(static APP: RefCell<App> = RefCell::default());
+
+pub fn q(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o += "\\\"",
+            '\\' => o += "\\\\",
+            '\n' => o += "\\n",
+            '\r' => o += "\\r",
+            c if (c as u32) < 32 => {
+                let _ = write!(o, "\\u{:04x}", c as u32);
+            }
+            c => o.push(c),
+        }
+    }
+    o + "\""
+}
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn reply(f: impl FnOnce(&mut Machine) -> Vec<u8>) -> *const u8 {
+    APP.with_borrow_mut(|a| {
+        a.out = match &mut a.m {
+            Some(m) => f(m),
+            None => b"null".to_vec(),
+        };
+        a.out.as_ptr()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn out_len() -> usize {
+    APP.with_borrow(|a| a.out.len())
+}
+#[no_mangle]
+pub extern "C" fn alloc(n: usize) -> *mut u8 {
+    let mut v = Vec::<u8>::with_capacity(n);
+    let p = v.as_mut_ptr();
+    std::mem::forget(v);
+    p
+}
+/// # Safety
+/// alloc(n)이 준 자리를 n과 함께 한 번만 넘긴다.
+unsafe fn take(p: *mut u8, n: usize) -> Vec<u8> {
+    Vec::from_raw_parts(p, n, n)
+}
+
+/// 입력: [exe 길이][exe] 다음에 [이름 길이][이름][내용 길이][내용]이 반복된다. 첫 이름은 exe의 자리다.
+#[no_mangle]
+pub unsafe extern "C" fn boot(p: *mut u8, n: usize) -> *const u8 {
+    let b = take(p, n);
+    let mut i = 0;
+    let mut part = || {
+        let k = u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+        i += 4 + k;
+        b[i - k..i].to_vec()
+    };
+    let exe = part();
+    let exe_path = String::from_utf8(part()).unwrap();
+    let count = u32::from_le_bytes(part().try_into().unwrap());
+    let files = (0..count).map(|_| (String::from_utf8(part()).unwrap(), part())).collect();
+    let r = Machine::new(&exe, Setup { exe_path, files, dirs: vec![] });
+    APP.with_borrow_mut(|a| {
+        a.out = match &r {
+            Ok(_) => b"{\"ok\":true}".to_vec(),
+            Err(e) => format!("{{\"ok\":false,\"why\":{}}}", q(e)).into_bytes(),
+        };
+        a.m = r.ok();
+        a.out.as_ptr()
+    })
+}
+#[no_mangle]
+pub extern "C" fn run(steps: f64) {
+    reply(|m| {
+        m.run(steps as u64);
+        vec![]
+    });
+}
+#[no_mangle]
+pub extern "C" fn seek(n: f64) {
+    reply(|m| {
+        m.seek(n as u64);
+        vec![]
+    });
+}
+#[no_mangle]
+pub extern "C" fn answer(v: u32) {
+    reply(|m| {
+        m.answer(v);
+        vec![]
+    });
+}
+
+/// 지금 시점의 가짜 PC
+#[no_mangle]
+pub extern "C" fn state() -> *const u8 {
+    reply(|m| {
+        let k = &m.k;
+        let mut s = format!("{{\"n\":{},\"frontier\":{},\"ms\":{},\"events\":{},", m.n, m.frontier, k.ms(m.n), k.events);
+        let end = match &m.end {
+            None => "null".into(),
+            Some(Stop::Wait(d)) => format!("{{\"kind\":\"wait\",\"title\":{},\"text\":{},\"style\":{}}}", q(&d.title), q(&d.text), d.style),
+            Some(Stop::Exit(c)) => format!("{{\"kind\":\"exit\",\"code\":{}}}", *c as i32),
+            Some(Stop::Crash(w)) => format!("{{\"kind\":\"crash\",\"text\":{}}}", q(w)),
+            Some(Stop::Missing(w)) => format!("{{\"kind\":\"missing\",\"text\":{}}}", q(w)),
+        };
+        let _ = write!(s, "\"end\":{end},\"wallpaper\":{},\"out\":{},", k.wallpaper.as_ref().map_or("null".into(), |w| q(w)), q(&String::from_utf8_lossy(&k.out)));
+        let files: Vec<String> = k
+            .fs
+            .values()
+            .filter(|f| f.attr & DIR == 0)
+            .map(|f| format!("{{\"path\":{},\"size\":{},\"ver\":{},\"id\":{}}}", q(&f.path), f.data.len(), f.ver, f.id))
+            .collect();
+        let reg: Vec<String> = k
+            .reg
+            .values()
+            .filter(|r| !r.0.ends_with('\\'))
+            .map(|r| format!("{{\"path\":{},\"value\":{}}}", q(&r.0), q(&if matches!(r.1, 1 | 2 | 7) { advapi::text(&r.2) } else { hex(&r.2) })))
+            .collect();
+        let _ = write!(s, "\"files\":[{}],\"reg\":[{}]}}", files.join(","), reg.join(","));
+        s.into_bytes()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn events(from: usize) -> *const u8 {
+    reply(|m| {
+        let v: Vec<String> = m
+            .events
+            .iter()
+            .enumerate()
+            .skip(from)
+            .map(|(i, e)| {
+                format!(
+                    "{{\"i\":{i},\"n\":{},\"ms\":{},\"kind\":{},\"path\":{},\"detail\":{},\"len\":{},\"off\":{},\"file\":{}}}",
+                    e.n, e.ms, q(e.kind), q(&e.path), q(&e.detail), e.len, e.off, e.file
+                )
+            })
+            .collect();
+        format!("[{}]", v.join(",")).into_bytes()
+    })
+}
+
+/// 지금 시점의 파일 내용
+#[no_mangle]
+pub unsafe extern "C" fn file(p: *mut u8, n: usize) -> *const u8 {
+    let path = String::from_utf8(take(p, n)).unwrap();
+    reply(|m| m.k.file(&path).map_or(vec![], |f| f.data.to_vec()))
+}
+
+/// i번째 사건(파일 쓰기)의 범인을 찾는다.
+#[no_mangle]
+pub extern "C" fn investigate(i: usize) -> *const u8 {
+    reply(|m| {
+        let Some(e) = m.events.get(i).cloned() else { return b"null".to_vec() };
+        let here = m.n;
+        let r = slice::investigate(m, e.n, e.buf, e.len);
+        m.seek(e.n);
+        let after = m.mem.read_bytes(e.buf, e.len.min(64)).unwrap_or_default();
+        let before = m.k.file(&e.path).map_or(vec![], |f| f.data.iter().skip(e.off as usize).take(after.len()).copied().collect());
+        let entropy = m.mem.read_bytes(e.buf, e.len).map_or(0.0, |b| bits(&b));
+        let mut src = vec![];
+        for s in &r.sources {
+            // 태어난 직후로 가서 실제 값을 꺼낸다.
+            let mut value = String::new();
+            let kind = match &s.origin {
+                _ if s.baked => "baked",
+                Origin::File { .. } => "file",
+                Origin::Random => "random",
+                Origin::Clock => "clock",
+                _ => "other",
+            };
+            if kind != "other" {
+                m.seek(s.n + !s.baked as u64);
+                if s.addrs.is_empty() {
+                    value = format!("{:08x}", m.cpu.r[0]);
+                } else {
+                    let mut a = s.addrs.clone();
+                    a.sort_unstable();
+                    value = hex(&a.iter().take(64).filter_map(|a| m.mem.read8(*a).ok()).collect::<Vec<_>>());
+                }
+            }
+            let (path, off) = if let Origin::File { path, off } = &s.origin { (path.as_str(), *off) } else { ("", 0) };
+            src.push(format!(
+                "{{\"kind\":\"{kind}\",\"n\":{},\"ms\":{},\"api\":{},\"bytes\":{},\"value\":\"{value}\",\"path\":{},\"off\":{off}}}",
+                s.n, m.k.ms(m.n), q(&s.api), s.addrs.len(), q(path)
+            ));
+        }
+        let mix = r.mix.as_ref().map_or("null".into(), |x| {
+            m.seek(x.n);
+            let a: Vec<String> = x.around.iter().map(|(p, t)| format!("[{p},{}]", q(t))).collect();
+            format!("{{\"n\":{},\"ms\":{},\"eip\":{},\"func\":{},\"text\":{},\"count\":{},\"around\":[{}]}}", x.n, m.k.ms(x.n), x.eip, x.func, q(&x.text), x.count, a.join(","))
+        });
+        m.seek(here);
+        format!(
+            "{{\"event\":{i},\"n\":{},\"ms\":{},\"path\":{},\"off\":{},\"len\":{},\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"entropy\":{entropy:.2},\"before\":\"{}\",\"after\":\"{}\",\"walked\":{},\"skipped\":{},\"mix\":{mix},\"sources\":[{}]}}",
+            e.n, e.ms, q(&e.path), e.off, e.len, r.verdict, r.mixed, r.indirect, hex(&before), hex(&after), r.walked, r.skipped, src.join(",")
+        )
+        .into_bytes()
+    })
+}
+
+/// 바이트 하나에 든 정보량(0~8비트). 8에 가까우면 뒤죽박죽이다.
+fn bits(b: &[u8]) -> f64 {
+    let mut c = [0usize; 256];
+    b.iter().for_each(|x| c[*x as usize] += 1);
+    c.iter().filter(|x| **x > 0).map(|x| *x as f64 / b.len() as f64).map(|p| -p * p.log2()).sum()
+}
