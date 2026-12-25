@@ -39,8 +39,10 @@ def bad(job):
         ok[1] += bool(x["mix"]) and any(a <= x["mix"]["eip"] < b and x["mix"]["func"] == a for a, b in f)
         secret = [s for s in x["sources"] if s["kind"] == ["random", "clock", "baked"][k]]
         ok[2] += bool(secret) and (k == 1 or any(set(s["addrs"]) and all(key[0] <= a < key[0] + 32 for a in s["addrs"]) for s in secret))
+    # 옆 스레드가 읽던 다른 파일을 재료라고 하면 틀린 것
+    ok.append(sum(all(s["path"].lower() == x["path"].lower() for s in x["sources"] if s["kind"] == "file") for x in w))
     note = [x for x in j["writes"] if "읽어보세요" in x["path"]]
-    return dict(threads=bool(th), cipher=CIPHER[c], key=KEY[k], opt=OPTS[oi], writes=len(w), verdict=ok[0], func=ok[1], keyok=ok[2],
+    return dict(threads=bool(th), cipher=CIPHER[c], key=KEY[k], opt=OPTS[oi], writes=len(w), verdict=ok[0], func=ok[1], keyok=ok[2], own=ok[3],
                 note_ok=all(x["verdict"] == "New" for x in note) and len(note) == 1, seen=sorted({x["verdict"] for x in w}))
 
 def good(job):
@@ -70,4 +72,4 @@ for x in KIND + ["백업"]:
     s = [y for y in G if y["kind"] == x]
     print(f'착한 {x}: 쓰기 {sum(y["writes"] for y in s)} 누명 {sum(y["framed"] for y in s)}', sorted({z for y in s for z in y["seen"]}))
 s = lambda k: sum(x[k] for x in P)
-print(f'스레드 여럿: 쓰기 {s("writes")} 판정 {s("verdict")} 함수 {s("func")} 열쇠 {s("keyok")}')
+print(f'스레드 여럿: 쓰기 {s("writes")} 판정 {s("verdict")} 함수 {s("func")} 열쇠 {s("keyok")} 제 파일만 {s("own")}')

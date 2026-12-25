@@ -39,7 +39,8 @@ fn main() {
                 Origin::Clock => "clock",
                 _ => "other",
             };
-            format!("{{\"kind\":\"{k}\",\"n\":{},\"api\":\"{}\",\"addrs\":{:?}}}", s.n, s.api, s.addrs)
+            let from = if let Origin::File { path, .. } = &s.origin { path.replace('\\', "/") } else { String::new() };
+            format!("{{\"kind\":\"{k}\",\"path\":\"{from}\",\"n\":{},\"api\":\"{}\",\"addrs\":{:?}}}", s.n, s.api, s.addrs)
         }).collect();
         let mix = r.mix.map_or("null".into(), |x| format!("{{\"eip\":{},\"func\":{},\"text\":\"{}\",\"count\":{}}}", x.eip, x.func, x.text, x.count));
         out.push(format!(

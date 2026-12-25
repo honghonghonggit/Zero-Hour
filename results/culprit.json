@@ -9,6 +9,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -23,6 +24,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -37,6 +39,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -51,6 +54,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -65,6 +69,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -79,6 +84,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -93,6 +99,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -107,6 +114,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -121,6 +129,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -135,6 +144,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -149,6 +159,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -163,6 +174,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -177,6 +189,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -191,6 +204,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -205,6 +219,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -219,6 +234,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -233,6 +249,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -247,6 +264,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -261,6 +279,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -275,6 +294,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -289,6 +309,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -303,6 +324,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -317,6 +339,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -331,6 +354,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -345,6 +369,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -359,6 +384,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -373,6 +399,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -387,6 +414,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -401,6 +429,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -415,6 +444,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -429,6 +459,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -443,6 +474,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -457,6 +489,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -471,6 +504,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -485,6 +519,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -499,6 +534,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -513,6 +549,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -527,6 +564,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -541,6 +579,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -555,6 +594,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -569,6 +609,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -583,6 +624,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -597,6 +639,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -611,6 +654,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -625,6 +669,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -639,6 +684,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -653,6 +699,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -667,6 +714,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -681,6 +729,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -695,6 +744,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -709,6 +759,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -723,6 +774,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -737,6 +789,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -751,6 +804,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -765,6 +819,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -779,6 +834,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -793,6 +849,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -807,6 +864,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -821,6 +879,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -835,6 +894,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -849,6 +909,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -863,6 +924,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -877,6 +939,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -891,6 +954,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -905,6 +969,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -919,6 +984,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -933,6 +999,7 @@
    "verdict": 0,
    "func": 0,
    "keyok": 0,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Changed"
@@ -947,6 +1014,7 @@
    "verdict": 0,
    "func": 0,
    "keyok": 0,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Changed"
@@ -961,6 +1029,7 @@
    "verdict": 0,
    "func": 0,
    "keyok": 0,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Changed"
@@ -975,6 +1044,7 @@
    "verdict": 0,
    "func": 0,
    "keyok": 0,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Changed"
@@ -989,6 +1059,7 @@
    "verdict": 0,
    "func": 0,
    "keyok": 0,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Changed"
@@ -1003,6 +1074,7 @@
    "verdict": 0,
    "func": 0,
    "keyok": 0,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Changed"
@@ -1017,6 +1089,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1031,6 +1104,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1045,6 +1119,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1059,6 +1134,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 3,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1073,6 +1149,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1087,6 +1164,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1101,6 +1179,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1115,6 +1194,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1129,6 +1209,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1143,6 +1224,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 3,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1157,6 +1239,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1171,6 +1254,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1185,6 +1269,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1199,6 +1284,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1213,6 +1299,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1227,6 +1314,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 3,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1241,6 +1329,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1255,6 +1344,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1269,6 +1359,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1283,6 +1374,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1297,6 +1389,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1311,6 +1404,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1325,6 +1419,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1339,6 +1434,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1353,6 +1449,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1367,6 +1464,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1381,6 +1479,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1395,6 +1494,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1409,6 +1509,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1423,6 +1524,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1437,6 +1539,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1451,6 +1554,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1465,6 +1569,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1479,6 +1584,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1493,6 +1599,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1507,6 +1614,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1523,6 +1631,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1537,6 +1646,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1551,6 +1661,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1565,6 +1676,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1579,6 +1691,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1593,6 +1706,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1607,6 +1721,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1621,6 +1736,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1635,6 +1751,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1649,6 +1766,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1663,6 +1781,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1677,6 +1796,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1691,6 +1811,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1705,6 +1826,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1719,6 +1841,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1733,6 +1856,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1747,6 +1871,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1761,6 +1886,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1775,6 +1901,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1789,6 +1916,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1803,6 +1931,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1817,6 +1946,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1831,6 +1961,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1845,6 +1976,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1859,6 +1991,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1873,6 +2006,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1887,6 +2021,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -1901,6 +2036,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1915,6 +2051,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1929,6 +2066,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1943,6 +2081,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1957,6 +2096,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1971,6 +2111,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -1985,6 +2126,7 @@
    "verdict": 0,
    "func": 0,
    "keyok": 0,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Changed"
@@ -1999,6 +2141,7 @@
    "verdict": 0,
    "func": 0,
    "keyok": 0,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Changed"
@@ -2013,6 +2156,7 @@
    "verdict": 0,
    "func": 0,
    "keyok": 0,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Changed"
@@ -2027,6 +2171,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2041,6 +2186,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2055,6 +2201,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2069,6 +2216,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2083,6 +2231,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2097,6 +2246,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2111,6 +2261,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -2125,6 +2276,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -2139,6 +2291,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -2153,6 +2306,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2167,6 +2321,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2181,6 +2336,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2195,6 +2351,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2209,6 +2366,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2223,6 +2381,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Locked"
@@ -2237,6 +2396,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -2251,6 +2411,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
@@ -2265,6 +2426,7 @@
    "verdict": 5,
    "func": 5,
    "keyok": 5,
+   "own": 5,
    "note_ok": true,
    "seen": [
     "Scrambled"
