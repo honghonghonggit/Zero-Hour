@@ -186,6 +186,30 @@ u32 API PathCreateFromUrlW(const wch *u, wch *p, u32 *n, u32 f) { if (cmpn(u, L"
 int API UrlIsW(const wch *u, int k) { return k == 0 ? PathIsURLW(u) : k == 3 ? !cmpn(u, L"file:", 5, 1) : 0; }
 u32 API HashData(const u8 *s, u32 n, u8 *d, u32 k) { for (u32 i = 0; i < k; i++) d[i] = i; for (u32 i = 0; i < n; i++) for (u32 j = 0; j < k; j++) d[j] = (d[j] ^ s[i]) * 167 + j; return 0; }
 u32 API DllGetVersion(u32 *p) { p[1] = 6; p[2] = 0; if (p[0] >= 20) { p[3] = 2900; p[4] = 2; } return 0; }
+// ---- COM 도우미 ----
+
+/** 이 물건의 어느 얼굴인지 표에서 찾는다. 표는 [이름표 주소][물건 안 자리]의 줄이고 이름표가 0이면 끝 */
+u32 API QISearch(void *me, const u32 *t, const u32 *g, void **o) {
+  static const u32 UNK[4] = {0, 0, 0xc0, 0x46000000};
+  if (!o) return 0x80004003;
+  for (const u32 *k = t; k[0]; k += 2) if (!memcmp((void *)k[0], g, 16) || (k == t && !memcmp(UNK, g, 16))) { *o = (u8 *)me + k[1]; ((u32 (STD *)(void *))(*(void ***)*o)[1])(*o); return 0; }
+  *o = NULL; return 0x80004002;
+}
+void *API SHCreateMemStream(const void *p, u32 n) {
+  void *(STD *make)(void *, int, void **) = (void *)GetProcAddress(LoadLibraryW(L"ole32.dll"), "CreateStreamOnHGlobal"); void *s = NULL, *h = GlobalAlloc(2, n);
+  if (p) memcpy(h, p, n);
+  if (make) make(h, 1, &s);
+  return s;
+}
+/** 셸이 이름을 돌려주는 세 가지 꼴(따로 잡은 글, 항목 안의 자리, 그 자리에 적은 글)을 한 글로 */
+u32 API StrRetToBufW(u32 *r, const u8 *item, wch *o, u32 n) {
+  if (r[0] == 0) { put_text(o, (wch *)r[1], n); release((void *)r[1]); return 0; }
+  wch *w = wide(r[0] == 1 ? (char *)item + r[1] : (char *)(r + 1)); put_text(o, w, n); release(w); return 0;
+}
+u32 API StrRetToBufA(u32 *r, const u8 *item, char *o, u32 n) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); WideCharToMultiByte(0, 0, t, -1, o, n, NULL, NULL); return e; }
+u32 API StrRetToStrW(u32 *r, const u8 *item, wch **o) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); *o = copy_of(t); return e; }
+u32 API StrRetToStrA(u32 *r, const u8 *item, char **o) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); *o = narrow(t); return e; }
+
 int API DllMain(u32 h, u32 why, void *r) { return 1; }
 void API PathRemoveBlanksA(char *s) { int i = 0, n; while (s[i] == ' ') i++; for (n = 0; (s[n] = s[i + n]); n++); while (n && s[n - 1] == ' ') s[--n] = 0; }
 u32 API SHDeleteKeyA(u32 r, const char *k) { wch *w = wide(k); u32 e = SHDeleteKeyW(r, w); release(w); return e; }

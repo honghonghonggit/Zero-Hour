@@ -1,6 +1,7 @@
 pub mod check;
 pub mod font;
 pub mod gui;
+pub mod image;
 pub mod cpu;
 pub mod machine;
 pub mod mem;

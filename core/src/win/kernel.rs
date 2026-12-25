@@ -822,7 +822,11 @@ pub fn version_ex(x: &mut Ctx, min: u32) -> R {
     for (i, v) in [6, 1, 7601, 2].into_iter().enumerate() {
         x.put32(a + 4 + 4 * i as u32, v)?;
     }
-    x.put(a + 20, &[0, 0], Origin::Other)?;
+    let pack = if min == 148 { Ctx::enc::<false>("Service Pack 1\0") } else { Ctx::enc::<true>("Service Pack 1\0") };
+    x.put(a + 20, &pack, Origin::Other)?;
+    if x.m.read(a, 4)? >= min + 8 {
+        x.put(a + min, &[1, 0, 0, 0, 0, 1, 1, 0], Origin::Other)?; // 서비스 팩 1.0, 홈 프리미엄, 개인용
+    }
     Ok(TRUE)
 }
 fn system_info(x: &mut Ctx) -> R {

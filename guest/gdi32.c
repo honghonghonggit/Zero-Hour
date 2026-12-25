@@ -40,7 +40,7 @@ typedef struct Dc {
   int cx, cy, wx, wy, vx, vy, wex, wey, vex, vey, bx, by;
   struct Dc *saved; int depth;
   void *wnd;
-  Pt *path; int npath, pathing;
+  Pt *path; u8 *ptype; int npath, pathing, fresh; // 길의 점과 종류(6 시작, 2 선, |1 닫힘). fresh면 다음 점부터 새 도형
 } Dc;
 
 // ---- 번호와 물건 ----
@@ -407,13 +407,13 @@ u32 API CreateDCA(const char *a, const char *b, const char *c, const void *d) { 
 u32 API CreateICW(const wch *a, const wch *b, const wch *c, const void *d) { return CreateDCW(a, b, c, d); }
 u32 API CreateICA(const char *a, const char *b, const char *c, const void *d) { return CreateDCA(a, b, c, d); }
 u32 API ResetDCW(u32 h, const void *d) { return h; }
-static void dc_free(Dc *d) { while (d) { Dc *n = d->saved; rgn_free(d->vis); rgn_free(d->clip); rgn_free(d->eff); release(d->path); release(d); d = n; } }
+static void dc_free(Dc *d) { while (d) { Dc *n = d->saved; rgn_free(d->vis); rgn_free(d->clip); rgn_free(d->eff); release(d->path); release(d->ptype); release(d); d = n; } }
 int API DeleteDC(u32 h) { GET(d, Dc, h, DC, 0); if (d->type == MEM_DC && d->bm) d->bm->dc = 0; tab[h & 0xffff] = NULL; dc_free(d); return 1; }
 int API SaveDC(u32 h) {
   GET(d, Dc, h, DC, 0);
   Dc *s = alloc(sizeof *s);
   *s = *d;
-  s->vis = s->eff = NULL; s->path = NULL;
+  s->vis = s->eff = NULL; s->path = NULL; s->ptype = NULL;
   if (d->clip) { s->clip = rgn_new(); rgn_copy(s->clip, d->clip); }
   d->saved = s;
   return ++d->depth;
@@ -424,10 +424,10 @@ int API RestoreDC(u32 h, int n) {
   if (n < 1 || n > d->depth) return 0;
   while (d->depth >= n) {
     Dc *s = d->saved;
-    Rgn *vis = d->vis, *eff = d->eff; Bitmap *bm = d->bm; u32 hb = d->bitmap; int ox = d->ox, oy = d->oy; Pt *path = d->path;
+    Rgn *vis = d->vis, *eff = d->eff; Bitmap *bm = d->bm; u32 hb = d->bitmap; int ox = d->ox, oy = d->oy; Pt *path = d->path; u8 *ptype = d->ptype; int npath = d->npath;
     rgn_free(d->clip);
     *d = *s;
-    d->vis = vis; d->eff = eff; d->stale = 1; d->path = path; d->ox = ox; d->oy = oy;
+    d->vis = vis; d->eff = eff; d->stale = 1; d->path = path; d->ptype = ptype; d->npath = npath; d->ox = ox; d->oy = oy;
     if (d->type != MEM_DC) { d->bm = bm; d->bitmap = hb; }
     release(s);
   }
@@ -974,19 +974,29 @@ static void line(Dc *d, int x0, int y0, int x1, int y1, const Pen *p, u32 color,
   }
 }
 static Pen *pen_of(Dc *d, u32 *c) { Pen *p = obj(d->pen, PEN); if (!p || p->style == 5) return NULL; *c = d->pen == stock[19] ? d->dcpen : p->color; return p; }
-static void path_add(Dc *d, int x, int y) { if (!(d->npath & 63)) d->path = d->path ? HeapReAlloc(NULL, 0, d->path, (d->npath + 64) * 8) : alloc(512); d->path[d->npath++] = (Pt){x, y}; }
-int API MoveToEx(u32 h, int x, int y, Pt *o) { GET(d, Dc, h, DC, 0); if (o) *o = (Pt){d->cx, d->cy}; d->cx = x; d->cy = y; if (d->pathing) path_add(d, x, y); return 1; }
+static double sine(double x) { double r; __asm__("fsin" : "=t"(r) : "0"(x)); return r; }
+static double cosine(double x) { double r; __asm__("fcos" : "=t"(r) : "0"(x)); return r; }
+static double angle(double y, double x) { double r; __asm__("fpatan" : "=t"(r) : "0"(x), "u"(y) : "st(1)"); return r; }
+static int near_int(double v) { return (int)(v < 0 ? v - 0.5 : v + 0.5); }
+static void path_put(Dc *d, int x, int y, int t) {
+  if (!(d->npath & 63)) { d->path = d->path ? HeapReAlloc(NULL, 0, d->path, (d->npath + 64) * 8) : alloc(512); d->ptype = d->ptype ? HeapReAlloc(NULL, 0, d->ptype, d->npath + 64) : alloc(64); }
+  d->path[d->npath] = (Pt){x, y}; d->ptype[d->npath++] = t;
+}
+static void path_line(Dc *d, int x, int y) { if (d->fresh || !d->npath) path_put(d, d->cx, d->cy, 6); d->fresh = 0; path_put(d, x, y, 2); }
+static void path_poly(Dc *d, const Pt *v, int n, int closed) { for (int i = 0; i < n; i++) path_put(d, v[i].x, v[i].y, i ? 2 | (closed && i == n - 1) : 6); d->fresh = 1; }
+int API MoveToEx(u32 h, int x, int y, Pt *o) { GET(d, Dc, h, DC, 0); if (o) *o = (Pt){d->cx, d->cy}; d->cx = x; d->cy = y; d->fresh = 1; return 1; }
 int API GetCurrentPositionEx(u32 h, Pt *o) { GET(d, Dc, h, DC, 0); *o = (Pt){d->cx, d->cy}; return 1; }
 int API LineTo(u32 h, int x, int y) {
   GET(d, Dc, h, DC, 0);
   u32 c; Pen *p = pen_of(d, &c);
-  if (d->pathing) path_add(d, x, y);
+  if (d->pathing) path_line(d, x, y);
   else if (p) line(d, X_(d, d->cx) + d->ox, Y_(d, d->cy) + d->oy, X_(d, x) + d->ox, Y_(d, y) + d->oy, p, c, rop2(d->rop));
   d->cx = x; d->cy = y;
   return 1;
 }
 int API Polyline(u32 h, const Pt *v, int n) {
   GET(d, Dc, h, DC, 0);
+  if (d->pathing) { path_poly(d, v, n, 0); return 1; }
   u32 c; Pen *p = pen_of(d, &c);
   for (int i = 1; p && i < n; i++) line(d, X_(d, v[i - 1].x) + d->ox, Y_(d, v[i - 1].y) + d->oy, X_(d, v[i].x) + d->ox, Y_(d, v[i].y) + d->oy, p, c, rop2(d->rop));
   return 1;
@@ -1021,6 +1031,7 @@ static void poly_fill(Dc *d, const Pt *v, const int *n, int k, int winding, cons
 }
 static int polygons(u32 h, const Pt *v, const int *n, int k) {
   GET(d, Dc, h, DC, 0);
+  if (d->pathing) { for (int i = 0; i < k; v += n[i++]) path_poly(d, v, n[i], 1); return 1; }
   int total = 0; for (int i = 0; i < k; i++) total += n[i];
   Pt *q = alloc(8 * total + 8);
   for (int i = 0; i < total; i++) q[i] = (Pt){X_(d, v[i].x) + d->ox, Y_(d, v[i].y) + d->oy};
@@ -1035,6 +1046,7 @@ int API Polygon(u32 h, const Pt *v, int n) { return n < 2 ? 0 : polygons(h, v, &
 int API PolyPolygon(u32 h, const Pt *v, const int *n, int k) { return polygons(h, v, n, k); }
 int API Rectangle(u32 h, int l, int t, int r, int b) {
   GET(d, Dc, h, DC, 0);
+  if (d->pathing) { Pt v[] = {{r - 1, t}, {l, t}, {l, b - 1}, {r - 1, b - 1}}; path_poly(d, v, 4, 1); return 1; }
   Rect q = box_of(d, l, t, r - l, b - t);
   if (empty(&q)) return 1;
   Paint p; u32 c, code = rop2(d->rop); Pen *e = pen_of(d, &c);
@@ -1075,8 +1087,14 @@ static void round_shape(Dc *d, Rect q, int ew, int eh, const Paint *p, u32 c, in
     if (p) fill(d, (Rect){il, yy, ir, yy + 1}, p, code);
   }
 }
+static int arc(u32 h, int l, int t, int r, int b, int x0, int y0, int x1, int y1, int how);
 int API RoundRect(u32 h, int l, int t, int r, int b, int ew, int eh) {
   GET(d, Dc, h, DC, 0);
+  if (d->pathing) { // 네 모서리를 1/4 타원으로
+    int w = r - l - 1, hh = b - t - 1; Pt v[68]; int k = 0; ew = MIN(ew, w); eh = MIN(eh, hh);
+    for (int i = 0; i < 68; i++) { double z = 1.5707963267948966 * (i / 17 + (i % 17) / 16.0), c = cosine(z), s = sine(z); int right = i < 17 || i >= 51, top = i < 34; v[k++] = (Pt){near_int((right ? r - 1 - ew / 2.0 : l + ew / 2.0) + ew / 2.0 * c), near_int((top ? t + eh / 2.0 : b - 1 - eh / 2.0) - eh / 2.0 * s)}; }
+    path_poly(d, v, k, 1); return 1;
+  }
   Rect q = box_of(d, l, t, r - l, b - t);
   Paint p; u32 c = 0; Pen *e = pen_of(d, &c); int has = brush_of(d, d->brush, &p);
   int pw = e ? MAX(1, W_(d, e->width)) : 0;
@@ -1110,10 +1128,6 @@ u32 API CreatePolyPolygonRgn(const Pt *v, const int *n, int k, int mode) {
 }
 u32 API CreatePolygonRgn(const Pt *v, int n, int mode) { return CreatePolyPolygonRgn(v, &n, 1, mode); }
 
-static double sine(double x) { double r; __asm__("fsin" : "=t"(r) : "0"(x)); return r; }
-static double cosine(double x) { double r; __asm__("fcos" : "=t"(r) : "0"(x)); return r; }
-static double angle(double y, double x) { double r; __asm__("fpatan" : "=t"(r) : "0"(x), "u"(y) : "st(1)"); return r; }
-static int near_int(double v) { return (int)(v < 0 ? v - 0.5 : v + 0.5); }
 static int arc(u32 h, int l, int t, int r, int b, int x0, int y0, int x1, int y1, int how) {
   GET(d, Dc, h, DC, 0);
   double cx = (l + r) / 2.0, cy = (t + b) / 2.0, rx = (r - l) / 2.0, ry = (b - t) / 2.0;
@@ -1134,15 +1148,18 @@ int API Arc(u32 h, int l, int t, int r, int b, int x0, int y0, int x1, int y1) {
 int API ArcTo(u32 h, int l, int t, int r, int b, int x0, int y0, int x1, int y1) { return arc(h, l, t, r, b, x0, y0, x1, y1, 0); }
 int API Chord(u32 h, int l, int t, int r, int b, int x0, int y0, int x1, int y1) { return arc(h, l, t, r, b, x0, y0, x1, y1, 1); }
 int API Pie(u32 h, int l, int t, int r, int b, int x0, int y0, int x1, int y1) { return arc(h, l, t, r, b, x0, y0, x1, y1, 2); }
-int API PolyBezier(u32 h, const Pt *v, u32 n) {
+static int beziers(u32 h, const Pt *v, u32 n, int go) {
+  GET(d, Dc, h, DC, 0);
   for (u32 i = 0; i + 3 < n; i += 3) {
     Pt q[33];
     for (int k = 0; k <= 32; k++) { double t = k / 32.0, s = 1 - t, a = s * s * s, b = 3 * s * s * t, c = 3 * s * t * t, e = t * t * t; q[k] = (Pt){near_int(a * v[i].x + b * v[i + 1].x + c * v[i + 2].x + e * v[i + 3].x), near_int(a * v[i].y + b * v[i + 1].y + c * v[i + 2].y + e * v[i + 3].y)}; }
-    Polyline(h, q, 33);
+    if (d->pathing) { if (!i && !go) path_put(d, q[0].x, q[0].y, 6); d->fresh = 0; for (int k = 1; k < 33; k++) path_put(d, q[k].x, q[k].y, 2); }
+    else Polyline(h, q, 33);
   }
   return 1;
 }
-int API PolyBezierTo(u32 h, const Pt *v, u32 n) { GET(d, Dc, h, DC, 0); Pt *q = alloc(8 * (n + 1)); q[0] = (Pt){d->cx, d->cy}; memcpy(q + 1, v, 8 * n); PolyBezier(h, q, n + 1); d->cx = v[n - 1].x; d->cy = v[n - 1].y; release(q); return 1; }
+int API PolyBezier(u32 h, const Pt *v, u32 n) { int r = beziers(h, v, n, 0); GET(d, Dc, h, DC, 0); d->fresh = 1; return r; }
+int API PolyBezierTo(u32 h, const Pt *v, u32 n) { GET(d, Dc, h, DC, 0); Pt *q = alloc(8 * (n + 1)); q[0] = (Pt){d->cx, d->cy}; memcpy(q + 1, v, 8 * n); beziers(h, q, n + 1, d->npath && !d->fresh); d->cx = v[n - 1].x; d->cy = v[n - 1].y; release(q); return 1; }
 int API ExtFloodFill(u32 h, int x, int y, u32 color, u32 how) {
   GET(d, Dc, h, DC, 0);
   x = X_(d, x) + d->ox; y = Y_(d, y) + d->oy; color = swap_rb(color) & 0xffffff;
@@ -1176,13 +1193,30 @@ int API ExtFloodFill(u32 h, int x, int y, u32 color, u32 how) {
   return 1;
 }
 int API FloodFill(u32 h, int x, int y, u32 c) { return ExtFloodFill(h, x, y, c, 0); }
-int API BeginPath(u32 h) { GET(d, Dc, h, DC, 0); d->pathing = 1; d->npath = 0; return 1; }
-int API EndPath(u32 h) { GET(d, Dc, h, DC, 0); d->pathing = 0; return 1; }
-int API AbortPath(u32 h) { return EndPath(h); }
-int API CloseFigure(u32 h) { GET(d, Dc, h, DC, 0); if (d->npath) path_add(d, d->path[0].x, d->path[0].y); return 1; }
-int API StrokePath(u32 h) { GET(d, Dc, h, DC, 0); return Polyline(h, d->path, d->npath); }
-int API StrokeAndFillPath(u32 h) { GET(d, Dc, h, DC, 0); return Polygon(h, d->path, d->npath); }
-int API FillPath(u32 h) { u32 o = SelectObject(h, stock[8]); int r = StrokeAndFillPath(h); SelectObject(h, o); return r; }
+int API BeginPath(u32 h) { GET(d, Dc, h, DC, 0); d->pathing = d->fresh = 1; d->npath = 0; return 1; }
+int API EndPath(u32 h) { GET(d, Dc, h, DC, 0); if (!d->pathing) return 0; d->pathing = 0; return 1; }
+int API AbortPath(u32 h) { GET(d, Dc, h, DC, 0); d->pathing = d->npath = 0; return 1; }
+int API CloseFigure(u32 h) { GET(d, Dc, h, DC, 0); if (!d->pathing) return 0; if (d->npath) d->ptype[d->npath - 1] |= 1; d->fresh = 1; return 1; }
+/** 길을 도형별 점의 수로 나눈다. 다 쓰면 release */
+static int *figures(Dc *d, int *k) { int *n = alloc(4 * d->npath + 4); *k = 0; for (int i = 0; i < d->npath; i++) { if (d->ptype[i] == 6) ++*k; n[*k - 1]++; } return n; }
+static int path_ink(u32 h, int how) { // 1 선, 2 안쪽. 그리고 나면 길은 없어진다
+  GET(d, Dc, h, DC, 0); int k, all = d->npath, *n = figures(d, &k); const Pt *v = d->path; if (d->pathing) { release(n); return 0; }
+  if (how & 2) { u32 o = SelectObject(h, stock[8]); polygons(h, v, n, k); SelectObject(h, o); }
+  if (how & 1) for (int i = 0, at = 0; i < k; at += n[i++]) { Polyline(h, v + at, n[i]); if (d->ptype[at + n[i] - 1] & 1) { Pt e[2] = {v[at + n[i] - 1], v[at]}; Polyline(h, e, 2); } }
+  release(n); d->npath = 0; return 1;
+}
+int API StrokePath(u32 h) { return path_ink(h, 1); }
+int API FillPath(u32 h) { return path_ink(h, 2); }
+int API StrokeAndFillPath(u32 h) { return path_ink(h, 3); }
+int API FlattenPath(u32 h) { return 1; } // 처음부터 곧은 선으로만 담는다
+int API WidenPath(u32 h) { return 1; }
+int API GetPath(u32 h, Pt *v, u8 *t, int n) { GET(d, Dc, h, DC, -1); if (d->pathing) return -1; if (!n) return d->npath; if (n < d->npath) return -1; memcpy(v, d->path, 8 * d->npath); memcpy(t, d->ptype, d->npath); return d->npath; }
+u32 API PathToRegion(u32 h) {
+  GET(d, Dc, h, DC, 0); if (d->pathing || !d->npath) return 0;
+  int k, *n = figures(d, &k); Pt *v = alloc(8 * d->npath); for (int i = 0; i < d->npath; i++) v[i] = (Pt){X_(d, d->path[i].x), Y_(d, d->path[i].y)};
+  u32 r = CreatePolyPolygonRgn(v, n, k, d->fill); release(n); release(v); d->npath = 0; return r;
+}
+int API SelectClipPath(u32 h, int mode) { u32 r = PathToRegion(h); if (!r) return 0; int e = ExtSelectClipRgn(h, r, mode); DeleteObject(r); return e != 0; }
 int API LineDDA(int x0, int y0, int x1, int y1, void (STD *f)(int, int, u32), u32 v) {
   int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y1 - y0 : y0 - y1, sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx - dy;
   while (x0 != x1 || y0 != y1) { f(x0, y0, v); int k = 2 * e; if (k > -dy) { e -= dy; x0 += sx; } if (k < dx) { e += dx; y0 += sy; } }
@@ -1445,3 +1479,4 @@ int API DescribePixelFormat(u32 h, int i, u32 n, void *p) { return 0; }
 int API SwapBuffers(u32 h) { return 0; }
 int API GetICMProfileW(u32 h, u32 *n, wch *p) { return 0; }
 int API SetICMMode(u32 h, int m) { return 1; }
+#include "gdi_more.h"

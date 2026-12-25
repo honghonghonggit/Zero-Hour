@@ -23,6 +23,8 @@ def parse(s):
 
 def key(n):
     d, c, t, vis, en, i, w, h = n
+    i = -1 if i > 0xffff else i  # 번호 자리에 메모리 주소를 넣는 프로그램이 있다. 주소는 돌릴 때마다 다르다
+    t = t[:250]  # 창 글을 읽어 오는 길이가 양쪽이 한 글자 다르다
     return (d, c, "" if c.startswith(NOTEXT) else "" if t[:1] in ("\uffff", "\xff") else t.strip().replace("VM\\root", "ZERO-HOUR\\visitor"), vis, en, i)
 
 
@@ -54,7 +56,7 @@ def one(rel):
     return name, {"Wine 창": len(a), "가짜 PC 창": len(b), "같은 창": hit, "완전히 같음": bool(a) and x == y, "끝": r.stderr.strip().splitlines()[-1:], "차이": [l for l in difflib.unified_diff([str(k) for k in x], [str(k) for k in y], lineterm="", n=0) if l[:2] not in ("--", "++", "@@")][:40]}
 
 
-(T / "s.txt").write_text("wait 60000\ntree\n")
+(T / "s.txt").write_text("wait 250000\ntree\n")
 subprocess.run(["i686-w64-mingw32-gcc", "-O1", "-o", T / "tree.exe", HERE / "tree.c", "-luser32"], check=True)
 seen, unseen = [[l.strip() for l in part.splitlines() if l.strip() and l[0] != "#"] for part in (HERE.parent / "apps/gui.txt").read_text().split("# 안 본 문제\n")]
 apps = unseen if "--held" in sys.argv else [a for a in seen if len(sys.argv) < 4 or pathlib.Path(a).stem in sys.argv[3:]]

@@ -15,6 +15,30 @@ void K RtlCaptureContext(Context *);
 void K ExitThread(u32);
 void *K HeapAlloc(void *, u32, u32);
 int K HeapFree(void *, u32, void *);
+void *K HeapReAlloc(void *, u32, void *, u32);
+u32 K HeapSize(void *, u32, void *);
+u32 K GetProcAddress(u32, const char *);
+int K CloseHandle(u32);
+u32 K CreateEventW(void *, int, int, const wch *);
+u32 K CreateSemaphoreW(void *, int, int, const wch *);
+int K SetEvent(u32);
+int K ResetEvent(u32);
+int K ReleaseSemaphore(u32, int, int *);
+u32 K WaitForSingleObjectEx(u32, u32, int);
+u32 K GetLastError(void);
+void K EnterCriticalSection(void *);
+void K LeaveCriticalSection(void *);
+int K TryEnterCriticalSection(void *);
+void K InitializeCriticalSection(void *);
+void K DeleteCriticalSection(void *);
+void K Sleep(u32);
+int K QueryPerformanceCounter(u64 *);
+u32 K GetEnvironmentVariableW(const wch *, wch *, u32);
+u32 K GetFullPathNameW(const wch *, u32, wch *, wch **);
+u32 K GetFileAttributesW(const wch *);
+void *K InterlockedPushEntrySList(void *, void *);
+void *K InterlockedPopEntrySList(void *);
+void *K InterlockedFlushSList(void *);
 
 // 처리기를 부른다. 그 처리기 안에서 또 오류가 나면 알아챌 수 있게 고리를 하나 끼운다.
 int call_handler(Rec *, void *frame, Context *, void **disp, void *h);
@@ -114,4 +138,81 @@ u32 API RtlNtStatusToDosError(u32 s) {
 void API RtlMoveMemory(void *d, const void *s, u32 n) { memmove(d, s, n); }
 void API RtlZeroMemory(void *d, u32 n) { memset(d, 0, n); }
 void API RtlFillMemory(void *d, u32 n, u8 v) { memset(d, v, n); }
+
+// ---- 힙, 잠금, 한 줄 목록: kernel32의 것과 같은 것이다 ----
+enum { BAD_HANDLE = 0xC0000008, BAD_PARAM = 0xC000000D, TOO_SMALL = 0xC0000023, NOT_THERE = 0xC0000034, NO_POINT = 0xC0000139 };
+void *API RtlCreateHeap(u32 f, void *base, u32 res, u32 com, void *lock, void *p) { return (void *)0x300000; }
+void *API RtlDestroyHeap(void *h) { return NULL; }
+int API RtlSetHeapInformation(void *h, u32 k, void *p, u32 n) { return 0; }
+void *API RtlAllocateHeap(void *h, u32 f, u32 n) { return HeapAlloc(h, f, n); }
+void *API RtlReAllocateHeap(void *h, u32 f, void *p, u32 n) { return p ? HeapReAlloc(h, f, p, n) : NULL; }
+int API RtlFreeHeap(void *h, u32 f, void *p) { return p ? HeapFree(h, f, p) : 1; }
+u32 API RtlSizeHeap(void *h, u32 f, void *p) { return HeapSize(h, f, p); }
+u32 API RtlEnterCriticalSection(void *c) { EnterCriticalSection(c); return 0; }
+u32 API RtlLeaveCriticalSection(void *c) { LeaveCriticalSection(c); return 0; }
+int API RtlTryEnterCriticalSection(void *c) { return TryEnterCriticalSection(c); }
+u32 API RtlInitializeCriticalSection(void *c) { InitializeCriticalSection(c); return 0; }
+u32 API RtlDeleteCriticalSection(void *c) { DeleteCriticalSection(c); return 0; }
+void API RtlInitializeSListHead(u64 *h) { *h = 0; }
+void *API RtlFirstEntrySList(void **h) { return *h; }
+void *API RtlInterlockedPushEntrySList(void *h, void *e) { return InterlockedPushEntrySList(h, e); }
+void *API RtlInterlockedPopEntrySList(void *h) { return InterlockedPopEntrySList(h); }
+void *API RtlInterlockedFlushSList(void *h) { return InterlockedFlushSList(h); }
+
+// ---- 글자 ----
+static wch up(wch c) { return c >= 'a' && c <= 'z' || c >= 0xe0 && c <= 0xfe && c != 0xf7 ? c - 32 : c; }
+wch API RtlUpcaseUnicodeChar(wch c) { return up(c); }
+int API RtlEqualUnicodeString(const Str *a, const Str *b, u8 loose) { const wch *p = a->p, *q = b->p; if (a->len != b->len) return 0; for (u32 i = 0; i < a->len / 2; i++) if (p[i] != q[i] && !(loose && up(p[i]) == up(q[i]))) return 0; return 1; }
+int API RtlCompareUnicodeString(const Str *a, const Str *b, u8 loose) { const wch *p = a->p, *q = b->p; for (u32 i = 0; i < a->len / 2 && i < b->len / 2; i++) { int d = loose ? up(p[i]) - up(q[i]) : p[i] - q[i]; if (d) return d; } return a->len - b->len; }
+int API RtlPrefixUnicodeString(const Str *a, const Str *b, u8 loose) { Str c = *b; if (a->len > b->len) return 0; c.len = a->len; return RtlEqualUnicodeString(a, &c, loose); }
+u32 API RtlMultiByteToUnicodeN(wch *d, u32 cap, u32 *got, const u8 *s, u32 n) { if (n > cap / 2) n = cap / 2; for (u32 i = 0; i < n; i++) d[i] = s[i]; if (got) *got = 2 * n; return 0; }
+u32 API RtlMultiByteToUnicodeSize(u32 *o, const u8 *s, u32 n) { *o = 2 * n; return 0; }
+u32 API RtlUnicodeToMultiByteN(u8 *d, u32 cap, u32 *got, const wch *s, u32 n) { n /= 2; if (n > cap) n = cap; for (u32 i = 0; i < n; i++) d[i] = s[i] < 256 ? s[i] : '?'; if (got) *got = n; return 0; }
+u32 API RtlUnicodeToMultiByteSize(u32 *o, const wch *s, u32 n) { *o = n / 2; return 0; }
+u32 API RtlAnsiStringToUnicodeString(Str *d, const Str *s, u8 make) { u32 n = 2 * s->len + 2; if (make) { d->p = HeapAlloc(NULL, 8, n); d->cap = n; } else if (d->cap < n) return 0x80000005; d->len = n - 2; for (u32 i = 0; i < s->len; i++) ((wch *)d->p)[i] = ((u8 *)s->p)[i]; ((wch *)d->p)[s->len] = 0; return 0; }
+u32 API RtlUnicodeStringToAnsiString(Str *d, const Str *s, u8 make) { u32 n = s->len / 2; if (make) { d->p = HeapAlloc(NULL, 8, n + 1); d->cap = n + 1; } else if (d->cap < n + 1) return 0x80000005; d->len = n; for (u32 i = 0; i < n; i++) { wch c = ((wch *)s->p)[i]; ((u8 *)d->p)[i] = c < 256 ? c : '?'; } ((u8 *)d->p)[n] = 0; return 0; }
+void API RtlFreeAnsiString(Str *d) { RtlFreeUnicodeString(d); }
+u32 API RtlQueryEnvironmentVariable_U(void *env, const Str *n, Str *v) { wch b[260]; u32 k = n->len / 2 < 259 ? n->len / 2 : 259; memcpy(b, n->p, 2 * k); b[k] = 0; k = GetEnvironmentVariableW(b, v->p, v->cap / 2); if (!k) return 0xC0000100; v->len = 2 * k; return k * 2 >= v->cap ? TOO_SMALL : 0; }
+u32 API RtlGetFullPathName_U(const wch *s, u32 cap, wch *o, wch **f) { return 2 * GetFullPathNameW(s, cap / 2, o, f); }
+int API RtlDoesFileExists_U(const wch *s) { return GetFileAttributesW(s) != ~0u; }
+int API RtlDetermineDosPathNameType_U(const wch *s) { int a = *s == '\\' || *s == '/', b = a && (s[1] == '\\' || s[1] == '/'); return b ? (s[2] == '.' || s[2] == '?' ? 6 : 1) : a ? 4 : *s && s[1] == ':' ? (s[2] == '\\' || s[2] == '/' ? 2 : 3) : 5; }
+int API RtlDosPathNameToNtPathName_U(const wch *s, Str *o, wch **f, void *r) { wch *p = HeapAlloc(NULL, 8, 1100); memcpy(p, L"\\??\\", 8); u32 n = GetFullPathNameW(s, 520, p + 4, f); if (!n) return 0; o->p = p; o->len = 2 * n + 8; o->cap = 1100; return 1; }
+
+// ---- 시각과 우연 ----
+void API RtlSecondsSince1970ToTime(u32 s, u64 *t) { *t = (s + 11644473600ull) * 10000000; }
+void API RtlSecondsSince1980ToTime(u32 s, u64 *t) { *t = (s + 11960006400ull) * 10000000; }
+int API RtlTimeToSecondsSince1970(const u64 *t, u32 *s) { u64 v = *t / 10000000 - 11644473600ull; if (v >> 32) return 0; *s = v; return 1; }
+int API RtlTimeToSecondsSince1980(const u64 *t, u32 *s) { u64 v = *t / 10000000 - 11960006400ull; if (v >> 32) return 0; *s = v; return 1; }
+u32 API RtlRandomEx(u32 *seed) { return *seed = ((u64)*seed * 0x7fffffed + 0x7fffffc3) % 0x7fffffff; }
+u32 API RtlUniform(u32 *seed) { return RtlRandomEx(seed); }
+
+// ---- 물건: 손잡이는 kernel32의 것과 같다 ----
+static u32 fail(void) { switch (GetLastError()) { case 5: return 0xC0000022; case 6: return BAD_HANDLE; case 87: return BAD_PARAM; case 298: return 0xC0000047; } return 0xC0000001; }
+u32 API NtCreateEvent(u32 *h, u32 acc, void *a, u32 kind, u8 on) { *h = CreateEventW(NULL, !kind, on, NULL); return *h ? 0 : fail(); }
+u32 API NtSetEvent(u32 h, int *was) { return SetEvent(h) ? 0 : fail(); }
+u32 API NtResetEvent(u32 h, int *was) { return ResetEvent(h) ? 0 : fail(); }
+u32 API NtClearEvent(u32 h) { return ResetEvent(h) ? 0 : fail(); }
+u32 API NtCreateSemaphore(u32 *h, u32 acc, void *a, int n, int most) { *h = CreateSemaphoreW(NULL, n, most, NULL); return *h ? 0 : fail(); }
+u32 API NtReleaseSemaphore(u32 h, int n, int *was) { return ReleaseSemaphore(h, n, was) ? 0 : fail(); }
+static u32 span(const i64 *t) { return !t ? ~0u : *t >= 0 ? 0 : (u32)(-*t / 10000); } // 음수는 지금부터 100나노초 단위
+u32 API NtWaitForSingleObject(u32 h, u8 alert, const i64 *t) { u32 r = WaitForSingleObjectEx(h, span(t), alert); return r == ~0u ? fail() : r; }
+u32 API NtDelayExecution(u8 alert, const i64 *t) { Sleep(span(t)); return 0; }
+u32 API NtQueryPerformanceCounter(u64 *c, u64 *f) { QueryPerformanceCounter(c); if (f) *f = 10000000; return 0; }
+u32 API LdrGetProcedureAddress(u32 m, const Str *n, u32 ord, void **o) { *o = (void *)GetProcAddress(m, n ? n->p : (char *)ord); return *o ? 0 : NO_POINT; }
+u32 API NtSetInformationThread(u32 h, u32 k, void *p, u32 n) { return 0; }
+void API RtlRaiseStatus(u32 s) { Rec r = {s, 1}; r.addr = __builtin_return_address(0); ZhRaise(&r); }
+
+// ---- 보안 번호(SID) ----
+int API RtlValidSid(const u8 *s) { return s && s[0] == 1 && s[1] <= 15; }
+u32 API RtlLengthSid(const u8 *s) { return 8 + 4 * s[1]; }
+u32 API RtlLengthRequiredSid(u32 n) { return 8 + 4 * n; }
+int API RtlEqualSid(const u8 *a, const u8 *b) { return a[1] == b[1] && !memcmp(a, b, RtlLengthSid(a)); }
+u32 API RtlInitializeSid(u8 *s, const u8 *who, u8 n) { s[0] = 1; s[1] = n; memcpy(s + 2, who, 6); return 0; }
+u32 *API RtlSubAuthoritySid(u8 *s, u32 i) { return (u32 *)(s + 8) + i; }
+u32 API RtlCopySid(u32 cap, void *d, const u8 *s) { u32 n = RtlLengthSid(s); if (cap < n) return TOO_SMALL; memcpy(d, s, n); return 0; }
+u32 API RtlCreateSecurityDescriptor(u8 *d, u32 v) { memset(d, 0, 20); d[0] = 1; return 0; }
+u32 API RtlSetDaclSecurityDescriptor(u8 *d, u8 has, void *acl, u8 def) { *(u16 *)(d + 2) |= has ? 4 : 0; *(void **)(d + 16) = acl; return 0; }
+u32 API RtlCreateAcl(u8 *a, u32 n, u32 v) { memset(a, 0, 8); a[0] = v; *(u16 *)(a + 2) = n; return 0; }
+u32 API RtlAddAccessAllowedAce(u8 *a, u32 v, u32 mask, const u8 *sid) { u32 at = 8, n = 8 + RtlLengthSid(sid); for (u32 i = 0; i < *(u16 *)(a + 4); i++) at += *(u16 *)(a + at + 2); if (at + n > *(u16 *)(a + 2)) return 0xC0000099; *(u32 *)(a + at) = n << 16; *(u32 *)(a + at + 4) = mask; memcpy(a + at + 8, sid, n - 8); ++*(u16 *)(a + 4); return 0; }
+
 int API DllMain(void *h, u32 why, void *r) { return 1; }

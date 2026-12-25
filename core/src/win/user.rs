@@ -21,9 +21,23 @@ pub const USER32: &[Api] = apis! { "user32.dll";
     ZhWallpaper 1 |x| { let p = x.path::<true>(x.a(0)?)?; x.k.wallpaper = Some(p.clone()); x.event("배경화면", &p, String::new()); Ok(TRUE) };
 };
 
+/// 그림 파일을 풀어 점들을 새 메모리에 담는다. 셋째 인자에는 너비, 높이, 종류(+투명이 있으면 256)를 적는다.
+fn picture(x: &mut Ctx) -> R {
+    let (a, n, o) = (x.a(0)?, x.a(1)?, x.a(2)?);
+    let Some(p) = crate::image::decode(&x.m.read_bytes(a, n)?) else { return Ok(0) };
+    let to = super::kernel::alloc(x, 4 * p.px.len() as u32, false)?;
+    if to != 0 {
+        let b: Vec<u8> = p.px.iter().flat_map(|c| c.to_le_bytes()).collect();
+        x.put(to, &b, Origin::Copy(a))?;
+        let info: Vec<u8> = [p.w as u32, p.h as u32, p.kind as u32 | (p.alpha as u32) << 8].iter().flat_map(|v| v.to_le_bytes()).collect();
+        x.put(o, &info, Origin::Other)?;
+    }
+    Ok(to)
+}
 pub const GDI32: &[Api] = apis! { "gdi32.dll";
     ZhScreenSize 0 |x| Ok(x.k.screen.0 | x.k.screen.1 << 16);
     ZhGlyph 6 glyph;
+    ZhPicture 3 picture;
 };
 
 /// 마우스와 글쇠, 또는 다른 스레드의 알림을 기다린다. 방식 1은 입력 하나를 꺼내고, 2는 왔는지만 보고, 0은 알림만 기다린다.

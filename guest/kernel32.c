@@ -976,3 +976,4 @@ int API ZhPrintf(wch *out, u32 cap, const void *fmt, int wide, va_list ap) {
   if (cap) out[o.n < cap - 1 ? o.n : cap - 1] = 0;
   return o.n;
 }
+#include "krn_more.h"

@@ -67,6 +67,8 @@ u32 K TlsAlloc(void);
 void *K TlsGetValue(u32);
 int K TlsSetValue(u32, void *);
 int K Beep(u32, u32);
+void *K SetUnhandledExceptionFilter(void *);
+u32 K GetProcessHeap(void);
 int K CreateProcessA(const char *, char *, void *, void *, int, u32, void *, const char *, void *, void *);
 int K CreateProcessW(const wch *, wch *, void *, void *, int, u32, void *, const wch *, void *, void *);
 void K InitializeCriticalSection(void *);
@@ -297,6 +299,7 @@ X void *_expand(void *p, u32 n) { return n <= HeapSize(NULL, 0, p) ? p : NULL; }
 X int _heapmin(void) { return 0; }
 X int _heapchk(void) { return -2; }
 X void *_aligned_malloc(u32 n, u32 a) { char *p = malloc(n + a + 4); if (!p) return p; u32 q = ((u32)p + 4 + a - 1) & -a; ((void **)q)[-1] = p; return (void *)q; }
+X void *_aligned_realloc(void *p, u32 n, u32 a) { void *q = n ? _aligned_malloc(n, a) : NULL; if (p && q) { u32 have = _msize(((void **)p)[-1]) - ((u8 *)p - ((u8 **)p)[-1]); memcpy(q, p, have < n ? have : n); } if (p && (q || !n)) free(((void **)p)[-1]); return q; }
 X void _aligned_free(void *p) { if (p) free(((void **)p)[-1]); }
 X int _set_new_mode(int m) { int o = new_mode; new_mode = m; return o; }
 X int _query_new_mode(void) { return new_mode; }
@@ -1071,6 +1074,7 @@ X void *__RTDynamicCast(void *o, int off, TypeInfo *from, TypeInfo *to, int ref)
   return NULL;
 }
 #include "crt_eh.h"
+#include "crt_more.h"
 
 int STD DllMain(void *h, u32 why, void *r) {
   if (why != 1) return 1;

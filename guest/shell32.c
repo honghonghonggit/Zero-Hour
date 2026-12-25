@@ -32,4 +32,6 @@ int API ShellAboutW(u32 owner, const wch *app, const wch *more, u32 icon) {
 int API ShellAboutA(u32 owner, const char *app, const char *more, u32 icon) { wch *a = app ? wide(app) : NULL, *b = more ? wide(more) : NULL; int r = ShellAboutW(owner, a, b, icon); release(a); release(b); return r; }
 int API SHCreateDirectory(u32 h, const wch *p) { return SHCreateDirectoryExW(h, p, NULL); }
 u32 API DllGetVersion(u32 *p) { p[1] = 6; p[2] = 0; if (p[0] >= 20) { p[3] = 2900; p[4] = 2; } return 0; }
+#include "shell_ns.h"
+#include "shell_co.h"
 int API DllMain(u32 h, u32 why, void *r) { return 1; }

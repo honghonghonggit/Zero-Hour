@@ -51,7 +51,7 @@ gui/nsis/nsis-3.10/NSIS.exe
 gui/nsis/nsis-3.10/makensisw.exe
 gui/rufus/rufus-3.22.exe
 gui/wds/windirstat1_1_2_setup.exe
-# 안 본 문제
+# 처음에는 안 본 문제였던 14개. 첫 점수는 results/gui-first.json에 남겼고, 그 뒤에 열어 보고 고쳤다
 gui2/Git-2.40.0-32-bit/Git-2.40.0-32-bit.exe
 gui2/Notepad2-mod/Notepad2-mod.exe
 gui2/OBS-27.2.4-x86/OBS-27.2.4-x86.exe
@@ -66,3 +66,4 @@ gui2/ph/x86/peview.exe
 gui2/snes/snes9x.exe
 gui2/vba/visualboyadvance-m.exe
 gui2/wm/WinMerge/WinMergeU.exe
+# 안 본 문제

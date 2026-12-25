@@ -1,7 +1,8 @@
 // 그림 모음: 같은 크기의 작은 그림들을 세로로 이어 붙인 한 장(32비트, 투명도 포함)
 
 typedef struct { u32 magic; int cx, cy, n, cap; u32 bk, bmp, *px, flags; int over[16]; int dx, dy; } Images;
-#define IMG 0x494d474c
+static void *IMG_VT[]; // 이 자리의 주소가 그림 모음이라는 표시이면서, IImageList로 부르는 프로그램을 위한 함수 표다
+#define IMG ((u32)IMG_VT)
 static Images *IL(u32 h) { Images *i = (Images *)h; return h > 0x10000 && i->magic == IMG ? i : NULL; }
 static u32 dib(int w, int h, u32 **bits) { int b[11] = {40, w, -h, 1 | 32 << 16}; return CreateDIBSection(0, b, 0, (void **)bits, NULL, 0); }
 static void grow(Images *i, int n) {
@@ -115,3 +116,29 @@ int API ImageList_DragMove(int x, int y) { int on = drag.on; drag_draw(0); drag.
 int API ImageList_DragShowNolock(int s) { drag_draw(!!s); return 1; }
 int API ImageList_SetDragCursorImage(u32 h, int k, int x, int y) { return 1; }
 u32 API ImageList_GetDragImage(Pt *a, Pt *b) { if (a) *a = (Pt){drag.x, drag.y}; if (b) *b = (Pt){drag.hx, drag.hy}; return drag.img; }
+
+// ---- 같은 것을 COM 물건으로 부를 때 ----
+
+static u32 yes(int k) { return k ? 0 : 0x80004005; }
+static u32 STD ic_query(u32 h, const void *g, u32 *o) { *o = h; return 0; }
+static u32 STD ic_ref(u32 h) { return 1; }
+static u32 STD ic_add(u32 h, u32 b, u32 m, int *o) { *o = ImageList_Add(h, b, m); return yes(*o >= 0); }
+static u32 STD ic_icon(u32 h, int k, u32 i, int *o) { *o = ImageList_ReplaceIcon(h, k, i); return yes(*o >= 0); }
+static u32 STD ic_over(u32 h, int k, int o) { return yes(ImageList_SetOverlayImage(h, k, o)); }
+static u32 STD ic_put(u32 h, int k, u32 b, u32 m) { return yes(ImageList_Replace(h, k, b, m)); }
+static u32 STD ic_masked(u32 h, u32 b, u32 c, int *o) { *o = ImageList_AddMasked(h, b, c); return yes(*o >= 0); }
+static u32 STD ic_draw(u32 h, u32 *p) { p[1] = h; return yes(ImageList_DrawIndirect(p)); }
+static u32 STD ic_remove(u32 h, int k) { return yes(ImageList_Remove(h, k)); }
+static u32 STD ic_get(u32 h, int k, u32 f, u32 *o) { *o = ImageList_GetIcon(h, k, f); return yes(*o); }
+static u32 STD ic_info(u32 h, int k, u32 *p) { return yes(ImageList_GetImageInfo(h, k, p)); }
+static u32 STD ic_no4(u32 h, u32 a, u32 b, u32 c, u32 d) { return 0x80004001; }
+static u32 STD ic_no7(u32 h, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 *o) { *o = 0; return 0x80004001; }
+static u32 STD ic_clone(u32 h, void *g, u32 *o) { *o = ImageList_Duplicate(h); return yes(*o); }
+static u32 STD ic_rect(u32 h, int k, Rect *r) { return yes(ImageList_GetImageRect(h, k, r)); }
+static u32 STD ic_size(u32 h, int *x, int *y) { return yes(ImageList_GetIconSize(h, x, y)); }
+static u32 STD ic_resize(u32 h, int x, int y) { return yes(ImageList_SetIconSize(h, x, y)); }
+static u32 STD ic_count(u32 h, int *n) { *n = ImageList_GetImageCount(h); return 0; }
+static u32 STD ic_recount(u32 h, u32 n) { return yes(ImageList_SetImageCount(h, n)); }
+static u32 STD ic_back(u32 h, u32 c, u32 *o) { *o = ImageList_SetBkColor(h, c); return 0; }
+static u32 STD ic_getback(u32 h, u32 *o) { *o = ImageList_GetBkColor(h); return 0; }
+static void *IMG_VT[] = {ic_query, ic_ref, ic_ref, ic_add, ic_icon, ic_over, ic_put, ic_masked, ic_draw, ic_remove, ic_get, ic_info, ic_no4, ic_no7, ic_clone, ic_rect, ic_size, ic_resize, ic_count, ic_recount, ic_back, ic_getback};

@@ -141,6 +141,7 @@ static void present(void) {
 #include "usr_edit.h"
 #include "usr_list.h"
 #include "usr_misc.h"
+#include "usr_more.h"
 
 static void builtin(const wch *n, void *proc, u32 style, int wx, u32 brush) {
   ClassW c = {sizeof c, style | 0x4000, proc, 0, wx, self, 0, LoadCursorW(0, (wch *)(same(n, L"Edit") ? 32513 : 32512)), brush, NULL, n, 0};

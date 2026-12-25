@@ -240,10 +240,16 @@ const BUILTIN: &[(&str, &[u8])] = &[
     ("shell32.dll", include_bytes!("../assets/shell32.dll")),
     ("shlwapi.dll", include_bytes!("../assets/shlwapi.dll")),
     ("riched20.dll", include_bytes!("../assets/riched20.dll")),
+    ("oleaut32.dll", include_bytes!("../assets/oleaut32.dll")),
+    ("winmm.dll", include_bytes!("../assets/winmm.dll")),
+    ("ole32.dll", include_bytes!("../assets/ole32.dll")),
+    ("gdiplus.dll", include_bytes!("../assets/gdiplus.dll")),
+    ("uxtheme.dll", include_bytes!("../assets/uxtheme.dll")),
+    ("msimg32.dll", include_bytes!("../assets/msimg32.dll")),
 ];
 /// 여러 이름으로 불리는 C 라이브러리는 하나가 대신한다.
 pub fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
-    let crt = matches!(name, "ucrtbase.dll" | "vcruntime140.dll" | "crtdll.dll" | "msvcrt40.dll" | "msvcrt20.dll") || name.starts_with("msvcr") && !name.contains('d');
+    let crt = matches!(name, "ucrtbase.dll" | "vcruntime140.dll" | "crtdll.dll" | "msvcrt40.dll" | "msvcrt20.dll") || name.starts_with("msvcr") && !name.trim_end_matches(".dll").ends_with('d');
     let want = match name {
         _ if crt => "msvcrt.dll",
         "riched32.dll" | "msftedit.dll" => "riched20.dll",

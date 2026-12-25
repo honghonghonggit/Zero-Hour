@@ -9,6 +9,10 @@ pub const ADVAPI32: &[Api] = apis! { "advapi32.dll";
     RegCreateKeyExW 9 |x| open_key::<true>(x, 7, true);
     RegCloseKey 1 |x| { let h = x.a(0)?; Rc::make_mut(&mut x.k.handles).remove(&h); Ok(0) };
     RegSetValueExA 6 set_value::<false>;
+    RegSetValueA 5 set_default::<false>;
+    RegSetValueW 5 set_default::<true>;
+    RegQueryValueA 4 query_default::<false>;
+    RegQueryValueW 4 query_default::<true>;
     RegSetValueExW 6 set_value::<true>;
     RegQueryValueExA 6 query_value::<false>;
     RegQueryValueExW 6 query_value::<true>;
@@ -177,6 +181,38 @@ fn value_path<const W: bool>(x: &Ctx, i: u32) -> Result<Option<String>, Stop> {
     let Some(p) = root(x, x.a(0)?) else { return Ok(None) };
     let a = x.a(i)?;
     Ok(Some(format!("{p}\\{}", if a == 0 { "@".into() } else { x.s::<W>(a)? })))
+}
+/// 이름 없는 값 하나만 다루던 옛 함수들. 하위 자리의 "@"를 쓴다.
+fn default_path<const W: bool>(x: &Ctx) -> Result<Option<String>, Stop> {
+    let (Some(p), sub) = (root(x, x.a(0)?), x.a(1)?) else { return Ok(None) };
+    let s = if sub == 0 { String::new() } else { x.s::<W>(sub)? };
+    Ok(Some(if s.is_empty() { format!("{p}\\@") } else { format!("{p}\\{}\\@", s.trim_matches('\\')) }))
+}
+fn set_default<const W: bool>(x: &mut Ctx) -> R {
+    let Some(p) = default_path::<W>(x)? else { return Ok(6) };
+    let v = x.s::<W>(x.a(3)?)?;
+    let b: Vec<u8> = v.encode_utf16().chain([0]).flat_map(|c| c.to_le_bytes()).collect();
+    Rc::make_mut(&mut x.k.reg).insert(p.to_lowercase(), (p.clone(), 1, b));
+    x.event("레지스트리", &p, v);
+    Ok(0)
+}
+fn query_default<const W: bool>(x: &mut Ctx) -> R {
+    let Some(p) = default_path::<W>(x)? else { return Ok(6) };
+    let Some((_, _, b)) = x.k.reg.get(&p.to_lowercase()).cloned() else { return Ok(2) };
+    let (to, pn) = (x.a(2)?, x.a(3)?);
+    let s = text(&b);
+    let need = (s.encode_utf16().count() as u32 + 1) * if W { 2 } else { 1 };
+    let have = if pn == 0 { 0 } else { x.m.read(pn, 4)? };
+    if pn != 0 {
+        x.put32(pn, need)?;
+    }
+    if to != 0 {
+        if have < need {
+            return Ok(234);
+        }
+        x.out_s::<W>(to, have, &s)?;
+    }
+    Ok(0)
 }
 fn is_text(ty: u32) -> bool {
     matches!(ty, 1 | 2 | 7)

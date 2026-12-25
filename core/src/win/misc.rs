@@ -46,6 +46,8 @@ pub const TOKENS: &[Api] = apis! { "advapi32.dll";
     SetFileSecurityW 3 |x| Ok(x.err(5));
     GetKernelObjectSecurity 5 |x| Ok(x.err(5));
     GetSecurityDescriptorLength 1 |_| Ok(20);
+    ConvertStringSecurityDescriptorToSecurityDescriptorW 4 blank_security;
+    ConvertStringSecurityDescriptorToSecurityDescriptorA 4 blank_security;
     InitializeSecurityDescriptor 2 |x| { x.put(x.a(0)?, &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], Origin::Other)?; Ok(TRUE) };
     SetSecurityDescriptorDacl 4 |_| Ok(TRUE);
     GetSecurityDescriptorDacl 4 |x| { x.put32(x.a(1)?, 0)?; Ok(TRUE) };
@@ -253,51 +255,43 @@ pub const OLE32: &[Api] = apis! { "ole32.dll";
     CoInitializeEx 2 |_| Ok(0);
     CoUninitialize 0 |_| Ok(0);
     CoInitializeSecurity 9 |_| Ok(0);
-    CoCreateInstance 5 |x| { x.put32(x.a(4)?, 0)?; Ok(NO_CLASS) };
-    CoCreateInstanceEx 6 |_| Ok(NO_CLASS);
-    CoGetClassObject 5 |x| { x.put32(x.a(4)?, 0)?; Ok(NO_CLASS) };
-    CoGetMalloc 2 |x| { x.put32(x.a(1)?, 0)?; Ok(NOT_IMPL) };
-    CoTaskMemAlloc 1 |x| { let n = x.a(0)?; alloc(x, n, false) };
-    CoTaskMemRealloc 2 |x| { let (a, n) = (x.a(0)?, x.a(1)?); if a == 0 { alloc(x, n, false) } else { realloc(x, a, n, false) } };
-    CoTaskMemFree 1 |x| { let a = x.a(0)?; x.k.heap.free(a); Ok(0) };
-    StringFromGUID2 3 |x| { let (g, p, n) = (x.a(0)?, x.a(1)?, x.a(2)?); if n < 39 { return Ok(0); } let b = x.m.read_bytes(g, 16)?; let h = |r: std::ops::Range<usize>, back: bool| -> String { let v: Vec<String> = b[r].iter().map(|c| format!("{c:02X}")).collect(); if back { v.into_iter().rev().collect() } else { v.concat() } }; let s = format!("{{{}-{}-{}-{}-{}}}\0", h(0..4, true), h(4..6, true), h(6..8, true), h(8..10, false), h(10..16, false)); let e = Ctx::enc::<true>(&s); x.put(p, &e, Origin::Other)?; Ok(39) };
     CoCreateGuid 1 |x| { let b = x.k.random(16); x.put(x.a(0)?, &b, Origin::Random)?; Ok(0) };
     CoFreeUnusedLibraries 0 |_| Ok(0);
-    CLSIDFromProgID 2 |_| Ok(0x8004_01f3);
-    CLSIDFromString 2 |_| Ok(0x8004_01f3);
-    StgCreateDocfile 4 |_| Ok(NOT_IMPL);
     StgOpenStorage 6 |_| Ok(0x8003_00fb);
-    ReleaseStgMedium 1 |_| Ok(0);
     RegisterDragDrop 2 |_| Ok(0);
     RevokeDragDrop 1 |_| Ok(0);
     DoDragDrop 4 |_| Ok(0x0004_0101);
     OleSetClipboard 1 |_| Ok(NOT_IMPL);
     OleGetClipboard 1 |_| Ok(NOT_IMPL);
     OleFlushClipboard 0 |_| Ok(0);
-    CreateStreamOnHGlobal 3 |_| Ok(NOT_IMPL);
 };
-/// BSTR: 앞 4바이트에 길이가 있는 글자열
-fn bstr(x: &mut Ctx, from: u32, bytes: u32) -> R {
-    let b = if from == 0 { vec![0; bytes as usize] } else { x.m.read_bytes(from, bytes)? };
-    let p = alloc(x, bytes + 6, true)?;
-    if p == 0 {
+/// 글자 앞쪽의 숫자를 읽고, 읽은 글자 수를 돌려준다. 십진 글자를 가장 가까운 실수로 바꾸는 일은 본체가 정확하다.
+fn number(x: &mut Ctx) -> R {
+    let (s, o) = (x.s::<true>(x.a(0)?)?, x.a(1)?);
+    let b = s.as_bytes();
+    let run = |mut i: usize| {
+        while b.get(i).is_some_and(u8::is_ascii_digit) {
+            i += 1;
+        }
+        i
+    };
+    let from = matches!(b.first(), Some(b'+' | b'-')) as usize;
+    let whole = run(from);
+    let mut end = if b.get(whole) == Some(&b'.') { run(whole + 1) } else { whole };
+    if end - from == (end > whole) as usize {
         return Ok(0);
     }
-    x.put32(p, bytes)?;
-    x.put(p + 4, &b, if from == 0 { Origin::Other } else { Origin::Copy(from) })?;
-    Ok(p + 4)
+    if matches!(b.get(end), Some(b'e' | b'E')) {
+        let at = end + 1 + matches!(b.get(end + 1), Some(b'+' | b'-')) as usize;
+        if run(at) > at {
+            end = run(at);
+        }
+    }
+    let v: f64 = s[..end].parse().unwrap_or(0.0);
+    x.put(o, &v.to_le_bytes(), Origin::Other)?;
+    Ok(end as u32)
 }
-pub const OLEAUT32: &[Api] = apis! { "oleaut32.dll";
-    SysAllocString 1 |x| { let a = x.a(0)?; if a == 0 { return Ok(0); } let n = x.s::<true>(a)?.encode_utf16().count(); bstr(x, a, 2 * n as u32) };
-    SysAllocStringLen 2 |x| { let (a, n) = (x.a(0)?, x.a(1)?); bstr(x, a, 2 * n) };
-    SysAllocStringByteLen 2 |x| { let (a, n) = (x.a(0)?, x.a(1)?); bstr(x, a, n) };
-    SysFreeString 1 |x| { let a = x.a(0)?; if a != 0 { x.k.heap.free(a - 4); } Ok(0) };
-    SysStringLen 1 |x| { let a = x.a(0)?; Ok(if a == 0 { 0 } else { x.m.read(a - 4, 4)? / 2 }) };
-    SysStringByteLen 1 |x| { let a = x.a(0)?; Ok(if a == 0 { 0 } else { x.m.read(a - 4, 4)? }) };
-    VariantInit 1 |x| { x.put(x.a(0)?, &[0; 16], Origin::Other)?; Ok(0) };
-    VariantClear 1 |x| { let a = x.a(0)?; if x.m.read(a, 2)? == 8 { let s = x.m.read(a + 8, 4)?; if s != 0 { x.k.heap.free(s - 4); } } x.put(a, &[0; 16], Origin::Other)?; Ok(0) };
-    VariantCopy 2 |x| { let (to, a) = (x.a(0)?, x.a(1)?); let mut b = x.m.read_bytes(a, 16)?; if b[0] == 8 { let s = u32::from_le_bytes(b[8..12].try_into().unwrap()); let n = if s == 0 { 0 } else { x.m.read(s - 4, 4)? }; let p = bstr(x, s, n)?; b[8..12].copy_from_slice(&p.to_le_bytes()); } x.put(to, &b, Origin::Copy(a))?; Ok(0) };
-};
+pub const OLEAUT32: &[Api] = apis! { "oleaut32.dll"; ZhNumber 2 number; };
 
 // ---- 글자의 이름 ----
 
@@ -317,6 +311,17 @@ pub const GETUNAME: &[Api] = apis! { "getuname.dll";
     };
 };
 
+/// 누가 무엇을 할 수 있는지는 따지지 않는 PC다. 글로 적은 규칙은 "제한 없음"으로 바꿔 준다.
+fn blank_security(x: &mut Ctx) -> R {
+    let p = alloc(x, 20, true)?;
+    x.put(p, &[1, 0, 4, 0x80], Origin::Other)?;
+    x.put32(x.a(2)?, p)?;
+    if x.a(3)? != 0 {
+        x.put32(x.a(3)?, 20)?;
+    }
+    Ok(TRUE)
+}
+
 // ---- 셸과 장치 ----
 
 pub const SHELL_MORE: &[Api] = apis! { "shell32.dll";
@@ -335,19 +340,9 @@ pub const SHELL_MORE: &[Api] = apis! { "shell32.dll";
     Shell_NotifyIconW 2 |_| Ok(TRUE);
     SHAppBarMessage 2 |_| Ok(0);
     SHChangeNotify 4 |_| Ok(0);
-    SHCreateItemFromParsingName 4 |x| { x.put32(x.a(3)?, 0)?; Ok(0x8007_0002) };
     SHCreateDirectoryExW 3 |x| { let p = x.path::<true>(x.a(1)?)?; x.k.mkdirs(&p); Ok(0) };
     SHGetSpecialFolderPathA 4 |x| special::<false>(x);
     SHGetSpecialFolderPathW 4 |x| special::<true>(x);
-    SHGetSpecialFolderLocation 3 |_| Ok(NOT_IMPL);
-    SHGetPathFromIDListW 2 |_| Ok(FALSE);
-    SHGetPathFromIDListA 2 |_| Ok(FALSE);
-    SHBrowseForFolderW 1 |_| Ok(0);
-    SHGetMalloc 1 |x| { x.put32(x.a(0)?, 0)?; Ok(NOT_IMPL) };
-    SHGetFileInfoA 5 |_| Ok(0);
-    SHGetFileInfoW 5 |_| Ok(0);
-    ExtractIconExW 5 |_| Ok(0);
-    ExtractIconW 3 |_| Ok(0);
     IsUserAnAdmin 0 |x| Ok(x.k.admin as u32);
     SHEmptyRecycleBinW 3 |x| { x.event("휴지통 비우기", "", String::new()); Ok(0) };
     SHFileOperationA 1 file_op::<false>;
@@ -478,6 +473,21 @@ fn file_op<const W: bool>(x: &mut Ctx) -> R {
 }
 
 pub const USERENV: &[Api] = apis! { "userenv.dll";
+    ExpandEnvironmentStringsForUserW 4 |x| {
+        let s = x.s::<true>(x.a(1)?)?;
+        let mut out = String::new();
+        let mut v = s.split('%').peekable();
+        out += v.next().unwrap_or("");
+        while let Some(name) = v.next() {
+            match (v.peek().is_some(), x.k.env.iter().find(|e| e.0.eq_ignore_ascii_case(name))) {
+                (true, Some(e)) => { out += &e.1; out += v.next().unwrap(); }
+                _ => { out.push('%'); out += name; }
+            }
+        }
+        let have = x.a(3)?;
+        let n = x.out_s::<true>(x.a(2)?, have, &out)?;
+        Ok(if n >= have { x.err(122) } else { TRUE })
+    };
     GetUserProfileDirectoryW 3 |x| { let (p, c) = (x.a(1)?, x.a(2)?); let have = x.m.read(c, 4)?; let n = x.out_s::<true>(p, have, "C:\\Zero-Hour")?; if n >= have { x.put32(c, n)?; return Ok(x.err(122)); } x.put32(c, n + 1)?; Ok(TRUE) };
 };
 /// 소리 장치는 없다(MMSYSERR_NODRIVER 6, BADDEVICEID 2).
@@ -485,6 +495,8 @@ pub const WINMM: &[Api] = apis! { "winmm.dll";
     timeGetTime 0 |x| { x.ret_from = Origin::Clock; Ok(x.ms() as u32 + 600_000) };
     timeBeginPeriod 1 |_| Ok(0);
     timeEndPeriod 1 |_| Ok(0);
+    waveOutGetErrorTextA 3 |x| { x.out_s::<false>(x.a(1)?, x.a(2)?, "There is no driver installed on your system.")?; Ok(0) };
+    waveOutGetErrorTextW 3 |x| { x.out_s::<true>(x.a(1)?, x.a(2)?, "There is no driver installed on your system.")?; Ok(0) };
     timeGetDevCaps 2 |x| { x.put32(x.a(0)?, 1)?; x.put32(x.a(0)? + 4, 1_000_000)?; Ok(0) };
     PlaySoundA 3 |_| Ok(TRUE);
     PlaySoundW 3 |_| Ok(TRUE);
@@ -545,6 +557,11 @@ pub const DDRAW: &[Api] = apis! { "ddraw.dll";
     DirectDrawCreateEx 4 |_| Ok(0x8876_00ff);
 };
 pub const DINPUT: &[Api] = apis! { "dinput8.dll"; DirectInput8Create 5 |_| Ok(NO_CLASS); };
+pub const DINPUT7: &[Api] = apis! { "dinput.dll";
+    DirectInputCreateA 4 |_| Ok(NO_CLASS);
+    DirectInputCreateW 4 |_| Ok(NO_CLASS);
+    DirectInputCreateEx 5 |_| Ok(NO_CLASS);
+};
 pub const HHCTRL: &[Api] = apis! { "hhctrl.ocx"; HtmlHelpA 4 |_| Ok(0); HtmlHelpW 4 |_| Ok(0); };
 pub const DBGHELP: &[Api] = apis! { "dbghelp.dll";
     ImageNtHeader 1 |x| { let b = x.a(0)?; Ok(b + x.m.read(b + 0x3c, 4)?) };
@@ -581,12 +598,18 @@ pub const PSAPI: &[Api] = apis! { "psapi.dll";
 /// 이름 대신 번호로 가져가는 함수들
 pub fn by_number<'a>(dll: &str, name: &'a str) -> &'a str {
     let Some(n) = name.strip_prefix('#').and_then(|n| n.parse::<u32>().ok()) else { return name };
+    if let Some(l) = include_str!("ordinals.txt").lines().find_map(|l| l.strip_prefix(dll)) {
+        let mut w = l.split_ascii_whitespace();
+        while let (Some(i), Some(f)) = (w.next(), w.next()) {
+            if i.parse() == Ok(n) {
+                return f;
+            }
+        }
+        return name;
+    }
     let t: &[(u32, &str)] = match dll {
         "ws2_32.dll" => &[(10, "ioctlsocket"), (11, "inet_addr"), (12, "inet_ntoa")],
         "wsock32.dll" => &[(10, "inet_addr"), (11, "inet_ntoa"), (12, "ioctlsocket")],
-        "oleaut32.dll" => &[(2, "SysAllocString"), (4, "SysAllocStringLen"), (6, "SysFreeString"), (7, "SysStringLen"), (8, "VariantInit"), (9, "VariantClear"), (10, "VariantCopy"), (149, "SysStringByteLen"), (150, "SysAllocStringByteLen")],
-        "shlwapi.dll" => &[(437, "IsOS")],
-        "shell32.dll" => &[(165, "SHCreateDirectory"), (680, "IsUserAnAdmin")],
         "comctl32.dll" => &[
             (2, "MenuHelp"), (3, "ShowHideMenuCtl"), (4, "GetEffectiveClientRect"), (5, "DrawStatusTextA"), (6, "CreateStatusWindowA"), (7, "CreateToolbar"), (8, "CreateMappedBitmap"), (13, "MakeDragList"), (14, "LBItemFromPt"), (15, "DrawInsert"),
             (16, "CreateUpDownControl"), (17, "InitCommonControls"), (71, "Alloc"), (72, "ReAlloc"), (73, "Free"), (236, "Str_SetPtrW"), (320, "DSA_Create"), (321, "DSA_Destroy"), (322, "DSA_GetItem"), (323, "DSA_GetItemPtr"), (324, "DSA_InsertItem"),

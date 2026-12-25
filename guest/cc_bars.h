@@ -225,7 +225,7 @@ static u32 STD status_proc(u32 h, u32 m, u32 a, u32 b) {
     case 0x401: case 0x40b: { int i = a & 0xff; if (i != 255 && i >= s->n) return 0; p = i == 255 ? &s->simple : &s->v[i]; p->how = a & 0xff00; if (p->how & 0x1000) p->data = b; else { release(p->s); p->s = take_text((void *)b, m == 0x40b); } dirty(h); return 1; }
     case 0xd: return give_text((void *)b, s->v[0].s, a, 1); case 0xe: return s->v[0].s ? lenw(s->v[0].s) : 0;
     case 0x402: case 0x40d: if (a >= (u32)s->n) return 0; if (s->v[a].how & 0x1000) return s->v[a].data; return PACK(give_text((void *)b, s->v[a].s, 1 << 20, m == 0x40d), s->v[a].how); case 0x403: case 0x40c: return a >= (u32)s->n ? 0 : PACK(s->v[a].s ? lenw(s->v[a].s) : 0, s->v[a].how);
-    case 0x404: s->n = MAX(1, MIN(64, (int)a)); for (int i = 0; i < s->n; i++) s->v[i].x = ((int *)b)[i]; dirty(h); return 1;
+    case 0x404: if ((int)a < 1 || !b) return 0; s->n = MIN(64, (int)a); for (int i = 0; i < s->n; i++) s->v[i].x = ((int *)b)[i]; dirty(h); return 1;
     case 0x406: if (b) for (int i = 0; i < s->n && i < (int)a; i++) ((int *)b)[i] = s->v[i].x; return s->n; case 0x407: ((int *)b)[0] = 0; ((int *)b)[1] = 2; ((int *)b)[2] = 2; return 1;
     case 0x408: s->minh = a; dock(h, stat_h(s)); return 0; case 0x409: s->is = a; dirty(h); tell(s, -880, NULL); return 1; case 0x40a: if (a >= (u32)s->n) return 0; *(Rect *)b = stat_r(s, a); return 1; case 0x40e: return s->is;
     case 0x40f: s->v[a & 63].icon = b; dirty(h); return 1; case 0x414: return s->v[a & 63].icon; case 0x410: case 0x411: return 0;
