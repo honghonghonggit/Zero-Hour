@@ -118,7 +118,7 @@ static u32 STD list_proc(u32 h, u32 m, u32 a, u32 b) {
     case 0x195: l->colw = a; lb_update(w); return 0;
     case 0x197: lb_top(w, i); return 0;
     case 0x198: { if (BAD(i)) return -1; *(Rect *)b = lb_rect(w, i); return 1; }
-    case 0x199: return BAD(i) ? -1 : l->v[i].data; case 0x19a: if (BAD(i)) return -1; l->v[i].data = b; if (!has_str(w)) lb_dirty(w, i); return 0;
+    case 0x199: return BAD(i) ? -1 : l->v[i].data; case 0x19a: if (BAD(i)) return -1; l->v[i].data = b; if (!has_str(w)) lb_dirty(w, i); return 1;
     case 0x19c: l->anchor = a; return 0; case 0x19d: return l->anchor;
     case 0x19e: l->cur = a; lb_see(w, a); return 0; case 0x19f: return l->cur;
     case 0x1a0: if (w->style & LBS_VAR) { if (BAD(i)) return -1; l->v[i].h = b; } else l->ih = MAX(1, (int)b); lb_update(w); return 0;

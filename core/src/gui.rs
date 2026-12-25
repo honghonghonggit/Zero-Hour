@@ -26,20 +26,56 @@ fn read(m: &Mem, desk: u32) -> Result<(u32, Vec<Win>), Fault> {
     let mut v = vec![];
     for i in 0..n {
         let at = |k: u32| m.read(desk + 12 + 36 * i + 4 * k, 4);
-        let mut title = vec![];
-        let t = at(7)?;
-        while t != 0 && title.len() < 200 {
-            match m.read(t + 2 * title.len() as u32, 2)? as u16 {
-                0 => break,
-                c => title.push(c),
-            }
-        }
-        v.push(Win { id: at(0)?, bits: at(1)?, x: at(2)? as i32, y: at(3)? as i32, w: at(4)?.min(4096), h: at(5)?.min(4096), framed: at(6)? & 1 != 0, front: at(6)? & 2 != 0, title: String::from_utf16_lossy(&title), pitch: at(8)? });
+        v.push(Win { id: at(0)?, bits: at(1)?, x: at(2)? as i32, y: at(3)? as i32, w: at(4)?.min(4096), h: at(5)?.min(4096), framed: at(6)? & 1 != 0, front: at(6)? & 2 != 0, title: wide(m, at(7)?)?, pitch: at(8)? });
     }
     Ok((m.read(desk + 4, 4)?, v))
 }
 
+/// 창 나무의 마디 하나. 자식 창까지 모두 나온다.
+#[derive(Clone, Debug)]
+pub struct Node {
+    pub depth: u32,
+    pub class: String,
+    pub text: String,
+    pub visible: bool,
+    pub enabled: bool,
+    pub id: u32,
+    pub rect: [i32; 4],
+}
+fn wide(m: &Mem, a: u32) -> Result<String, Fault> {
+    let mut v = vec![];
+    while a != 0 && v.len() < 256 {
+        match m.read(a + 2 * v.len() as u32, 2)? as u16 {
+            0 => break,
+            c => v.push(c),
+        }
+    }
+    Ok(String::from_utf16_lossy(&v))
+}
+fn walk(m: &Mem, w: u32, depth: u32, out: &mut Vec<Node>) -> Result<(), Fault> {
+    let mut c = m.read(w + 24, 4)?;
+    while c != 0 && out.len() < 5000 {
+        let at = |k: u32| m.read(c + k, 4);
+        let style = at(32)?;
+        if depth > 0 || style >> 28 & 1 != 0 {
+            let r = [at(68)?, at(72)?, at(76)?, at(80)?].map(|v| v as i32);
+            out.push(Node { depth, class: wide(m, at(12)? + 4)?, text: wide(m, at(160)?)?, visible: style >> 28 & 1 != 0, enabled: style >> 27 & 1 == 0, id: if depth > 0 { at(40)? } else { 0 }, rect: r });
+            walk(m, c, depth + 1, out)?;
+        }
+        c = at(28)?;
+    }
+    Ok(())
+}
+
 impl Machine {
+    /// 보이는 맨 위 창과 그 자식 창 전부
+    pub fn tree(&self) -> Vec<Node> {
+        let mut v = vec![];
+        if self.k.desk != 0 {
+            let _ = self.mem.read(self.k.desk + 12 + 36 * 64, 4).and_then(|d| walk(&self.mem, d, 0, &mut v));
+        }
+        v
+    }
     /// 커서 모양과 창 목록. 창을 쓰지 않는 프로그램이면 비어 있다.
     pub fn windows(&self) -> (u32, Vec<Win>) {
         if self.k.desk == 0 { (0, vec![]) } else { read(&self.mem, self.k.desk).unwrap_or_default() }

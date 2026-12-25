@@ -165,7 +165,7 @@ static void set_active(Wnd *w, int click) {
   Queue *q = mine();
   if (w->tid != q->tid) { front = w->h; unlink_wnd(w); link_wnd(w, 0); post(w->tid, w->h, 0x8000 + 0x3f01, click, 0); present(); return; }
   u32 h = w->h, old = q->active;
-  if (old == h && front == h) { if (w->next != NULL && w->parent->child != w) goto raise; return; }
+  if (old == h && front == h) { goto raise; }
   if (hooks && call_hooks(5, 5, h, 0)) return;
   if (old && old != h && W(old)) { SendMessageW(old, 0x86, 0, h); if (W(old)) SendMessageW(old, 6, PACK(0, !!(W(old)->style & S_MIN)), h); }
   if (W(h) != w) return;
@@ -173,8 +173,9 @@ static void set_active(Wnd *w, int click) {
   q->active = h; front = h;
   if (newapp) SendMessageW(h, 0x1c, 1, 0);
   if (W(h) != w) return;
-raise:
-  if (w->parent->child != w) { Pos p = {h, 0, 0, 0, 0, 0, 0x13}; change_pos(w, &p); }
+raise:;
+  Wnd *top = w->parent->child; while (top && top != w && (!(top->style & S_VIS) || top->owner == w)) top = top->next;
+  if (top != w) { Pos p = {h, 0, 0, 0, 0, 0, 0x13}; change_pos(w, &p); }
   if (old != h && W(h) == w) {
     SendMessageW(h, 0x86, 1, old);
     if (W(h) == w) SendMessageW(h, 6, PACK(click ? 2 : 1, !!(w->style & S_MIN)), old);

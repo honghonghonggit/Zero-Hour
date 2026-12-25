@@ -84,7 +84,7 @@ static u32 STD button_proc(u32 h, u32 m, u32 a, u32 b) {
     case 0xf2: return BS(w) & 0xf;
     case 0xf3: { int o = BS(w) & 4; BS(w) = BS(w) & ~4 | (a ? 4 : 0); if (o != (int)(BS(w) & 4)) InvalidateRect(h, NULL, 0); return 0; }
     case 0xf4: w->style = w->style & ~0xffff & ~0 | a & 0xffff | w->style & 0xffff0000; if (b) InvalidateRect(h, NULL, 0); return 0;
-    case 0xf5: BS(w) |= 4; UpdateWindow(h); BS(w) &= ~4; InvalidateRect(h, NULL, 0); click(w); return 0;
+    case 0xf5: SetFocus(h); if (W(h) != w) return 0; BS(w) |= 4; UpdateWindow(h); BS(w) &= ~4; InvalidateRect(h, NULL, 0); click(w); return 0;
     case 0xf6: return DWL(w, 4);
     case 0xf7: { u32 o = DWL(w, 4); DWL(w, 4) = b; InvalidateRect(h, NULL, 0); return o; }
     case 0x1601: { Pt *s = (Pt *)b; u32 dc = GetDC(h), o = SelectObject(dc, ctl_font(w)); Rect r = {0, 0, 2000, 50}; DrawTextW(dc, w->text, -1, &r, 0x420); SelectObject(dc, o); ReleaseDC(h, dc); *s = (Pt){r.r + 16, r.b + 10}; return 1; }

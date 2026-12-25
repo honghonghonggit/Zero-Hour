@@ -179,7 +179,7 @@ static void change_pos(Wnd *w, Pos *p) {
     Wnd *next = w->next, *first = w->parent->child;
     if (p->after != w->h) { unlink_wnd(w); link_wnd(w, p->after); }
     z = next != w->next || first != w->parent->child;
-    if (!z) p->flags |= 4;
+    if (!z && !(p->flags & 0x80)) p->flags |= 4;
     // 딸린 창은 늘 주인 위에 있다
     if (z && !is_child(w) && !(p->flags & 0x200)) for (Wnd *o = desk->child, *n; o; o = n) { n = o->next; if (o->owner == w && o != w) { Wnd *q = desk->child; while (q && q != o && q != w) q = q->next; if (q == w) { unlink_wnd(o); Wnd **pp = &desk->child; while (*pp != w) pp = &(*pp)->next; o->next = w; *pp = o; } } }
   }
@@ -227,8 +227,9 @@ static void change_pos(Wnd *w, Pos *p) {
     }
   } else if (gone) DeleteObject(gone);
   if (!is_child(w)) present();
-  if (!(p->flags & 0x400) || moved || sized || p->flags & 0xe0) if ((p->flags & 0xe7) != 7 || p->flags & 0x20) SendMessageW(w->h, 0x47, 0, (u32)p);
   if (!(p->flags & 0x10) && !is_child(w) && w->style & S_VIS && !w->dead) set_active(w, 0);
+  if (w->dead) return;
+  if (!(p->flags & 0x400) || moved || sized || p->flags & 0xe0) if ((p->flags & 0xe7) != 7 || p->flags & 0x20) SendMessageW(w->h, 0x47, 0, (u32)p);
 }
 int API SetWindowPos(u32 h, u32 after, int x, int y, int cx, int cy, u32 f) {
   WND(w, h, 0);
@@ -305,6 +306,14 @@ static void min_max(Wnd *w, int *v) { // MINMAXINFO: 예약, 최대 크기, 최�
   memcpy(v, t, 40);
   SendMessageW(w->h, 0x24, 0, (u32)v);
 }
+/** 쓰던 창이 사라질 때 다음 창에 자리를 넘긴다 */
+static void leave(Wnd *w) {
+  u32 h = w->h; Wnd *n = w->owner && w->owner->style & S_VIS ? w->owner : NULL;
+  if (!n) for (n = desk->child; n; n = n->next) if (n != w && n->style & S_VIS && !(n->style & (S_OFF | S_MIN | S_CHILD)) && !(n->ex & E_TOOL)) break;
+  if (n) { set_active(n, 0); return; }
+  mine()->active = 0; front = 0;
+  SendMessageW(h, 0x86, 0, 0); if (W(h)) SendMessageW(h, 6, 0, 0); if (W(h)) SendMessageW(h, 0x1c, 0, 0);
+}
 int API ShowWindow(u32 h, int c) {
   WND(w, h, 0);
   int was = !!(w->style & S_VIS);
@@ -312,8 +321,10 @@ int API ShowWindow(u32 h, int c) {
   if (!c) {
     if (!was) return 0;
     SendMessageW(h, 0x18, 0, 0);
-    SetWindowPos(h, 0, 0, 0, 0, 0, 0x97);
-    if (!is_child(w)) { if (front == h || mine()->active == h) { Wnd *n = w->owner && w->owner->style & S_VIS ? w->owner : NULL; if (!n) for (n = desk->child; n; n = n->next) if (n != w && n->style & S_VIS && !(n->style & (S_OFF | S_MIN)) && !(n->ex & (E_TOOL | S_OFF)) && !(n->style & S_CHILD)) break; if (n) set_active(n, 0); else { mine()->active = 0; front = 0; } } }
+    if (is_child(w) && !seen(w->parent)) { w->style &= ~S_VIS; goto off; } // 부모가 안 보이면 표시만 바꾼다
+    SetWindowPos(h, 0, 0, 0, 0, 0, is_child(w) ? 0x97 : 0x83);
+    if (!is_child(w) && (front == h || mine()->active == h)) leave(w);
+  off:;
     Queue *q = queue_of(w->tid); if (q->focus == h || IsChild(h, q->focus)) SetFocus(is_child(w) ? HW(w->parent) : 0);
     return was;
   }
@@ -333,6 +344,7 @@ int API ShowWindow(u32 h, int c) {
   if (c == 4 || c == 8 || c == 7 || is_child(w)) p.flags |= 0x14;
   if (first) SendMessageW(h, 0x18, 1, 0);
   if (w->dead) return was;
+  if (first && is_child(w) && !seen(w->parent) && p.flags & 1) { w->style |= S_VIS; return was; }
   change_pos(w, &p);
   if (!w->shown && !w->dead) { w->shown = 1; int t = w->style & S_MIN ? 1 : w->style & S_MAX ? 2 : 0; SendMessageW(h, 5, t, PACK(w->cli.r - w->cli.l, w->cli.b - w->cli.t)); if (!w->dead) { Wnd *q = w->parent; SendMessageW(h, 3, 0, PACK(w->cli.l - q->cli.l, w->cli.t - q->cli.t)); } }
   return was;
@@ -367,6 +379,7 @@ int API GetWindowRgn(u32 h, u32 g) { WND(w, h, 0); return w->rgn ? CombineRgn(g,
 static int cascade;
 static u32 create(u32 ex, const wch *cn, const wch *name, u32 st, int x, int y, int cx, int cy, u32 par, u32 menu, u32 inst, void *param, int uni, const void *cs_name, const void *cs_cls) {
   Class *c = class_find(cn, inst);
+  if (!c && !IS_ID(cn) && !GetModuleHandleW(L"comctl32.dll") && LoadLibraryW(L"comctl32.dll")) c = class_find(cn, inst); // 새 윈도우는 공용 부품의 이름을 보면 comctl32를 스스로 올린다
   if (!c) { SetLastError(1407); return 0; }
   Wnd *p = par == (u32)-3 ? hidden : par ? W(par) : NULL;
   if (par && !p) { SetLastError(1400); return 0; }
@@ -417,12 +430,12 @@ static u32 create(u32 ex, const wch *cn, const wch *name, u32 st, int x, int y, 
   if (call_wnd(w, 1, 0, (u32)&cs, !uni) == (u32)-1) { if (W(h) == w) goto fail; return 0; }
   if (W(h) != w) return 0;
   w->made = 1;
-  if (child) { // 자식은 만들자마자 크기를 알려 준다
+  if (child || st & S_POPUP) { // 자식과 팝업은 만들자마자 크기를 알려 준다
     w->shown = 1;
     SendMessageW(h, 5, 0, PACK(w->cli.r - w->cli.l, w->cli.b - w->cli.t));
     if (W(h) != w) return 0;
     SendMessageW(h, 3, 0, PACK(w->cli.l - pp->cli.l, w->cli.t - pp->cli.t));
-    if (!(ex & E_NONOTIFY)) for (Wnd *q = w; is_child(q) && !(q->ex & E_NONOTIFY) && q->parent != desk && q->parent != hidden; q = q->parent) SendMessageW(q->parent->h, 0x210, PACK(1, w->id), h);
+    if (child && !(ex & E_NONOTIFY)) for (Wnd *q = w; is_child(q) && !(q->ex & E_NONOTIFY) && q->parent != desk && q->parent != hidden; q = q->parent) SendMessageW(q->parent->h, 0x210, PACK(1, w->id), h);
   }
   if (W(h) != w) return 0;
   if (st & (S_MAX | S_MIN)) { int vis = st & S_VIS; if (vis) ShowWindow(h, st & S_MAX ? 3 : 2); else if (st & S_MAX) { w->normal = w->win; w->style |= S_MAX; int v[10]; min_max(w, v); SetWindowPos(h, 0, v[4], v[5], v[2], v[3], 0x34); } else w->style |= 0; }
@@ -476,7 +489,7 @@ int API DestroyWindow(u32 h) {
   if (is_child(w) && !(w->ex & E_NONOTIFY) && w->made) for (Wnd *q = w; is_child(q) && !(q->ex & E_NONOTIFY) && q->parent != desk && q->parent != hidden; q = q->parent) SendMessageW(q->parent->h, 0x210, PACK(2, w->id), h);
   w->dead = 0;
   for (Wnd *o = desk->child, *n; o; o = n) { n = o->next; if (o->owner == w) { DestroyWindow(o->h); n = desk->child; } }
-  if (w->style & S_VIS) { ShowWindow(h, 0); if (W(h) != w) return 1; }
+  if (w->style & S_VIS) { if (is_child(w)) ShowWindow(h, 0); else { SetWindowPos(h, 0, 0, 0, 0, 0, 0x97); if (front == h || mine()->active == h) leave(w); if (W(h) == w && (mine()->focus == h || IsChild(h, mine()->focus))) SetFocus(0); } if (W(h) != w) return 1; }
   w->dead = 1;
   Queue *q = queue_of(w->tid);
   if (q->focus == h || IsChild(h, q->focus)) q->focus = 0;

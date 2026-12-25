@@ -99,7 +99,7 @@ fn spend(m: &mut Machine, ms: u64) -> bool {
     }
     true
 }
-/// 각본 한 줄: wait ms / click x y / dbl x y / right x y / drag x y x y / key 번호… / type 글자 / shot 이름 / list
+/// 각본 한 줄: wait ms / click x y / dbl x y / right x y / drag x y x y / key 번호… / type 글자 / shot 이름 / list / tree
 fn act(m: &mut Machine, line: &str, out: &str) -> bool {
     let w: Vec<&str> = line.split_whitespace().collect();
     let num = |i: usize| w.get(i).and_then(|s| s.strip_prefix("0x").map_or_else(|| s.parse().ok(), |h| u32::from_str_radix(h, 16).ok())).unwrap_or(0);
@@ -141,6 +141,13 @@ fn act(m: &mut Machine, line: &str, out: &str) -> bool {
         "list" => {
             for w in m.windows().1 {
                 eprintln!("  창 {:x} ({},{}) {}x{} {} {:?}", w.id, w.x, w.y, w.w, w.h, w.front, w.title);
+            }
+            true
+        }
+        "tree" => {
+            for t in m.tree() {
+                let (r, text) = (t.rect, t.text.replace(|c: char| c < ' ', " "));
+                println!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", t.depth, t.class, text, t.visible as u8, t.enabled as u8, t.id as i32, r[2] - r[0], r[3] - r[1]);
             }
             true
         }

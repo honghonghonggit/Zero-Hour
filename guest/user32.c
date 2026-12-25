@@ -115,7 +115,7 @@ static void present(void);
 // ---- 바깥 화면에 보여 줄 창 목록 ----
 
 typedef struct { u32 h, bits; int x, y, w, h_; u32 flags; u32 text; int bw; } Show; // flags 1: 틀 있는 창, 2: 지금 쓰는 창
-static struct { u32 n, cursor, gen; Show v[64]; } board;
+static struct { u32 n, cursor, gen; Show v[64]; Wnd *all; } board; // all: 창 나무의 뿌리. core/src/gui.rs가 Wnd의 앞부분을 이 순서대로 읽는다
 static void present(void) {
   int n = 0;
   for (Wnd *w = desk->child; w && n < 64; w = w->next)
@@ -152,7 +152,7 @@ int API DllMain(u32 h, u32 why, void *r) {
   desk->cls = &dc; hidden->cls = &hc; desk->proc = hidden->proc = (u32)DefWindowProcW; desk->uni = hidden->uni = 1;
   struct { int h, w, e, o, wt; u8 b[8]; wch f[32]; } lf = {-12, 0, 0, 0, 400, {0}, L"Tahoma"};
   ui_font = CreateFontIndirectW(&lf); lf.wt = 700; ui_bold = CreateFontIndirectW(&lf);
-  ZhDesk(&board);
+  board.all = desk; ZhDesk(&board);
   ZhScreen(desk, compose);
   builtin(L"Button", button_proc, 0x8b, 32, 0);
   builtin(L"Static", static_proc, 0x88, 16, 0);

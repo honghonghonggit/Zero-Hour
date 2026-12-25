@@ -476,7 +476,7 @@ static void rebar_layout(Rebar *t) {
   t->tall = y; if (o != y) { if (!(style(t->b.h) & 0xc)) dock(t->b.h, y); else { Rect q; GetWindowRect(t->b.h, &q); SetWindowPos(t->b.h, 0, 0, 0, q.r - q.l, y, 0x16); } tell(t, -831, NULL); } dirty(t->b.h);
 }
 static void band_set(Rebar *t, Band *q, u32 *p, int uni) {
-  u32 mk = p[1]; if (mk & 1) q->style = p[2]; if (mk & 4) { release(q->s); q->s = take_text((void *)p[5], uni); } if (mk & 8) q->img = p[7]; if (mk & 0x10) { q->child = p[8]; if (q->child && GetParent(q->child) != t->b.h) SetParent(q->child, t->b.h); if (q->child) ShowWindow(q->child, 8); } if (mk & 0x20) { q->minw = p[9]; q->minh = p[10]; if (p[0] >= 68) q->childh = q->style & 0x40 ? p[14] : 0; } if (mk & 0x40) q->cx = p[11]; if (mk & 0x100) q->id = p[13]; if (mk & 0x200 && p[0] > 68) q->ideal = p[17]; if (mk & 0x400 && p[0] > 72) q->data = p[18];
+  u32 mk = p[1]; if (mk & 1) q->style = p[2]; if (mk & 4) { release(q->s); q->s = take_text((void *)p[5], uni); } if (mk & 8) q->img = p[7]; if (mk & 0x10) { q->child = p[8]; if (q->child) SetParent(q->child, t->b.h); if (q->child) ShowWindow(q->child, 8); } if (mk & 0x20) { q->minw = p[9]; q->minh = p[10]; if (p[0] >= 68) q->childh = q->style & 0x40 ? p[14] : 0; } if (mk & 0x40) q->cx = p[11]; if (mk & 0x100) q->id = p[13]; if (mk & 0x200 && p[0] > 68) q->ideal = p[17]; if (mk & 0x400 && p[0] > 72) q->data = p[18];
   q->headw = (q->style & 0x102 ? 2 : 9) + (q->s ? text_w(t->b.font, q->s) + 6 : 0); if (mk & 0x800 && p[0] > 76) q->headw = p[19];
 }
 static u32 STD rebar_proc(u32 h, u32 m, u32 a, u32 b) {

@@ -1,6 +1,6 @@
 // 대화상자
 
-typedef struct { u32 focus; int end; int result; u32 font; int ux, uy; int ansi, def, ownfont; } Dlg;
+typedef struct { u32 focus; int end; int result; u32 font; int ux, uy; int ansi, def, ownfont; u32 off; } Dlg; // off: 이 창이 떠 있는 동안 막아 둔 주인
 static Dlg *D(Wnd *w) { return w && w->cls->wx >= 30 && w->isdlg ? *(Dlg **)(w->extra + 12) : NULL; }
 #define DWL(w, i) (*(u32 *)((w)->extra + (i)))
 
@@ -22,7 +22,7 @@ static u32 def_dlg(Wnd *w, u32 m, u32 a, u32 b) {
     case 0x14: { u32 br = SendMessageW(h, 0x136, a, h); if (GetObjectType(br) != 2) br = GetSysColorBrush(15); Rect r; GetClipBox(a, &r); FillRect(a, &r, br); return 1; }
     case 0x82: if (d) { if (d->ownfont) DeleteObject(d->font); release(d); w->isdlg = 0; DWL(w, 12) = 0; } break;
     case 6: if (d) { if (LO(a)) { if (d->focus && W(d->focus) && IsChild(h, d->focus)) SetFocus(d->focus); else if (d->focus != TOPMOST) { u32 f = GetNextDlgTabItem(h, 0, 0); dlg_focus(f ? f : h); } } else { u32 f = GetFocus(); if (IsChild(h, f)) d->focus = f; } } return 0;
-    case 7: { u32 f = d && d->focus && d->focus != TOPMOST && W(d->focus) ? d->focus : GetNextDlgTabItem(h, 0, 0); if (f && f != h) SetFocus(f); return 0; }
+    case 7: { if (d && d->end) return 0; u32 f = d && d->focus && d->focus != TOPMOST && W(d->focus) ? d->focus : GetNextDlgTabItem(h, 0, 0); if (f && f != h) SetFocus(f); return 0; }
     case 0x18: if (!a && d) { u32 f = GetFocus(); if (IsChild(h, f)) d->focus = f; } break;
     case 0x400: if (d && d->def) return PACK(d->def, 0x534b); for (Wnd *c = w->child; c; c = c->next) if (c->cls->proc == (u32)CreateWindowExW) ; return 0;
     case 0x401: if (d) d->def = a; set_def(h, GetDlgItem(h, a)); return 1;
@@ -79,11 +79,12 @@ static u32 create_dlg(u32 inst, const void *t, u32 owner, void *proc, u32 param,
     px = MAX(0, MIN(px, SCREEN_W - w0)); py = MAX(0, MIN(py, SCREEN_H - h0));
   } else { px += r.l; py += r.t; }
   u32 hm = menu ? LoadMenuW(inst, menu) : 0;
+  u32 off = modal && own && !(own->style & S_OFF) ? owner : 0; if (off) EnableWindow(off, 0);
   u32 h = CreateWindowExW(exs, cls ? cls : (wch *)32770, title, style & ~S_VIS, px, py, w0, h0, owner, hm, inst, NULL);
-  if (!h) { if (font) DeleteObject(font); return 0; }
+  if (!h) { if (off) EnableWindow(off, 1); if (font) DeleteObject(font); return 0; }
   Wnd *w = W(h);
   if (!D(w)) { w->isdlg = 1; DWL(w, 12) = (u32)alloc(sizeof(Dlg)); }
-  Dlg *d = D(w); d->font = font; d->ownfont = 1; d->ux = ux; d->uy = uy; w->extra[16] = ansi;
+  Dlg *d = D(w); d->off = off; d->font = font; d->ownfont = 1; d->ux = ux; d->uy = uy; w->extra[16] = ansi;
   if (font && proc) { DWL(w, 4) = (u32)proc; SendMessageW(h, 0x30, font, 0); } else if (font) SendMessageW(h, 0x30, font, 0);
   for (int i = 0; i < n; i++) {
     p = (u16 *)(((u32)p + 3) & ~3);
@@ -117,12 +118,19 @@ static u32 create_dlg(u32 inst, const void *t, u32 owner, void *proc, u32 param,
   if (style & S_VIS && W(h) == w && !(w->style & S_VIS) && !(D(w) && D(w)->end)) ShowWindow(h, 5);
   return W(h) == w ? h : 0;
 }
-int API EndDialog(u32 h, int r) { Dlg *d = D(WE(h)); if (!d) return 0; d->end = 1; d->result = r; Wnd *w = W(h); Wnd *o = w->owner; if (o && o->style & S_OFF && w->hot != 77) ; PostMessageW(h, 0, 0, 0); return 1; }
+/** 창을 바로 숨기고 주인에게 돌려준다. 없애는 것은 대화상자를 연 쪽(dlg_loop)이 한다. */
+int API EndDialog(u32 h, int r) {
+  Dlg *d = D(WE(h)); if (!d) return 0;
+  Wnd *w = W(h); d->end = 1; d->result = r;
+  if (d->off && W(d->off)) { u32 o = d->off; d->off = 0; EnableWindow(o, 1); }
+  if (W(h) == w && IsChild(h, GetFocus())) SetFocus(h);
+  if (W(h) == w && w->style & S_VIS) { SetWindowPos(h, 0, 0, 0, 0, 0, 0x97); if (W(h) == w && mine()->active == h) leave(w); }
+  PostMessageW(h, 0, 0, 0);
+  return 1;
+}
 static int dlg_loop(u32 h, u32 owner) {
   Wnd *w = W(h); if (!w) return -1;
-  int off = 0; Wnd *o = w->owner;
-  if (o && !(o->style & S_OFF)) { EnableWindow(o->h, 0); off = 1; }
-  u32 oh = HW(o); Dlg *d = D(w); int r = -1, idle = 1; Msg m;
+  u32 oh = HW(w->owner), off = D(w)->off; Dlg *d = D(w); int r = -1, idle = 1; Msg m;
   if (!d->end && !(w->style & S_VIS)) ShowWindow(h, 5);
   while (W(h) == w && !(d = D(w))->end) {
     if (idle && !PeekMessageW(&m, 0, 0, 0, 0)) { idle = 0; if (!(w->style & 0x100) && oh && W(oh)) SendMessageW(oh, 0x121, 0, h); if (W(h) != w || D(w)->end) break; }
@@ -130,8 +138,8 @@ static int dlg_loop(u32 h, u32 owner) {
     if (m.m != 0) idle = 1;
     if (!IsDialogMessageW(h, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
   }
-  if (W(h) == w) { r = D(w)->result; if (off && W(oh)) EnableWindow(oh, 1); off = 0; if (oh && W(oh) && W(oh)->style & S_VIS) { set_active(W(oh), 0); } DestroyWindow(h); }
-  if (off && W(oh)) EnableWindow(oh, 1);
+  if (W(h) == w) { r = D(w)->result; off = D(w)->off; if (off && W(off)) EnableWindow(off, 1); DestroyWindow(h); }
+  else if (off && W(off) && W(off)->style & S_OFF) EnableWindow(off, 1);
   return r;
 }
 static const void *dlg_res(u32 i, const wch *n) { void *r = FindResourceW(i, n, (wch *)5); return r ? LoadResource(i, r) : NULL; }
