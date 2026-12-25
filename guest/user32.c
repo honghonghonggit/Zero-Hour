@@ -13,6 +13,7 @@ int K ZhInput(void *, u32, int);
 void K ZhPoke(u32);
 u32 K ZhMs(void);
 void K ZhDesk(void *);
+void K ZhShown(const wch *);
 int K ZhWallpaper(const wch *);
 
 #define CAPTION 28
@@ -41,6 +42,7 @@ typedef struct Wnd {
   u32 lastpop, sysmenu;
   int barsel, hot;
   Rect *items; // 메뉴 막대 칸
+  u8 told; // 일지에 적은 창
   u8 extra[];
 } Wnd;
 typedef struct Sent { struct Sent *next; Msg m; int ansi; u32 from; volatile int done; u32 result; int notify; void *back; u32 data; } Sent;
@@ -119,7 +121,10 @@ static struct { u32 n, cursor, gen; Show v[64]; Wnd *all; } board; // all: 창 �
 static void present(void) {
   int n = 0;
   for (Wnd *w = desk->child; w && n < 64; w = w->next)
-    if ((w->style & (S_VIS | S_MIN)) == S_VIS && w->bmp) board.v[n++] = (Show){w->h, (u32)ZhBits(w->bmp), w->win.l, w->win.t, w->win.r - w->win.l, w->win.b - w->win.t, ((w->style & S_CAP) == S_CAP ? 1 : 0) | (w->h == front ? 2 : 0), (u32)w->text, w->bw};
+    if ((w->style & (S_VIS | S_MIN)) == S_VIS && w->bmp) {
+      if (!w->told && (w->style & S_CAP) == S_CAP) w->told = 1, ZhShown(w->text);
+      board.v[n++] = (Show){w->h, (u32)ZhBits(w->bmp), w->win.l, w->win.t, w->win.r - w->win.l, w->win.b - w->win.t, ((w->style & S_CAP) == S_CAP ? 1 : 0) | (w->h == front ? 2 : 0), (u32)w->text, w->bw};
+    }
   board.n = n;
   board.gen++;
 }

@@ -10,6 +10,8 @@ struct App {
     m: Option<Machine>,
     /// "그때 막았다면"의 다른 한쪽
     other: Option<Machine>,
+    /// 지금 m이 갈라져 나온 쪽인가
+    alt: bool,
     out: Vec<u8>,
 }
 thread_local!(static APP: RefCell<App> = RefCell::default());
@@ -83,7 +85,7 @@ pub unsafe extern "C" fn boot(p: *mut u8, n: usize) -> *const u8 {
             Ok(_) => b"{\"ok\":true}".to_vec(),
             Err(e) => format!("{{\"ok\":false,\"why\":{}}}", q(e)).into_bytes(),
         };
-        (a.m, a.other) = (r.ok(), None);
+        (a.m, a.other, a.alt) = (r.ok(), None, false);
         a.out.as_ptr()
     })
 }
@@ -126,9 +128,9 @@ pub extern "C" fn input(wait: u32, msg: u32, w: u32, l: u32) {
 #[no_mangle]
 pub extern "C" fn branch(n: f64) {
     APP.with_borrow_mut(|a| {
-        let from = if a.other.is_some() { a.other.take() } else { a.m.take() };
+        let from = if a.alt { a.other.take() } else { a.m.take() };
         a.m = from.as_ref().map(|m| m.guarded_from(n as u64));
-        a.other = from;
+        (a.other, a.alt) = (from, true);
     });
 }
 /// 두 세상을 오간다.
@@ -137,16 +139,18 @@ pub extern "C" fn swap() {
     APP.with_borrow_mut(|a| {
         if a.other.is_some() {
             std::mem::swap(&mut a.m, &mut a.other);
+            a.alt = !a.alt;
         }
     });
 }
-/// 갈라져 나온 세상을 사람 없이 steps만큼 돌린다. 더 할 일이 없으면 0
+/// 갈라져 나온 세상을 steps만큼 돌리며 원래 세상에서 사람이 누른 것을 따라 누른다.
+/// 더 할 일이 없거나, 원래 세상에서 답한 적 없는 알림창이 뜨면 0
 #[no_mangle]
 pub extern "C" fn follow(steps: f64) -> u32 {
     let mut more = false;
     reply(|m| {
         m.run(steps as u64);
-        more = m.unattended();
+        more = !m.unasked() && m.unattended();
         vec![]
     });
     more as u32
@@ -158,9 +162,9 @@ pub extern "C" fn windows() -> *const u8 {
         let (cursor, v) = m.windows();
         let w: Vec<String> = v
             .iter()
-            .map(|w| format!("{{\"id\":{},\"x\":{},\"y\":{},\"w\":{},\"h\":{},\"front\":{},\"title\":{}}}", w.id, w.x, w.y, w.w, w.h, w.front, q(&w.title)))
+            .map(|w| format!("{{\"id\":{},\"x\":{},\"y\":{},\"w\":{},\"h\":{},\"front\":{},\"title\":{},\"print\":{}}}", w.id, w.x, w.y, w.w, w.h, w.front, q(&w.title), m.print(w)))
             .collect();
-        format!("{{\"cursor\":{cursor},\"gen\":{},\"list\":[{}]}}", m.painted(), w.join(",")).into_bytes()
+        format!("{{\"cursor\":{cursor},\"list\":[{}]}}", w.join(",")).into_bytes()
     })
 }
 /// i번째 창의 그림(RGBA)

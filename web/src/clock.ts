@@ -4,25 +4,31 @@ import type { Ev } from './core';
 const PER_MS = 10_000;
 
 export class Clock {
-  private naps: { n: number; ms: number; len: number }[] = [];
+  /** n번째 명령, 시각 ms에 len만큼 잠들었다. slept는 그 앞까지 잠든 시간 */
+  private naps: { n: number; ms: number; len: number; slept: number }[] = [];
   add(e: Ev) {
     if (e.kind !== '잠') return;
-    const slept = this.naps.reduce((a, b) => a + b.len, 0);
-    this.naps.push({ n: e.n, ms: e.n / PER_MS + slept, len: e.len });
+    const l = this.naps[this.naps.length - 1], slept = l ? l.slept + l.len : 0;
+    this.naps.push({ n: e.n, ms: e.n / PER_MS + slept, len: e.len, slept });
+  }
+  /** 조건에 맞는 마지막 잠. 잠은 시간 순서라 반씩 좁힌다. */
+  private last(ok: (p: { n: number; ms: number }) => boolean) {
+    let a = 0, b = this.naps.length;
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (ok(this.naps[m])) a = m + 1;
+      else b = m;
+    }
+    return this.naps[a - 1];
   }
   toMs(n: number): number {
-    let slept = 0;
-    for (const p of this.naps) if (p.n < n) slept += p.len;
-    return n / PER_MS + slept;
+    const p = this.last((p) => p.n < n);
+    return n / PER_MS + (p ? p.slept + p.len : 0);
   }
   toN(ms: number): number {
-    let slept = 0;
-    for (const p of this.naps) {
-      if (ms <= p.ms) break;
-      if (ms < p.ms + p.len) return p.n;
-      slept += p.len;
-    }
-    return Math.floor((ms - slept) * PER_MS);
+    const p = this.last((p) => p.ms < ms);
+    if (!p) return Math.floor(ms * PER_MS);
+    return ms < p.ms + p.len ? p.n : Math.floor((ms - p.slept - p.len) * PER_MS);
   }
 }
 

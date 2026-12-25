@@ -77,9 +77,17 @@ impl Machine {
     pub fn windows(&self) -> (u32, Vec<Win>) {
         if self.k.desk == 0 { (0, vec![]) } else { read(&self.mem, self.k.desk).unwrap_or_default() }
     }
-    /// 그림이 바뀔 때마다 늘어나는 번호
-    pub fn painted(&self) -> u32 {
-        if self.k.desk == 0 { 0 } else { self.mem.read(self.k.desk + 8, 4).unwrap_or(0) }
+    /// 창 하나의 그림의 지문. 그림이 달라졌는지 볼 때 쓴다
+    pub fn print(&self, w: &Win) -> u32 {
+        let mut h = 0x9e37_79b9_7f4a_7c15u64 ^ (w.w as u64) << 32 ^ w.h as u64;
+        for y in 0..w.h {
+            for c in self.mem.read_bytes(w.bits + y * w.pitch * 4, w.w * 4).unwrap_or_default().chunks(8) {
+                let mut b = [0; 8];
+                b[..c.len()].copy_from_slice(c);
+                h = (h ^ u64::from_le_bytes(b)).wrapping_mul(0x2545_f491_4f6c_dd1d).rotate_left(29);
+            }
+        }
+        (h ^ h >> 32) as u32
     }
     /// 창 하나의 그림(RGBA)
     pub fn pixels(&self, w: &Win) -> Vec<u8> {

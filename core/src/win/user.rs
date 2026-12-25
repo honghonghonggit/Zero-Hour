@@ -17,6 +17,7 @@ pub const USER32: &[Api] = apis! { "user32.dll";
     };
     ZhMs 0 |x| Ok(x.ms() as u32);
     ZhDesk 1 |x| { x.k.desk = x.a(0)?; Ok(0) };
+    ZhShown 1 |x| { let a = x.a(0)?; let t = if a == 0 { String::new() } else { x.s::<true>(a)? }; x.event("창", &t, String::new()); Ok(0) };
     ZhWallpaper 1 |x| { let p = x.path::<true>(x.a(0)?)?; x.k.wallpaper = Some(p.clone()); x.event("배경화면", &p, String::new()); Ok(TRUE) };
 };
 

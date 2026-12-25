@@ -10,6 +10,7 @@ if command -v i686-w64-mingw32-gcc >/dev/null; then
   M="i686-w64-mingw32-gcc -Os -s -mwindows -finput-charset=UTF-8 -Wl,--no-insert-timestamp"
   $M samples/locker.c -o web/public/samples/locker.exe -ladvapi32
   $M -DKEY=1 -DCIPHER=2 samples/locker.c -o web/public/samples/clock.exe -ladvapi32
+  $M -DWINDOW samples/locker.c -o web/public/samples/window.exe -ladvapi32 -lcomctl32 -lgdi32
   $M samples/backup.c -o web/public/samples/backup.exe
 fi
 ls -l web/public web/public/samples

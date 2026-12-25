@@ -4,12 +4,15 @@ export type Ev = { i: number; n: number; ms: number; kind: string; path: string;
 export type FileInfo = { path: string; size: number; ver: number; id: number };
 export type End =
   | { kind: 'wait'; title: string; text: string; style: number }
+  | { kind: 'idle'; until: number | null }
   | { kind: 'exit'; code: number }
   | { kind: 'crash' | 'missing'; text: string };
 export type State = {
   n: number; frontier: number; ms: number; events: number; end: End | null;
   wallpaper: string | null; out: string; files: FileInfo[]; reg: { path: string; value: string }[];
 };
+export type Win = { id: number; x: number; y: number; w: number; h: number; front: boolean; title: string; print: number };
+export type Windows = { cursor: number; list: Win[] };
 export type Source = { kind: 'file' | 'random' | 'clock' | 'baked' | 'other'; n: number; ms: number; api: string; bytes: number; value: string; path: string; off: number };
 export type Report = {
   event: number; n: number; ms: number; path: string; off: number; len: number;
@@ -24,6 +27,8 @@ type Exports = {
   alloc(n: number): number; out_len(): number; boot(p: number, n: number): number;
   run(n: number): void; seek(n: number): void; answer(v: number): void;
   state(): number; events(from: number): number; file(p: number, n: number): number; investigate(i: number): number;
+  input(wait: number, msg: number, w: number, l: number): void; windows(): number; pixels(i: number): number;
+  branch(n: number): void; swap(): void; follow(steps: number): number;
 };
 
 /** 파일 하나로 묶은 판(scripts/single.mjs)에서는 본체와 견본이 페이지 안에 들어 있다. */
@@ -53,8 +58,8 @@ export class Core {
   private json<T>(p: number): T {
     return JSON.parse(dec.decode(this.bytes(p)));
   }
-  boot(exe: Uint8Array, path: string, files: [string, Uint8Array][]): { ok: boolean; why?: string } {
-    const parts = [exe, enc.encode(path), new Uint8Array(new Uint32Array([files.length]).buffer), ...files.flatMap(([p, b]) => [enc.encode(p), b])];
+  boot(exe: Uint8Array, path: string, files: [string, Uint8Array][], screen: [number, number]): { ok: boolean; why?: string } {
+    const parts = [exe, enc.encode(path), new Uint8Array(new Uint32Array([files.length]).buffer), ...files.flatMap(([p, b]) => [enc.encode(p), b]), new Uint8Array(new Uint32Array(screen).buffer)];
     const all = new Uint8Array(parts.reduce((a, b) => a + 4 + b.length, 0));
     let i = 0;
     for (const b of parts) {
@@ -67,6 +72,16 @@ export class Core {
   run(n: number) { this.x.run(n); }
   seek(n: number) { this.x.seek(n); }
   answer(v: number) { this.x.answer(v); }
+  /** 앞의 일 뒤로 wait(ms)가 흐른 다음 들어온 마우스나 글쇠. msg가 0이면 시간만 흐른다. */
+  input(wait: number, msg = 0, w = 0, l = 0) { this.x.input(wait, msg, w, l); }
+  windows(): Windows { return this.json(this.x.windows()); }
+  pixels(i: number): Uint8Array { return this.bytes(this.x.pixels(i)); }
+  /** n번째 명령부터 원래 파일을 지키는 세상을 갈라내고 그쪽으로 간다. */
+  branch(n: number) { this.x.branch(n); }
+  /** 원래 세상과 갈라져 나온 세상을 오간다. */
+  swap() { this.x.swap(); }
+  /** 갈라져 나온 세상을 원래 세상에서 사람이 누른 대로 따라 돌린다. 더 할 일이 없으면 거짓 */
+  follow(steps: number): boolean { return !!this.x.follow(steps); }
   state(): State { return this.json(this.x.state()); }
   events(from: number): Ev[] { return this.json(this.x.events(from)); }
   file(path: string): Uint8Array { return this.bytes(this.x.file(...this.put(enc.encode(path)))).slice(); }

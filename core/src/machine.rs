@@ -536,6 +536,11 @@ impl Machine {
         true
     }
 
+    /// 원래 세상의 사람이 답해 준 적 없는 알림창 앞에 서 있는가
+    pub fn unasked(&self) -> bool {
+        matches!(self.end, Some(Stop::Wait(_))) && !self.later.iter().any(|l| matches!(l.1, Input::Answer(_)))
+    }
+
     /// n번째 명령에서 갈라져 나온 다른 세상. 그때부터 원래 있던 파일을 지킨다.
     pub fn guarded_from(&self, n: u64) -> Machine {
         let mut m = self.clone();

@@ -21,10 +21,11 @@
           <div class="win fresh" hidden><h2>새로 생긴 파일</h2><div id="fresh"></div></div>
           <div class="win console" hidden><h2>프로그램이 화면에 찍은 글</h2><pre id="console"></pre></div>
           <div id="exe" hidden><b></b><span></span></div>
-          <div id="dialog" hidden><h2></h2><p></p><button>확인</button></div>
+          <div id="guest" tabindex="-1" aria-label="프로그램이 띄운 창"></div>
+          <div id="dialog" hidden><h2></h2><p></p><div></div></div>
           <div id="stamp" hidden></div>
         </div>
-        <footer><span>가짜 PC</span><span id="clock"></span></footer>
+        <footer><span>가짜 PC</span><div id="worlds" role="group" aria-label="두 갈래의 시간" hidden><button>원래 일어난 일</button><button>그때 막았다면</button></div><span id="clock"></span></footer>
       </section>
       <aside id="panel" aria-live="polite"></aside>
     </main>
@@ -32,6 +33,7 @@
       <div class="tools">
         <button id="play" aria-label="재생"></button>
         <button id="fast" hidden>빨리 감기</button>
+        <button id="guard" hidden>여기서부터 막아 보기</button>
         <div class="now"><b id="time">09:00:00.0</b><small id="count">아직 시작하지 않았어요</small></div>
       </div>
       <div id="track" role="slider" tabindex="0" aria-label="시간 되감기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
