@@ -11,6 +11,7 @@ one() { # 이름 주소 가져오는DLL들…
   local libs=""
   for d in "$@"; do libs="$libs $T/$d.a"; done
   local def=""; [ -f $n.def ] && def=$n.def
+  [ -f $n.rc ] && i686-w64-mingw32-windres $n.rc $T/$n.res.o && def="$def $T/$n.res.o"
   $CC -Wl,--entry,_DllMain@12,--image-base,$b $n.c $def -o ../core/assets/$n.dll -L$T $libs -lgcc
 }
 python3 imports.py $T

@@ -189,6 +189,16 @@ static u32 rd(const Bitmap *b, int x, int y) {
     default: return b->pal[p[x / 8] >> (7 - (x & 7)) & 1] & 0xffffff;
   }
 }
+/** 한 줄을 한꺼번에 읽는다. 점마다 rd를 부르는 것보다 열 배쯤 싸다 */
+static void rd_row(const Bitmap *b, int x, int y, int n, u32 *o) {
+  if ((u32)y < (u32)b->h && x >= 0 && x + n <= b->w && !b->mask[0]) {
+    const u8 *p = row(b, y); const u32 *c = b->pal;
+    if (b->bpp == 32) { for (p += 4 * x; n > 0; n--, p += 4) *o++ = *(u32 *)p & 0xffffff; return; }
+    if (b->bpp == 24) { for (p += 3 * x; n > 1; n--, p += 3) *o++ = *(u32 *)p & 0xffffff; if (n) *o = p[0] | p[1] << 8 | p[2] << 16; return; }
+    if (b->bpp == 8) { for (p += x; n > 0; n--) *o++ = c[*p++] & 0xffffff; return; }
+  }
+  for (int i = 0; i < n; i++) o[i] = rd(b, x + i, y);
+}
 static int near(const Bitmap *b, u32 c) { // 색표에서 가장 가까운 색
   static const Bitmap *who; static u32 what; static int ans, sum;
   int n = 1 << b->bpp;
@@ -758,6 +768,7 @@ static void copy(Dc *d, Rect to, Bitmap *src, Rect from, int flipx, int flipy, u
     }
   }
   int fast = same && code == 0xcc && b->bpp == 32 && src->bpp == 32 && !b->mask[0] && !src->mask[0] && !f->mono && !f->tomono && trans == ~0u && alpha < 0;
+  int rows = same && code == 0xcc && b->bpp == 32 && !b->mask[0] && !f->mono && !f->tomono && trans == ~0u && alpha < 0;
   for (int i = 0; i < g->n; i++) {
     if (!cross(&x, &to, &g->r[i])) continue;
     for (int y = x.t; y < x.b; y++) {
@@ -772,6 +783,7 @@ static void copy(Dc *d, Rect to, Bitmap *src, Rect from, int flipx, int flipy, u
         if (l < r) memcpy((u32 *)row(b, y) + l, (u32 *)row(src, sy) + l + off, 4 * (r - l));
         continue;
       }
+      if (rows) { rd_row(src, from.l + x.l - to.l, sy, x.r - x.l, (u32 *)row(b, y) + x.l); continue; }
       for (int c = x.l; c < x.r; c++) {
         int u = c - to.l;
         if (flipx) u = w - 1 - u;
@@ -873,7 +885,8 @@ int API SetDIBits(u32 dc, u32 h, u32 first, u32 lines, const void *bits, const u
     int y = b.up ? full - 1 - (int)(first + i) : (int)(first + i);
     if (y < 0 || y >= d->h) continue;
     int from = b.up ? (int)lines - 1 - (int)i : (int)i;
-    for (int x = 0; x < MIN(b.w, d->w); x++) wr(d, x, y, rd(&b, x, from));
+    if (d->bpp == 32 && !d->mask[0]) rd_row(&b, 0, from, MIN(b.w, d->w), (u32 *)row(d, y));
+    else for (int x = 0; x < MIN(b.w, d->w); x++) wr(d, x, y, rd(&b, x, from));
   }
   if (b.own) release(b.bits);
   release(b.pal);
