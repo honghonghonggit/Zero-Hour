@@ -129,6 +129,44 @@ impl Live {
     }
 }
 
+/// 기록은 하지 않고, 좇는 바이트에 무언가 쓰는지만 본다. 쪽은 바뀌었어도 정작 그 바이트는 그대로인 구간이 많다.
+struct Watch<'a> {
+    live: &'a Live,
+    /// 좇는 바이트가 있는 쪽. 명령마다 표를 뒤지지 않게 비트로 먼저 거른다.
+    pages: Vec<u64>,
+    hit: bool,
+}
+impl<'a> Watch<'a> {
+    fn new(live: &'a Live) -> Self {
+        let mut pages = vec![0u64; 1 << 14];
+        for (p, b) in &live.mem {
+            if b.iter().any(|w| *w != 0) {
+                pages[(p >> 6) as usize] |= 1 << (p & 63);
+            }
+        }
+        Watch { live, pages, hit: false }
+    }
+    fn write(&mut self, a: u32, n: u32) {
+        let on = |a: u32| self.pages[(a >> 18) as usize] >> (a >> 12 & 63) & 1 == 1;
+        if (0..n).any(|i| on(a.wrapping_add(i)) && self.live.has(&Acc { loc: a, size: 0, bits: 0 }, i)) {
+            self.hit = true;
+        }
+    }
+}
+impl Trace for Watch<'_> {
+    const ON: bool = true;
+    fn insn(&mut self, _: u32, _: Kind) {}
+    fn reg(&mut self, _: bool, _: u32, _: u32) {}
+    fn mem(&mut self, def: bool, addr: u32, size: u32) {
+        if def && !self.hit {
+            self.write(addr, size);
+        }
+    }
+    fn api(&mut self, _: u32, outs: Vec<Out>, _: Origin) {
+        outs.iter().for_each(|o| self.write(o.addr, o.len));
+    }
+}
+
 /// 값이 태어난 곳 하나
 #[derive(Clone, Debug)]
 pub struct Source {
@@ -184,7 +222,8 @@ struct Back {
     sources: Vec<Source>,
     /// 결과에 실제로 기여한 명령의 주소
     touched: HashSet<u32>,
-    walked: usize,
+    /// 기록하며 다시 실행한 구간
+    epochs: HashSet<usize>,
     skipped: usize,
 }
 
@@ -226,7 +265,7 @@ fn attempt(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Report {
         mix: None,
         mixed: 0.0,
         indirect: false,
-        walked: b.walked,
+        walked: b.epochs.len(),
         skipped: b.skipped,
     };
     if !file {
@@ -253,7 +292,7 @@ fn backward(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Back {
         live.set_mem(buf.wrapping_add(i), true);
     }
     let mut found: BTreeMap<(u64, u8), Source> = BTreeMap::new();
-    let mut out = Back { sources: vec![], touched: HashSet::new(), walked: 0, skipped: 0 };
+    let mut out = Back { sources: vec![], touched: HashSet::new(), epochs: HashSet::new(), skipped: 0 };
     let mut rec = Rec::default();
     let first = m.epochs_until(n);
     for e in (0..=first).rev() {
@@ -262,14 +301,18 @@ fn backward(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Back {
         }
         // 뒤를 밟는 쪽이 하나도 안 바뀐 구간은 다시 볼 필요가 없다.
         if e < first && live.regs == 0 {
-            if let Some(mut p) = m.epoch_pages(e) {
-                if !p.any(|p| live.mem.get(&p).is_some_and(|b| b.iter().any(|w| *w != 0))) {
-                    out.skipped += 1;
-                    continue;
-                }
+            let page = |p: u32| live.mem.get(&p).is_some_and(|b| b.iter().any(|w| *w != 0));
+            let still = m.epoch_pages(e).is_some_and(|mut p| !p.any(page));
+            if still || {
+                let mut w = Watch::new(&live);
+                m.retrace(e, m.epoch_end(e), &mut w);
+                !w.hit
+            } {
+                out.skipped += 1;
+                continue;
             }
         }
-        out.walked += 1;
+        out.epochs.insert(e);
         rec.clear(m.epoch_start(e));
         m.retrace(e, if e == first { n } else { m.epoch_end(e) }, &mut rec);
         let mut api = rec.apis.len();
@@ -451,7 +494,16 @@ fn forward(m: &mut Machine, n: u64, buf: u32, len: u32, b: &Back, wide: bool) ->
     let mut hits: [BTreeMap<u32, (u64, u64)>; 2] = Default::default();
     let mut rec = Rec::default();
     let last = m.epochs_until(n);
+    let mut before = usize::MAX;
     for e in m.epochs_until(first + 1)..=last {
+        // 거꾸로 갈 때 건너뛴 구간은 결과에 기여한 바이트를 건드리지 않았으니 여기서도 볼 필요가 없다.
+        if !b.epochs.contains(&e) {
+            continue;
+        }
+        if before.wrapping_add(1) != e {
+            sh.reg = [0; LOCS]; // 건너뛰었다면 그 경계에서 좇던 레지스터는 없었다
+        }
+        before = e;
         rec.clear(m.epoch_start(e));
         m.retrace(e, if e == last { n } else { m.epoch_end(e) }, &mut rec);
         let mut api = 0;

@@ -129,8 +129,8 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     FlsGetValue 1 |x| { let i = x.a(0)? & 63; Ok(x.m.read(x.k.teb + 0xe10 + 4 * i, 4)?) };
     FlsSetValue 2 |x| { let i = x.a(0)? & 63; let v = x.a(1)?; x.put32(x.k.teb + 0xe10 + 4 * i, v)?; Ok(TRUE) };
     // 시계
-    Sleep 1 |x| { let t = x.a(0)?; if t == INVALID { return Err(Stop::Crash("영원히 잠들었어요".into())); } x.k.slept += t as u64; Ok(0) };
-    SleepEx 2 |x| { let t = x.a(0)?; x.k.slept += t as u64; Ok(0) };
+    Sleep 1 |x| { let t = x.a(0)?; if t == INVALID { return Err(Stop::Crash("영원히 잠들었어요".into())); } nap(x, t) };
+    SleepEx 2 |x| { let t = x.a(0)?; nap(x, t) };
     GetTickCount 0 |x| { x.ret_from = Origin::Clock; x.event("시계", "", "GetTickCount".into()); Ok((x.ms() + 3_600_000) as u32) };
     GetTickCount64 0 |x| { x.ret_from = Origin::Clock; x.c.r[EDX] = 0; Ok((x.ms() + 3_600_000) as u32) };
     QueryPerformanceCounter 1 |x| { let v = x.n; x.put(x.a(0)?, &v.to_le_bytes(), Origin::Clock)?; Ok(TRUE) };
@@ -793,13 +793,21 @@ fn realloc(x: &mut Ctx, a: u32, n: u32, zero: bool) -> R {
 
 // ---- 기다리기와 스레드 저장소 ----
 
+/// 진짜로 기다리지 않고 가짜 시계만 돌린다. 시간 막대가 빈 시간을 알 수 있게 사건으로 남긴다.
+fn nap(x: &mut Ctx, t: u32) -> R {
+    if t > 0 {
+        x.event_io("잠", "", String::new(), 0, t, 0);
+    }
+    x.k.slept += t as u64;
+    Ok(0)
+}
 fn wait_one(x: &mut Ctx) -> R {
     let (h, t) = (x.a(0)?, x.a(1)?);
     Ok(match x.k.handles.get(&h) {
         Some(Handle::Mutex | Handle::Event(true)) => 0,
         Some(Handle::Event(false)) if t == INVALID => return Err(Stop::Crash("오지 않을 신호를 기다려요".into())),
         Some(Handle::Event(false)) => {
-            x.k.slept += t as u64;
+            nap(x, t)?;
             0x102
         }
         _ => {

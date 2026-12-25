@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zero-Hour · 터뜨리고 되감아 범인을 찾는 가짜 PC</title>
+    <meta name="description" content="수상한 윈도우 프로그램을 브라우저 속 가짜 PC에서 터뜨리고, 시간을 되감아 무엇이 파일을 망쳤는지 찾습니다." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23211d19'/><path d='M16 7v9l-6 4' stroke='%23ff6a4d' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  </head>
+  <body>
+    <header>
+      <h1><i></i>Zero-Hour</h1>
+      <p>수상한 프로그램을 가짜 PC에서 터뜨리고, 시간을 되감아 범인을 찾습니다</p>
+      <button id="again" hidden>다른 파일 고르기</button>
+    </header>
+    <main>
+      <section id="pc" aria-label="가짜 PC">
+        <div id="screen">
+          <div class="win photos"><h2>내 사진</h2><div id="photos"></div></div>
+          <div class="win docs"><h2>내 문서</h2><div id="docs"></div></div>
+          <div class="win fresh" hidden><h2>새로 생긴 파일</h2><div id="fresh"></div></div>
+          <div class="win console" hidden><h2>프로그램이 화면에 찍은 글</h2><pre id="console"></pre></div>
+          <div id="exe" hidden><b></b><span></span></div>
+          <div id="dialog" hidden><h2></h2><p></p><button>확인</button></div>
+          <div id="stamp" hidden></div>
+        </div>
+        <footer><span>가짜 PC</span><span id="clock"></span></footer>
+      </section>
+      <aside id="panel" aria-live="polite"></aside>
+    </main>
+    <section id="tape" aria-label="시간 막대">
+      <div class="tools">
+        <button id="play" aria-label="재생"></button>
+        <button id="fast" hidden>빨리 감기</button>
+        <div class="now"><b id="time">09:00:00.0</b><small id="count">아직 시작하지 않았어요</small></div>
+      </div>
+      <div id="track" role="slider" tabindex="0" aria-label="시간 되감기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="pins"></div>
+        <div id="film"></div>
+        <canvas id="ticks"></canvas>
+        <div id="head"><i></i></div>
+      </div>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

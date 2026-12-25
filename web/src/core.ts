@@ -1,0 +1,74 @@
+// WebAssembly 본체와 이야기하는 얇은 껍데기
+
+export type Ev = { i: number; n: number; ms: number; kind: string; path: string; detail: string; len: number; off: number; file: number };
+export type FileInfo = { path: string; size: number; ver: number; id: number };
+export type End =
+  | { kind: 'wait'; title: string; text: string; style: number }
+  | { kind: 'exit'; code: number }
+  | { kind: 'crash' | 'missing'; text: string };
+export type State = {
+  n: number; frontier: number; ms: number; events: number; end: End | null;
+  wallpaper: string | null; out: string; files: FileInfo[]; reg: { path: string; value: string }[];
+};
+export type Source = { kind: 'file' | 'random' | 'clock' | 'baked' | 'other'; n: number; ms: number; api: string; bytes: number; value: string; path: string; off: number };
+export type Report = {
+  event: number; n: number; ms: number; path: string; off: number; len: number;
+  verdict: 'Locked' | 'Scrambled' | 'Changed' | 'Copied' | 'New';
+  mixed: number; indirect: boolean; entropy: number; before: string; after: string; walked: number; skipped: number;
+  mix: { n: number; ms: number; eip: number; func: number; text: string; count: number; around: [number, string][] } | null;
+  sources: Source[];
+};
+
+type Exports = {
+  memory: WebAssembly.Memory;
+  alloc(n: number): number; out_len(): number; boot(p: number, n: number): number;
+  run(n: number): void; seek(n: number): void; answer(v: number): void;
+  state(): number; events(from: number): number; file(p: number, n: number): number; investigate(i: number): number;
+};
+
+/** 파일 하나로 묶은 판(scripts/single.mjs)에서는 본체와 견본이 페이지 안에 들어 있다. */
+declare const ZH_FILES: Record<string, string> | undefined;
+export const get = (name: string) => fetch(typeof ZH_FILES === 'undefined' ? name : ZH_FILES[name]);
+
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+export class Core {
+  private constructor(private x: Exports) {}
+
+  /** 가짜 PC마다 새 WebAssembly를 띄운다. 앞의 것이 쓰던 메모리는 통째로 버려진다. */
+  static async open(): Promise<Core> {
+    const r = await get('zero_hour.wasm');
+    if (!r.ok) throw new Error('본체를 내려받지 못했어요');
+    const { instance } = await WebAssembly.instantiate(await r.arrayBuffer(), {});
+    return new Core(instance.exports as unknown as Exports);
+  }
+  private put(b: Uint8Array): [number, number] {
+    const p = this.x.alloc(b.length);
+    new Uint8Array(this.x.memory.buffer, p, b.length).set(b);
+    return [p, b.length];
+  }
+  private bytes(p: number): Uint8Array {
+    return new Uint8Array(this.x.memory.buffer, p, this.x.out_len());
+  }
+  private json<T>(p: number): T {
+    return JSON.parse(dec.decode(this.bytes(p)));
+  }
+  boot(exe: Uint8Array, path: string, files: [string, Uint8Array][]): { ok: boolean; why?: string } {
+    const parts = [exe, enc.encode(path), new Uint8Array(new Uint32Array([files.length]).buffer), ...files.flatMap(([p, b]) => [enc.encode(p), b])];
+    const all = new Uint8Array(parts.reduce((a, b) => a + 4 + b.length, 0));
+    let i = 0;
+    for (const b of parts) {
+      new DataView(all.buffer).setUint32(i, b.length, true);
+      all.set(b, i + 4);
+      i += 4 + b.length;
+    }
+    return this.json(this.x.boot(...this.put(all)));
+  }
+  run(n: number) { this.x.run(n); }
+  seek(n: number) { this.x.seek(n); }
+  answer(v: number) { this.x.answer(v); }
+  state(): State { return this.json(this.x.state()); }
+  events(from: number): Ev[] { return this.json(this.x.events(from)); }
+  file(path: string): Uint8Array { return this.bytes(this.x.file(...this.put(enc.encode(path)))).slice(); }
+  investigate(i: number): Report { return this.json(this.x.investigate(i)); }
+}

@@ -292,6 +292,7 @@ fn main() {
         let first = decode::decode(&m, CODE).unwrap();
         let mut fault = 0;
         let mut skip = 0;
+        let mut host = false;
         for _ in 0..64 {
             if p.eip >= CODE + len {
                 break;
@@ -299,6 +300,9 @@ fn main() {
             let i = decode::decode(&m, p.eip).unwrap();
             skip = undefined(&i, p.r[1]);
             if let Err(t) = (Run { c: &mut p, m: &mut m, t: &mut Off }).step(&i) {
+                // 비교용 32비트 프로세스는 이 높은 자리에 자기 스택과 라이브러리를 둔다. 자리가 매번 바뀌어
+                // 드물게 진짜로 읽히므로 비교할 수 없다.
+                host = matches!(&t, Trap::Mem(f) if f.addr >= 0xf000_0000);
                 fault = match t {
                     Trap::Divide => 8,
                     Trap::Unknown => 4,
@@ -310,6 +314,9 @@ fn main() {
         // 16비트 shld/shrd에서 횟수가 16을 넘으면 결과 자체가 정해져 있지 않다.
         let n = if first.ext == 256 { u(c, 68) } else { first.ext } & 31;
         if matches!(first.op, Op::Shld | Op::Shrd) && first.size == 2 && n > 16 {
+            continue;
+        }
+        if host {
             continue;
         }
         let name = if len > 11 && first.op == Op::Fpu {

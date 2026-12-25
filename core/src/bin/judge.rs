@@ -1,4 +1,5 @@
 //! 채점용. exe 하나를 끝까지 돌리고 파일 쓰기마다 범인 찾기 결과를 JSON으로 낸다.
+//! judge a.exe [저장점 간격]
 use zero_hour::machine::*;
 use zero_hour::slice::*;
 use zero_hour::win::{Origin, Stop};
@@ -15,7 +16,7 @@ fn main() {
         (format!("{home}Documents\\b.txt"), text),
     ];
     let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.exe"), files, dirs: vec![] }).unwrap();
-    m.every = 100_000;
+    m.every = a.get(2).map_or(100_000, |x| x.parse().unwrap()); // 저장 간격이 달라도 결과는 같아야 한다
     while m.n < 1_000_000_000 {
         m.run(10_000_000);
         match m.end {

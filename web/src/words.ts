@@ -1,0 +1,47 @@
+// 조사 결과를 처음 보는 사람도 읽을 수 있는 말로 바꾼다. 결과에 없는 말은 지어내지 않는다.
+import type { Report, Source } from './core';
+import { nice } from './files';
+
+/** 받침에 맞는 조사. 한글로 끝나지 않으면 받침이 없는 것으로 본다. */
+export function josa(w: string, yes: string, no: string): string {
+  const c = w.charCodeAt(w.length - 1) - 0xac00;
+  return w + (c >= 0 && c < 11172 && c % 28 ? yes : no);
+}
+
+export function verdict(r: Report): { tag: string; bad: boolean; title: string; text: string } {
+  const f = nice(r.path);
+  switch (r.verdict) {
+    case 'Locked':
+      return { tag: '잠금', bad: true, title: `${josa(f, '을', '를')} 잠근 순간을 찾았어요`, text: '프로그램이 열쇠를 만들어 원래 내용과 섞은 다음, 그 결과를 원본 위에 덮어썼어요.' };
+    case 'Scrambled':
+      return { tag: '뒤섞음', bad: true, title: `${josa(f, '을', '를')} 뒤섞은 순간을 찾았어요`, text: '프로그램 안에 미리 박아 둔 값과 원래 내용을 섞어서 덮어썼어요.' };
+    case 'Changed':
+      return { tag: '바뀜', bad: false, title: `${f}의 내용이 바뀌었어요`, text: '원래 내용에서 계산한 값이 쓰였어요. 열쇠로 섞은 흔적은 찾지 못해서, 잠갔다고 단정하지 않아요.' };
+    case 'Copied':
+      return { tag: '그대로 옮김', bad: false, title: '망치지 않았어요', text: '읽은 내용을 한 글자도 바꾸지 않고 그대로 옮겨 적었어요.' };
+    default:
+      return { tag: '새 내용', bad: false, title: '새로 써넣은 내용이에요', text: '다른 파일에서 온 내용이 아니라 프로그램이 스스로 만든 내용이에요.' };
+  }
+}
+
+export function key(s: Source): { title: string; text: string } {
+  if (s.kind === 'random')
+    return { title: '난수로 만든 열쇠', text: '윈도우에 아무도 짐작 못 할 값을 달라고 해서 열쇠로 썼어요. 보통은 사라지는 값인데, 되감아서 그 순간의 값을 꺼냈어요.' };
+  if (s.kind === 'clock')
+    return { title: '시계로 만든 열쇠', text: '켜진 뒤 흐른 시간을 읽어 열쇠를 만들었어요. 시각을 알면 똑같이 만들 수 있는 약한 열쇠예요.' };
+  return { title: '미리 박아 둔 값', text: '프로그램 파일 안에 처음부터 들어 있던 값이에요. 어느 PC에서 켜도 똑같아요.' };
+}
+
+const OPS: [RegExp, string][] = [
+  [/^xor/, '두 값을 겹쳐 뒤섞는 명령'],
+  [/^(add|adc|lea)/, '두 값을 더해 섞는 명령'],
+  [/^(sub|sbb)/, '한 값에서 다른 값을 빼 섞는 명령'],
+  [/^i?mul/, '두 값을 곱해 섞는 명령'],
+];
+export const op = (t: string) => OPS.find(([r]) => r.test(t))?.[1] ?? '두 값이 처음 만나는 명령';
+
+export const KINDS: Record<string, string> = {
+  '읽기': '읽었어요', '쓰기': '썼어요', '만들기': '새로 만들었어요', '비우기': '비웠어요', '이름 바꾸기': '이름을 바꿨어요', '베끼기': '복사했어요', '지우기': '지웠어요',
+  '뒤지기': '폴더를 뒤졌어요', '난수': '아무도 모를 값을 만들었어요', '시계': '시계를 봤어요', '레지스트리': '윈도우 설정을 건드렸어요', '알림창': '알림창을 띄웠어요',
+  '배경화면': '배경화면을 바꿨어요', '없는 기능': '아직 없는 기능을 불렀어요',
+};
