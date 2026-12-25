@@ -51,6 +51,20 @@ SRC = {
     "gui2/snes": GH + "snes9xgit/snes9x/releases/download/1.60/snes9x-1.60-win32.zip",
     "gui2/vba": GH + "visualboyadvance-m/visualboyadvance-m/releases/download/v2.1.4/visualboyadvance-m-Win-32bit.zip",
     "gui2/wm": GH + "WinMerge/winmerge/releases/download/v2.16.14/winmerge-2.16.14-exe.zip",
+    # 두 번째로 모은 안 본 창 프로그램. 첫 묶음을 고친 뒤에, 돌려 보기 전에 목록부터 정했다
+    "gui3/winscp": SF + "winscp/WinSCP/6.7.2/WinSCP-6.7.2-Portable.zip",
+    "gui3/scite": SF + "scintilla/SciTE/5.7.0/wscite32_570.zip",
+    "gui3/vdub": SF + "virtualdub/virtualdub-win/1.10.4.35491/VirtualDub-1.10.4.zip",
+    "gui3/ditto": SF + "ditto-cp/Ditto/3.24.246.0/DittoPortable_3_24_246_0.zip",
+    "gui3/cuda": SF + "cudatext/release/1.242.2.0/cudatext-windows-i386-1.242.2.0.zip",
+    "gui3/dcmd": SF + "doublecmd/Double%20Commander/v1.2.12/doublecmd-1.2.12.i386-win32.zip",
+    "gui3/emule": SF + "emule/eMule%20Beta/0.50b%20BETA1/eMule0.50b_BETA1.zip",
+    "gui3/mpchc": SF + "mpc-hc/MPC%20HomeCinema%20-%20Win32/MPC-HC_v1.7.9_x86/MPC-HC.1.7.9.x86.zip",
+    "gui3/frhed": SF + "frhed/1.%20Stable%20Releases/1.6.0/Frhed-1.6.0-exe.zip",
+    "gui3/udefrag": SF + "ultradefrag/stable-release/7.1.4/ultradefrag-portable-7.1.4.bin.i386.zip",
+    "gui3/openttd": SF + "openttd/openttd/openttd-0.7.3/openttd-0.7.3-windows-win32.zip",
+    "gui3/console": SF + "console/console-devel/2.00/Console-2.00b148-Beta_32bit.zip",
+    "gui3/WinCDEmu-3.6/WinCDEmu-3.6.exe": SF + "wincdemu/wincdemu/3.6/WinCDEmu-3.6.exe",
     "gui/7zip": GH + "ip7z/7zip/releases/download/24.08/7z2408.exe",
 }
 

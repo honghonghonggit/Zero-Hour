@@ -67,3 +67,16 @@ gui2/snes/snes9x.exe
 gui2/vba/visualboyadvance-m.exe
 gui2/wm/WinMerge/WinMergeU.exe
 # 안 본 문제
+gui3/WinCDEmu-3.6/WinCDEmu-3.6.exe
+gui3/console/Console2/Console.exe
+gui3/cuda/cudatext/cudatext.exe
+gui3/dcmd/doublecmd/doublecmd.exe
+gui3/ditto/Ditto/Ditto.exe
+gui3/emule/eMule0.50b_BETA1/emule.exe
+gui3/frhed/Frhed-1.6.0-exe/Frhed.exe
+gui3/mpchc/MPC-HC.1.7.9.x86/mpc-hc.exe
+gui3/openttd/openttd.exe
+gui3/scite/wscite/SciTE32.exe
+gui3/udefrag/ultradefrag-portable-7.1.4.i386/ultradefrag.exe
+gui3/vdub/VirtualDub.exe
+gui3/winscp/WinSCP.exe
