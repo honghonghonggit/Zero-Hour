@@ -298,8 +298,8 @@ static u32 def_proc(Wnd *w, u32 m, u32 a, u32 b) {
     case 0x46: { Pos *q = (Pos *)b; if (!(q->flags & 1) && w->style & S_THICK && !is_child(w)) { int v[10]; min_max(w, v); q->cx = MIN(MAX(q->cx, v[6]), v[8]); q->cy = MIN(MAX(q->cy, v[7]), v[9]); } return 0; }
     case 0x47: {
       Pos *q = (Pos *)b; Wnd *pp = w->parent;
-      if (!(q->flags & 2) || q->flags & 0x20) SendMessageW(h, 3, 0, PACK(w->cli.l - pp->cli.l, w->cli.t - pp->cli.t));
-      if (W(h) == w && (!(q->flags & 1) || q->flags & 0x20)) { SendMessageW(h, 5, w->style & S_MIN ? 1 : w->style & S_MAX ? 2 : 0, PACK(w->cli.r - w->cli.l, w->cli.b - w->cli.t)); }
+      if (!(q->flags & 0x1000)) SendMessageW(h, 3, 0, PACK(w->cli.l - pp->cli.l, w->cli.t - pp->cli.t));
+      if (W(h) == w && (!(q->flags & 0x800) || q->flags & 0x8000)) { SendMessageW(h, 5, w->style & S_MIN ? 1 : w->style & S_MAX ? 2 : 0, PACK(w->cli.r - w->cli.l, w->cli.b - w->cli.t)); }
       return 0; }
     case 0x53: if (is_child(w)) SendMessageW(w->parent->h, m, a, b); return 1;
     case 0x7b: if (is_child(w)) SendMessageW(w->parent->h, m, a, b); return 0;

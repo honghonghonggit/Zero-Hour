@@ -66,7 +66,7 @@ gui2/ph/x86/peview.exe
 gui2/snes/snes9x.exe
 gui2/vba/visualboyadvance-m.exe
 gui2/wm/WinMerge/WinMergeU.exe
-# 안 본 문제
+# 두 번째 안 본 문제였던 13개. 첫 점수는 results/gui-first2.json에 남겼고, 그 뒤에 열어 보고 고쳤다
 gui3/WinCDEmu-3.6/WinCDEmu-3.6.exe
 gui3/console/Console2/Console.exe
 gui3/cuda/cudatext/cudatext.exe
@@ -80,3 +80,4 @@ gui3/scite/wscite/SciTE32.exe
 gui3/udefrag/ultradefrag-portable-7.1.4.i386/ultradefrag.exe
 gui3/vdub/VirtualDub.exe
 gui3/winscp/WinSCP.exe
+# 안 본 문제

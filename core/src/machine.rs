@@ -77,7 +77,7 @@ impl Machine {
         }
         let mut m = Mem::new();
         let mut k = Kernel::new();
-        for d in ["C:\\Windows\\System32", "C:\\Zero-Hour\\Temp", "C:\\Zero-Hour\\Desktop", "C:\\Zero-Hour\\AppData"] {
+        for d in ["C:\\Windows\\System32", "C:\\Zero-Hour\\Temp", "C:\\Zero-Hour\\Desktop", "C:\\Zero-Hour\\AppData", "C:\\Zero-Hour\\Documents", "C:\\Zero-Hour\\Photos", "C:\\Program Files\\Common Files"] {
             k.mkdirs(d);
         }
         for d in &s.dirs {
@@ -112,8 +112,18 @@ impl Machine {
         m.map(STACK.0, STACK.1, RW);
         m.map(ENV, 0x4000, RW);
         m.map(TEB, 0x2000, RW);
-        // 함수 자리를 읽어 보는 프로그램이 있어서 빈 쪽을 깔아 둔다.
-        m.map(API_BASE, win::api_count() * 16 + 0x4000, mem::R);
+        // 윈도우 함수의 첫 다섯 바이트를 옮겨 두고 그 자리에 자기 코드로 가는 jmp를 심는(후킹) 프로그램이 있다.
+        // 그래서 자리마다 "mov eax, 번호; ret 인자"처럼 보이는 바이트를 깔아 둔다. 해독기가 이 자리들을 알아본다(decode.rs).
+        let size = win::api_count() * 16 + 0x4000;
+        m.map(API_BASE, size, mem::R | mem::X);
+        let slots: Vec<u8> = (0..size / 16).flat_map(|i| {
+            let mut b = [0xcc; 16];
+            b[0] = 0xb8;
+            b[1..5].copy_from_slice(&i.to_le_bytes());
+            b[5..8].copy_from_slice(&[0xc2, win::api(i).map_or(0, |a| 4 * a.args), 0]);
+            b
+        }).collect();
+        m.poke(API_BASE, &slots);
 
         let env: Vec<(String, String)> = [
             ("APPDATA", "C:\\Zero-Hour\\AppData"),

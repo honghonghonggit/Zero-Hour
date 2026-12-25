@@ -95,8 +95,37 @@ u32 API ImageList_Merge(u32 a, int i, u32 b, int j, int dx, int dy) {
   for (int y = 0; y < q->cy; y++) for (int x = 0; x < q->cx; x++) if (j < q->n && x + dx >= 0 && y + dy >= 0) { u32 v = q->px[(j * q->cy + y) * q->cx + x]; if (v >> 24) r->px[(y + dy) * w + x + dx] = v; }
   return (u32)r;
 }
-int API ImageList_Read(void *s) { return 0; }
-int API ImageList_Write(u32 h, void *s) { return 0; }
+// 파일로 적을 때의 모양: 머리말 28바이트 뒤에 네 칸씩 늘어놓은 그림 한 장, 가림 그림 한 장이 .bmp 모양 그대로 붙는다.
+// 델파이로 만든 프로그램은 화면의 아이콘을 이 모양으로 실행 파일에 넣어 둔다.
+typedef struct __attribute__((packed)) { u16 magic, ver, n, max, grow, cx, cy; u32 bk; u16 flags; i16 over[4]; } ListHead;
+enum { PER_ROW = 4 };
+#define STREAM(s, i, p, n) (((u32(STD *)(void *, void *, u32, u32 *))(*(void ***)(s))[i])(s, p, n, &got) < 0x80000000 && got == (u32)(n))
+static int put_bmp(void *s, int w, int h, int deep, const void *bits, int size) {
+  u32 got, table = deep == 1 ? 8 : 0, info[12] = {40, w, h, 1 | deep << 16, 0, size, 0, 0, 0, 0, 0, 0xffffff}; u16 f[7] = {0x4d42}; *(u32 *)(f + 1) = 54 + table + size; *(u32 *)(f + 5) = 54 + table;
+  return STREAM(s, 4, f, 14) && STREAM(s, 4, info, 40 + table) && STREAM(s, 4, (void *)bits, size);
+}
+static u32 get_bmp(void *s) {
+  u32 got; u16 f[7]; struct { int size, w, h; u16 planes, deep; u32 how, len, x, y, used, imp, table[256]; } v = {0};
+  if (!STREAM(s, 3, f, 14) || f[0] != 0x4d42 || !STREAM(s, 3, &v, 40) || v.size != 40 || v.how || v.w <= 0 || v.w > 16384 || v.h <= 0 || v.h > 16384 || v.deep > 32) return 0;
+  u32 colors = v.deep > 8 ? 0 : v.used && v.used <= 256 ? v.used : 1u << v.deep, len = (v.w * v.deep + 31) / 32 * 4 * v.h; if (colors && !STREAM(s, 3, v.table, colors * 4)) return 0;
+  void *bits, *t = alloc(len); u32 b = STREAM(s, 3, t, len) ? CreateDIBSection(0, &v, 0, &bits, NULL, 0) : 0; if (b) memcpy(bits, t, len); release(t); return b;
+}
+int API ImageList_Write(u32 h, void *s) {
+  Images *i = IL(h); if (!i || !s) return 0; u32 got; ListHead k = {0x4c49, 0x101, i->n, i->n + 4, 4, i->cx, i->cy, i->bk, i->flags | 1}; for (int j = 0; j < 4; j++) k.over[j] = i->over[j + 1];
+  int w = i->cx * PER_ROW, tall = i->cy * ((k.max + PER_ROW - 1) / PER_ROW), st = (w + 31) / 32 * 4; u32 *p = alloc(w * tall * 4); u8 *m = alloc(st * tall);
+  for (int j = 0; j < k.max; j++) for (int y = 0; y < i->cy; y++) for (int x = 0; x < i->cx; x++) {
+    int col = j % PER_ROW * i->cx + x, row = tall - 1 - (j / PER_ROW * i->cy + y); u32 v = j < i->n ? i->px[(j * i->cy + y) * i->cx + x] : 0, t = v >> 24;
+    if (!t) m[row * st + col / 8] |= 0x80 >> (col & 7); else p[row * w + col] = t << 24 | (v >> 16 & 255) * 255 / t << 16 | (v >> 8 & 255) * 255 / t << 8 | (v & 255) * 255 / t;
+  }
+  int ok = STREAM(s, 4, &k, sizeof k) && put_bmp(s, w, tall, 32, p, w * tall * 4) && put_bmp(s, w, tall, 1, m, st * tall); release(p); release(m); return ok;
+}
+u32 API ImageList_Read(void *s) {
+  u32 got; ListHead k; if (!s || !STREAM(s, 3, &k, sizeof k) || k.magic != 0x4c49 || k.ver != 0x101) return 0; // 0x101이 네 칸씩 늘어놓는 판이다
+  u32 h = ImageList_Create(k.cx, k.cy, k.flags, k.n, k.grow), b = h ? get_bmp(s) : 0, m = b && k.flags & 1 ? get_bmp(s) : 0; int v[6]; if (!b) { ImageList_Destroy(h); return 0; }
+  Images *i = IL(h); GetObjectW(b, 24, v); int w = v[1], tall = v[2]; u32 *t = alloc(w * tall * 4); load_px(b, w, tall, t, m, 0, 0); i->n = k.n; i->bk = k.bk;
+  for (int j = 0; j < i->n; j++) for (int y = 0; y < i->cy; y++) for (int x = 0; x < i->cx; x++) { int col = j % PER_ROW * i->cx + x, row = j / PER_ROW * i->cy + y; i->px[(j * i->cy + y) * i->cx + x] = col < w && row < tall ? t[row * w + col] : 0; }
+  for (int j = 0; j < 4; j++) i->over[j + 1] = k.over[j]; release(t); DeleteObject(b); if (m) DeleteObject(m); return h;
+}
 int API ImageList_GetFlags(u32 h) { Images *i = IL(h); return i ? i->flags : 0; }
 
 // 끌기: 커서를 따라다니는 그림. 밑그림을 떠 두었다가 되돌린다.

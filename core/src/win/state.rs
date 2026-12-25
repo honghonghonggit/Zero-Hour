@@ -160,7 +160,7 @@ impl Kernel {
     pub fn new() -> Self {
         Kernel {
             fs: Rc::default(),
-            reg: Rc::default(),
+            reg: Rc::new(super::advapi::factory()),
             handles: Rc::default(),
             next_handle: 0x40,
             next_file: 1,

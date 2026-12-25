@@ -1,5 +1,6 @@
 use super::*;
 use crate::apis;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 pub const ADVAPI32: &[Api] = apis! { "advapi32.dll";
@@ -141,6 +142,34 @@ fn user_name<const W: bool>(x: &mut Ctx) -> R {
 
 // ---- 레지스트리. 열쇠는 "경로\\이름"으로, 폴더는 이름이 빈 값으로 둔다 ----
 
+/// 막 설치한 윈도우에 이미 들어 있는 값. 설치 프로그램은 프로그램 폴더의 자리를 여기서 읽는다.
+pub fn factory() -> BTreeMap<String, (String, u32, Vec<u8>)> {
+    const WIN: &str = "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\";
+    const NT: &str = "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\";
+    const USER: &str = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\";
+    let mut out = BTreeMap::new();
+    let mut put = |dir: &str, name: &str, v: &str| {
+        let p = format!("{dir}{name}");
+        let b = if name.is_empty() { vec![] } else { v.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() };
+        out.insert(p.to_lowercase(), (p, u32::from(!name.is_empty()), b));
+    };
+    put(WIN, "ProgramFilesDir", "C:\\Program Files");
+    put(WIN, "CommonFilesDir", "C:\\Program Files\\Common Files");
+    put(NT, "ProductName", "Windows 7 Professional");
+    put(NT, "CurrentVersion", "6.1");
+    put(NT, "CurrentBuild", "7601");
+    put(NT, "CurrentBuildNumber", "7601");
+    put(NT, "CSDVersion", "Service Pack 1");
+    put(NT, "SystemRoot", "C:\\Windows");
+    for (n, v) in [("AppData", "AppData"), ("Local AppData", "AppData"), ("Desktop", "Desktop"), ("Personal", "Documents"), ("My Pictures", "Photos")] {
+        put(&format!("{USER}Explorer\\Shell Folders\\"), n, &format!("C:\\Zero-Hour\\{v}"));
+    }
+    for d in ["Run\\", "RunOnce\\", "Uninstall\\"] {
+        put(&format!("{WIN}{d}"), "", "");
+        put(&format!("{USER}{d}"), "", "");
+    }
+    out
+}
 fn root(x: &Ctx, h: u32) -> Option<String> {
     Some(match h {
         0x8000_0000 => "HKCR".into(),
@@ -270,7 +299,7 @@ fn delete_value<const W: bool>(x: &mut Ctx) -> R {
     }
     Ok(if gone { 0 } else { 2 })
 }
-fn delete_key<const W: bool>(x: &mut Ctx) -> R {
+pub fn delete_key<const W: bool>(x: &mut Ctx) -> R {
     let Some(p) = root(x, x.a(0)?) else { return Ok(6) };
     let low = format!("{p}\\{}\\", x.s::<W>(x.a(1)?)?).to_lowercase();
     // 하위 폴더가 있으면 지울 수 없다.

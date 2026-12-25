@@ -134,7 +134,9 @@ static u32 STD comboex_proc(u32 h, u32 m, u32 a, u32 b) {
     case 0x402: { u32 o = t->img; t->img = b; SendMessageW(t->combo, 0x153, 0, IL(b) ? IL(b)->cy + 2 : 16); return o; } case 0x403: return t->img; case 0x404: case 0x40d: { CbItem *q = (CbItem *)SendMessageW(t->combo, 0x150, p[1], 0); if (!q || (u32)q == ~0u) return 0; if (p[0] & 1) give_text((void *)p[2], q->s, p[3], m == 0x40d); if (p[0] & 2) p[4] = q->img; if (p[0] & 4) p[5] = q->sel; if (p[0] & 32) p[8] = q->data; return 1; }
     case 0x406: return t->combo; case 0x407: return GetWindow(t->combo, 5); case 0x408: case 0x40e: return 0; case 0x409: return 0;
     case 0x111: if (b == t->combo) return SendMessageW(t->b.parent, m, PACK(GetWindowLongW(h, -12), a >> 16), h); break;
-    case 0x150: { CbItem *q = (CbItem *)SendMessageW(t->combo, m, a, b); return q && (u32)q != ~0u ? q->data : ~0u; } case 0xc: case 0xd: case 0xe: if (GetWindow(t->combo, 5)) return SendMessageW(t->combo, m, a, b); break;
+    case 0x150: { CbItem *q = (CbItem *)SendMessageW(t->combo, m, a, b); return q && (u32)q != ~0u ? q->data : ~0u; }
+    case 0x151: { CbItem *q = (CbItem *)SendMessageW(t->combo, 0x150, a, 0); if (!q || (u32)q == ~0u) return ~0u; q->data = b; return 0; } // 속의 콤보 상자에는 우리 칸이 들어 있으니 덮어쓰면 안 된다
+    case 0xc: case 0xd: case 0xe: if (GetWindow(t->combo, 5)) return SendMessageW(t->combo, m, a, b); break;
   }
   if (m >= 0x140 && m <= 0x165) return SendMessageW(t->combo, m, a, b);
   return DefWindowProcW(h, m, a, b);
@@ -214,6 +216,6 @@ u32 API LoadIconMetric(u32 inst, const wch *n, int big, u32 *out) { *out = LoadI
 u32 API LoadIconWithScaleDown(u32 inst, const wch *n, int cx, int cy, u32 *out) { *out = LoadImageW(inst, n, 1, cx, cy, 0); return *out ? 0 : 0x80070715; }
 static const wch *task_text(u32 inst, const wch *s, wch *b) { if (!s) return L""; if (!IS_ID(s)) return s; b[0] = 0; LoadStringW(inst, (u32)s, b, 256); return b; }
 u32 API TaskDialog(u32 p, u32 inst, const wch *title, const wch *main, const wch *body, u32 btn, const wch *icon, int *out) { wch a[256], b[256], c[256], *t = alloc(8192); const wch *x = task_text(inst, main, b), *y = task_text(inst, body, c); put_text(t, x, 2000); int n = lenw(t); if (n && *y) { t[n++] = '\n'; t[n++] = '\n'; } put_text(t + n, y, 2000); u32 ty = btn & 2 ? (btn & 8 ? 3 : 4) : btn & 16 ? 5 : btn & 8 ? 1 : 0; int r = MessageBoxW(p, t, task_text(inst, title, a), ty | ((u32)icon == 0xffff ? 0x30 : (u32)icon == 0xfffe ? 0x10 : 0x40)); release(t); if (out) *out = r; return 0; }
-u32 API TaskDialogIndirect(const u32 *p, int *btn, int *radio, int *chk) { if (radio) *radio = 0; if (chk) *chk = 0; return TaskDialog(p[1], p[2], (wch *)p[5], (wch *)p[7], (wch *)p[8], p[4], (wch *)p[6], btn); }
+u32 API TaskDialogIndirect(const u32 *p, int *btn, int *radio, int *chk) { if (!p || *p != 96) return 0x80070057; if (radio) *radio = 0; if (chk) *chk = 0; return TaskDialog(p[1], p[2], (wch *)p[5], (wch *)p[7], (wch *)p[8], p[4], (wch *)p[6], btn); }
 u32 API DllGetVersion(u32 *p) { p[1] = 6; p[2] = 10; if (p[0] >= 20) { p[3] = 2600; p[4] = 2; } return 0; }
 u32 API DllInstall(int i, const wch *s) { return 0; }

@@ -925,6 +925,26 @@ int API WritePrivateProfileStringW(const wch *sec, const wch *key, const wch *va
   release(t);
   return ok;
 }
+/** 묶음 하나를 통째로 갈아 끼운다. 줄마다 0으로 끝나고 마지막에 0이 하나 더 있다 */
+int API WritePrivateProfileSectionW(const wch *sec, const wch *lines, const wch *file) {
+  if (!sec) { SetLastError(2); return 0; }
+  int ok = WritePrivateProfileStringW(sec, NULL, NULL, file);
+  for (; ok && lines && *lines; lines += lenw(lines) + 1) {
+    int n = lenw(lines); wch *k = alloc(2 * n + 2), *v; memcpy(k, lines, 2 * n);
+    for (v = k; *v && *v != '='; v++);
+    if (*v) *v++ = 0;
+    ok = WritePrivateProfileStringW(sec, k, v, file); release(k);
+  }
+  return ok;
+}
+int API WritePrivateProfileSectionA(const char *sec, const char *lines, const char *file) {
+  u32 n = 0; while (lines && (lines[n] || lines[n + 1])) n++;
+  wch *s = widen(sec, -1), *f = widen(file, -1), *l = NULL;
+  if (lines) { l = alloc(2 * n + 6); for (u32 i = 0; i < n; i++) l[i] = (u8)lines[i]; }
+  int r = WritePrivateProfileSectionW(s, l, f);
+  release(s); release(f); if (l) release(l);
+  return r;
+}
 u32 API GetPrivateProfileIntW(const wch *sec, const wch *key, int def, const wch *file) {
   wch b[32]; if (!GetPrivateProfileStringW(sec, key, L"", b, 32, file)) return def;
   int v = 0, neg = b[0] == '-'; for (wch *p = b + neg; *p >= '0' && *p <= '9'; p++) v = v * 10 + *p - '0'; return neg ? -v : v;
@@ -977,3 +997,4 @@ int API ZhPrintf(wch *out, u32 cap, const void *fmt, int wide, va_list ap) {
   return o.n;
 }
 #include "krn_more.h"
+#include "krn_pool.h"

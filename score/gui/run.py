@@ -2,7 +2,7 @@
 필요: wine, xvfb, gcc-mingw-w64-i686. 프로그램은 저장소에 없다(score/apps/gui.txt에 적힌 자리에 받아 둔 폴더를 준다).
 python3 score/gui/run.py /tmp/apps/x 결과.json [--held | 이름…]
 --held는 만드는 동안 보지 않는 '안 본 문제'만 돌리고 합계만 보여 준다."""
-import concurrent.futures as cf, difflib, json, os, pathlib, shutil, subprocess, sys, tempfile
+import concurrent.futures as cf, difflib, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(sys.argv[1])
@@ -48,9 +48,11 @@ def one(rel):
     (T / f"{name}.wine").write_text(raw)
     (T / f"{name}.zh").write_text(r.stdout + r.stderr)
     # 가짜 PC는 알림창을 창으로 만들지 않고 바깥 화면에 넘긴다. 같은 글이 떴으면 같은 것으로 본다
-    said = [l[6:].split(" | ", 1) for l in r.stderr.splitlines() if l.startswith("[알림창] ")]
-    if said and a and a[0][1] == "#32770" and a[0][2] == said[0][0] and said[0][1] in [n[2] for n in a]:
-        return name, {"Wine 창": len(a), "가짜 PC 창": len(a), "같은 창": len(a), "완전히 같음": True, "끝": [f"알림창: {said[0][1]}"], "차이": []}
+    # 작업 대화 상자는 첫 줄(큰 글씨)을 따로 떼어 놓으므로 첫 줄만 같아도 된다. 여러 줄짜리 글은 줄바꿈이 빈칸으로 바뀌고 뒤가 잘려 오므로, 양쪽을 한 줄로 펴서 앞 240자를 견준다
+    flat = lambda t: " ".join(t.split())[:240]
+    said = re.findall(r"^\[알림창\] (.*?) \| (.*?)(?=^\[|\Z)", r.stderr, re.S | re.M)
+    if said and a and a[0][1] == "#32770" and a[0][2] == said[0][0] and {flat(said[0][1]), flat(said[0][1].split("\n")[0])} & {flat(n[2]) for n in a}:
+        return name, {"Wine 창": len(a), "가짜 PC 창": len(a), "같은 창": len(a), "완전히 같음": True, "끝": [f"알림창: {flat(said[0][1])}"], "차이": []}
     x, y = [key(n) for n in a], [key(n) for n in b]
     hit = sum(m.size for m in difflib.SequenceMatcher(None, x, y, False).get_matching_blocks())
     return name, {"Wine 창": len(a), "가짜 PC 창": len(b), "같은 창": hit, "완전히 같음": bool(a) and x == y, "끝": r.stderr.strip().splitlines()[-1:], "차이": [l for l in difflib.unified_diff([str(k) for k in x], [str(k) for k in y], lineterm="", n=0) if l[:2] not in ("--", "++", "@@")][:40]}

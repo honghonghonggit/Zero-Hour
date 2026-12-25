@@ -65,6 +65,8 @@ struct D<'a> {
     p: u32,
     i: Insn,
     reg: u8,
+    /// 67 접두사: 주소가 16비트. 풀어 쓴 뒤에는 false로 되돌린다
+    short: bool,
 }
 
 impl D<'_> {
@@ -88,6 +90,15 @@ impl D<'_> {
         self.reg = b >> 3 & 7;
         if md == 3 {
             return Ok((Arg::Reg, rm));
+        }
+        // 16비트 주소는 번호만 있는 꼴(fs:[2Ch] 같은 것)만 푼다. 볼랜드 컴파일러가 스레드 저장소를 이렇게 읽는다.
+        if self.short {
+            if (md, rm) != (0, 6) {
+                return Err(Trap::Unknown);
+            }
+            self.short = false;
+            self.i.disp = self.imm(2)?;
+            return Ok((Arg::Mem, 0));
         }
         let mut base = rm;
         if rm == 4 {
@@ -126,14 +137,15 @@ const ALU: [Op; 8] = [Op::Add, Op::Or, Op::Adc, Op::Sbb, Op::And, Op::Sub, Op::X
 const SHF: [Op; 8] = [Op::Rol, Op::Ror, Op::Rcl, Op::Rcr, Op::Shl, Op::Shr, Op::Sal, Op::Sar];
 
 pub fn decode(m: &Mem, eip: u32) -> Result<Insn, Trap> {
-    if (API_BASE..API_END).contains(&eip) {
+    // 첫 자리에 심긴 코드가 있으면 그것을 따르고, 옮겨 간 첫 명령 다음(+5)으로 돌아오면 원래 함수다.
+    if (API_BASE..API_END).contains(&eip) && (eip % 16 != 0 || m.read(eip, 1).map_or(true, |b| b == 0xb8)) {
         return Ok(Insn { eip, op: Op::Api, imm: (eip - API_BASE) / 16, len: 1, ..Insn::EMPTY });
     }
     // 실행 권한이 없는 곳으로 뛰면 진짜 윈도우처럼 막는다.
     if m.prot(eip).map_or(true, |p| p & X == 0) {
         return Err(Trap::Mem(crate::mem::Fault { addr: eip, write: false }));
     }
-    let mut d = D { m, p: eip, i: Insn { eip, ..Insn::EMPTY }, reg: 0 };
+    let mut d = D { m, p: eip, i: Insn { eip, ..Insn::EMPTY }, reg: 0, short: false };
     let mut big: u8 = 4;
     let mut lock = false;
     let o = loop {
@@ -147,8 +159,9 @@ pub fn decode(m: &Mem, eip: u32) -> Result<Insn, Trap> {
             0xf0 => lock = true,
             0x64 => d.i.fs = true,
             0x26 | 0x2e | 0x36 | 0x3e => {}
-            // 16비트 주소 방식과 GS는 요즘 프로그램이 거의 쓰지 않는다.
-            0x65 | 0x67 => return Err(Trap::Unknown),
+            0x67 => d.short = true,
+            // GS는 32비트 프로그램이 거의 쓰지 않는다.
+            0x65 => return Err(Trap::Unknown),
             o => break o,
         }
     };
@@ -280,7 +293,7 @@ pub fn decode(m: &Mem, eip: u32) -> Result<Insn, Trap> {
         0xa0..=0xa3 => {
             d.i.op = Op::Mov;
             d.i.size = w;
-            d.i.disp = d.imm(4)?;
+            d.i.disp = if std::mem::take(&mut d.short) { d.imm(2)? } else { d.imm(4)? };
             if o < 0xa2 {
                 d.a((Arg::Reg, 0));
                 d.b((Arg::Mem, 0));
@@ -415,6 +428,10 @@ pub fn decode(m: &Mem, eip: u32) -> Result<Insn, Trap> {
         }
         0x0f => two(&mut d, big)?,
         _ => return Err(Trap::Unknown),
+    }
+    // 주소 칸이 없는 명령(문자열, 반복)에 붙은 67은 레지스터를 반만 쓰라는 뜻인데, 아직 만들지 않았다.
+    if d.short {
+        return Err(Trap::Unknown);
     }
     d.i.len = d.p.wrapping_sub(eip) as u8;
     // 분기는 미리 도착할 주소로 바꿔 둔다.

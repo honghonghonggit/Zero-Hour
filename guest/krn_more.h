@@ -123,4 +123,25 @@ int API WaitNamedPipeA(const char *n, u32 ms) { SetLastError(2); return 0; }
 int API ConnectNamedPipe(void *h, void *o) { SetLastError(6); return 0; }
 int API SetNamedPipeHandleState(void *h, u32 *m, u32 *a, u32 *b) { SetLastError(6); return 0; }
 int API GetNumaNodeProcessorMaskEx(u16 n, u16 *a) { memset(a, 0, 12); if (n) { SetLastError(87); return 0; } *(u32 *)a = 1; return 1; }
+/** 어느 처리기에서 돌지: 묶음 0의 처리기 하나뿐이다 */
+int API GetThreadGroupAffinity(void *t, u32 *o) { o[0] = 1; o[1] = o[2] = 0; return 1; }
+int API GetLogicalProcessorInformationEx(u32 kind, u8 *o, u32 *cap) {
+  // 핵심, 메모리 묶음, 칩은 44바이트이고 처리기 묶음은 76바이트. 캐시(2)는 모른다고 하지 않고 목록에서 뺀다
+  static const u8 KIND[] = {0, 1, 3, 4}; u32 n = 0;
+  for (int i = 0; i < 4; i++) if (kind == 0xffff || kind == KIND[i]) n += KIND[i] == 4 ? 76 : 44;
+  if (*cap < n || !o) { *cap = n; SetLastError(122); return 0; }
+  *cap = n; memset(o, 0, n);
+  for (int i = 0; i < 4; i++) if (kind == 0xffff || kind == KIND[i]) {
+    u32 z = KIND[i] == 4 ? 76 : 44; *(u32 *)o = KIND[i]; ((u32 *)o)[1] = z;
+    if (z == 76) { *(u16 *)(o + 8) = *(u16 *)(o + 10) = 1; o[32] = o[33] = 1; *(u32 *)(o + 72) = 1; }
+    else { if (KIND[i] != 1) *(u16 *)(o + 30) = 1; *(u32 *)(o + 32) = 1; }
+    o += z;
+  }
+  return 1;
+}
+void API GetCurrentProcessorNumberEx(u32 *o) { *o = 0; }
+u16 API GetActiveProcessorGroupCount(void) { return 1; }
+u16 API GetMaximumProcessorGroupCount(void) { return 1; }
+u32 API GetActiveProcessorCount(u16 g) { return 1; }
+u32 API GetMaximumProcessorCount(u16 g) { return 1; }
 int API SetThreadGroupAffinity(void *t, const void *a, void *old) { return 1; }

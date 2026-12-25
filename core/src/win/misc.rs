@@ -588,7 +588,7 @@ pub const SETUPAPI: &[Api] = apis! { "setupapi.dll";
 };
 pub const PSAPI: &[Api] = apis! { "psapi.dll";
     EnumProcesses 3 |x| { x.put32(x.a(0)?, 1204)?; x.put32(x.a(2)?, 4)?; Ok(TRUE) };
-    EnumProcessModules 4 |x| { x.put32(x.a(1)?, x.k.modules[0].base)?; x.put32(x.a(3)?, 4)?; Ok(TRUE) };
+    EnumProcessModules 4 |x| { if x.a(2)? >= 4 { x.put32(x.a(1)?, x.k.modules[0].base)?; } x.put32(x.a(3)?, 4)?; Ok(TRUE) };
     GetModuleBaseNameW 4 |x| { let p = base(&x.k.modules[0].path).to_string(); x.out_s::<true>(x.a(2)?, x.a(3)?, &p) };
     GetModuleFileNameExW 4 |x| { let p = x.k.modules[0].path.clone(); x.out_s::<true>(x.a(2)?, x.a(3)?, &p) };
     GetProcessImageFileNameW 3 |x| { let p = x.k.modules[0].path.clone(); x.out_s::<true>(x.a(1)?, x.a(2)?, &p) };
@@ -609,6 +609,7 @@ pub fn by_number<'a>(dll: &str, name: &'a str) -> &'a str {
     }
     let t: &[(u32, &str)] = match dll {
         "ws2_32.dll" => &[(10, "ioctlsocket"), (11, "inet_addr"), (12, "inet_ntoa")],
+        "msi.dll" => &[(8, "MsiCloseHandle"), (70, "MsiGetProductInfoW"), (113, "MsiQueryProductStateW"), (205, "MsiEnumRelatedProductsW")],
         "wsock32.dll" => &[(10, "inet_addr"), (11, "inet_ntoa"), (12, "ioctlsocket")],
         "comctl32.dll" => &[
             (2, "MenuHelp"), (3, "ShowHideMenuCtl"), (4, "GetEffectiveClientRect"), (5, "DrawStatusTextA"), (6, "CreateStatusWindowA"), (7, "CreateToolbar"), (8, "CreateMappedBitmap"), (13, "MakeDragList"), (14, "LBItemFromPt"), (15, "DrawInsert"),
@@ -621,7 +622,7 @@ pub fn by_number<'a>(dll: &str, name: &'a str) -> &'a str {
     let sock: &[(u32, &str)] = &[
         (1, "accept"), (2, "bind"), (3, "closesocket"), (4, "connect"), (5, "getpeername"), (6, "getsockname"), (7, "getsockopt"), (8, "htonl"), (9, "htons"), (13, "listen"), (14, "ntohl"), (15, "ntohs"),
         (16, "recv"), (17, "recvfrom"), (18, "select"), (19, "send"), (20, "sendto"), (21, "setsockopt"), (22, "shutdown"), (23, "socket"), (51, "gethostbyaddr"), (52, "gethostbyname"), (53, "getprotobyname"),
-        (55, "getservbyname"), (57, "gethostname"), (111, "WSAGetLastError"), (112, "WSASetLastError"), (115, "WSAStartup"), (116, "WSACleanup"), (151, "__WSAFDIsSet"),
+        (55, "getservbyname"), (57, "gethostname"), (101, "WSAAsyncSelect"), (102, "WSAAsyncGetHostByAddr"), (103, "WSAAsyncGetHostByName"), (108, "WSACancelAsyncRequest"), (113, "WSACancelBlockingCall"), (114, "WSAIsBlocking"), (111, "WSAGetLastError"), (112, "WSASetLastError"), (115, "WSAStartup"), (116, "WSACleanup"), (151, "__WSAFDIsSet"),
     ];
     let more = if matches!(dll, "ws2_32.dll" | "wsock32.dll") { sock } else { &[] };
     t.iter().chain(more).find(|x| x.0 == n).map_or(name, |x| x.1)

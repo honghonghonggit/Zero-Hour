@@ -93,10 +93,8 @@ impl Cache {
         let k = eip as usize & (CN - 1);
         if self.v[k].eip != eip || self.v[k].op == Op::Empty {
             let i = decode::decode(mem, eip)?;
-            if i.op != Op::Api {
-                mem.mark_code(eip);
-                mem.mark_code(eip.wrapping_add(i.len as u32 - 1));
-            }
+            mem.mark_code(eip);
+            mem.mark_code(eip.wrapping_add(i.len as u32 - 1));
             self.v[k] = i;
         }
         Ok(&self.v[k])

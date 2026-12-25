@@ -20,6 +20,7 @@ npm run single
 
 ## 본체와 견본 다시 만들기, 채점 (Linux)
 ```
+python3 -m pip install pillow   # 그림 읽기 채점용
 sudo apt install gcc-mingw-w64-i686 g++-mingw-w64-i686 gcc-multilib wine wine32 xvfb p7zip-full
 rustup target add wasm32-unknown-unknown
 guest/build.sh          # 가짜 PC 속 DLL(guest/를 고쳤을 때만)

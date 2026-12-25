@@ -86,7 +86,6 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     GetSystemTimes 3 |x| { let t = (x.ms() * 10_000).to_le_bytes(); for i in 0..3 { let p = x.a(i)?; if p != 0 { x.put(p, &t, Origin::Clock)?; } } Ok(TRUE) };
     GetNumaHighestNodeNumber 1 |x| { x.put32(x.a(0)?, 0)?; Ok(TRUE) };
     GetLogicalProcessorInformation 2 |x| Ok(x.err(120));
-    GetActiveProcessorCount 1 |_| Ok(1);
     ReadProcessMemory 5 |x| { let (from, to, n, done) = (x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?); let Ok(b) = x.m.read_bytes(from, n) else { return Ok(x.err(299)) }; x.put(to, &b, Origin::Copy(from))?; if done != 0 { x.put32(done, n)?; } Ok(TRUE) };
     WriteProcessMemory 5 |x| { let (to, from, n, done) = (x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?); if x.a(0)? != INVALID { return Ok(x.err(5)); } let b = x.m.read_bytes(from, n)?; x.put(to, &b, Origin::Copy(from))?; if done != 0 { x.put32(done, n)?; } Ok(TRUE) };
     FlushInstructionCache 3 |_| Ok(TRUE);

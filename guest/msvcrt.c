@@ -1075,6 +1075,7 @@ X void *__RTDynamicCast(void *o, int off, TypeInfo *from, TypeInfo *to, int ref)
 }
 #include "crt_eh.h"
 #include "crt_more.h"
+#include "crt_loc.h"
 
 int STD DllMain(void *h, u32 why, void *r) {
   if (why != 1) return 1;

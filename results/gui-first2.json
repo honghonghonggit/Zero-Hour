@@ -1,0 +1,367 @@
+{
+ "WinCDEmu-3.6": {
+  "Wine 창": 14,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(100))] 명령 7956295 · 0.16초 · 초당 5112만 · 메모리 5MB · 저장점 16"
+  ],
+  "차이": [
+   "-(0, '#32770', 'WinCDEmu installation', 1, 1, 0)",
+   "-(1, 'button', 'Install', 1, 1, 1)",
+   "-(1, 'button', 'Cancel', 1, 1, 2)",
+   "-(1, 'msctls_progress32', '', 1, 1, 1001)",
+   "-(1, 'static', 'Ready to install', 1, 1, 1009)",
+   "-(1, 'static', 'WinCDEmu 3.6', 1, 1, 1003)",
+   "-(1, 'edit', '', 1, 1, 1004)",
+   "-(1, 'button', 'Customize installation options', 1, 1, 1005)",
+   "-(1, 'static', 'Installation directory:', 0, 1, -1)",
+   "-(1, 'edit', '', 0, 1, 1006)",
+   "-(1, 'button', 'Invisible, used to resize dialog', 0, 1, 1008)",
+   "-(1, 'button', 'Require administrator rights (UAC) to mount images', 0, 1, 1007)",
+   "-(1, 'static', 'To get more information, visit the WinCDEmu homepage:', 1, 1, -1)",
+   "-(1, 'syslink', '<a>http://wincdemu.sysprogs.org/</a>', 1, 1, 1011)"
+  ]
+ },
+ "Console": {
+  "Wine 창": 7,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 1421558 · 0.02초 · 초당 8284만 · 메모리 6MB · 저장점 3"
+  ],
+  "차이": [
+   "-(0, 'console_2_main', 'Console2', 1, 1, 0)",
+   "-(1, 'rebarwindow32', '', 1, 1, 59392)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 59392)",
+   "-(2, 'wtl_commandbar', '', 1, 1, -1)",
+   "-(1, 'wtl_multipanestatusbar', 'Ready', 1, 1, 59393)",
+   "-(1, 'wtl_dotnettabctrl', '', 1, 1, -1)",
+   "-(1, 'console_2_view', 'Console2', 1, 1, -1)"
+  ]
+ },
+ "cudatext": {
+  "Wine 창": 27,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(0))] 명령 1307682 · 0.01초 · 초당 10329만 · 메모리 12MB · 저장점 3"
+  ],
+  "차이": [
+   "-(0, 'window', 'Welcome - CudaText', 1, 1, 0)",
+   "-(1, 'window', 'AppSizerPanel', 0, 1, -1)",
+   "-(1, 'window', '', 1, 1, -1)",
+   "-(1, 'window', '', 1, 1, -1)",
+   "-(2, 'window', '', 1, 1, -1)",
+   "-(3, 'window', '', 1, 1, -1)",
+   "-(4, 'window', '', 1, 1, -1)",
+   "-(5, 'window', '', 1, 1, -1)",
+   "-(6, 'window', '', 1, 1, -1)",
+   "-(7, 'window', '', 1, 1, -1)",
+   "-(8, 'window', '', 1, 1, -1)",
+   "-(9, 'window', 'ed1', 1, 1, -1)",
+   "-(10, 'window', '', 1, 1, -1)",
+   "-(6, 'window', 'aPagesTabs0', 1, 1, -1)",
+   "-(1, 'window', '', 1, 1, -1)",
+   "-(2, 'window', '', 1, 1, -1)",
+   "-(3, 'window', '', 1, 0, -1)",
+   "-(3, 'window', 'Search', 1, 1, -1)",
+   "-(2, 'window', '', 1, 1, -1)",
+   "-(3, 'window', 'Tabs', 1, 1, -1)",
+   "-(3, 'window', 'Snippet Panel', 1, 1, -1)",
+   "-(3, 'window', 'Project', 1, 1, -1)",
+   "-(3, 'window', 'Code-Tree', 1, 1, -1)",
+   "-(2, 'window', '', 1, 1, -1)",
+   "-(3, 'window', 'Validate', 1, 1, -1)",
+   "-(3, 'window', 'Output', 1, 1, -1)",
+   "-(3, 'window', 'Console', 1, 1, -1)"
+  ]
+ },
+ "doublecmd": {
+  "Wine 창": 34,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"advapi32.dll의 SetEntriesInAclA\"))] 명령 693723 · 0.02초 · 초당 3385만 · 메모리 15MB · 저장점 2"
+  ],
+  "차이": [
+   "-(0, 'ttotal_cmd', 'Double Commander 1.2.12~453 - Administrator', 1, 1, 0)",
+   "-(1, 'window', '', 1, 1, -1)",
+   "-(2, 'window', '', 0, 1, -1)",
+   "-(1, 'window', '', 1, 1, -1)",
+   "-(1, 'window', '', 1, 1, -1)",
+   "-(2, 'window', '', 1, 1, -1)",
+   "-(3, 'lclcombobox', '', 1, 1, -1)",
+   "-(4, 'edit', '', 1, 1, 1001)",
+   "-(1, 'window', '', 1, 1, -1)",
+   "-(2, 'window', '', 1, 1, -1)",
+   "-(3, 'window', '', 1, 1, -1)",
+   "-(4, 'window', '', 1, 1, -1)",
+   "-(3, 'window', '', 1, 1, -1)",
+   "-(4, 'window', '', 1, 1, -1)",
+   "-(2, 'window', '', 1, 1, -1)",
+   "-(3, 'window', '', 1, 1, -1)",
+   "-(3, 'window', '', 1, 1, -1)",
+   "-(4, 'window', '', 1, 1, -1)",
+   "-(4, 'systabcontrol32', '', 1, 1, -1)",
+   "-(5, 'window', '', 1, 1, -1)",
+   "-(6, 'window', '', 1, 1, -1)",
+   "-(7, 'window', '', 1, 1, -1)",
+   "-(7, 'window', '', 1, 1, -1)",
+   "-(7, 'window', '', 1, 1, -1)",
+   "-(3, 'window', '', 1, 1, -1)",
+   "-(4, 'window', '', 1, 1, -1)",
+   "-(4, 'systabcontrol32', '', 1, 1, -1)",
+   "-(5, 'window', '', 1, 1, -1)",
+   "-(6, 'window', '', 1, 1, -1)",
+   "-(7, 'window', '', 1, 1, -1)",
+   "-(7, 'window', '', 1, 1, -1)",
+   "-(7, 'window', '', 1, 1, -1)",
+   "-(1, 'window', '', 0, 1, -1)",
+   "-(1, 'window', '', 1, 1, -1)"
+  ]
+ },
+ "Ditto": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"ucrtbase.dll의 _lock_locales\"))] 명령 1594445 · 0.01초 · 초당 11468만 · 메모리 16MB · 저장점 4"
+  ],
+  "차이": []
+ },
+ "emule": {
+  "Wine 창": 229,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"쓸 수 없는 주소 0x000fffe4 (주소 0x77e02e0d)\"))] 명령 4779161 · 0.22초 · 초당 2179만 · 메모리 11MB · 저장점 10"
+  ],
+  "차이": [
+   "-(0, '#32770', '', 1, 1, 0)",
+   "-(1, 'button', '^&x', 0, 1, 2063)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 100)",
+   "-(1, 'rebarwindow32', '', 1, 1, 59396)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 16127)",
+   "-(1, '#32770', '', 1, 1, 0)",
+   "-(2, 'button', 'Connect', 1, 1, 2179)",
+   "-(2, 'button', '', 1, 1, 2208)",
+   "-(3, 'static', '', 1, 1, 65535)",
+   "-(2, 'static', 'IP or Address', 1, 1, 2210)",
+   "-(2, 'static', 'Port', 1, 1, 2215)",
+   "-(2, 'edit', '', 1, 1, 2098)",
+   "-(2, 'static', ':', 1, 1, 2211)",
+   "-(2, 'edit', '', 1, 1, 2104)",
+   "-(2, 'static', 'Name', 1, 1, 2209)",
+   "-(2, 'edit', '', 1, 1, 2663)",
+   "-(2, 'button', 'Add to list', 1, 0, 2169)",
+   "-(2, 'button', '', 1, 1, 2213)",
+   "-(3, 'static', '', 1, 1, 65535)",
+   "-(2, 'edit', '', 1, 1, 2118)",
+   "-(2, 'button', '6', 1, 1, 2799)",
+   "-(2, 'button', 'Update', 1, 0, 2174)",
+   "-(2, 'button', '', 1, 1, 2219)",
+   "-(3, 'static', '', 1, 1, 65535)",
+   "-(2, 'richedit20w', '', 1, 1, 2041)",
+   "-(2, 'static', '', 1, 1, 2449)",
+   "-(2, 'static', 'Servers (0)', 1, 1, 2085)",
+   "-(2, 'syslistview32', '', 1, 1, 2091)",
+   "-(3, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'static', '', 0, 1, 2943)",
+   "-(2, 'button', 'Reset', 1, 1, 2441)",
+   "-(2, 'richedit20w', '', 1, 1, 2446)",
+   "-(2, 'richedit20w', '', 0, 1, 2013)",
+   "-(2, 'richedit20w', '', 0, 1, 2541)",
+   "-(2, 'systabcontrol32', '', 1, 1, 2599)",
+   "-(2, 'static', '', 1, 1, 2943)",
+   "-(2, 'scrollbar', '', 0, 1, 0)",
+   "-(1, '#32770', '', 0, 1, 0)",
+   "-(2, 'button', '6', 1, 1, 3002)",
+   "-(2, '#32770', '', 1, 1, 0)"
+  ]
+ },
+ "Frhed": {
+  "Wine 창": 4,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"shlwapi.dll의 SHSetValueA\"))] 명령 1526796 · 0.02초 · 초당 6839만 · 메모리 8MB · 저장점 4"
+  ],
+  "차이": [
+   "-(0, 'frhed wndclass', '[Untitled] - Frhed', 1, 1, 0)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 2)",
+   "-(1, 'toolbarwindow32', '', 1, 1, 0)",
+   "-(1, 'heksedit', '', 1, 1, 0)"
+  ]
+ },
+ "mpc-hc": {
+  "Wine 창": 79,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"kernel32.dll의 VirtualProtectEx\"))] 명령 2614538 · 0.03초 · 초당 8627만 · 메모리 16MB · 저장점 6"
+  ],
+  "차이": [
+   "-(0, '#32770', 'MPC-HC', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', '&Yes', 1, 1, 6)",
+   "-(1, 'button', '&No', 1, 1, 7)",
+   "-(1, 'static', 'Do you want to check periodically for MPC-HC updates?  This feature can be disabled later from the Miscellaneous options page.', 1, 1, 65535)",
+   "-(0, 'mediaplayerclassicw', 'Media Player Classic Home Cinema', 1, 0, 0)",
+   "-(1, 'afx:00400000:b:000202ea:00000006:00000000', '', 1, 1, 59648)",
+   "-(1, '#32770', '', 1, 1, 10021)",
+   "-(2, 'static', '', 1, 1, 11260)",
+   "-(2, 'static', '', 1, 1, 12027)",
+   "-(2, 'static', '', 1, 1, 12026)",
+   "-(1, '#32770', '', 0, 1, 10020)",
+   "-(1, '#32770', '', 0, 1, 10020)",
+   "-(1, 'toolbarwindow32', '', 1, 1, 59392)",
+   "-(2, 'msctls_trackbar32', '', 1, 1, 11020)",
+   "-(1, '#32770', '', 1, 1, 10022)",
+   "-(1, 'afxcontrolbar120su', 'Subresync', 1, 1, 59419)",
+   "-(2, 'afx:00400000:8:000202ea:0210006a:00000000', 'Subresync', 0, 1, 823)",
+   "-(3, 'syslistview32', '', 1, 1, 12001)",
+   "-(4, 'sysheader32', '', 1, 1, 0)",
+   "-(1, 'afxcontrolbar120su', 'Playlist', 1, 1, 59422)",
+   "-(2, 'afx:00400000:8:000202ea:0210006a:00000000', 'Playlist', 0, 1, 824)",
+   "-(3, 'syslistview32', '', 1, 1, 12002)",
+   "-(4, 'sysheader32', '', 0, 1, 0)",
+   "-(1, 'afxcontrolbar120su', 'Navigation Bar', 1, 1, 59420)",
+   "-(2, 'afx:00400000:8:000202ea:0210006a:00000000', 'Navigation Bar', 0, 1, 33415)",
+   "-(3, '#32770', '', 1, 1, 0)",
+   "-(4, 'listbox', '', 1, 1, 12138)",
+   "-(4, 'button', 'Info', 1, 0, 22046)",
+   "-(4, 'button', 'Scan', 1, 1, 22043)",
+   "-(4, 'button', 'Radio stations', 1, 1, 22047)",
+   "-(4, 'scrollbar', '', 0, 1, -1)",
+   "-(2, 'afx:00400000:8:000202ea:0210006a:00000000', 'Capture Settings', 0, 1, 825)",
+   "-(3, '#32770', '', 1, 1, 0)",
+   "-(4, 'scrollbar', '', 0, 1, -1)",
+   "-(4, 'button', 'Video', 1, 1, 11260)",
+   "-(4, 'combobox', '', 1, 0, 11003)",
+   "-(4, 'edit', '', 1, 0, 11061)",
+   "-(4, 'combobox', '', 1, 0, 11000)",
+   "-(4, 'combobox', '', 1, 0, 11004)"
+  ]
+ },
+ "openttd": {
+  "Wine 창": 5,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 38065876 · 0.38초 · 초당 10094만 · 메모리 7MB · 저장점 77"
+  ],
+  "차이": [
+   "-(0, '#32770', 'OpenTTD', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'button', 'Cancel', 1, 1, 2)",
+   "-(1, 'static', \"Trying to load graphics set 'original_dos', but it is incomplete. The game will probably not run correctly until you properly install this set or select another one.  The following files are corrupted or missing:  TRG1.GRF (You can find it on your Tr\", 1, 1, 65535)"
+  ]
+ },
+ "SciTE32": {
+  "Wine 창": 54,
+  "가짜 PC 창": 54,
+  "같은 창": 51,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 77200947 · 1.08초 · 초당 7166만 · 메모리 57MB · 저장점 155"
+  ],
+  "차이": [
+   "-(0, 'scitewindow', '(Untitled) - SciTE', 1, 1, 0)",
+   "+(0, 'scitewindow', '', 1, 1, 0)",
+   "-(2, 'scintilla', '', 1, 1, 350)",
+   "-(2, 'scintilla', '', 1, 1, 351)",
+   "+(2, 'scintilla', 'S', 1, 1, 350)",
+   "+(2, 'scintilla', 'R', 1, 1, 351)"
+  ]
+ },
+ "ultradefrag": {
+  "Wine 창": 7,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"ntdll.dll의 memset\"))] 명령 35239924 · 0.43초 · 초당 8165만 · 메모리 15MB · 저장점 71"
+  ],
+  "차이": [
+   "-(0, 'wxwindownr', 'UltraDefrag 7.1.4 Portable', 1, 1, 0)",
+   "-(1, 'toolbarwindow32', '', 1, 1, -31993)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 0)",
+   "-(1, 'wxwindownr', 'splitter', 1, 1, -31992)",
+   "-(2, 'syslistview32', '', 1, 1, -31991)",
+   "-(3, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'wxwindownr', 'panel', 1, 1, -31990)"
+  ]
+ },
+ "VirtualDub": {
+  "Wine 창": 9,
+  "가짜 PC 창": 9,
+  "같은 창": 9,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 7145551 · 0.06초 · 초당 11378만 · 메모리 8MB · 저장점 15"
+  ],
+  "차이": []
+ },
+ "WinSCP": {
+  "Wine 창": 46,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"CPU 명령 64 67 8b 16 2c 00 (주소 0x00403803)\"))] 명령 353365 · 0.00초 · 초당 12202만 · 메모리 23MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, 'tscpcommanderform', '', 1, 0, 0)",
+   "-(1, 'ttbxstatusbar', '', 1, 1, -1)",
+   "-(1, 'ttbxdock', '', 1, 1, -1)",
+   "-(1, 'tpanel', '', 1, 1, -1)",
+   "-(2, 'ttbxdock', '', 1, 1, -1)",
+   "-(2, 'tdriveview', '', 0, 1, -1)",
+   "-(2, 'ttbxdock', '', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Local Selection', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Local Files', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Local Path', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Local Navigation', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Local History', 1, 1, -1)",
+   "-(2, 'tdirview', '', 1, 1, -1)",
+   "-(3, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'ttbxstatusbar', '', 1, 1, -1)",
+   "-(1, 'tthemepagecontrol', '', 1, 1, -1)",
+   "-(2, 'tthemetabsheet', 'Documents – Documents', 1, 1, -1)",
+   "-(1, 'tpanel', '', 0, 1, -1)",
+   "-(2, 'tielistview', '', 0, 0, -1)",
+   "-(3, 'sysheader32', '', 1, 1, 0)",
+   "-(1, 'tpanel', '', 1, 1, -1)",
+   "-(2, 'ttbxdock', '', 1, 1, -1)",
+   "-(2, 'ttbxdock', '', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Remote Selection', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Remote Files', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Remote Path', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Remote Navigation', 1, 1, -1)",
+   "-(3, 'ttbxtoolbar', 'Remote History', 1, 1, -1)",
+   "-(2, 'tpanel', '', 0, 1, -1)",
+   "-(3, 'tunixdriveview', '', 0, 0, -1)",
+   "-(3, 'tdriveview', '', 0, 1, -1)",
+   "-(2, 'tpanel', '', 1, 1, -1)",
+   "-(3, 'tdirview', '', 1, 1, -1)",
+   "-(4, 'sysheader32', '', 1, 1, 0)",
+   "-(3, 'ttbxtoolbar', 'ReconnectToolbar', 0, 1, -1)",
+   "-(3, 'tpanel', '', 0, 1, -1)",
+   "-(3, 'tunixdirview', '', 0, 0, -1)",
+   "-(4, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'ttbxstatusbar', '', 1, 1, -1)",
+   "-(1, 'ttbxdock', '', 1, 1, -1)"
+  ]
+ }
+}

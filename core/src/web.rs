@@ -195,10 +195,13 @@ pub extern "C" fn state() -> *const u8 {
             .filter(|f| f.attr & DIR == 0)
             .map(|f| format!("{{\"path\":{},\"size\":{},\"ver\":{},\"id\":{}}}", q(&f.path), f.data.len(), f.ver, f.id))
             .collect();
+        // 처음부터 있던 값은 빼고, 프로그램이 넣거나 바꾼 것만 보여 준다
+        let first = advapi::factory();
         let reg: Vec<String> = k
             .reg
-            .values()
-            .filter(|r| !r.0.ends_with('\\'))
+            .iter()
+            .filter(|(k, r)| !r.0.ends_with('\\') && first.get(*k) != Some(*r))
+            .map(|(_, r)| r)
             .map(|r| format!("{{\"path\":{},\"value\":{}}}", q(&r.0), q(&if matches!(r.1, 1 | 2 | 7) { advapi::text(&r.2) } else { hex(&r.2) })))
             .collect();
         let _ = write!(s, "\"files\":[{}],\"reg\":[{}]}}", files.join(","), reg.join(","));

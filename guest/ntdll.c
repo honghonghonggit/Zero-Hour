@@ -216,3 +216,4 @@ u32 API RtlCreateAcl(u8 *a, u32 n, u32 v) { memset(a, 0, 8); a[0] = v; *(u16 *)(
 u32 API RtlAddAccessAllowedAce(u8 *a, u32 v, u32 mask, const u8 *sid) { u32 at = 8, n = 8 + RtlLengthSid(sid); for (u32 i = 0; i < *(u16 *)(a + 4); i++) at += *(u16 *)(a + at + 2); if (at + n > *(u16 *)(a + 2)) return 0xC0000099; *(u32 *)(a + at) = n << 16; *(u32 *)(a + at + 4) = mask; memcpy(a + at + 8, sid, n - 8); ++*(u16 *)(a + 4); return 0; }
 
 int API DllMain(void *h, u32 why, void *r) { return 1; }
+#include "nt_more.h"

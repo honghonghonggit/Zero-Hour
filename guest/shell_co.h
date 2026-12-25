@@ -104,3 +104,17 @@ u32 API DllGetClassObject(const u32 *cls, const u32 *g, void **o) {
   return 0x80040111;
 }
 u32 API SHCoCreateInstance(const wch *s, const Guid *cls, void *up, const Guid *g, void **o) { u32 (STD *f)(const Guid *, void *, u32, const Guid *, void **) = (void *)GetProcAddress(LoadLibraryW(L"ole32.dll"), "CoCreateInstance"); *o = NULL; return f && cls ? f(cls, up, 1, g, o) : FAILED_; }
+
+/** 네트워크 주소를 적는 칸. 글자를 치는 것은 보통 입력칸과 같고, 주소가 맞는지 묻는 것(NCM_GETADDRESS)에만 "아니오"라고 답한다 */
+// from user32.dll
+int K GetClassInfoExW(u32, const wch *, ClassW *);
+// from kernel32.dll
+static int (STD *plain_edit)(u32, u32, u32, u32);
+static int STD address_box(u32 w, u32 m, u32 a, u32 b) { if (m == 0x401) return 0x80004001; if (m == 0x402 || m == 0x403) return 0; return plain_edit(w, m, a, b); }
+int API InitNetworkAddressControl(void) {
+  ClassW c = {48};
+  if (plain_edit) return 1;
+  if (!GetClassInfoExW(0, L"EDIT", &c)) return 0;
+  plain_edit = (void *)c.proc; c.size = 48; c.proc = (void *)address_box; c.name = L"msctls_netaddress"; c.style |= 0x4000;
+  return RegisterClassExW(&c) != 0;
+}

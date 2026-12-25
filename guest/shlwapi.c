@@ -7,6 +7,7 @@ u32 K RegOpenKeyExW(u32, const wch *, u32, u32, u32 *);
 u32 K RegCreateKeyExW(u32, const wch *, u32, void *, u32, u32, void *, u32 *, u32 *);
 u32 K RegQueryValueExW(u32, const wch *, u32 *, u32 *, void *, u32 *);
 u32 K RegSetValueExW(u32, const wch *, u32, u32, const void *, u32);
+u32 K RegSetValueExA(u32, const char *, u32, u32, const void *, u32);
 u32 K RegDeleteValueW(u32, const wch *);
 u32 K RegDeleteKeyW(u32, const wch *);
 u32 K RegEnumKeyExW(u32, u32, wch *, u32 *, void *, void *, void *, void *);
@@ -14,6 +15,7 @@ u32 K RegEnumValueW(u32, u32, wch *, u32 *, u32 *, u32 *, void *, u32 *);
 u32 K RegQueryInfoKeyW(u32, void *, u32 *, u32 *, u32 *, u32 *, u32 *, u32 *, u32 *, u32 *, void *, void *);
 u32 K RegCloseKey(u32);
 // from kernel32.dll
+int K SetFileAttributesW(const wch *, u32);
 u32 K GetModuleFileNameW(u32, wch *, u32);
 u32 K ExpandEnvironmentStringsW(const wch *, wch *, u32);
 void *K LocalAlloc(u32, u32);
@@ -163,6 +165,7 @@ u32 API SHAnsiToUnicode(const char *s, wch *d, int n) { return MultiByteToWideCh
 u32 API SHGetValueW(u32 r, const wch *k, const wch *v, u32 *ty, void *d, u32 *n) { u32 h, e = RegOpenKeyExW(r, k, 0, 0x20019, &h); if (e) return e; e = RegQueryValueExW(h, v, NULL, ty, d, n); RegCloseKey(h); return e; }
 u32 API SHSetValueW(u32 r, const wch *k, const wch *v, u32 ty, const void *d, u32 n) { u32 h, e = RegCreateKeyExW(r, k, 0, NULL, 0, 0xf003f, NULL, &h, NULL); if (e) return e; e = RegSetValueExW(h, v, 0, ty, d, n); RegCloseKey(h); return e; }
 u32 API SHDeleteValueW(u32 r, const wch *k, const wch *v) { u32 h, e = RegOpenKeyExW(r, k, 0, 0xf003f, &h); if (e) return e; e = RegDeleteValueW(h, v); RegCloseKey(h); return e; }
+u32 API SHSetValueA(u32 r, const char *k, const char *v, u32 ty, const void *d, u32 n) { wch *a = wide(k); u32 h = r, e = 0; if (a && *a) e = RegCreateKeyExW(r, a, 0, NULL, 0, 2, NULL, &h, NULL); release(a); if (e) return e; e = RegSetValueExA(h, v, 0, ty, d, n); if (h != r) RegCloseKey(h); return e; }
 u32 API SHDeleteKeyW(u32 r, const wch *k) { u32 h, e = RegOpenKeyExW(r, k, 0, 0xf003f, &h); if (e) return e; wch n[260]; for (;;) { u32 c = 260; if (RegEnumKeyExW(h, 0, n, &c, NULL, NULL, NULL, NULL)) break; if ((e = SHDeleteKeyW(h, n))) break; } RegCloseKey(h); return e ? e : RegDeleteKeyW(r, k); }
 u32 API SHDeleteEmptyKeyW(u32 r, const wch *k) { return RegDeleteKeyW(r, k); }
 u32 API SHQueryValueExW(u32 h, const wch *v, u32 *x, u32 *ty, void *d, u32 *n) { return RegQueryValueExW(h, v, x, ty, d, n); }
@@ -216,3 +219,12 @@ u32 API SHDeleteKeyA(u32 r, const char *k) { wch *w = wide(k); u32 e = SHDeleteK
 u32 API SHGetValueA(u32 r, const char *k, const char *v, u32 *ty, u8 *d, u32 *n) { wch *a = wide(k), *b = wide(v); u32 t, z = 0, e = SHGetValueW(r, a, b, &t, NULL, &z); if (!e) { u8 *p = alloc(z + 2); SHGetValueW(r, a, b, &t, p, &z); int str = t == 1 || t == 2; char *s = str ? narrow((wch *)p) : (char *)p; u32 k2 = str ? lena(s) + 1 : z; if (ty) *ty = t; if (n) { if (d && *n < k2) e = 234; else if (d) memcpy(d, s, k2); *n = k2; } if (str) release(s); release(p); } release(a); release(b); return e; }
 /** 어떤 윈도우인가: NT 계열, 2000 이후, XP 이후, 프로 판만 맞다고 한다 */
 u32 API IsOS(u32 what) { return what == 1 || what == 7 || what == 18 || what == 20; }
+
+// ---- 폴더 꾸미기, 아이콘 자리, 찾기 ----
+
+int API PathStripToRootA(char *p) { int root = p[0] && p[1] == ':' ? 3 : *p == '\\' ? 1 : 0; if (root == 3) p[2] = '\\'; p[root] = 0; return root != 0; }
+/** "C:\a.dll,3"을 파일과 번호로 가른다 */
+int API PathParseIconLocationW(wch *p) { int n = 0, neg = 0; wch *c = NULL; for (wch *q = p; *q; q++) if (*q == ',') c = q; if (c) { *c++ = 0; while (*c == ' ') c++; if (*c == '-') neg = 1, c++; for (; *c >= '0' && *c <= '9'; c++) n = n * 10 + *c - '0'; } PathUnquoteSpacesW(p); PathRemoveBlanksW(p); return neg ? -n : n; }
+int API PathIsSystemFolderW(const wch *p, u32 a) { if (p) a = GetFileAttributesW(p); return a != ~0u && a & 0x10 && a & 5; }
+int API PathMakeSystemFolderW(const wch *p) { u32 a = GetFileAttributesW(p); return a != ~0u && a & 0x10 && SetFileAttributesW(p, a & ~2 | 4); }
+int API PathUnmakeSystemFolderW(const wch *p) { u32 a = GetFileAttributesW(p); return a != ~0u && a & 0x10 && SetFileAttributesW(p, a & ~4); }

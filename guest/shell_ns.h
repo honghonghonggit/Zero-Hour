@@ -355,6 +355,8 @@ u32 API SHGetFileInfoW(const wch *p, u32 a, InfoW *o, u32 n, u32 f) {
   release(id);
   return f & 0x4000 ? image_list(f & 1) : 1;
 }
+u32 API SHGetFileInfoA(const char *, u32, char *, u32, u32);
+u32 API SHGetFileInfo(const char *p, u32 a, char *o, u32 n, u32 f) { return SHGetFileInfoA(p, a, o, n, f); }
 u32 API SHGetFileInfoA(const char *p, u32 a, char *o, u32 n, u32 f) { // [아이콘][번호][속성][이름 260][종류 80]
   InfoW w = {0}; wch *s = f & 8 ? (wch *)p : wide(p); u32 r = SHGetFileInfoW(s, a, &w, sizeof w, f);
   if (!(f & 8)) release(s);

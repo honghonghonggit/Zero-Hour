@@ -243,6 +243,35 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                 let v = x.rm(a, 2)? as i16 as f64;
                 x.fpushv(v);
             }
+            // 십진수 열여덟 자리로 읽고 쓴다(fbld, fbstp). 델파이의 돈 형식이 쓴다.
+            (7, 4) => {
+                let (lo, hi) = (x.rm64(a)?, x.rm(a.wrapping_add(8), 2)?);
+                let digits = |v: u64, n: u32| (0..n).rev().fold(0i64, |s, i| s * 10 + (v >> (4 * i) & 15) as i64);
+                let v = digits(hi as u64 & 0xff, 2) * 10i64.pow(16) + digits(lo, 16);
+                let neg = hi & 0x8000 != 0;
+                // 정수에는 -0이 없으므로 부호는 실수 쪽에서 붙인다
+                x.fpush(St { v: if neg { -(v as f64) } else { v as f64 }, raw: Some(if neg { -v } else { v }), full: true });
+            }
+            (7, 6) => {
+                let s = x.fget(0);
+                let f = x.c.fpu.round(s.v);
+                let v = s.raw.unwrap_or(if f.abs() < 1e18 { f as i64 } else { i64::MIN });
+                if v.unsigned_abs() < 10u64.pow(18) {
+                    let (mut n, mut b) = (v.unsigned_abs(), [0u8; 10]);
+                    for d in b.iter_mut().take(9) {
+                        *d = (n % 10 | n / 10 % 10 << 4) as u8;
+                        n /= 100;
+                    }
+                    b[9] = if f.is_sign_negative() { 0x80 } else { 0 };
+                    x.wm64(a, u64::from_le_bytes(b[..8].try_into().unwrap()))?;
+                    x.wm(a.wrapping_add(8), u16::from_le_bytes([b[8], b[9]]) as u32, 2)?;
+                } else {
+                    // 열여덟 자리를 넘으면 CPU는 "값이 없음" 표시를 적는다
+                    x.wm64(a, 0xc000_0000_0000_0000)?;
+                    x.wm(a.wrapping_add(8), 0xffff, 2)?;
+                }
+                x.fpop();
+            }
             (7, 5) => {
                 let v = x.rm64(a)? as i64;
                 x.fpush(St { v: v as f64, raw: Some(v), full: true });

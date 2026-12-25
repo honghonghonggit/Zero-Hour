@@ -253,6 +253,7 @@ pub fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
     let want = match name {
         _ if crt => "msvcrt.dll",
         "riched32.dll" | "msftedit.dll" => "riched20.dll",
+        "shfolder.dll" => "shell32.dll",
         _ => name,
     };
     BUILTIN.iter().find(|b| b.0 == want)
@@ -281,9 +282,83 @@ pub fn ensure(m: &mut Mem, k: &mut Kernel, name: &str, inits: &mut Vec<(u32, u32
             Rc::make_mut(&mut k.modules).push(Module { name: key, tls: None, calls: vec![], ..same });
             return Ok(Some(base));
         }
-        return add(m, k, b, &format!("C:\\Windows\\System32\\{key}"), inits).map(Some);
+        let base = add(m, k, b, &format!("C:\\Windows\\System32\\{key}"), inits)?;
+        publish(m, k, base, n);
+        return Ok(Some(base));
+    }
+    if let Some(base) = win::fake(&key).filter(|b| m.prot(*b).is_none()) {
+        husk(m, base);
+        publish(m, k, base, &key);
     }
     Ok(win::fake(&key))
+}
+
+/// 본체가 직접 처리하는 DLL에는 파일이 없다. 머리글만 있는 빈 껍데기를 만들어 둔다.
+fn husk(m: &mut Mem, base: u32) {
+    let mut b = vec![0u8; 0x1000];
+    let mut w = |o: usize, v: &[u8]| b[o..o + v.len()].copy_from_slice(v);
+    let four = |v: u32| v.to_le_bytes();
+    w(0, b"MZ");
+    w(0x3c, &four(0x80));
+    w(0x80, b"PE\0\0\x4c\x01");
+    w(0x94, &[0xe0, 0, 0x02, 0x21]); // 뒤에 오는 머리글의 크기, "32비트 DLL"
+    w(0x98, &[0x0b, 1]);
+    w(0xb4, &four(base));
+    w(0xb8, &four(0x1000));
+    w(0xbc, &four(0x200));
+    w(0xc0, &[5, 0, 1, 0]);
+    w(0xc8, &[5, 0, 1, 0]);
+    w(0xd0, &four(0x1000));
+    w(0xd4, &four(0x1000));
+    w(0xdc, &[3, 0]);
+    w(0xf4, &four(16));
+    m.map(base, 0x1000, mem::R);
+    m.poke(base, &b);
+}
+/// 함수 목록을 직접 읽어 주소를 찾는 프로그램이 있다(GetProcAddress를 엿보지 못하게 하려는 것이다).
+/// 본체의 표에 있는 함수까지 모두 담은 목록을 새로 만들고, 머리글이 그것을 가리키게 한다.
+const LISTS: u32 = 0x7b80_0000;
+fn publish(m: &mut Mem, k: &Kernel, base: u32, name: &str) {
+    let mut all: BTreeMap<String, Result<u32, String>> = win::names(name).map(|(n, i)| (n.to_string(), Ok(API_BASE + 16 * i))).collect();
+    if let Some(d) = k.modules.iter().find(|d| d.base == base) {
+        for (n, o) in d.exports.iter() {
+            if let Some(v) = d.ords.get(o).map(|a| Ok(*a)).or_else(|| d.fwd.get(o).map(|f| Err(f.clone()))) {
+                all.insert(n.clone(), v);
+            }
+        }
+    }
+    let n = all.len() as u32;
+    let to = (LISTS..LISTS + 0x80_0000).step_by(0x4_0000).find(|a| m.prot(*a).is_none()).unwrap();
+    let rva = to.wrapping_sub(base);
+    // 머리글 40바이트, 주소, 이름의 자리, 이름의 번호, 글자 순서로 놓는다. 넘겨주는 함수의 글자는 이 범위 안에 있어야 한다.
+    let (funcs, names, nums) = (40, 40 + 4 * n, 40 + 8 * n);
+    let mut text = vec![];
+    let start = nums + 2 * n;
+    let mut put = |s: &str| {
+        let at = rva.wrapping_add(start + text.len() as u32);
+        text.extend(s.bytes().chain([0]));
+        at
+    };
+    let title = put(name);
+    let mut a = vec![];
+    let mut p = vec![];
+    for (n, v) in &all {
+        p.extend(put(n).to_le_bytes());
+        a.extend(match v {
+            Ok(v) => v.wrapping_sub(base),
+            Err(f) => put(f),
+        }.to_le_bytes());
+    }
+    let r = |o: u32| rva.wrapping_add(o);
+    let mut b: Vec<u8> = [0, 0, 0, title, 1, n, n, r(funcs), r(names), r(nums)].iter().flat_map(|v: &u32| v.to_le_bytes()).collect();
+    b.extend(a);
+    b.extend(p);
+    b.extend((0..n).flat_map(|i| (i as u16).to_le_bytes()));
+    b.extend(text);
+    m.map(to, b.len() as u32, mem::R);
+    m.poke(to, &b);
+    let head = base + m.read(base + 0x3c, 4).unwrap_or(0) + 0x78;
+    m.poke(head, &[rva.to_le_bytes(), (b.len() as u32).to_le_bytes()].concat());
 }
 /// 실행 파일 하나를 올리고, 기대는 DLL까지 모두 이어 준다.
 pub fn add(m: &mut Mem, k: &mut Kernel, b: &[u8], path: &str, inits: &mut Vec<(u32, u32)>) -> Result<u32, String> {
@@ -376,8 +451,21 @@ pub fn resolve(m: &mut Mem, k: &mut Kernel, dll: &str, name: &str, inits: &mut V
         }
     }
     let name = win::by_number(dll, name);
-    if let Some(i) = win::find_api(dll, name) {
+    // shfolder.dll처럼 다른 DLL의 별명이면 본이름의 표에서 찾는다.
+    if let Some(i) = win::find_api(builtin(dll).map_or(dll, |b| b.0), name) {
         return Ok(API_BASE + 16 * i);
+    }
+    // ntdll에서 Zw…와 Nt…는 같은 함수의 두 이름이다.
+    if let Some(f) = name.strip_prefix("Zw").filter(|_| dll == "ntdll.dll") {
+        return resolve(m, k, dll, &format!("Nt{f}"), inits);
+    }
+    // ntdll에도 작은 C 라이브러리가 들어 있다. 같은 이름의 msvcrt 함수가 대신한다. (Nt, Zw, Rtl, Ldr로 시작하는 것은 ntdll만의 것이다)
+    if dll == "ntdll.dll" && name.starts_with(|c: char| c == '_' || c.is_ascii_lowercase()) {
+        if let Some(b) = ensure(m, k, "msvcrt.dll", inits)? {
+            if let Some(a) = export(m, k, b, name, inits)? {
+                return Ok(a);
+            }
+        }
     }
     let v = Rc::make_mut(&mut k.missing);
     v.push(format!("{dll}의 {name}"));

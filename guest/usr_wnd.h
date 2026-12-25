@@ -229,6 +229,8 @@ static void change_pos(Wnd *w, Pos *p) {
   if (!is_child(w)) present();
   if (!(p->flags & 0x10) && !is_child(w) && w->style & S_VIS && !w->dead) set_active(w, 0);
   if (w->dead) return;
+  // 안쪽 크기와 자리가 그대로면 그렇다고 적어 준다. 이 표시가 있으면 WM_SIZE와 WM_MOVE가 가지 않는다
+  p->flags = p->flags & ~0x1800 | (same_client ? 0x800 : 0) | (oldc.l == w->cli.l && oldc.t == w->cli.t ? 0x1000 : 0);
   if (!(p->flags & 0x400) || moved || sized || p->flags & 0xe0) if ((p->flags & 0xe7) != 7 || p->flags & 0x20) SendMessageW(w->h, 0x47, 0, (u32)p);
 }
 int API SetWindowPos(u32 h, u32 after, int x, int y, int cx, int cy, u32 f) {
@@ -331,15 +333,15 @@ int API ShowWindow(u32 h, int c) {
   int small = c == 2 || c == 6 || c == 7 || c == 11, big = c == 3, back = c == 1 || c == 9 || c == 4;
   Pos p = {h, 0, 0, 0, 0, 0, 0x43};
   int first = !was;
-  if (small && !(w->style & S_MIN)) { if (!(w->style & S_MAX)) w->normal = w->win; w->wasmax = !!(w->style & S_MAX); w->style = (w->style & ~S_MAX) | S_MIN; p.flags = 0x54 | 0x20; p.x = -32000; p.y = -32000; p.cx = 160; p.cy = CAPTION; }
+  if (small && !(w->style & S_MIN)) { if (!(w->style & S_MAX)) w->normal = w->win; w->wasmax = !!(w->style & S_MAX); w->style = (w->style & ~S_MAX) | S_MIN; p.flags = 0x8054 | 0x20; p.x = -32000; p.y = -32000; p.cx = 160; p.cy = CAPTION; }
   else if (big && !(w->style & S_MAX)) {
     if (!(w->style & S_MIN)) w->normal = w->win;
     w->style = (w->style & ~S_MIN) | S_MAX;
     int v[10]; min_max(w, v);
-    p = (Pos){h, 0, v[4], v[5], v[2], v[3], 0x60};
+    p = (Pos){h, 0, v[4], v[5], v[2], v[3], 0x8060};
   } else if (back && w->style & (S_MIN | S_MAX)) {
-    if (w->style & S_MIN && w->wasmax && c == 9) { w->style = (w->style & ~S_MIN); int v[10]; w->style |= S_MAX; min_max(w, v); p = (Pos){h, 0, v[4], v[5], v[2], v[3], 0x60}; }
-    else { w->style &= ~(S_MIN | S_MAX); Rect n = w->normal; Wnd *q = w->parent; shift(&n, -q->cli.l, -q->cli.t); p = (Pos){h, 0, n.l, n.t, n.r - n.l, n.b - n.t, 0x60}; }
+    if (w->style & S_MIN && w->wasmax && c == 9) { w->style = (w->style & ~S_MIN); int v[10]; w->style |= S_MAX; min_max(w, v); p = (Pos){h, 0, v[4], v[5], v[2], v[3], 0x8060}; }
+    else { w->style &= ~(S_MIN | S_MAX); Rect n = w->normal; Wnd *q = w->parent; shift(&n, -q->cli.l, -q->cli.t); p = (Pos){h, 0, n.l, n.t, n.r - n.l, n.b - n.t, 0x8060}; }
   } else if (was && c != 5 && c != 1) return was;
   if (c == 4 || c == 8 || c == 7 || is_child(w)) p.flags |= 0x14;
   if (first) SendMessageW(h, 0x18, 1, 0);

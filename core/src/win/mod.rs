@@ -1,5 +1,6 @@
 //! 가짜 윈도우. 진짜 파일, 레지스트리, 네트워크에는 손이 닿지 않는다.
 mod absent;
+mod refuse;
 mod version;
 pub mod advapi;
 pub mod kernel;
@@ -137,7 +138,7 @@ pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
         kernel::K32, sched::SCHED, os::OS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, advapi::BCRYPT, PRNG, WS2, WSOCK, WININET, SENSAPI, SECUR32,
-        CRYPT32, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, PSAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::NET_MORE, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::OPENGL, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::DOWNLOAD, absent::LAST, absent::OLEDLG,
+        CRYPT32, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, PSAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::NET_MORE, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::OPENGL, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::DOWNLOAD, absent::LAST, absent::OLEDLG, refuse::ACCOUNTS, refuse::KERNEL, refuse::CERTS, refuse::HTTP, refuse::SOCKETS, refuse::ROUTES, refuse::ECHO, refuse::TERMINAL, refuse::ETC, refuse::WEB, refuse::DOWNLOAD, refuse::SHARES, refuse::SOUND, refuse::CODECS, refuse::FILMS, refuse::NAMES, refuse::MODULES, refuse::INSTALLED,
     ]
 }
 pub fn api(id: u32) -> Option<&'static Api> {
@@ -165,7 +166,11 @@ pub fn find_api(dll: &str, name: &str) -> Option<u32> {
     }
     None
 }
-/// 본체가 직접 처리하는 DLL은 메모리에 내용이 없다. 구별할 수 있는 주소만 정해 준다.
+/// 이 DLL의 함수 이름과 번호
+pub fn names(dll: &str) -> impl Iterator<Item = (&'static str, u32)> + '_ {
+    tables().iter().flat_map(|t| t.iter()).zip(0..).filter(move |(a, _)| a.dll == dll).map(|(a, i)| (a.name, i))
+}
+/// 본체가 직접 처리하는 DLL은 메모리에 머리글과 함수 목록만 있다(pe::husk). 자리는 여기서 정한다.
 const FAKE_DLL: u32 = 0x7b00_0000;
 pub fn fake(name: &str) -> Option<u32> {
     let mut seen: Vec<&str> = vec![];

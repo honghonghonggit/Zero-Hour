@@ -168,7 +168,7 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     SetErrorMode 1 |_| Ok(0);
     OutputDebugStringA 1 |_| Ok(0);
     OutputDebugStringW 1 |_| Ok(0);
-    IsProcessorFeaturePresent 1 |x| Ok(matches!(x.a(0)?, 2 | 3 | 6 | 8 | 10) as u32);
+    IsProcessorFeaturePresent 1 |x| Ok(matches!(x.a(0)?, 2 | 3 | 6 | 8 | 10 | 12) as u32);
     EncodePointer 1 |x| x.a(0);
     DecodePointer 1 |x| x.a(0);
     GetStdHandle 1 std_handle;
@@ -769,6 +769,9 @@ fn file_time(x: &mut Ctx) -> R {
     Ok(TRUE)
 }
 fn full_path<const W: bool>(x: &mut Ctx) -> R {
+    if x.s::<W>(x.a(0)?)?.is_empty() {
+        return Ok(x.err(123)); // 빈 이름은 지금 폴더가 아니라 오류다
+    }
     let p = x.path::<W>(x.a(0)?)?;
     let n = x.out_s::<W>(x.a(2)?, x.a(1)?, &p)?;
     let last = x.a(3)?;
@@ -816,7 +819,9 @@ fn computer_name<const W: bool>(x: &mut Ctx) -> R {
 /// 윈도우 7(6.1)이라고 답한다.
 pub fn version_ex(x: &mut Ctx, min: u32) -> R {
     let a = x.a(0)?;
-    if x.m.read(a, 4)? < min {
+    // 크기 칸을 채우지 않고 부르는 프로그램(Ditto)이 있다. 윈도우처럼 정해진 두 크기가 아니면 아무것도 쓰지 않아야 한다.
+    let size = x.m.read(a, 4)?;
+    if size != min && size != min + 8 {
         return Ok(x.err(122));
     }
     for (i, v) in [6, 1, 7601, 2].into_iter().enumerate() {
@@ -824,7 +829,7 @@ pub fn version_ex(x: &mut Ctx, min: u32) -> R {
     }
     let pack = if min == 148 { Ctx::enc::<false>("Service Pack 1\0") } else { Ctx::enc::<true>("Service Pack 1\0") };
     x.put(a + 20, &pack, Origin::Other)?;
-    if x.m.read(a, 4)? >= min + 8 {
+    if size == min + 8 {
         x.put(a + min, &[1, 0, 0, 0, 0, 1, 1, 0], Origin::Other)?; // 서비스 팩 1.0, 홈 프리미엄, 개인용
     }
     Ok(TRUE)
@@ -874,6 +879,11 @@ fn virtual_alloc(x: &mut Ctx) -> R {
             None => return Ok(x.err(8)),
         }
     } else {
+        // 이미 누가 쓰는 자리를 새로 예약할 수는 없다. 빈자리를 찾을 때까지 이렇게 두드려 보는 프로그램이 있다.
+        let taken = |a: u32, n: u32| (0..n.div_ceil(4096)).any(|i| x.m.prot(a.wrapping_add(i * 4096)).is_some());
+        if x.a(2)? & 0x2000 != 0 && taken(a & !0xffff, n + (a & 0xffff)) {
+            return Ok(x.err(487));
+        }
         (a & !0xfff, n + (a & 0xfff))
     };
     // 예약만 해도 바로 연결한다. 예약한 칸을 건드려 오류를 내는 프로그램은 다르게 움직일 수 있다.

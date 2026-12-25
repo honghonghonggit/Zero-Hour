@@ -7,6 +7,7 @@ score/cpu/run.sh ${CPU:-500000} 4 | grep '^{' > $T/cpu
 score/win/run.sh | grep '^{' > $T/win
 python3 score/culprit.py > /dev/null
 (cd core && cargo build --release --bins -q)
+python3 score/image.py > $T/image
 M="i686-w64-mingw32-gcc -O2 -s -w -mwindows -finput-charset=UTF-8"
 # 받아 둔 공개 프로그램이 있으면 함께 잰다. 받는 법: python3 score/apps/fetch.py /tmp/apps
 if [ -d "${APPS:=/tmp/apps}/x" ]; then
@@ -28,6 +29,6 @@ import json, pathlib, sys
 t = pathlib.Path(sys.argv[1])
 rows = lambda n: [json.loads(x) for x in (t / n).read_text().splitlines()]
 rw = [dict(견본=n, 간격=e, **r) for (n, e), r in zip([("잠그는 견본", 500000), ("잠그는 견본", 3000), ("복사 견본", 500), ("오래 도는 견본", 500000), ("스레드 시험", 3000), ("예외 시험", 3000)], rows("rewind"))]
-pathlib.Path("results/checks.json").write_text(json.dumps(dict(cpu=rows("cpu"), win=rows("win"), rewind=rw, wasm=rows("wasm"), whatif=[dict(견본=n, **r) for n, r in zip(["암호 1", "암호 2", "암호 3", "암호 4", "암호 5", "암호 6", "여러 스레드로 잠그는 견본", "창을 띄우고 눌러야 잠그는 견본"], rows("whatif"))]), ensure_ascii=False, indent=1))
+pathlib.Path("results/checks.json").write_text(json.dumps(dict(cpu=rows("cpu"), win=rows("win"), image=rows("image"), rewind=rw, wasm=rows("wasm"), whatif=[dict(견본=n, **r) for n, r in zip(["암호 1", "암호 2", "암호 3", "암호 4", "암호 5", "암호 6", "여러 스레드로 잠그는 견본", "창을 띄우고 눌러야 잠그는 견본"], rows("whatif"))]), ensure_ascii=False, indent=1))
 P
 python3 scripts/results.py
