@@ -1,0 +1,208 @@
+//! 가짜 윈도우. 진짜 파일, 레지스트리, 네트워크에는 손이 닿지 않는다.
+pub mod advapi;
+pub mod kernel;
+pub mod state;
+pub mod user;
+
+use crate::cpu::*;
+use crate::mem::{Fault, Mem};
+pub use state::*;
+
+/// 프로그램이 멈춘 이유
+#[derive(Clone, Debug, PartialEq)]
+pub enum Stop {
+    /// 알림창이 떠서 사람을 기다린다. 상태는 바뀌지 않았다.
+    Wait(Dialog),
+    Exit(u32),
+    Crash(String),
+    /// 아직 만들지 않은 기능. 이름을 밝히고 멈춘다.
+    Missing(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Dialog {
+    pub title: String,
+    pub text: String,
+    pub style: u32,
+}
+
+impl From<Fault> for Stop {
+    fn from(f: Fault) -> Self {
+        Stop::Crash(format!("{} 수 없는 주소 0x{:08x}", if f.write { "쓸" } else { "읽을" }, f.addr))
+    }
+}
+
+/// 윈도우 함수가 메모리나 레지스터에 넣은 값이 어디서 왔는지
+#[derive(Clone, Debug, PartialEq)]
+pub enum Origin {
+    /// 다른 메모리에서 그대로 옮겨 옴
+    Copy(u32),
+    File { path: String, off: u32 },
+    Random,
+    Clock,
+    Other,
+}
+
+#[derive(Clone, Debug)]
+pub struct Out {
+    pub addr: u32,
+    pub len: u32,
+    pub from: Origin,
+}
+
+/// 시간 막대에 찍히는 사건
+#[derive(Clone, Debug, PartialEq)]
+pub struct Event {
+    pub n: u64,
+    pub ms: u64,
+    pub kind: &'static str,
+    pub path: String,
+    pub detail: String,
+    /// 이 함수를 부른 명령의 다음 주소
+    pub from: u32,
+    pub buf: u32,
+    pub len: u32,
+    pub off: u32,
+    /// 파일 번호. 이름이 바뀌어도 이어진다. 파일이 아니면 0
+    pub file: u32,
+}
+
+pub struct Ctx<'a> {
+    pub c: &'a mut Cpu,
+    pub m: &'a mut Mem,
+    pub k: &'a mut Kernel,
+    pub n: u64,
+    pub outs: Vec<Out>,
+    pub ret_from: Origin,
+    pub events: Vec<Event>,
+    /// 지금 이 자리에서 사람이 고른 답
+    pub input: Option<u32>,
+    pub used_input: bool,
+}
+
+pub type R = Result<u32, Stop>;
+pub struct Api {
+    pub dll: &'static str,
+    pub name: &'static str,
+    pub args: u8,
+    pub f: fn(&mut Ctx) -> R,
+}
+
+pub const TRUE: u32 = 1;
+pub const FALSE: u32 = 0;
+pub const INVALID: u32 = u32::MAX;
+
+/// 표에 적은 함수만 있는 것이다. 없는 함수는 0을 돌려주는 대신 멈춘다.
+#[macro_export]
+macro_rules! apis {
+    ($dll:literal; $($name:ident $args:literal $f:expr;)*) => {
+        &[$($crate::win::Api { dll: $dll, name: stringify!($name), args: $args, f: $f }),*]
+    };
+}
+
+pub fn tables() -> [&'static [Api]; 6] {
+    [kernel::K32, user::USER32, user::SHELL32, advapi::ADVAPI32, advapi::BCRYPT, kernel::NTDLL]
+}
+pub fn api(id: u32) -> Option<&'static Api> {
+    let mut i = id as usize;
+    for t in tables() {
+        if i < t.len() {
+            return Some(&t[i]);
+        }
+        i -= t.len();
+    }
+    None
+}
+pub fn api_count() -> u32 {
+    tables().iter().map(|t| t.len() as u32).sum()
+}
+pub fn find_api(dll: &str, name: &str) -> Option<u32> {
+    let mut id = 0;
+    for t in tables() {
+        for a in t {
+            if a.dll == dll && a.name == name {
+                return Some(id);
+            }
+            id += 1;
+        }
+    }
+    None
+}
+/// kernelbase, api-ms-win-… 같은 다른 이름을 하나로 모은다.
+pub fn dll_name(s: &str) -> String {
+    let s = s.rsplit(['\\', '/']).next().unwrap_or(s).to_lowercase();
+    let s = if s.contains('.') { s } else { s + ".dll" };
+    if s == "kernelbase.dll" || s.starts_with("api-ms-win-core") {
+        "kernel32.dll".into()
+    } else if s.starts_with("api-ms-win-crt") || s == "ucrtbase.dll" {
+        "ucrtbase.dll".into()
+    } else {
+        s
+    }
+}
+
+impl Ctx<'_> {
+    pub fn a(&self, i: u32) -> Result<u32, Stop> {
+        Ok(self.m.read(self.c.r[ESP].wrapping_add(4 + 4 * i), 4)?)
+    }
+    pub fn ret_addr(&self) -> u32 {
+        self.m.read(self.c.r[ESP], 4).unwrap_or(0)
+    }
+    pub fn ms(&self) -> u64 {
+        self.k.ms(self.n)
+    }
+    pub fn err(&mut self, code: u32) -> u32 {
+        let _ = self.m.write(self.k.teb + 0x34, code, 4);
+        FALSE
+    }
+    pub fn event(&mut self, kind: &'static str, path: &str, detail: String) {
+        self.event_io(kind, path, detail, 0, 0, 0);
+    }
+    pub fn event_io(&mut self, kind: &'static str, path: &str, detail: String, buf: u32, len: u32, off: u32) {
+        let (n, ms, from) = (self.n, self.ms(), self.ret_addr());
+        let file = self.k.file(path).or_else(|| self.k.file(&detail)).map_or(0, |f| f.id);
+        self.events.push(Event { n, ms, kind, path: path.into(), detail, from, buf, len, off, file });
+    }
+    pub fn put(&mut self, a: u32, b: &[u8], from: Origin) -> Result<(), Stop> {
+        self.m.write_bytes(a, b)?;
+        self.outs.push(Out { addr: a, len: b.len() as u32, from });
+        Ok(())
+    }
+    pub fn put32(&mut self, a: u32, v: u32) -> Result<(), Stop> {
+        self.put(a, &v.to_le_bytes(), Origin::Other)
+    }
+    /// 널로 끝나는 글자를 읽는다. A 함수의 바이트는 서유럽 코드로 본다.
+    pub fn s<const W: bool>(&self, a: u32) -> Result<String, Stop> {
+        let mut v = vec![];
+        for i in 0..65536u32 {
+            let c = if W { self.m.read(a.wrapping_add(2 * i), 2)? } else { self.m.read(a.wrapping_add(i), 1)? };
+            if c == 0 {
+                break;
+            }
+            v.push(c as u16);
+        }
+        Ok(String::from_utf16_lossy(&v))
+    }
+    pub fn enc<const W: bool>(s: &str) -> Vec<u8> {
+        if W {
+            s.encode_utf16().flat_map(|c| c.to_le_bytes()).collect()
+        } else {
+            s.chars().map(|c| if (c as u32) < 256 { c as u32 as u8 } else { b'?' }).collect()
+        }
+    }
+    /// 버퍼에 글자를 담는 함수들의 공통 약속: 들어가면 길이를, 모자라면 필요한 크기를 돌려준다.
+    pub fn out_s<const W: bool>(&mut self, a: u32, cap: u32, s: &str) -> R {
+        let mut b = Self::enc::<W>(s);
+        let w = if W { 2 } else { 1 };
+        let n = (b.len() / w) as u32;
+        if n >= cap {
+            return Ok(n + 1);
+        }
+        b.resize(b.len() + w, 0);
+        self.put(a, &b, Origin::Other)?;
+        Ok(n)
+    }
+    pub fn path<const W: bool>(&self, a: u32) -> Result<String, Stop> {
+        Ok(self.k.full(&self.s::<W>(a)?))
+    }
+}

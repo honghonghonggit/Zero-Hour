@@ -1,0 +1,22 @@
+#!/bin/bash
+# 같은 exe를 Wine과 가짜 PC에서 돌려 출력과 종료 코드를 비교한다.
+# 필요: apt install gcc-mingw-w64-i686 wine wine32
+cd "$(dirname "$0")"
+(cd ../../core && cargo build --release --bin zh 2>&1 | grep -E "^error" -A8)
+ZH=$PWD/../../core/target/release/zh; HERE=$PWD; T=$(mktemp -d); trap 'rm -rf $T' EXIT
+wn() { env -i HOME=$HOME PATH=$PATH LANG=C.UTF-8 WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-/tmp/zh-wine} timeout 60 wine "$@"; }
+wn cmd /c exit >/dev/null 2>&1
+same=0; bad=0
+for c in t_*.c; do
+  for o in O0 O2 Os; do
+    e=$T/${c%.c}-$o.exe
+    i686-w64-mingw32-gcc -$o -w "$c" -o "$e" || exit 1
+    D=$T/${c%.c}-$o; mkdir $D # 앞 시험이 남긴 파일에 영향받지 않게 새 폴더에서
+    (cd $D && wn "$e" >$T/w.txt 2>/dev/null; echo "종료 $?" >>$T/w.txt)
+    ($ZH run "$e" >$T/z.txt 2>$T/z.err; echo "종료 $?" >>$T/z.txt)
+    if cmp -s $T/w.txt $T/z.txt; then same=$((same+1)); else bad=$((bad+1)); echo "다름: $c -$o"; tail -1 $T/z.err; diff $T/w.txt $T/z.txt | head -${LINES_MAX:-10}; fi
+  done
+done
+lines=$(cat t_*.c | grep -c printf)
+echo "{\"같음\":$same,\"다름\":$bad}"
+[ $bad = 0 ]

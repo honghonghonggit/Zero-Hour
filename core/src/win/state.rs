@@ -1,0 +1,261 @@
+//! 가짜 윈도우의 상태. 저장점은 이 구조체를 통째로 `clone` 한다. 큰 것은 Rc라서 값이 싸다.
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct File {
+    /// 대소문자를 살린 전체 경로
+    pub path: String,
+    pub data: Rc<Vec<u8>>,
+    pub attr: u32,
+    pub ctime: u64,
+    pub mtime: u64,
+    /// 마지막으로 바뀐 명령 번호. 화면이 다시 그릴지 정할 때 쓴다.
+    pub ver: u64,
+    /// 이름이 바뀌어도 같은 파일이면 같은 번호
+    pub id: u32,
+}
+pub const DIR: u32 = 0x10;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Handle {
+    Std(u32),
+    File { key: String, pos: u64, access: u32, append: bool, share: u32 },
+    Find { items: Rc<Vec<File>>, i: usize },
+    Key(String),
+    Mutex,
+    Event(bool),
+    Crypt,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Module {
+    pub name: String,
+    pub path: String,
+    pub base: u32,
+    pub entry: u32,
+    pub size: u32,
+    pub exports: Rc<BTreeMap<String, u32>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kernel {
+    pub fs: Rc<BTreeMap<String, File>>,
+    pub reg: Rc<BTreeMap<String, (String, u32, Vec<u8>)>>,
+    pub handles: Rc<BTreeMap<u32, Handle>>,
+    pub next_handle: u32,
+    pub next_file: u32,
+    pub modules: Rc<Vec<Module>>,
+    /// 가져다 쓰려 했지만 아직 만들지 않은 함수. 부르는 순간 멈춘다.
+    pub missing: Rc<Vec<String>>,
+    pub exe: String,
+    pub cwd: String,
+    pub cmdline: String,
+    pub cmd_a: u32,
+    pub cmd_w: u32,
+    pub env_a: u32,
+    pub env_w: u32,
+    pub env: Rc<Vec<(String, String)>>,
+    pub teb: u32,
+    pub heap: Heap,
+    pub rng: u64,
+    /// 잠든 시간(ms)
+    pub slept: u64,
+    pub tls: u64,
+    pub out: Rc<Vec<u8>>,
+    pub wallpaper: Option<String>,
+    pub inputs_used: usize,
+    pub events: usize,
+    pub last: u32,
+}
+
+/// 가짜 PC는 1ms에 명령 1만 개를 실행하는 느린 컴퓨터다.
+pub const PER_MS: u64 = 10_000;
+/// 2026-12-25 00:00:00 UTC (한국 시각 오전 9시). 1601년부터 센 100ns 단위.
+pub const START: u64 = (1_798_156_800 + 11_644_473_600) * 10_000_000;
+
+impl Kernel {
+    pub fn new() -> Self {
+        Kernel {
+            fs: Rc::default(),
+            reg: Rc::default(),
+            handles: Rc::default(),
+            next_handle: 0x40,
+            next_file: 1,
+            modules: Rc::default(),
+            missing: Rc::default(),
+            exe: String::new(),
+            cwd: "C:\\Zero-Hour".into(),
+            cmdline: String::new(),
+            cmd_a: 0,
+            cmd_w: 0,
+            env_a: 0,
+            env_w: 0,
+            env: Rc::default(),
+            teb: 0,
+            heap: Heap::default(),
+            rng: 0x5a65_726f_486f_7572,
+            slept: 0,
+            tls: 0,
+            out: Rc::default(),
+            wallpaper: None,
+            inputs_used: 0,
+            events: 0,
+            last: 0,
+        }
+    }
+    pub fn ms(&self, n: u64) -> u64 {
+        n / PER_MS + self.slept
+    }
+    /// 씨앗이 정해진 난수(splitmix64). 되감았다 다시 돌려도 같은 값이 나온다.
+    pub fn random(&mut self, n: usize) -> Vec<u8> {
+        let mut v = Vec::with_capacity(n + 8);
+        while v.len() < n {
+            self.rng = self.rng.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.rng;
+            z = (z ^ z >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ z >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
+            v.extend((z ^ z >> 31).to_le_bytes());
+        }
+        v.truncate(n);
+        v
+    }
+    pub fn open(&mut self, h: Handle) -> u32 {
+        self.next_handle += 4;
+        Rc::make_mut(&mut self.handles).insert(self.next_handle, h);
+        self.next_handle
+    }
+    /// 이미 연 쪽과 새로 여는 쪽이 서로를 허락하는가. 비트는 읽기 1, 쓰기 2, 지우기 4.
+    pub fn shared(&self, path: &str, want: u32, allow: u32) -> bool {
+        let p = path.to_lowercase();
+        self.handles.values().all(|h| match h {
+            Handle::File { key, access, share, .. } if *key == p => {
+                let has = (access & 0x9000_0001 != 0) as u32 | ((access & 0x5000_0006 != 0) as u32) << 1;
+                want & !share == 0 && has & !allow == 0
+            }
+            _ => true,
+        })
+    }
+    /// 상대 경로, `/`, `.`, `..`를 풀어 전체 경로로 만든다.
+    pub fn full(&self, p: &str) -> String {
+        let p = p.replace('/', "\\");
+        let p = p.strip_prefix("\\\\?\\").unwrap_or(&p).to_string();
+        let b = p.as_bytes();
+        let p = if b.len() > 1 && b[1] == b':' {
+            p
+        } else if p.starts_with('\\') {
+            format!("C:{p}")
+        } else {
+            format!("{}\\{p}", self.cwd)
+        };
+        let mut v: Vec<&str> = vec![];
+        for part in p.split('\\') {
+            match part {
+                "" | "." => {}
+                ".." if v.len() > 1 => {
+                    v.pop();
+                }
+                ".." => {}
+                x => v.push(x),
+            }
+        }
+        if v.len() == 1 {
+            return format!("{}\\", v[0]);
+        }
+        v.join("\\")
+    }
+    pub fn file(&self, path: &str) -> Option<&File> {
+        self.fs.get(&path.to_lowercase())
+    }
+    pub fn file_mut(&mut self, path: &str) -> Option<&mut File> {
+        Rc::make_mut(&mut self.fs).get_mut(&path.to_lowercase())
+    }
+    pub fn is_dir(&self, path: &str) -> bool {
+        path.ends_with(":\\") || self.file(path).is_some_and(|f| f.attr & DIR != 0)
+    }
+    pub fn create(&mut self, path: &str, data: Vec<u8>, attr: u32, n: u64) {
+        let t = START + self.ms(n) * 10_000;
+        let id = self.next_file;
+        self.next_file += 1;
+        let f = File { path: path.into(), data: Rc::new(data), attr, ctime: t, mtime: t, ver: n, id };
+        Rc::make_mut(&mut self.fs).insert(path.to_lowercase(), f);
+    }
+    pub fn mkdirs(&mut self, path: &str) {
+        let mut p = String::new();
+        for part in path.split('\\') {
+            if !p.is_empty() {
+                p.push('\\');
+            }
+            p += part;
+            if p.contains('\\') && self.file(&p).is_none() {
+                self.create(&p, vec![], DIR, 0);
+            }
+        }
+    }
+}
+
+pub fn parent(p: &str) -> &str {
+    match p.rfind('\\') {
+        Some(2) => &p[..3],
+        Some(i) => &p[..i],
+        None => p,
+    }
+}
+pub fn base(p: &str) -> &str {
+    &p[p.rfind('\\').map_or(0, |i| i + 1)..]
+}
+
+/// 단순한 힙. 크기별 빈 칸 목록을 두고, 없으면 끝에서 떼어 준다.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Heap {
+    pub next: u32,
+    pub end: u32,
+    pub live: Rc<BTreeMap<u32, u32>>,
+    pub free: Rc<BTreeMap<u32, Vec<u32>>>,
+}
+impl Heap {
+    fn class(n: u32) -> u32 {
+        let n = n.max(1).div_ceil(16) * 16;
+        if n <= 1024 { n } else { n.next_power_of_two() }
+    }
+    /// 주소와, 새로 연결해야 할 메모리 범위
+    pub fn alloc(&mut self, n: u32) -> Option<(u32, Option<(u32, u32)>)> {
+        if n > 0x3000_0000 {
+            return None;
+        }
+        let c = Self::class(n);
+        let live = Rc::make_mut(&mut self.live);
+        if self.free.contains_key(&c) {
+            let f = Rc::make_mut(&mut self.free);
+            let v = f.get_mut(&c).unwrap();
+            let a = v.pop().unwrap();
+            if v.is_empty() {
+                f.remove(&c);
+            }
+            live.insert(a, n);
+            return Some((a, None));
+        }
+        let a = self.next;
+        self.next = a.checked_add(c)?;
+        let mut grow = None;
+        if self.next > self.end {
+            let more = (self.next - self.end).div_ceil(0x10000) * 0x10000;
+            if self.end + more > 0x6000_0000 {
+                self.next = a;
+                return None;
+            }
+            grow = Some((self.end, more));
+            self.end += more;
+        }
+        live.insert(a, n);
+        Some((a, grow))
+    }
+    pub fn free(&mut self, a: u32) -> bool {
+        let Some(n) = Rc::make_mut(&mut self.live).remove(&a) else { return false };
+        Rc::make_mut(&mut self.free).entry(Self::class(n)).or_default().push(a);
+        true
+    }
+    pub fn size(&self, a: u32) -> Option<u32> {
+        self.live.get(&a).copied()
+    }
+}
