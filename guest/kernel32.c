@@ -884,6 +884,28 @@ u32 API GetPrivateProfileStringW(const wch *sec, const wch *key, const wch *def,
   release(t);
   return n;
 }
+/* 구역 이름만, 또는 한 구역의 "이름=값" 줄만 0으로 나눠 준다. 빈 줄과 설명(;)은 뺀다. */
+static u32 ini_list(const wch *sec, wch *out, u32 cap, const wch *file) {
+  wch *t = ini_read(file); u32 n = 0; int in = 0;
+  if (cap) *out = 0;
+  if (cap < 2) { release(t); return 0; }
+  for (wch *p = t; p && *p;) {
+    wch *e = p; while (*e && *e != '\n') e++;
+    wch *a = p, *z = e; while (a < z && *a <= ' ') a++;
+    while (z > a && z[-1] <= ' ') z--;
+    int put = 0;
+    if (a < z && *a == '[') { wch *c = ++a; while (c < z && *c != ']') c++; z = c; in = sec && same_i(a, z - a, sec); put = !sec; }
+    else put = in && a < z && *a != ';';
+    if (put) { while (a < z && n + 2 < cap) out[n++] = *a++; out[n++] = 0; if (n + 1 >= cap) { n = cap - 1; break; } }
+    p = *e ? e + 1 : e;
+  }
+  if (!n) out[1] = 0;
+  out[n] = 0;
+  release(t);
+  return n && n < cap - 1 ? n : n ? cap - 2 : 0;
+}
+u32 API GetPrivateProfileSectionNamesW(wch *out, u32 cap, const wch *file) { return ini_list(NULL, out, cap, file); }
+u32 API GetPrivateProfileSectionW(const wch *sec, wch *out, u32 cap, const wch *file) { return sec ? ini_list(sec, out, cap, file) : 0; }
 int API WritePrivateProfileStringW(const wch *sec, const wch *key, const wch *val, const wch *file) {
   if (!sec) return 1;
   wch *t = ini_read(file), *l, *v, *z, p[300]; Buf b = {0};
@@ -920,6 +942,14 @@ int API WritePrivateProfileStringA(const char *sec, const char *key, const char 
   release(s); release(k); release(v); release(f);
   return r;
 }
+u32 API GetPrivateProfileSectionA(const char *sec, char *out, u32 cap, const char *file) {
+  wch *s = widen(sec, -1), *f = widen(file, -1), *b = alloc(2 * cap + 2);
+  u32 n = sec ? GetPrivateProfileSectionW(s, b, cap, f) : GetPrivateProfileSectionNamesW(b, cap, f);
+  if (cap) narrow(out, b, n + 2 < cap ? n + 2 : cap);
+  release(s); release(f); release(b);
+  return n;
+}
+u32 API GetPrivateProfileSectionNamesA(char *out, u32 cap, const char *file) { return GetPrivateProfileSectionA(NULL, out, cap, file); }
 u32 API GetPrivateProfileIntA(const char *sec, const char *key, int def, const char *file) {
   wch *s = widen(sec, -1), *k = widen(key, -1), *f = widen(file, -1);
   u32 r = GetPrivateProfileIntW(s, k, def, f);

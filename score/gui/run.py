@@ -1,7 +1,8 @@
 """창 프로그램을 Wine과 가짜 PC에서 켜고, 몇 초 뒤의 창 구성(종류, 번호, 보임, 켜짐, 글)이 같은지 본다.
-필요: wine, xvfb, gcc-mingw-w64-i686. 프로그램은 저장소에 없다(score/apps/README의 방법으로 받아 둔 폴더를 준다).
-python3 score/gui/run.py /tmp/apps/x 결과.json [이름…]"""
-import concurrent.futures as cf, difflib, json, os, pathlib, shutil, subprocess, sys, tempfile
+필요: wine, xvfb, gcc-mingw-w64-i686. 프로그램은 저장소에 없다(score/apps/gui.txt에 적힌 자리에 받아 둔 폴더를 준다).
+python3 score/gui/run.py /tmp/apps/x 결과.json [--held | 이름…]
+--held는 만드는 동안 보지 않는 '안 본 문제'만 돌리고 합계만 보여 준다."""
+import concurrent.futures as cf, difflib, hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(sys.argv[1])
@@ -35,12 +36,12 @@ def one(rel):
     else:
         shutil.copytree(src.parent, d)
     exe = d / src.name
-    subprocess.run(["wine", str(T / "tree.exe"), f"Z:{d}/tree.txt", "6000", f"Z:{exe}"], env=ENV, cwd=d, capture_output=True, timeout=60)
+    subprocess.run(["wine", str(T / "tree.exe"), f"Z:{d}/tree.txt", "6000", f"Z:{exe}"], env=ENV, cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
     f = d / "tree.txt"
     raw = f.read_text("utf8", "replace") if f.exists() else ""
     if f.exists():
         f.unlink()
-    (T / "s.txt").write_text("wait 6000\ntree\n")
+    (T / "s.txt").write_text("wait 60000\ntree\n")
     r = subprocess.run([ZH, "gui", src, T / "s.txt", T / name], capture_output=True, text=True, timeout=120)
     a, b = parse(raw), parse(r.stdout)
     (T / f"{name}.wine").write_text(raw)
@@ -55,8 +56,13 @@ def one(rel):
 
 
 subprocess.run(["i686-w64-mingw32-gcc", "-O1", "-o", T / "tree.exe", HERE / "tree.c", "-luser32"], check=True)
-apps = [l.strip() for l in (HERE.parent / "apps/gui.txt").read_text().splitlines() if l.strip() and l[0] != "#"]
-if len(sys.argv) > 3:
+first, later = [[l.strip() for l in part.splitlines() if l.strip() and l[0] != "#"] for part in (HERE.parent / "apps/gui.txt").read_text().split("# 나중에")]
+later = later[1:] if later and later[0].startswith("더한") else later
+unseen = [a for a in later if hashlib.sha1(a.encode()).digest()[0] % 2 == 0]
+apps = first + [a for a in later if a not in unseen]
+if "--held" in sys.argv:
+    apps = unseen
+elif len(sys.argv) > 3:
     apps = [a for a in apps if pathlib.Path(a).stem in sys.argv[3:]]
 xv = subprocess.Popen(["Xvfb", ":97", "-screen", "0", "1024x768x24"], stderr=subprocess.DEVNULL)
 try:
@@ -66,6 +72,8 @@ try:
 finally:
     xv.terminate()
 for n, r in out.items():
-    print(f"{n:12} Wine {r['Wine 창']:3} 가짜 {r['가짜 PC 창']:3} 같음 {r['같은 창']:3} {'✓' if r['완전히 같음'] else ''}")
+    if "--held" not in sys.argv:
+        print(f"{n:12} Wine {r['Wine 창']:3} 가짜 {r['가짜 PC 창']:3} 같음 {r['같은 창']:3} {'✓' if r['완전히 같음'] else ''}")
+print("뜬 것", sum(r["가짜 PC 창"] > 0 for r in out.values()), "완전히 같은 것", sum(r["완전히 같음"] for r in out.values()), "전체", len(out))
 json.dump(out, open(sys.argv[2], "w"), ensure_ascii=False, indent=1)
 print("자세한 기록:", T)

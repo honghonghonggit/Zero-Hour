@@ -386,11 +386,13 @@ u32 API CreateCompatibleDC(u32 h) {
   d->bitmap = default_bitmap; d->bm = obj(default_bitmap, BITMAP);
   return handle(d);
 }
-/** user32가 창에 그릴 DC를 만들 때 쓴다. vis는 그림 기준의 보이는 영역이고 이 DC가 가진다 */
+/** user32가 창에 그릴 DC를 만들 때 쓴다. vis는 그림 기준의 보이는 영역. vis가 없으면 빌려준 DC의 그림만 새것으로 바꾼다 */
 u32 API ZhWindowDC(u32 old, u32 bitmap, int ox, int oy, Rgn *vis, void *wnd) {
   Dc *d = old ? obj(old, DC) : dc_new(DC);
   if (!d) return 0;
-  d->bitmap = bitmap; d->bm = obj(bitmap, BITMAP); d->ox = ox; d->oy = oy; d->wnd = wnd;
+  d->bitmap = bitmap; d->bm = obj(bitmap, BITMAP);
+  if (!vis) return old;
+  d->ox = ox; d->oy = oy; d->wnd = wnd;
   rgn_free(d->vis);
   d->vis = rgn_new(); rgn_copy(d->vis, vis); d->stale = 1;
   return old ? old : handle(d);

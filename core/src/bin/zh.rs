@@ -165,10 +165,7 @@ fn main() {
     let mut limit = 2_000_000_000u64;
     if app {
         s.exe_path = format!("C:\\app\\{name}");
-        // 윈도우 폴더째로 받은 것이면 곁의 파일은 윈도우의 부품이지 프로그램의 것이 아니다.
-        let near = path.parent().unwrap();
-        let system = near.join("ntdll.dll").exists() || near.join("system32").exists();
-        read_dir(near, "C:\\app", false, &mut s.files, &mut s.dirs);
+        read_dir(path.parent().unwrap(), "C:\\app", false, &mut s.files, &mut s.dirs);
         s.files.retain(|f| f.0.to_lowercase().ends_with(".dll"));
         s.dirs.push("C:\\t".into());
         read_dir(Path::new(&a[3]), "C:\\t", true, &mut s.files, &mut s.dirs);
@@ -230,6 +227,7 @@ fn main() {
     }
     if a[1] == "trace" {
         trace(&mut m, a.get(3).map_or(5_000_000, |x| x.parse().unwrap()));
+        m.k.missing.iter().for_each(|f| println!("없음 {f}"));
         limit = 0;
     }
     while m.n < limit {

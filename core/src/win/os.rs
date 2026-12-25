@@ -42,7 +42,6 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     GetDiskFreeSpaceW 5 disk_free;
     GetDiskFreeSpaceExA 4 disk_free_ex;
     GetDiskFreeSpaceExW 4 disk_free_ex;
-    QueryDosDeviceW 3 |x| Ok(x.err(2));
     AreFileApisANSI 0 |_| Ok(TRUE);
     SetFileApisToOEM 0 |_| Ok(0);
     SetFileApisToANSI 0 |_| Ok(0);

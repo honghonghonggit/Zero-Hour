@@ -80,6 +80,11 @@ pub struct Kernel {
     pub modules: Rc<Vec<Module>>,
     /// 가져다 쓰려 했지만 아직 만들지 않은 함수. 부르는 순간 멈춘다.
     pub missing: Rc<Vec<String>>,
+    /// 압축된 실행 파일(UPX 등)이 스스로 풀리는 중인가. 함수를 DLL마다 하나씩만 가져오는 것을 보고 짐작한다.
+    /// 푸는 코드는 원래 프로그램이 쓰던 함수를 하나라도 못 찾으면 말없이 꺼지므로, 이때는 없는 함수도 "부르면 멈추는 자리"로 준다.
+    pub packed: bool,
+    /// 실행 파일이 관리자 권한을 달라고 적어 두었으면 켠 사람이 "예"를 눌렀다고 본다.
+    pub admin: bool,
     pub exe: String,
     pub cwd: String,
     pub cmdline: String,
@@ -154,6 +159,8 @@ impl Kernel {
             next_file: 1,
             modules: Rc::default(),
             missing: Rc::default(),
+            packed: false,
+            admin: false,
             exe: String::new(),
             cwd: "C:\\Zero-Hour".into(),
             cmdline: String::new(),

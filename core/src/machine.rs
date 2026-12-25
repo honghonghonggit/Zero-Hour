@@ -84,6 +84,7 @@ impl Machine {
         k.mkdirs(win::parent(&s.exe_path));
         k.create(&s.exe_path, exe.to_vec(), 0x20, 0);
         k.exe = s.exe_path.clone();
+        k.admin = exe.windows(20).any(|w| w == b"requireAdministrator");
         if s.slice > 0 {
             k.slice = s.slice;
         }
@@ -425,6 +426,13 @@ impl Machine {
             let name = self.k.missing.get((id - win::api_count()) as usize).cloned();
             return Err(Stop::Missing(name.unwrap_or_else(|| "알 수 없는 함수".into())));
         };
+        if self.k.packed {
+            let exe = &self.k.modules[0];
+            let own = self.mem.read(self.cpu.r[ESP], 4)?.wrapping_sub(exe.base) < exe.size;
+            if own && !["Load", "GetProc", "GetModule", "Virtual", "Heap", "Global", "Local"].iter().any(|s| api.name.starts_with(s)) {
+                self.k.packed = false; // 원래 프로그램이 움직이기 시작했다
+            }
+        }
         let n = self.n;
         if self.log {
             let a: Vec<String> = (0..api.args.min(8) as u32).map(|i| {
@@ -493,9 +501,12 @@ impl Machine {
 
     /// 사람 없이 돌릴 때: 알림창은 확인을 누르고, 할 일이 없으면 시계를 보낸다. 더 할 것이 없으면 거짓
     pub fn unattended(&mut self) -> bool {
-        match self.end {
+        match &self.end {
             None => {}
-            Some(Stop::Wait(_)) => self.answer(1),
+            Some(Stop::Wait(d)) => {
+                let v = d.usual();
+                self.answer(v)
+            },
             Some(Stop::Idle(Some(t))) => self.input(Input::Tick(t.saturating_sub(self.k.ms(self.n)).max(1) as u32)),
             _ => return false,
         }

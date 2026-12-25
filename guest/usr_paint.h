@@ -15,7 +15,7 @@ static void surface(Wnd *t) {
     for (int y = 0; y < MIN(h, t->bh); y++) memcpy(d + y * w, s + y * t->bw, 4 * MIN(w, t->bw));
   }
   t->bmp = b; t->bw = w; t->bh = h;
-  if (old) { for (int i = 0; i < 256; i++) if (lent[i].dc && top_of(lent[i].w) == t) ZhWindowDC(lent[i].dc, b, 0, 0, ZhRgn(t->updh), lent[i].w); DeleteObject(old); }
+  if (old) { for (int i = 0; i < 256; i++) if (lent[i].dc && top_of(lent[i].w) == t) ZhWindowDC(lent[i].dc, b, 0, 0, NULL, NULL); DeleteObject(old); }
 }
 /** 창에서 실제로 보이는 곳을 화면 좌표로 r에 넣는다. flags 1: 틀까지, 2: 자식을 뺀다, 8: 형제를 뺀다 */
 static void visible(Wnd *w, u32 flags, u32 r) {

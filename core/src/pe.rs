@@ -175,6 +175,7 @@ impl<'a> Image<'a> {
     /// 가져다 쓰는 함수의 주소를 채우고, 구역마다 읽기·쓰기·실행 권한을 건다.
     fn link(&self, m: &mut Mem, k: &mut Kernel, base: u32, inits: &mut Vec<(u32, u32)>) -> Result<(), String> {
         let bad = |_| "가져오기 표가 이상해요".to_string();
+        let (mut most, mut loads, mut finds) = (0, false, false);
         if self.dirs[1].1 != 0 {
             let mut d = base + self.dirs[1].0;
             loop {
@@ -191,11 +192,19 @@ impl<'a> Image<'a> {
                         break;
                     }
                     let name = if e >> 31 == 1 { format!("#{}", e & 0xffff) } else { text(m, base + e + 2) };
+                    if dll != "kernel32.dll" {
+                        most = most.max(i / 4 + 1);
+                    }
+                    loads |= name == "LoadLibraryA";
+                    finds |= name == "GetProcAddress";
                     let a = resolve(m, k, &dll, &name, inits)?;
                     m.poke(base + iat + i, &a.to_le_bytes());
                 }
                 d += 20;
             }
+        }
+        if base == k.modules[0].base {
+            k.packed = loads && finds && most <= 1;
         }
         m.protect(base, 4096.max(self.head), mem::R);
         for s in &self.sections {
@@ -336,7 +345,7 @@ pub fn export(m: &mut Mem, k: &mut Kernel, base: u32, name: &str, inits: &mut Ve
     resolve(m, k, &dll, f, inits).map(Some)
 }
 /// 함수를 찾는다. 가짜 PC 안의 DLL → 본체의 표 → 둘 다 없으면 부르는 순간 이름을 밝히고 멈추는 자리.
-fn resolve(m: &mut Mem, k: &mut Kernel, dll: &str, name: &str, inits: &mut Vec<(u32, u32)>) -> Result<u32, String> {
+pub fn resolve(m: &mut Mem, k: &mut Kernel, dll: &str, name: &str, inits: &mut Vec<(u32, u32)>) -> Result<u32, String> {
     let base = k.modules.iter().find(|d| d.name == dll).map(|d| d.base);
     if let Some(b) = base {
         for n in [name, win::by_number(dll, name)] {

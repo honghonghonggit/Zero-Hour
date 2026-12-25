@@ -19,10 +19,10 @@ pub const TOKENS: &[Api] = apis! { "advapi32.dll";
     RevertToSelf 0 |_| Ok(TRUE);
     LookupPrivilegeValueA 3 |x| { x.put(x.a(2)?, &20u64.to_le_bytes(), Origin::Other)?; Ok(TRUE) };
     LookupPrivilegeValueW 3 |x| { x.put(x.a(2)?, &20u64.to_le_bytes(), Origin::Other)?; Ok(TRUE) };
-    // 관리자가 아니라서 권한은 켜지지 않는다. 진짜 윈도우도 성공이라고 하면서 오류 1300을 남긴다.
-    AdjustTokenPrivileges 6 |x| { x.err(1300); Ok(TRUE) };
+    // 관리자가 아니면 권한은 켜지지 않는다. 이때 진짜 윈도우도 성공이라고 하면서 오류 1300을 남긴다.
+    AdjustTokenPrivileges 6 |x| { let e = if x.k.admin { 0 } else { 1300 }; x.err(e); Ok(TRUE) };
     GetTokenInformation 5 token_info;
-    CheckTokenMembership 3 |x| { x.put32(x.a(2)?, 0)?; Ok(TRUE) };
+    CheckTokenMembership 3 |x| { x.put32(x.a(2)?, x.k.admin as u32)?; Ok(TRUE) };
     IsValidSid 1 |x| { let a = x.a(0)?; Ok((a != 0 && x.m.read(a, 1)? == 1) as u32) };
     GetLengthSid 1 |x| Ok(8 + 4 * x.m.read(x.a(0)? + 1, 1)?);
     GetSidLengthRequired 1 |x| Ok(8 + 4 * (x.a(0)? & 255));
@@ -92,8 +92,9 @@ fn token_info(x: &mut Ctx) -> R {
             }
         }
         2 | 3 => b.extend([0; 4]),        // 무리와 권한 없음
-        18 => b.extend(1u32.to_le_bytes()), // 권한 상승 방식: 기본
-        20 | 12 | 26 | 29 => b.extend([0; 4]),
+        18 => b.extend((1 + x.k.admin as u32).to_le_bytes()), // 권한 상승 방식: 기본, 또는 올린 상태
+        20 => b.extend((x.k.admin as u32).to_le_bytes()),
+        12 | 26 | 29 => b.extend([0; 4]),
         _ => return Ok(x.err(87)),
     }
     if need != 0 {
@@ -242,6 +243,7 @@ pub const OLE32: &[Api] = apis! { "ole32.dll";
     CoTaskMemAlloc 1 |x| { let n = x.a(0)?; alloc(x, n, false) };
     CoTaskMemRealloc 2 |x| { let (a, n) = (x.a(0)?, x.a(1)?); if a == 0 { alloc(x, n, false) } else { realloc(x, a, n, false) } };
     CoTaskMemFree 1 |x| { let a = x.a(0)?; x.k.heap.free(a); Ok(0) };
+    StringFromGUID2 3 |x| { let (g, p, n) = (x.a(0)?, x.a(1)?, x.a(2)?); if n < 39 { return Ok(0); } let b = x.m.read_bytes(g, 16)?; let h = |r: std::ops::Range<usize>, back: bool| -> String { let v: Vec<String> = b[r].iter().map(|c| format!("{c:02X}")).collect(); if back { v.into_iter().rev().collect() } else { v.concat() } }; let s = format!("{{{}-{}-{}-{}-{}}}\0", h(0..4, true), h(4..6, true), h(6..8, true), h(8..10, false), h(10..16, false)); let e = Ctx::enc::<true>(&s); x.put(p, &e, Origin::Other)?; Ok(39) };
     CoCreateGuid 1 |x| { let b = x.k.random(16); x.put(x.a(0)?, &b, Origin::Random)?; Ok(0) };
     CoFreeUnusedLibraries 0 |_| Ok(0);
     CLSIDFromProgID 2 |_| Ok(0x8004_01f3);
@@ -305,6 +307,7 @@ pub const SHELL_MORE: &[Api] = apis! { "shell32.dll";
     ShellExecuteA 6 shell_execute::<false>;
     ShellExecuteW 6 shell_execute::<true>;
     ShellExecuteExW 1 |x| { let s = x.a(0)?; let f = x.m.read(s + 16, 4)?; let p = if f == 0 { String::new() } else { x.s::<true>(f)? }; x.event("실행 시도", &p, "가짜 PC에서는 다른 프로그램을 켜 주지 않음".into()); x.put32(s + 32, 2)?; Ok(x.err(2)) };
+    ShellExecuteExA 1 |x| { let s = x.a(0)?; let f = x.m.read(s + 16, 4)?; let p = if f == 0 { String::new() } else { x.s::<false>(f)? }; x.event("실행 시도", &p, "가짜 PC에서는 다른 프로그램을 켜 주지 않음".into()); x.put32(s + 32, 2)?; Ok(x.err(2)) };
     FindExecutableW 3 |_| Ok(31);
     DragAcceptFiles 2 |_| Ok(0);
     DragQueryFileW 4 |_| Ok(0);
@@ -328,7 +331,7 @@ pub const SHELL_MORE: &[Api] = apis! { "shell32.dll";
     SHGetFileInfoW 5 |_| Ok(0);
     ExtractIconExW 5 |_| Ok(0);
     ExtractIconW 3 |_| Ok(0);
-    IsUserAnAdmin 0 |_| Ok(FALSE);
+    IsUserAnAdmin 0 |x| Ok(x.k.admin as u32);
     SHEmptyRecycleBinW 3 |x| { x.event("휴지통 비우기", "", String::new()); Ok(0) };
     SHFileOperationA 1 file_op::<false>;
     SHFileOperationW 1 file_op::<true>;

@@ -4,6 +4,8 @@ use crate::{apis, font};
 pub const USER32: &[Api] = apis! { "user32.dll";
     MessageBoxA 4 message_box::<false>;
     MessageBoxW 4 message_box::<true>;
+    MessageBoxExA 5 message_box::<false>;
+    MessageBoxExW 5 message_box::<true>;
     MessageBeep 1 |_| Ok(TRUE);
     // 아래는 user32.c가 쓰는 문
     ZhInput 3 input;
@@ -61,11 +63,11 @@ pub const SHELL32: &[Api] = apis! { "shell32.dll";
 };
 
 fn message_box<const W: bool>(x: &mut Ctx) -> R {
-    let get = |x: &Ctx, i| -> Result<String, Stop> {
+    let get = |x: &Ctx, i, none: &str| -> Result<String, Stop> {
         let a = x.a(i)?;
-        if a == 0 { Ok(String::new()) } else { x.s::<W>(a) }
+        if a == 0 { Ok(none.into()) } else { x.s::<W>(a) }
     };
-    let d = Dialog { text: get(x, 1)?, title: get(x, 2)?, style: x.a(3)? };
+    let d = Dialog { text: get(x, 1, "")?, title: get(x, 2, "Error")?, style: x.a(3)? };
     let me = x.k.tid();
     match (&x.k.dialog, x.k.answer) {
         // 내 알림창에 답이 왔다

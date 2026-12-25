@@ -510,6 +510,7 @@ int API ToAscii(u32 vk, u32 sc, const u8 *st, u16 *b, u32 f) { wch c[2]; int r =
 int API ToAsciiEx(u32 vk, u32 sc, const u8 *st, u16 *b, u32 f, u32 l) { return ToAscii(vk, sc, st, b, f); }
 i16 API VkKeyScanW(wch c) { for (int sh = 0; sh < 2; sh++) { u8 s = keys[16], k = keys[20], ct = keys[17]; keys[16] = sh ? 0x80 : 0; keys[20] = keys[17] = 0; int r = -1; for (int v = 8; v < 0xe0 && r < 0; v++) if (key_char(v) == c && !(v >= 0x60 && v <= 0x6f)) r = v | sh << 8; keys[16] = s; keys[20] = k; keys[17] = ct; if (r >= 0) return r; } return -1; }
 i16 API VkKeyScanA(char c) { return VkKeyScanW((u8)c); }
+i16 API VkKeyScanExA(char c, u32 l) { return VkKeyScanA(c); }
 i16 API VkKeyScanExW(wch c, u32 l) { return VkKeyScanW(c); }
 int API GetKeyNameTextW(int l, wch *p, int n) {
   int vk = MapVirtualKeyW(l >> 16 & 255, 1); const wch *s = NULL; wch t[4] = {0};
@@ -521,6 +522,7 @@ int API GetKeyNameTextW(int l, wch *p, int n) {
 }
 u32 API GetKeyboardLayout(u32 t) { return 0x04090409; }
 int API GetKeyboardLayoutList(int n, u32 *p) { if (p && n) p[0] = 0x04090409; return 1; }
+int API GetKeyboardLayoutNameA(char *p) { memcpy(p, "00000409", 9); return 1; }
 int API GetKeyboardLayoutNameW(wch *p) { put_text(p, L"00000409", 9); return 1; }
 u32 API ActivateKeyboardLayout(u32 l, u32 f) { return 0x04090409; }
 u32 API LoadKeyboardLayoutW(const wch *n, u32 f) { return 0x04090409; }

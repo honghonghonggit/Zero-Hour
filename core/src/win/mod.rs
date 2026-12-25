@@ -1,4 +1,5 @@
 //! 가짜 윈도우. 진짜 파일, 레지스트리, 네트워크에는 손이 닿지 않는다.
+mod absent;
 pub mod advapi;
 pub mod kernel;
 pub mod misc;
@@ -49,6 +50,13 @@ pub struct Dialog {
     pub title: String,
     pub text: String,
     pub style: u32,
+}
+impl Dialog {
+    /// 엔터를 눌렀을 때 눌리는 단추의 번호
+    pub fn usual(&self) -> u32 {
+        let v: &[u32] = [&[1][..], &[1, 2], &[3, 4, 5], &[6, 7, 2], &[6, 7], &[4, 2], &[2, 10, 11]].get(self.style as usize & 15).copied().unwrap_or(&[1]);
+        *v.get(self.style as usize >> 8 & 3).unwrap_or(&v[0])
+    }
 }
 
 impl From<Fault> for Stop {
@@ -126,7 +134,7 @@ pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
         kernel::K32, sched::SCHED, os::OS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, advapi::BCRYPT, PRNG, WS2, WSOCK, WININET, SENSAPI, SECUR32,
-        CRYPT32, WINTRUST, OLE32, OLEAUT32, VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, HHCTRL, DBGHELP, SETUPAPI, PSAPI,
+        CRYPT32, WINTRUST, OLE32, OLEAUT32, VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, HHCTRL, DBGHELP, SETUPAPI, PSAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::NET_MORE, absent::SIGNED, absent::SHELL_REST,
     ]
 }
 pub fn api(id: u32) -> Option<&'static Api> {

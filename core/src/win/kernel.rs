@@ -1087,6 +1087,7 @@ fn proc_address(x: &mut Ctx) -> R {
     }
     Ok(match find_api(&dll, by_number(&dll, &name)) {
         Some(i) => API_BASE + 16 * i,
+        None if x.k.packed && !dll.is_empty() => crate::pe::resolve(x.m, x.k, &dll, &name, &mut vec![]).map_err(Stop::Missing)?,
         None => {
             x.event("없는 기능", &name, "그런 함수는 없다고 답함".into());
             x.err(127)
