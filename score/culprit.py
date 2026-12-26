@@ -23,7 +23,7 @@ def spans(syms, name):
 
 CIPHER = ["더하고 돌리는 흐름 암호", "반복 xor", "XTEA", "RC4(표)", "바이트 더하기", "이어지는 블록"]
 KEY = ["난수", "시계", "박힌 값"]
-KIND = ["색 뒤집기", "표로 밝기", "대문자", "합치기(시각·난수 이름표)", "16진수로", "간단한 압축"]
+KIND = ["색 뒤집기", "표로 밝기", "대문자", "합치기(시각·난수 이름표)", "16진수로", "간단한 압축", "파일 지문(SHA-256)", "설정 지키기(DPAPI)"]
 OPTS = ["-O0", "-O1", "-O2", "-Os", "-O3 -funroll-loops", "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer"]
 
 def bad(job):
@@ -62,15 +62,38 @@ def relay(job):
         ok[2] += k == 1 and bool(secret) or any(s["addrs"] and all(key[0] <= a < key[0] + 32 for a in s["addrs"]) for s in secret)
     return dict(route=ROUTE[r], cipher=CIPHER[c], key=KEY[k], opt=OPTS[oi], writes=len(w), verdict=ok[0], func=ok[1], keyok=ok[2], seen=sorted({x["verdict"] for x in w}))
 
+WAY = [["옛 함수 AES-256", "옛 함수 3DES", "옛 함수 RC4"], ["새 함수 AES-256", "새 함수 3DES", "새 함수 AES-256 GCM"]]
+def windows(job):
+    """직접 만든 암호 대신 윈도우의 암호 함수로 잠근다. 부른 함수, 열쇠의 값, 열쇠가 태어난 곳이 모두 맞아야 한다."""
+    d, a, g, k, oi, extra = job
+    e, syms = build(d, "winlock.c", f"w{a}{g}{k}{oi}{extra}", OPTS[oi], [f"-DAPI={a}", f"-DALG={g}", f"-DKEY={k}"] + [f"-D{extra}"] * bool(extra), ["-lbcrypt"])
+    j = json.loads(subprocess.run([ZH, e], capture_output=True, text=True, check=True).stdout)
+    f = {o: list(spans(syms, n)) for o, n in ((0, "_seal"), (1, "_unseal"), (2, "_wrap_key"))}
+    word = [z for n in ("_g_pass", "_g_salt") for p, q in spans(syms, n) for z in range(p, q)]  # 열쇠는 암호말과 소금에서만 나온다
+    true = j["left"]["C:/Zero-Hour/Desktop/열쇠.txt"].split()[-1]
+    w = [x for x in j["writes"] if "Desktop" not in x["path"]]
+    ok = [0, 0, 0]
+    for x in w:
+        c = x["cipher"] or dict(open=0, rsa=0, key="", **{"from": []})
+        # 싼 열쇠는 새로 쓴 것이고, 푸는 것은 잠그는 것이 아니다
+        ok[0] += x["verdict"] == ("New" if c["rsa"] else "Changed" if c["open"] else "Scrambled" if k == 2 else "Locked")
+        ok[1] += bool(x["mix"]) and any(p <= x["mix"]["eip"] < q for p, q in f[2 if c["rsa"] else int(c["open"])])
+        born = [s for s in c["from"] if s["kind"] == ["random", "clock", "baked"][k]]
+        if c["rsa"]:  # 싼 내용이 바로 그 열쇠여야 한다
+            ok[2] += any(s["kind"] == ["random", "clock", "baked"][k] for s in x["sources"])
+        else:
+            ok[2] += c["key"] == true and bool(born) and (k < 2 or all(z in word for s in born for z in s["addrs"]) and sum(len(s["addrs"]) for s in born) >= 27)
+    return dict(way=WAY[a][g], key=KEY[k], opt=OPTS[oi], extra=extra, writes=len(w), verdict=ok[0], func=ok[1], keyok=ok[2], seen=sorted({x["verdict"] for x in w}))
+
 def good(job):
     d, k, oi = job
     src, defs = ("backup.c", []) if k < 0 else ("harmless.c", [f"-DKIND={k}"])
-    e, _ = build(d, src, f"g{k}{oi}", OPTS[oi], defs)
+    e, _ = build(d, src, f"g{k}{oi}", OPTS[oi], defs, ["-lcrypt32"])
     j = json.loads(subprocess.run([ZH, e], capture_output=True, text=True, check=True).stdout)
     v = [x["verdict"] for x in j["writes"]]
     return dict(kind="백업" if k < 0 else KIND[k], opt=OPTS[oi], writes=len(v), framed=sum(x in ("Locked", "Scrambled") for x in v), seen=sorted(set(v)))
 
-ONLY = sys.argv[1:]  # 일부만 볼 때: lockers threads relay harmless
+ONLY = sys.argv[1:]  # 일부만 볼 때: lockers threads relay windows harmless
 run = lambda name, f, jobs: list(ex.map(f, jobs)) if not ONLY or name in ONLY else []
 with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(4) as ex:
     d = pathlib.Path(t)
@@ -78,8 +101,9 @@ with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(4) as ex:
     # 파일마다 스레드를 띄워 한꺼번에 잠그는 것. 700명령마다 번갈아 돌려 섞는 도중에 끊기게 한다
     P = run("threads", bad, [(d, c, k, o, 1) for c in range(6) for k in range(3) for o in (0, 2, 5)])
     L = run("relay", relay, [(d, c, k, r, o) for r in range(6) for c in range(6) for k in range(3) for o in [2 * ((c + k + r) % 2)]])
-    G = run("harmless", good, [(d, k, o) for k in range(-1, 6) for o in range(len(OPTS))])
-out = dict(lockers=B, threads=P, relay=L, harmless=G)
+    W = run("windows", windows, [(d, a, g, k, o, "") for a in range(2) for g in range(3) for k in range(3) for o in (0, 2, 4)] + [(d, a, g, k, 3, x) for a in range(2) for g in range(3) for k, x in ((g, "UNDO"), (0, "WRAP")) if a == 0 or x == "UNDO"])
+    G = run("harmless", good, [(d, k, o) for k in range(-1, 8) for o in range(len(OPTS))])
+out = dict(lockers=B, threads=P, relay=L, windows=W, harmless=G)
 (R / "results").mkdir(exist_ok=True)
 if not ONLY:
     (R / "results/culprit.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
@@ -94,6 +118,10 @@ for x in KIND + ["백업"]:
     print(f'착한 {x}: 쓰기 {sum(y["writes"] for y in s)} 누명 {sum(y["framed"] for y in s)}', sorted({z for y in s for z in y["seen"]}))
 s = lambda k: sum(x[k] for x in P)
 print(f'스레드 여럿: 쓰기 {s("writes")} 판정 {s("verdict")} 함수 {s("func")} 열쇠 {s("keyok")} 제 파일만 {s("own")}')
+for y in sum(WAY, []):
+    s = [x for x in W if x["way"] == y]
+    n = lambda k, s=s: sum(x[k] for x in s)
+    print(f'윈도우 암호 {y:16} 쓰기 {n("writes")} 판정 {n("verdict")} 함수 {n("func")} 열쇠 {n("keyok")}', [(x["key"], x["opt"], x["extra"], x["seen"]) for x in s if min(x["verdict"], x["func"], x["keyok"]) < x["writes"]])
 for r in ROUTE:
     s = [x for x in L if x["route"] == r]
     n = lambda k, s=s: sum(x[k] for x in s)

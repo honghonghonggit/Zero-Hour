@@ -22,11 +22,6 @@ pub const ADVAPI32: &[Api] = apis! { "advapi32.dll";
     RegDeleteKeyW 2 delete_key::<true>;
     RegDeleteValueA 2 delete_value::<false>;
     RegDeleteValueW 2 delete_value::<true>;
-    CryptAcquireContextA 5 acquire;
-    CryptAcquireContextW 5 acquire;
-    CryptReleaseContext 2 |_| Ok(TRUE);
-    CryptGenRandom 3 |x| { let (n, p) = (x.a(1)?, x.a(2)?); random(x, p, n)?; Ok(TRUE) };
-    SystemFunction036 2 |x| { let (p, n) = (x.a(0)?, x.a(1)?); random(x, p, n)?; Ok(TRUE) };
     GetUserNameA 2 user_name::<false>;
     GetUserNameW 2 user_name::<true>;
 };
@@ -115,20 +110,11 @@ fn key_info(x: &mut Ctx) -> R {
     Ok(0)
 }
 
-pub const BCRYPT: &[Api] = apis! { "bcrypt.dll";
-    BCryptGenRandom 4 |x| { let (p, n) = (x.a(1)?, x.a(2)?); random(x, p, n)?; Ok(0) };
-};
-
 pub fn random(x: &mut Ctx, p: u32, n: u32) -> Result<(), Stop> {
     let b = x.k.random(n.min(1 << 20) as usize);
     x.put(p, &b, Origin::Random)?;
     x.event_io("난수", "", format!("{n}바이트"), p, n, 0);
     Ok(())
-}
-fn acquire(x: &mut Ctx) -> R {
-    let h = x.k.open(Handle::Crypt);
-    x.put32(x.a(0)?, h)?;
-    Ok(TRUE)
 }
 fn user_name<const W: bool>(x: &mut Ctx) -> R {
     let (p, cap) = (x.a(0)?, x.a(1)?);

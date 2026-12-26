@@ -2,6 +2,7 @@
 //! judge a.exe [저장점 간격]
 use zero_hour::machine::*;
 use zero_hour::slice::*;
+use zero_hour::web::q;
 use zero_hour::win::{Origin, Stop};
 
 fn main() {
@@ -31,22 +32,32 @@ fn main() {
         let before = m.hash();
         let r = investigate(&mut m, e.n, zero_hour::mem::loc(e.proc, e.buf), e.len);
         assert_eq!(before, m.hash(), "조사한 뒤 원래 상태로 돌아오지 않음");
-        let src: Vec<String> = r.sources.iter().map(|s| {
-            let k = match s.origin {
-                _ if s.baked => "baked",
-                Origin::File { .. } => "file",
-                Origin::Random => "random",
-                Origin::Clock => "clock",
-                _ => "other",
-            };
-            let from = if let Origin::File { path, .. } = &s.origin { path.replace('\\', "/") } else { String::new() };
-            format!("{{\"kind\":\"{k}\",\"path\":\"{from}\",\"n\":{},\"api\":\"{}\",\"addrs\":{:?}}}", s.n, s.api, s.addrs)
-        }).collect();
+        let list = |v: &[Source]| -> String {
+            let v: Vec<String> = v.iter().map(|s| {
+                let k = match s.origin {
+                    _ if s.baked => "baked",
+                    Origin::File { .. } => "file",
+                    Origin::Random => "random",
+                    Origin::Clock => "clock",
+                    _ => "other",
+                };
+                let from = if let Origin::File { path, .. } = &s.origin { path.replace('\\', "/") } else { String::new() };
+                format!("{{\"kind\":\"{k}\",\"path\":\"{from}\",\"n\":{},\"api\":\"{}\",\"addrs\":{:?}}}", s.n, s.api, s.addrs)
+            }).collect();
+            v.join(",")
+        };
+        let src = list(&r.sources);
+        let cipher = r.cipher.as_ref().map_or("null".into(), |c| {
+            let key: String = c.key.iter().map(|b| format!("{b:02x}")).collect();
+            format!("{{\"n\":{},\"name\":\"{}\",\"open\":{},\"rsa\":{},\"api\":\"{}\",\"key\":\"{key}\",\"from\":[{}]}}", c.n, c.name, c.open, c.rsa, c.api, list(&c.from))
+        });
         let mix = r.mix.map_or("null".into(), |x| format!("{{\"proc\":{},\"eip\":{},\"func\":{},\"text\":\"{}\",\"count\":{}}}", x.proc, x.eip, x.func, x.text, x.count));
         out.push(format!(
-            "{{\"path\":\"{}\",\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"walked\":{},\"skipped\":{},\"mix\":{mix},\"sources\":[{}]}}",
-            e.path.replace('\\', "/"), r.verdict, r.mixed, r.indirect, r.walked, r.skipped, src.join(",")
+            "{{\"path\":\"{}\",\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"walked\":{},\"skipped\":{},\"mix\":{mix},\"cipher\":{cipher},\"sources\":[{src}]}}",
+            e.path.replace('\\', "/"), r.verdict, r.mixed, r.indirect, r.walked, r.skipped
         ));
     }
-    println!("{{\"n\":{},\"writes\":[{}]}}", m.n, out.join(","));
+    // 견본이 바탕 화면에 남긴 짧은 파일은 정답과 견주는 데 쓴다.
+    let left: Vec<String> = m.k.fs.values().filter(|f| f.path.contains("Desktop\\") && f.path.ends_with(".txt") && f.data.len() < 400).map(|f| format!("{}:{}", q(&f.path.replace('\\', "/")), q(&String::from_utf8_lossy(&f.data)))).collect();
+    println!("{{\"n\":{},\"writes\":[{}],\"left\":{{{}}}}}", m.n, out.join(","), left.join(","));
 }

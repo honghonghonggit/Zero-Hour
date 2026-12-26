@@ -6,6 +6,7 @@
 use crate::cpu::{decode, disasm, Kind, Trace, API_BASE, ESP, LOCS, LOC_FLAGS};
 use crate::machine::Machine;
 use crate::mem::{loc, Loc, FILES};
+use crate::win::crypt::Work;
 use crate::win::{self, Origin, Out};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -125,9 +126,11 @@ impl Live {
         if a.bits & REG != 0 {
             self.reg[l as usize]
         } else {
-            let l = loc(self.space, l);
-            self.mem.get(&(l >> 12)).is_some_and(|p| p[(l as usize & 4095) / 64] >> (l & 63) & 1 == 1)
+            self.has_mem(loc(self.space, l))
         }
+    }
+    fn has_mem(&self, l: Loc) -> bool {
+        self.mem.get(&(l >> 12)).is_some_and(|p| p[(l as usize & 4095) / 64] >> (l & 63) & 1 == 1)
     }
     fn set_mem(&mut self, l: Loc, on: bool) -> bool {
         if !on && !self.mem.contains_key(&(l >> 12)) {
@@ -264,8 +267,32 @@ pub struct Report {
     /// 다시 실행한 구간과 건너뛴 구간의 수
     pub walked: usize,
     pub skipped: usize,
+    /// 윈도우의 암호 함수를 거쳤다면 그 이야기
+    pub cipher: Option<Cipher>,
     /// 다른 값이 고른 칸으로만 읽힌 표(16진수 글자표 따위). 열쇠가 아니다.
     tables: HashSet<Loc>,
+}
+/// 윈도우 암호 함수로 잠그거나 푼 일. 섞는 계산은 윈도우 안에서 일어나므로, 부른 자리와 열쇠의 내력을 따로 밝힌다.
+#[derive(Clone, Debug)]
+pub struct Cipher {
+    pub n: u64,
+    /// 예: AES-256 CBC
+    pub name: String,
+    pub open: bool,
+    pub rsa: bool,
+    /// 프로그램이 부른 윈도우 함수
+    pub api: String,
+    pub key: Vec<u8>,
+    /// 열쇠가 태어난 곳
+    pub from: Vec<Source>,
+}
+/// 되짚던 바이트가 암호 함수를 지나간 흔적(win/crypt.rs의 tell)
+#[derive(Clone, Copy)]
+struct Pass {
+    n: u64,
+    key: Loc,
+    key_len: u32,
+    bytes: usize,
 }
 /// 박힌 값에서 표를 빼고, 남는 것이 없으면 그 출처를 지운다.
 fn without(sources: &mut Vec<Source>, tables: &HashSet<Loc>) {
@@ -280,6 +307,7 @@ struct Back {
     /// 기록하며 다시 실행한 구간
     epochs: HashSet<usize>,
     skipped: usize,
+    passes: Vec<Pass>,
 }
 
 const FILE: u8 = 1;
@@ -290,9 +318,11 @@ const BAKED: u8 = 4;
 /// 끝나면 가짜 PC는 조사하기 전의 시점으로 돌아와 있다.
 pub fn investigate(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     let back = m.n;
-    let mut r = attempt(m, n, buf, len, false);
-    if !matches!(r.verdict, Verdict::Locked | Verdict::Copied) {
-        let w = attempt(m, n, buf, len, true);
+    let (mut r, passes) = attempt(m, n, buf, len, false);
+    if !passes.is_empty() {
+        r = ciphered(m, n, buf, len.min(4096));
+    } else if !matches!(r.verdict, Verdict::Locked | Verdict::Copied) {
+        let w = attempt(m, n, buf, len, true).0;
         let better = match (w.verdict, r.verdict) {
             (Verdict::Locked, _) => true,
             // 표를 거친 경우에도 원래 내용에서 왔다는 사실은 알려야 한다.
@@ -313,15 +343,136 @@ pub fn investigate(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
             }
         }
     }
+    credit(m, &mut r.sources);
+    if let Some(c) = &mut r.cipher {
+        credit(m, &mut c.from);
+    }
     m.seek(back);
     r
 }
 
-fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Report {
+/// 윈도우 암호 함수를 거친 내용. 명령 하나하나가 아니라 "무엇을 어떤 열쇠로"를 본다.
+fn ciphered(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
+    let mut b = backward(m, n, buf, len, true);
+    // 같은 열쇠로 한 일을 묶고, 내용을 가장 많이 거쳐 간 묶음을 고른다. 겹쳐 잠갔다면 마지막 것이다.
+    let mut sets: Vec<(Work, Vec<u8>, Vec<Pass>)> = vec![];
+    for p in &b.passes {
+        m.seek(p.n);
+        let kind = m.mem.read(m.cpu.r[ESP] + 4, 4).unwrap_or(0);
+        let key = m.mem.read_bytes(p.key as u32, p.key_len).unwrap_or_default();
+        let w = Work::new(kind, p.key_len);
+        match sets.iter_mut().find(|s| s.0 == w && s.1 == key) {
+            Some(s) => s.2.push(*p),
+            None => sets.push((w, key, vec![*p])),
+        }
+    }
+    let sum = |v: &[Pass]| v.iter().map(|p| p.bytes).sum::<usize>();
+    let (work, key, v) = sets.into_iter().max_by_key(|s| (sum(&s.2), s.2.iter().map(|p| p.n).max())).unwrap();
+    let first = *v.iter().min_by_key(|p| p.n).unwrap();
+    // 열쇠의 내력. 글자표를 거쳐 온 열쇠라면 표는 뺀다.
+    let k = backward(m, first.n, first.key, first.key_len, true);
+    let mut from = k.sources.clone();
+    if from.iter().any(|s| s.baked) {
+        let t = forward(m, first.n, first.key, first.key_len, &k, true).tables;
+        without(&mut from, &t);
+    }
+    // 넓게 되짚으면 메모리 덩어리의 주소까지 딸려 온다. 내용의 출처가 아니다.
+    let heap = |s: &Source| s.origin != Origin::Other || s.baked || !s.api.starts_with("Heap");
+    from.retain(heap);
+    b.sources.retain(heap);
+    // 열쇠를 읽어 온 파일은 "원래 내용"이 아니다.
+    let file = b.sources.iter().any(|s| matches!(s.origin, Origin::File { .. }) && !from.iter().any(|k| k.n == s.n));
+    let secret = from.iter().any(|s| matches!(s.origin, Origin::Random | Origin::Clock));
+    let baked = from.iter().any(|s| s.baked);
+    b.sources.retain(|s| !s.baked);
+    b.sources.extend(from.iter().filter(|s| s.baked).cloned());
+    let (api, at) = outer(m, first.n).unwrap_or_default();
+    Report {
+        verdict: match () {
+            _ if !file => Verdict::New,
+            _ if work.open => Verdict::Changed,
+            // 공개 열쇠로 잠근 것은 짝이 되는 개인 열쇠 없이는 못 푼다. 열쇠가 어디서 왔든 같다.
+            _ if work.rsa() || secret => Verdict::Locked,
+            _ if baked => Verdict::Scrambled,
+            _ => Verdict::Changed,
+        },
+        sources: b.sources,
+        mix: (at != 0).then(|| describe(m, at, first.n, v.len() as u64)),
+        mixed: sum(&v) as f64 / len.max(1) as f64,
+        indirect: false,
+        walked: b.epochs.len(),
+        skipped: b.skipped,
+        cipher: Some(Cipher { n: first.n, name: work.name(), open: work.open, rsa: work.rsa(), api, key, from }),
+        tables: HashSet::new(),
+    }
+}
+
+/// 가짜 윈도우의 DLL이 속에서 부른 일(ZhRandom 따위)은 프로그램이 부른 윈도우 함수의 이름으로 바꿔 부른다.
+fn credit(m: &mut Machine, v: &mut [Source]) {
+    for s in v.iter_mut().filter(|s| s.api.starts_with("Zh")) {
+        if let Some((name, _)) = outer(m, s.n) {
+            s.api = name;
+        }
+    }
+}
+/// n번째 시점에 윈도우 안에 있을 때, 프로그램이 부른 윈도우 함수의 이름과 부른 명령의 자리를 스택에서 찾는다.
+fn outer(m: &mut Machine, n: u64) -> Option<(String, Loc)> {
+    m.seek(n);
+    let mods = m.k.modules.clone();
+    let system = |d: &win::Module| d.path.starts_with("C:\\Windows\\") && crate::pe::builtin(&d.name).is_some();
+    let home = |a: u32| mods.iter().find(|d| a.wrapping_sub(d.base) < d.size);
+    let four = |a: u32| m.mem.read(a, 4).ok();
+    // 돌아갈 주소 바로 앞에는 부르는 명령이 있다. 그 명령의 길이와, 알 수 있으면 부른 곳
+    let call = |v: u32| -> Option<(u32, Option<u32>)> {
+        let b = m.mem.read_bytes(v.wrapping_sub(6), 6).ok()?;
+        let mem = |a: u32| four(a);
+        if b[1] == 0xe8 {
+            let to = v.wrapping_add(four(v - 4)?);
+            let thunk = m.mem.read(to, 2) == Ok(0x25ff);
+            return thunk.then(|| (5, four(to + 2).and_then(mem)));
+        }
+        match (b[0], b[1]) {
+            (0xff, 0x15) => return Some((6, four(v - 4).and_then(mem))),
+            (0xff, 0x90..=0x97) => return Some((6, None)),
+            _ => {}
+        }
+        match (b[3], b[4], b[5]) {
+            (_, 0xff, 0xd0..=0xd7) => Some((2, None)),
+            (0xff, 0x50..=0x57, _) => Some((3, None)),
+            _ => None,
+        }
+    };
+    let name = |a: u32| {
+        let d = home(a).filter(|d| system(d))?;
+        // 그 자리를 품은 함수: 시작이 a보다 앞선 것 가운데 가장 가까운 것
+        let (o, _) = d.ords.iter().filter(|x| *x.1 <= a).max_by_key(|x| x.1)?;
+        d.exports.iter().find(|x| x.1 == o).map(|x| x.0.clone())
+    };
+    let esp = m.cpu.r[ESP];
+    let mut last = None;
+    for i in 0..4096 {
+        let v = four(esp + 4 * i)?;
+        let Some(d) = home(v) else { continue };
+        if system(d) {
+            if m.mem.read_bytes(v.wrapping_sub(6), 6).is_ok_and(|b| b[1] == 0xe8 || b[..2] == [0xff, 0x15] || b[4] == 0xff && b[5] >= 0xd0) {
+                last = Some(v);
+            }
+            continue;
+        }
+        let Some((size, to)) = call(v) else { continue };
+        let Some(s) = to.or(last).and_then(name) else { continue };
+        if !s.starts_with("Zh") && !s.starts_with("Zc") {
+            return Some((s, loc(m.k.proc as u32, v - size)));
+        }
+    }
+    None
+}
+
+fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> (Report, Vec<Pass>) {
     let len = len.min(4096);
     let b = backward(m, n, buf, len, wide);
     let has = |f: fn(&Origin) -> bool| b.sources.iter().any(|s| !s.baked && f(&s.origin));
-    let file = has(|o| matches!(o, Origin::File { .. }));
+    let file = b.passes.is_empty() && has(|o| matches!(o, Origin::File { .. }));
     let secret = has(|o| matches!(o, Origin::Random | Origin::Clock));
     let baked = b.sources.iter().any(|s| s.baked);
     let mut rep = Report {
@@ -332,10 +483,11 @@ fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Report {
         indirect: false,
         walked: b.epochs.len(),
         skipped: b.skipped,
+        cipher: None,
         tables: HashSet::new(),
     };
     if !file {
-        return rep;
+        return (rep, b.passes);
     }
     let f = forward(m, n, buf, len, &b, wide);
     rep.mixed = f.mixed;
@@ -351,7 +503,7 @@ fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Report {
         rep.mixed = f.baked;
         rep.mix = f.mix_baked;
     }
-    rep
+    (rep, b.passes)
 }
 
 fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
@@ -360,7 +512,8 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
         live.set_mem(buf + i as u64, true);
     }
     let mut found: BTreeMap<(u64, u8), Source> = BTreeMap::new();
-    let mut out = Back { sources: vec![], touched: HashSet::new(), epochs: HashSet::new(), skipped: 0 };
+    let mut out = Back { sources: vec![], touched: HashSet::new(), epochs: HashSet::new(), skipped: 0, passes: vec![] };
+    let crypt = win::find_api("kernel32.dll", "ZhCrypt").unwrap();
     let mut rec = Rec::default();
     let mut procs = vec![]; // 그때까지 켜진 프로그램마다 켜진 시각과 실행 파일의 자리
     let first = m.epochs_until(n);
@@ -399,7 +552,15 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
                     continue;
                 }
                 api -= 1;
-                back_api(&rec.apis[api], &mut live, &mut found);
+                let r = &rec.apis[api];
+                if r.id == crypt && !r.outs.is_empty() {
+                    let (d, k) = (&r.outs[0], &r.outs[1]);
+                    let bytes = (0..d.len as u64).filter(|i| live.has_mem(d.addr + i)).count();
+                    if bytes > 0 {
+                        out.passes.push(Pass { n: r.n, key: k.addr, key_len: k.len, bytes });
+                    }
+                }
+                back_api(r, &mut live, &mut found);
             }
             if i > 0 {
                 back_ins(&rec, i - 1, &mut live, &mut out.touched, wide);

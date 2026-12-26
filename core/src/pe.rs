@@ -245,6 +245,9 @@ const BUILTIN: &[(&str, &[u8])] = &[
     ("ole32.dll", include_bytes!("../assets/ole32.dll")),
     ("gdiplus.dll", include_bytes!("../assets/gdiplus.dll")),
     ("uxtheme.dll", include_bytes!("../assets/uxtheme.dll")),
+    ("bcrypt.dll", include_bytes!("../assets/bcrypt.dll")),
+    ("advapi32.dll", include_bytes!("../assets/advapi32.dll")),
+    ("crypt32.dll", include_bytes!("../assets/crypt32.dll")),
     ("msimg32.dll", include_bytes!("../assets/msimg32.dll")),
 ];
 /// 가짜 윈도우에 처음부터 들어 있는 프로그램들. 첫째 파일 하나가 제 이름을 보고 노릇을 바꾼다(guest/tools/tools.c).
@@ -263,6 +266,7 @@ pub fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
         _ if crt => "msvcrt.dll",
         "riched32.dll" | "msftedit.dll" => "riched20.dll",
         "shfolder.dll" => "shell32.dll",
+        "cryptsp.dll" | "cryptbase.dll" => "advapi32.dll",
         _ => name,
     };
     BUILTIN.iter().find(|b| b.0 == want)

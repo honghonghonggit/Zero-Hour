@@ -74,11 +74,8 @@ pub const CERTS: &[Api] = apis! { "crypt32.dll";
     CertCreateCertificateContext 3 |x| Ok(x.err(0x8009_3102));
     CertDuplicateCertificateContext 1 |x| x.a(0);
     CertFindChainInStore 6 |x| Ok(x.err(0x8009_2004));
-    CryptDecodeObject 7 |x| Ok(x.err(2));
     CryptEncryptMessage 7 |x| Ok(x.err(0x8009_2004));
     PFXImportCertStore 3 |x| Ok(x.err(0x8009_3102));
-    CryptProtectData 7 |x| Ok(x.err(NO_RIGHT));
-    CryptUnprotectData 7 |x| Ok(x.err(13));
 };
 pub const HTTP: &[Api] = apis! { "winhttp.dll";
     // 준비까지는 되지만 어디에도 이어지지 않는다

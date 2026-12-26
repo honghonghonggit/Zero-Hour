@@ -172,6 +172,8 @@ pub struct Kernel {
     /// VirtualAlloc이 내준 덩어리: 시작 주소와 크기
     pub blocks: Rc<BTreeMap<u32, u32>>,
     pub rng: u64,
+    /// 마지막으로 적은 암호 일(무엇을, 어떤 열쇠로)
+    pub crypt: Option<Rc<(u32, Vec<u8>)>>,
     /// 잠든 시간(ms)
     pub slept: u64,
     pub tls: u64,
@@ -308,6 +310,7 @@ impl Kernel {
             heap: Heap::default(),
             blocks: Rc::default(),
             rng: 0x5a65_726f_486f_7572,
+            crypt: None,
             slept: 0,
             tls: 0,
             out: Rc::default(),

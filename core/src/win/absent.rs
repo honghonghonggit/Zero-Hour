@@ -192,7 +192,6 @@ pub const NET_MORE: &[Api] = apis! { "wininet.dll";
 };
 pub const SIGNED: &[Api] = apis! { "crypt32.dll";
     CertGetNameStringA 6 |x| { let p = x.a(4)?; if p != 0 && x.a(5)? > 0 { x.put(p, &[0], Origin::Other)?; } Ok(1) };
-    CryptDecodeObjectEx 8 |x| Ok(x.err(2));
     CryptMsgOpenToDecode 6 |x| Ok(x.err(0x8009_2009));
     CryptMsgUpdate 4 |x| Ok(x.err(87));
 };

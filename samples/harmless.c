@@ -1,6 +1,6 @@
 // 채점용: 파일을 바꾸지만 잠그지는 않는 프로그램들. 여기에 "잠갔다"고 하면 누명이다.
 //   -DKIND=0 사진 색 뒤집기 · 1 표로 밝기 바꾸기 · 2 대문자로 바꾸기 · 3 두 파일 합치기(시각과 난수 이름표를 앞에 붙임)
-//          4 16진수로 풀어 쓰기 · 5 반복을 줄이는 간단한 압축
+//          4 16진수로 풀어 쓰기 · 5 반복을 줄이는 간단한 압축 · 6 윈도우 해시로 파일 지문 적기 · 7 제 설정을 윈도우 암호로 지키기(DPAPI)
 #include "guard.h"
 #include <wincrypt.h>
 static unsigned char buf[4096], out[16384], lut[256];
@@ -28,6 +28,24 @@ __attribute__((noinline)) DWORD change(DWORD n) {
 static void one(const WCHAR *from, const WCHAR *to) {
   HANDLE r = CreateFileW(from, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0), w = CreateFileW(to, GENERIC_WRITE, 0, 0, OPEN_ALWAYS, 0, 0);
   DWORD n, m;
+#if KIND == 6
+  HCRYPTPROV p;
+  HCRYPTHASH s;
+  BYTE v[32];
+  CryptAcquireContextW(&p, 0, 0, PROV_RSA_AES, CRYPT_VERIFYCONTEXT);
+  CryptCreateHash(p, CALG_SHA_256, 0, 0, &s);
+  while (ReadFile(r, buf, sizeof buf, &n, 0) && n) CryptHashData(s, buf, n, 0);
+  n = sizeof v;
+  CryptGetHashParam(s, HP_HASHVAL, v, &n, 0);
+  WriteFile(w, v, n, &m, 0);
+#elif KIND == 7
+  static char set[] = "volume=70;theme=dark;last=2026-12-26";
+  DATA_BLOB in = {sizeof set, (BYTE *)set}, safe;
+  if (CryptProtectData(&in, L"settings", 0, 0, 0, 0, &safe)) WriteFile(w, safe.pbData, safe.cbData, &m, 0);
+  CloseHandle(r);
+  CloseHandle(w);
+  return;
+#endif
   SetFilePointer(w, 0, 0, FILE_END);
 #if KIND == 3
   HCRYPTPROV h;
