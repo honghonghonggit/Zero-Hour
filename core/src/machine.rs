@@ -14,6 +14,25 @@ struct Snap {
     n: u64,
     cpu: Cpu,
     k: Kernel,
+    /// 바로 앞 저장점과 나눠 갖지 않고 이 저장점이 따로 붙들고 있는 것의 크기
+    own: usize,
+}
+/// a 다음에 b가 있을 때 b가 따로 갖고 있는 것의 크기(어림). 저장점은 바뀌지 않은 표를 앞 저장점과 나눠 갖는다.
+fn apart(a: &Kernel, b: &Kernel) -> usize {
+    use std::rc::Rc;
+    let map = |same: bool, n: usize, each: usize| if same { 0 } else { n * each };
+    let files = if Rc::ptr_eq(&a.fs, &b.fs) {
+        0
+    } else {
+        b.fs.iter().map(|(k, f)| 300 + a.fs.get(k).map_or(f.data.len(), |o| map(Rc::ptr_eq(&o.data, &f.data), f.data.len(), 1))).sum()
+    };
+    files + map(Rc::ptr_eq(&a.heap.live, &b.heap.live), b.heap.live.len(), 16)
+        + map(Rc::ptr_eq(&a.heap.free, &b.heap.free), b.heap.free.len(), 64)
+        + map(Rc::ptr_eq(&a.blocks, &b.blocks), b.blocks.len(), 16)
+        + map(Rc::ptr_eq(&a.reg, &b.reg), b.reg.len(), 200)
+        + map(Rc::ptr_eq(&a.objs, &b.objs), b.objs.len(), 100)
+        + map(Rc::ptr_eq(&a.handles, &b.handles), b.handles.len(), 100)
+        + map(Rc::ptr_eq(&a.out, &b.out), b.out.len(), 1)
 }
 
 /// 쓰인 쪽과, 그 안에서 쓰인 바이트를 한 비트씩
@@ -121,7 +140,7 @@ impl Machine {
         k.teb = k.threads[0].teb;
         m.take_log(); // 여기가 0번 시각이다
         m.code_writes.clear();
-        let snaps = vec![Snap { n: 0, cpu: cpu.clone(), k: k.clone() }];
+        let snaps = vec![Snap { n: 0, cpu: cpu.clone(), k: k.clone(), own: 0 }];
         Ok(Machine {
             cpu,
             mem: m,
@@ -549,14 +568,16 @@ impl Machine {
 
     fn snapshot(&mut self) {
         self.logs.push(self.mem.take_log());
-        self.snaps.push(Snap { n: self.n, cpu: self.cpu.clone(), k: self.k.clone() });
+        let own = apart(&self.snaps.last().unwrap().k, &self.k);
+        self.snaps.push(Snap { n: self.n, cpu: self.cpu.clone(), k: self.k.clone(), own });
         self.at = self.snaps.len() - 1;
         // 화면이 조금 가고 뒤를 돌아보기를 되풀이하면 촘촘한 저장점이 쌓인다. 앞뒤 간격이 넉넉해지는 만큼만 남긴다.
         let l = self.snaps.len();
         if l > 2 && self.snaps[l - 1].n - self.snaps[l - 3].n <= self.every {
             self.merge(l - 2);
         }
-        while self.snaps.len() > 1024 || self.mem.used_bytes() > self.room && self.snaps.len() > 8 {
+        // 큰 파일을 조금씩 이어 쓰면 저장점마다 파일이 통째로 하나씩 남는다. 그래서 메모리와 함께 센다
+        while self.snaps.len() > 1024 || self.mem.used_bytes() + self.snaps.iter().map(|s| s.own).sum::<usize>() > self.room && self.snaps.len() > 8 {
             // 너무 많아지면 하나 걸러 하나씩 지우고 간격을 두 배로 늘린다.
             for i in (1..self.snaps.len() - 1).rev().filter(|i| i % 2 == 1) {
                 self.merge(i);
@@ -573,6 +594,7 @@ impl Machine {
     /// 저장점 i를 지우고 그 앞뒤 구간을 하나로 잇는다. 맨 끝에 서 있을 때만 부른다.
     fn merge(&mut self, i: usize) {
         self.snaps.remove(i);
+        self.snaps[i].own = apart(&self.snaps[i - 1].k, &self.snaps[i].k);
         let next = self.logs.remove(i);
         let a = &mut self.logs[i - 1];
         // 같은 쪽이 두 기록에 다 있으면 더 옛것이 진짜 원본이다.

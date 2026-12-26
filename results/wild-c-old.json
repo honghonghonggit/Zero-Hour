@@ -1,0 +1,523 @@
+{
+ "Texter": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 891848616 · 12.04초 · 초당 7408만 · 메모리 57MB · 저장점 892"
+  ],
+  "차이": []
+ },
+ "Atomic_Tanks": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x18f50d00 (주소 0x67a5d310)\"))] 명령 9785250 · 0.12초 · 초당 7998만 · 메모리 6MB · 저장점 20"
+  ],
+  "차이": [
+   "-(0, 'allegrowindow', 'Atomic Tanks', 1, 1, 0)"
+  ]
+ },
+ "PokerTH": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"user32.dll의 UpdateLayeredWindowIndirect\"))] 명령 58473705 · 0.64초 · 초당 9196만 · 메모리 54MB · 저장점 117"
+  ],
+  "차이": [
+   "-(0, 'qt5qwindowicon', 'PokerTH 1.1.2', 1, 1, 0)"
+  ]
+ },
+ "Virtual_Volumes_View": {
+  "Wine 창": 29,
+  "가짜 PC 창": 29,
+  "같은 창": 29,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 31892270 · 0.50초 · 초당 6433만 · 메모리 26MB · 저장점 64"
+  ],
+  "차이": []
+ },
+ "Marble": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 2500000000 · 52.36초 · 초당 4775만 · 메모리 107MB · 저장점 626"
+  ],
+  "차이": [
+   "-(0, 'qwidget', 'Marble - Virtual Globe', 1, 1, 0)"
+  ]
+ },
+ "Stella": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(0))] 명령 20545851 · 0.56초 · 초당 3676만 · 메모리 30MB · 저장점 42"
+  ],
+  "차이": [
+   "-(0, 'sdl_app', 'Stella 6.5', 1, 1, 0)"
+  ]
+ },
+ "4st_Attack": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(0))] 명령 37440099 · 0.56초 · 초당 6708만 · 메모리 30MB · 저장점 75"
+  ],
+  "차이": []
+ },
+ "Mp3splt": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"kernel32.dll의 Module32First\"))] 명령 702772 · 0.01초 · 초당 8461만 · 메모리 23MB · 저장점 2"
+  ],
+  "차이": [
+   "-(0, 'gdkwindowtoplevel', 'mp3splt-gtk 0.9.2', 1, 1, 0)"
+  ]
+ },
+ "WinMTR": {
+  "Wine 창": 18,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"kernel32.dll의 ActivateActCtx\"))] 명령 417412 · 0.00초 · 초당 8839만 · 메모리 8MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, '#32770', 'WinMTR v0.92 32 bit by Appnor MSP - www.winmtr.net', 1, 1, 0)",
+   "-(1, 'button', '&Start', 1, 1, 1002)",
+   "-(1, 'button', '&Options', 1, 1, 1003)",
+   "-(1, 'button', 'E&xit', 1, 1, 2)",
+   "-(1, 'button', '&Copy Text to clipboard', 1, 1, 1004)",
+   "-(1, 'button', 'Co&py HTML to clipboard', 1, 1, 1005)",
+   "-(1, 'button', 'Export &TEXT', 1, 1, 1006)",
+   "-(1, 'button', 'Export &HTML', 1, 1, 1007)",
+   "-(1, 'syslistview32', 'List1', 1, 1, 1001)",
+   "-(2, 'sysheader32', '', 1, 1, 0)",
+   "-(1, 'static', 'Host:', 1, 1, -1)",
+   "-(1, 'button', '', 1, 1, -1)",
+   "-(1, 'button', '', 1, 1, 1022)",
+   "-(1, 'button', '', 1, 1, 1023)",
+   "-(1, 'combobox', '', 1, 1, 1024)",
+   "-(2, 'edit', '', 1, 1, 1001)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 59393)",
+   "-(2, 'button', 'www.appnor.com', 1, 1, 1234)"
+  ]
+ },
+ "Feed_Notifier": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(255))] 명령 1155556 · 0.02초 · 초당 4922만 · 메모리 12MB · 저장점 3"
+  ],
+  "차이": []
+ },
+ "Project_Invincible": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"user32.dll의 LoadKeyboardLayoutA\"))] 명령 173125905 · 1.87초 · 초당 9240만 · 메모리 62MB · 저장점 347"
+  ],
+  "차이": [
+   "-(0, 'sdl_app', 'Project Invincible', 1, 1, 0)"
+  ]
+ },
+ "FreeMat": {
+  "Wine 창": 2,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "실행 파일 안의 주소가 이상해요"
+  ],
+  "차이": [
+   "-(0, 'qwidget', 'FreeMat', 1, 1, 0)",
+   "-(0, 'qwidget', 'FreeMat v4.0 Command Window', 1, 0, 0)"
+  ]
+ },
+ "Diffpdf": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"gdi32.dll의 GetCharABCWidthsFloatW\"))] 명령 153075346 · 1.57초 · 초당 9765만 · 메모리 47MB · 저장점 307"
+  ],
+  "차이": [
+   "-(0, 'qwidget', 'DiffPDF', 1, 1, 0)"
+  ]
+ },
+ "gPodder": {
+  "Wine 창": 4,
+  "가짜 PC 창": 4,
+  "같은 창": 4,
+  "완전히 같음": true,
+  "끝": [
+   "알림창: No pyvenv.cfg file"
+  ],
+  "차이": []
+ },
+ "Fyre": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"pango-basic-win32.dll의 g_module_check_init\"))] 명령 91817832 · 0.90초 · 초당 10168만 · 메모리 33MB · 저장점 184"
+  ],
+  "차이": []
+ },
+ "PeerBlock": {
+  "Wine 창": 14,
+  "가짜 PC 창": 9,
+  "같은 창": 5,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 6436026 · 0.09초 · 초당 6804만 · 메모리 12MB · 저장점 13"
+  ],
+  "차이": [
+   "-(1, '#32770', '', 1, 1, 0)",
+   "+(1, '#32770', '', 1, 0, 0)",
+   "-(1, 'button', '< &Back', 1, 0, 12323)",
+   "-(1, 'button', '&Next >', 1, 1, 12324)",
+   "-(1, 'button', 'Finish', 0, 0, 12325)",
+   "+(1, 'systabcontrol32', '', 0, 1, 12320)",
+   "-(1, 'button', 'Help', 0, 0, 9)",
+   "-(1, 'static', '', 1, 1, 12326)",
+   "-(1, 'systabcontrol32', '', 0, 0, 12320)",
+   "-(2, 'msctls_updown32', '', 1, 1, 0)",
+   "-(1, 'static', '', 0, 1, 12327)",
+   "+(1, 'button', 'Next >', 1, 1, 12324)",
+   "+(1, 'button', '< Back', 1, 0, 12323)"
+  ]
+ },
+ "PDFTK_Builder": {
+  "Wine 창": 43,
+  "가짜 PC 창": 43,
+  "같은 창": 42,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 37298392 · 0.46초 · 초당 8175만 · 메모리 28MB · 저장점 75"
+  ],
+  "차이": [
+   "-(3, 'tcombobox', 'Bottom-Right', 0, 1, -1)",
+   "+(3, 'tcombobox', '', 0, 1, -1)"
+  ]
+ },
+ "Media_Player_Classic_-_Black_Edition": {
+  "Wine 창": 82,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 2500000000 · 60.00초 · 초당 4167만 · 메모리 45MB · 저장점 626"
+  ],
+  "차이": [
+   "-(0, 'mpc-be', 'MPC-BE 1.9.1', 1, 1, 0)",
+   "-(1, 'afx:00400000:b:00010052:00000006:00000000', '', 1, 1, 59648)",
+   "-(2, 'afx:00400000:0', '', 0, 1, -1)",
+   "-(1, '#32770', '', 1, 1, 10016)",
+   "-(2, 'static', '', 0, 1, 10626)",
+   "-(2, 'static', '', 0, 1, 10201)",
+   "-(2, 'static', '', 0, 1, 10627)",
+   "-(1, '#32770', '', 0, 1, 10015)",
+   "-(1, '#32770', '', 0, 1, 10015)",
+   "-(1, 'toolbarwindow32', '', 1, 1, 59392)",
+   "-(2, 'msctls_trackbar32', '', 1, 1, 10341)",
+   "-(1, '#32770', '', 1, 1, 10017)",
+   "-(1, 'afxcontrolbar140su', 'Shader Editor', 1, 1, 59419)",
+   "-(2, 'afx:00400000:8:00010052:0210006a:00000000', 'Shader Editor', 0, 1, 826)",
+   "-(3, '#32770', '', 1, 1, 0)",
+   "-(4, 'combobox', '', 1, 1, 10243)",
+   "-(4, 'combobox', '', 1, 1, 10241)",
+   "-(4, 'button', 'Save', 1, 1, 10302)",
+   "-(4, 'button', 'MENU', 1, 1, 10301)",
+   "-(4, 'edit', '', 1, 1, 10281)",
+   "-(5, 'static', '', 1, 1, 1)",
+   "-(4, 'edit', '', 1, 1, 10283)",
+   "-(4, 'combobox', '', 1, 1, 10242)",
+   "-(4, 'button', 'Apply', 1, 1, 10304)",
+   "-(4, 'scrollbar', '', 0, 1, -1)",
+   "-(2, 'afx:00400000:8:00010052:0210006a:00000000', 'Subresync', 0, 1, 823)",
+   "-(3, 'syslistview32', '', 1, 1, 10601)",
+   "-(4, 'sysheader32', '', 1, 1, 0)",
+   "-(1, 'afxcontrolbar140su', '', 1, 1, 59422)",
+   "-(1, 'afxcontrolbar140su', 'Navigation Bar', 1, 1, 59420)",
+   "-(2, 'afx:00400000:8:00010052:0210006a:00000000', 'Navigation Bar', 0, 1, 1009)",
+   "-(3, '#32770', '', 1, 1, 0)",
+   "-(4, 'button', 'Scan', 1, 1, 10843)",
+   "-(4, 'listbox', '', 1, 1, 10738)",
+   "-(4, 'button', 'Info', 1, 0, 10846)",
+   "-(4, 'combobox', '', 1, 1, 10842)",
+   "-(4, 'button', 'Radio stations', 1, 1, 10848)",
+   "-(4, 'scrollbar', '', 0, 1, -1)",
+   "-(2, 'afx:00400000:8:00010052:0210006a:00000000', 'Capture Settings', 0, 1, 825)",
+   "-(3, '#32770', '', 1, 1, 0)"
+  ]
+ },
+ "uGet": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x00000000 (주소 0x7a0002a0)\"))] 명령 13358137 · 0.17초 · 초당 7763만 · 메모리 31MB · 저장점 27"
+  ],
+  "차이": [
+   "-(0, 'gdkwindowtoplevel', 'uGet', 1, 1, 0)"
+  ]
+ },
+ "wxDownloadFast": {
+  "Wine 창": 24,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x00000000 (주소 0x7800553d)\"))] 명령 2622127 · 0.03초 · 초당 8341만 · 메모리 10MB · 저장점 6"
+  ],
+  "차이": [
+   "-(0, 'wxwindowclassnr', 'wxDownload Fast', 1, 1, 0)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 173)",
+   "-(1, '_wx_systabctl32', '', 1, 1, 164)",
+   "-(2, 'msctls_updown32', '', 1, 1, 0)",
+   "-(2, 'wxwindowclassnr', 'notebookpanel01', 1, 1, 174)",
+   "-(3, 'wxwindowclassnr', 'graphpanel', 1, 1, 175)",
+   "-(3, 'wxwindowclassnr', 'splitter01', 1, 1, 176)",
+   "-(4, 'syslistview32', '', 1, 1, 171)",
+   "-(5, 'sysheader32', '', 1, 1, 0)",
+   "-(4, 'wxwindowclassnr', 'panelmessages01', 1, 1, 177)",
+   "-(5, 'wxwindowclassnr', 'splitter02', 1, 1, 178)",
+   "-(6, 'wxwindowclassnr', 'panelmessages02', 1, 1, 179)",
+   "-(7, 'systreeview32', '', 1, 1, 180)",
+   "-(7, 'wxwindowclassnr', 'previewpanel', 1, 1, 181)",
+   "-(8, 'static', 'File type:', 1, 1, 182)",
+   "-(8, 'button', 'Preview', 1, 0, 163)",
+   "-(6, 'wxwindowclassnr', 'messages', 1, 1, 183)",
+   "-(3, 'wxwindowclassnr', 'progressbar', 1, 1, 184)",
+   "-(2, 'wxwindowclassnr', 'notebookpanel02', 0, 1, 185)",
+   "-(3, 'syslistview32', '', 1, 1, 165)",
+   "-(4, 'sysheader32', '', 1, 1, 0)",
+   "-(3, 'syslistview32', '', 1, 1, 186)",
+   "-(4, 'sysheader32', '', 1, 1, 0)",
+   "-(1, 'toolbarwindow32', '', 1, 1, 188)"
+  ]
+ },
+ "MediaInfo": {
+  "Wine 창": 17,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x00000047 (주소 0x00539287)\"))] 명령 6662325 · 0.11초 · 초당 6132만 · 메모리 16MB · 저장점 14"
+  ],
+  "차이": [
+   "-(0, 'tpreferencesf', 'Preferences', 1, 1, 0)",
+   "-(1, 'tpagecontrol', '', 1, 1, -1)",
+   "-(2, 'ttabsheet', 'Advanced', 0, 1, -1)",
+   "-(3, 'tcombobox', '', 0, 1, -1)",
+   "-(2, 'ttabsheet', 'General', 1, 1, -1)",
+   "-(3, 'tcheckbox', 'For folders too', 1, 1, -1)",
+   "-(3, 'tcheckbox', 'Explorer extension (in Windows Explorer, right click on a file, there will be a MediaInfo option)', 1, 1, -1)",
+   "-(3, 'tcheckbox', 'Explorer Tooltip (in Windows Explorer, move the mouse over the file, info will be displayed)', 1, 1, -1)",
+   "-(3, 'tbutton', 'More...', 0, 1, -1)",
+   "-(3, 'tbutton', 'More...', 1, 1, -1)",
+   "-(3, 'tcheckbox', 'Check for new versions (requires Internet connection)', 1, 1, -1)",
+   "-(3, 'tcombobox', 'Basic', 1, 1, -1)",
+   "-(3, 'tcombobox', 'English', 1, 1, -1)",
+   "-(1, 'tbutton', 'Cancel', 1, 0, -1)",
+   "-(1, 'ttreeview', '', 1, 1, -1)",
+   "-(1, 'tbutton', 'OK', 1, 1, -1)",
+   "-(0, 'tapplication', '', 1, 1, 0)"
+  ]
+ },
+ "YUMI-exFAT": {
+  "Wine 창": 19,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [],
+  "차이": [
+   "-(0, '#32770', 'YUMI exFAT 1.0.4.1 Setup', 1, 1, 0)",
+   "-(1, 'button', '', 0, 0, 3)",
+   "-(1, 'button', 'I &Agree', 1, 1, 1)",
+   "-(1, 'button', 'Cancel', 1, 1, 2)",
+   "-(1, 'static', '', 0, 1, 1018)",
+   "-(1, 'static', '', 0, 1, 1044)",
+   "-(1, 'static', '', 1, 1, 1035)",
+   "-(1, 'static', '', 1, 1, 1036)",
+   "-(1, 'static', '', 0, 1, 1045)",
+   "-(1, 'static', 'YUMI exFAT 1.0.4.1', 1, 1, 1256)",
+   "-(1, 'static', 'YUMI exFAT 1.0.4.1', 1, 0, 1028)",
+   "-(1, 'static', '', 1, 1, 1034)",
+   "-(1, 'static', 'License Agreement', 1, 1, 1037)",
+   "-(1, 'static', 'Please review the license terms before proceeding', 1, 1, 1038)",
+   "-(1, 'static', '', 1, 1, 1046)",
+   "-(1, '#32770', '', 1, 1, 0)",
+   "-(2, 'static', 'The software within this program falls under the following Licenses.', 1, 1, 1040)",
+   "-(2, 'richedit20w', '', 1, 1, 1000)",
+   "-(2, 'static', 'You must accept the terms of this License agreement to run this YUMI exFAT. If you agree, Click I Agree to Continue.', 1, 1, 1006)"
+  ]
+ },
+ "cdrtfe": {
+  "Wine 창": 8,
+  "가짜 PC 창": 13,
+  "같은 창": 2,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 869032322 · 9.68초 · 초당 8976만 · 메모리 150MB · 저장점 870"
+  ],
+  "차이": [
+   "-(0, 'tmessageform', 'cdrtfe', 1, 1, 0)",
+   "-(1, 'tpanel', '', 1, 1, -1)",
+   "-(2, 'tstatictext', 'cdrtfe has detected a problem. Either the binaries  (cdrecord/mkisofs) are corrupted or there is a problem  with the cygwin1.dll (version conflict or incompatibility).', 1, 1, -1)",
+   "-(1, 'tframetopbanner', '', 1, 1, -1)",
+   "-(2, 'tpanel', '', 1, 1, -1)",
+   "-(1, 'tbutton', 'OK', 1, 1, -1)",
+   "+(0, 'texceptiondialog', 'cdrtfe - application error', 1, 1, 0)",
+   "+(1, 'tbutton', 'Save Report', 1, 1, -1)",
+   "+(1, 'tbutton', '&Details >>', 1, 1, -1)",
+   "+(1, 'tbutton', '&OK', 1, 1, -1)",
+   "+(1, 'tpagecontrol', '', 1, 1, -1)",
+   "+(2, 'ttabsheet', 'Call stack', 1, 1, -1)",
+   "+(3, 'tlistview', '', 1, 1, -1)",
+   "+(4, 'sysheader32', '', 1, 1, 0)",
+   "+(2, 'ttabsheet', 'Report', 0, 1, -1)",
+   "+(3, 'tmemo', '', 0, 1, -1)",
+   "+(1, 'tmemo', '', 1, 1, -1)"
+  ]
+ },
+ "7+_Taskbar_Tweaker": {
+  "Wine 창": 70,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"shell32.dll의 SetCurrentProcessExplicitAppUserModelID\"))] 명령 406422 · 0.02초 · 초당 2231만 · 메모리 5MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', \"7+ Taskbar Tweaker: Taskbar wasn't found (903)\", 1, 1, 65535)",
+   "-(0, '7+ taskbar tweaker', '7+ Taskbar Tweaker', 1, 0, 0)",
+   "-(1, 'button', 'Taskbar items', 1, 1, -1)",
+   "-(1, 'button', 'Right click', 1, 1, -1)",
+   "-(1, 'button', 'Jump list (default)', 1, 0, 1001)",
+   "-(1, 'button', 'Standard window menu', 1, 0, 1002)",
+   "-(1, 'button', 'Middle click', 1, 1, -1)",
+   "-(1, 'button', 'New program instance (default)', 1, 0, 1003)",
+   "-(1, 'button', 'Switch to', 1, 0, 1004)",
+   "-(1, 'button', 'Minimize', 1, 0, 1005)",
+   "-(1, 'button', 'Close', 1, 0, 1006)",
+   "-(1, 'button', 'Dropping', 1, 1, -1)",
+   "-(1, 'button', 'Pin to (default)', 1, 0, 1007)",
+   "-(1, 'button', 'Open with', 1, 0, 1008)",
+   "-(1, 'button', 'Hovering', 1, 1, -1)",
+   "-(1, 'button', 'Show thumbnail preview (default)', 1, 0, 1009)",
+   "-(1, 'button', 'List', 1, 0, 1010)",
+   "-(1, 'button', 'Tooltip', 1, 0, 1011)",
+   "-(1, 'button', 'Nothing', 1, 0, 1012)",
+   "-(1, 'button', 'Thumbnails', 1, 1, -1)",
+   "-(1, 'button', 'Drag to reorder', 1, 0, 1013)",
+   "-(1, 'button', 'Left click on the active thumbnail minimizes the window', 1, 0, 1014)",
+   "-(1, 'button', 'Pinned items', 1, 1, -1)",
+   "-(1, 'button', 'Remove extra gap between items', 1, 0, 1015)",
+   "-(1, 'button', 'Open with double click', 1, 0, 1016)",
+   "-(1, 'button', 'Grouping and combining', 1, 1, -1)",
+   "-(1, 'button', 'Grouping', 1, 1, -1)",
+   "-(1, 'button', 'Group by Application ID (default)', 1, 0, 1017)",
+   "-(1, 'button', \"Don't group\", 1, 0, 1018)",
+   "-(1, 'button', 'When not grouping, place new items next to the existing ones', 1, 0, 1019)",
+   "-(1, 'button', \"Don't group pinned items\", 1, 0, 1020)",
+   "-(1, 'button', 'Drag within/between groups using right mouse button', 1, 0, 1021)",
+   "-(1, 'button', 'Combining', 1, 1, -1)",
+   "-(1, 'button', 'Use taskbar settings (default)', 1, 0, 1022)",
+   "-(1, 'button', 'Combine grouped buttons', 1, 0, 1023)",
+   "-(1, 'button', \"Don't combine grouped buttons\", 1, 0, 1024)",
+   "-(1, 'static', 'Decombine:', 1, 1, -1)"
+  ]
+ },
+ "Password_Safe": {
+  "Wine 창": 4,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"dbghelp.dll의 GetTimestampForLoadedLibrary\"))] 명령 2365391 · 0.03초 · 초당 8864만 · 메모리 12MB · 저장점 5"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Password Safe', 1, 1, 0)",
+   "-(1, 'richedit50w', '', 1, 1, -1)",
+   "-(1, 'static', '', 1, 0, 65535)",
+   "-(1, 'button', 'OK', 1, 1, 1)"
+  ]
+ },
+ "LBreakout2": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"user32.dll의 LoadKeyboardLayoutA\"))] 명령 154048 · 0.00초 · 초당 4997만 · 메모리 6MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, 'sdl_app', 'LBreakout2', 1, 1, 0)"
+  ]
+ },
+ "BriskPlayer": {
+  "Wine 창": 4,
+  "가짜 PC 창": 4,
+  "같은 창": 4,
+  "완전히 같음": true,
+  "끝": [
+   "알림창: No audio devices in this system"
+  ],
+  "차이": []
+ },
+ "AkelPad": {
+  "Wine 창": 4,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"kernel32.dll의 EnumSystemCodePagesW\"))] 명령 417299 · 0.00초 · 초당 8938만 · 메모리 7MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, 'akelpad4', 'AkelPad', 1, 1, 0)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 10002)",
+   "-(2, 'msctls_progress32', '', 0, 1, 10004)",
+   "-(1, 'akeleditw', '', 1, 1, 10001)"
+  ]
+ },
+ "AbiWord": {
+  "Wine 창": 23,
+  "가짜 PC 창": 23,
+  "같은 창": 22,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 172888970 · 1.99초 · 초당 8707만 · 메모리 182MB · 저장점 346"
+  ],
+  "차이": [
+   "-(2, 'scrollbar', '', 0, 0, 0)",
+   "+(2, 'scrollbar', '', 0, 1, 0)"
+  ]
+ }
+}

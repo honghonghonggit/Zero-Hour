@@ -149,7 +149,18 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('보고서에 실행되는 것이 없음', (await r.locator('script, iframe, [onclick], [onerror]').count()) === 0);
     if (out) { await r.screenshot({ path: `${out}/16-report.png`, fullPage: true }); await r.pdf({ path: `${out}/report.pdf` }); }
   };
-  await Promise.all([locker(), backup(), phone(), windowed(), courier(), relay(), winlock()]);
+  // 압축해 둔 견본: 풀린 순간으로 가면 아직 아무 사진도 잠기지 않았다
+  const packed = async () => {
+    const p = await open(1440, 900), clean = await pixels(p);
+    await run(p, 8);
+    await p.waitForSelector('.sum .main');
+    await p.locator('#panel button', { hasText: '풀' }).first().click();
+    await still(p);
+    ok('압축이 풀린 순간을 찾음', /진짜 코드가 나온 순간/.test(await p.textContent('#panel h2')) && (await p.locator('.chain .code .hit').count()) === 1);
+    ok('풀린 순간에는 사진이 모두 멀쩡함', (await pixels(p)) === clean && (await p.locator('.locked').count()) === 0);
+    await shot(p, '17-unpack');
+  };
+  await Promise.all([locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed()]);
   await b.close();
   process.exit(bad ? 1 : 0);
 })();

@@ -21,7 +21,7 @@ npm run single
 ## 본체와 견본 다시 만들기, 채점 (Linux)
 ```
 python3 -m pip install pillow cryptography   # 그림 읽기와 암호 채점용
-sudo apt install gcc-mingw-w64-i686 g++-mingw-w64-i686 gcc-multilib wine wine32 xvfb p7zip-full libgl1:i386 pulseaudio upx-ucl
+sudo apt install gcc-mingw-w64-i686 mingw-w64-tools g++-mingw-w64-i686 gcc-multilib wine wine32 xvfb p7zip-full libgl1:i386 pulseaudio upx-ucl
 rustup target add wasm32-unknown-unknown
 guest/build.sh          # 가짜 PC 속 DLL(guest/를 고쳤을 때만)
 scripts/build.sh        # 본체와 견본을 web/public에 넣는다

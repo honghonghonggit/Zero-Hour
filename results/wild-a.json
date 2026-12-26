@@ -1,0 +1,611 @@
+{
+ "KompoZer": {
+  "Wine 창": 26,
+  "가짜 PC 창": 26,
+  "같은 창": 26,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 1546059263 · 27.18초 · 초당 5688만 · 메모리 664MB · 저장점 774"
+  ],
+  "차이": []
+ },
+ "Task_Coach": {
+  "Wine 창": 35,
+  "가짜 PC 창": 35,
+  "같은 창": 35,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 2015744089 · 30.64초 · 초당 6578만 · 메모리 700MB · 저장점 253"
+  ],
+  "차이": []
+ },
+ "Pathological": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 2407000000 · 28.87초 · 초당 8339만 · 메모리 342MB · 저장점 602"
+  ],
+  "차이": []
+ },
+ "InfraRecorder": {
+  "Wine 창": 6,
+  "가짜 PC 창": 6,
+  "같은 창": 1,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 94763163 · 0.84초 · 초당 11236만 · 메모리 22MB · 저장점 190"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Warning', 1, 1, 0)",
+   "+(0, '#32770', '', 1, 1, 0)",
+   "+(1, 'button', 'OK', 1, 1, 1)",
+   "+(1, 'button', 'Cancel', 1, 1, 2)",
+   "+(1, 'static', '', 1, 1, 1022)",
+   "+(1, 'static', '', 1, 1, 1021)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'button', 'Cancel', 1, 0, 2)",
+   "-(1, 'static', '', 1, 1, 1022)",
+   "-(1, 'static', 'InfraRecorder was unable to find any disc devices in your system.  Please note that Windows 2000, XP and 2003 systems require administrator permissions to access disc devices. Often this can be circumvented by changing your system settings. Please co', 1, 1, 1021)"
+  ]
+ },
+ "Billy_Mays_Caps_Lock": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 93873110 · 0.83초 · 초당 11247만 · 메모리 11MB · 저장점 188"
+  ],
+  "차이": []
+ },
+ "Pencil2D": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 1158441246 · 20.96초 · 초당 5527만 · 메모리 271MB · 저장점 580"
+  ],
+  "차이": []
+ },
+ "Jooleem": {
+  "Wine 창": 4,
+  "가짜 PC 창": 1,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 2495200000 · 30.54초 · 초당 8170만 · 메모리 541MB · 저장점 624"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Critical Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', 'The game has encountered an unrecoverable error. Please send the error message below to braudo@users.sourceforge.net.  Engine::InitSDL() - Mix_OpenAudio failed (DirectSoundCreate: No audio device found) (.\\\\src\\\\engine\\\\engine.cpp, line 261)', 1, 1, 65535)",
+   "+(0, 'sdl_app', 'Jooleem', 1, 1, 0)"
+  ]
+ },
+ "PuTTY": {
+  "Wine 창": 30,
+  "가짜 PC 창": 30,
+  "같은 창": 29,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 12044983 · 0.26초 · 초당 4562만 · 메모리 15MB · 저장점 25"
+  ],
+  "차이": [
+   "-(0, 'puttyconfigbox', 'PuTTY Configuration', 1, 1, 0)",
+   "+(0, 'puttyconfigbox', '畐呔⁙潃普杩牵瑡潩n汰祡\\u2073楬敮搠慲楷杮挠慨慲瑣牥s', 1, 1, 0)"
+  ]
+ },
+ "ToDoList": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"mfc42.dll의 #1168\"))] 명령 347125 · 0.00초 · 초당 11772만 · 메모리 5MB · 저장점 1"
+  ],
+  "차이": []
+ },
+ "Links": {
+  "Wine 창": 7,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(0))] 명령 2951172 · 0.14초 · 초당 2071만 · 메모리 420MB · 저장점 6"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Program Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 100)",
+   "-(1, 'static', 'The program links-g.exe has encountered a serious problem and needs to close. We are sorry for the inconvenience.', 1, 1, 101)",
+   "-(1, 'syslink', 'This can be caused by a problem in the program or a deficiency in Wine. You may want to check the <a href=\"https://appdb.winehq.org\">Application Database</a> for tips about running this application.', 1, 1, 102)",
+   "-(1, 'button', 'Close', 1, 1, 1)",
+   "-(1, 'button', 'Show &Details', 1, 1, 201)",
+   "-(0, 'wineconsoleclass', 'Wine Debugger', 1, 1, 0)"
+  ]
+ },
+ "Cppcheck": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 19049354 · 0.26초 · 초당 7369만 · 메모리 33MB · 저장점 39"
+  ],
+  "차이": []
+ },
+ "Dave_Gnukem": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 2500000000 · 28.89초 · 초당 8655만 · 메모리 522MB · 저장점 626"
+  ],
+  "차이": []
+ },
+ "Scorched_3D": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 121594688 · 1.25초 · 초당 9766만 · 메모리 43MB · 저장점 244"
+  ],
+  "차이": []
+ },
+ "WaveShop": {
+  "Wine 창": 4,
+  "가짜 PC 창": 35,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 50781118 · 0.58초 · 초당 8819만 · 메모리 24MB · 저장점 102"
+  ],
+  "차이": [
+   "-(0, '#32770', 'WaveShop', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', 'DirectSound error DSERR_NODRIVER: No sound driver is available for use.', 1, 1, 65535)",
+   "+(0, 'afx:00400000:8:30003100:00000000:30015b50', 'WaveShop', 1, 1, 0)",
+   "+(1, 'mdiclient', '', 1, 1, 59648)",
+   "+(1, 'msctls_statusbar32', '', 1, 1, 59393)",
+   "+(1, 'afxcontrolbar90s', '', 1, 1, 59419)",
+   "+(2, '#32770', '', 0, 1, 59427)",
+   "+(3, 'msctls_trackbar32', 'Slider1', 1, 1, 1116)",
+   "+(3, 'edit', '', 1, 1, 1115)",
+   "+(3, 'static', '', 0, 1, 65535)",
+   "+(2, '#32770', '', 1, 1, 59426)",
+   "+(3, 'msctls_trackbar32', 'Slider1', 1, 1, 1199)",
+   "+(3, 'button', '', 1, 1, 1198)",
+   "+(3, 'static', '', 0, 1, 65535)",
+   "+(2, '#32770', '', 1, 1, 59425)",
+   "+(3, 'edit', '', 1, 0, 1063)",
+   "+(3, 'edit', '', 1, 0, 1065)",
+   "+(3, 'edit', '', 1, 0, 1064)",
+   "+(3, 'button', '', 1, 0, 1066)",
+   "+(3, 'static', '', 0, 1, 65535)",
+   "+(2, 'toolbarwindow32', 'Transport', 1, 1, 59424)",
+   "+(2, 'toolbarwindow32', 'Toolbar', 1, 1, 59392)",
+   "+(1, 'afxcontrolbar90s', 'Spectrum', 1, 1, 59422)",
+   "+(2, 'afx:00400000:8:30003100:00020058:00000000', 'Spectrum', 0, 1, 59431)",
+   "+(3, 'afx:00400000:3:30003100:00000000:00000000', '', 0, 1, 0)",
+   "+(4, 'afx:00400000:0:30003100:00000000:00000000', '', 1, 1, 0)",
+   "+(4, 'afx:00400000:0:30003100:00000000:00000000', '', 0, 1, 0)",
+   "+(4, 'afx:00400000:0:30003100:00000000:00000000', '', 0, 1, 0)",
+   "+(4, 'afx:00400000:0:30003100:00000000:00000000', '', 1, 1, 0)",
+   "+(1, 'afxcontrolbar90s', 'History', 1, 1, 59420)",
+   "+(2, 'afx:00400000:8:30003100:00020058:00000000', 'History', 0, 1, 59429)",
+   "+(3, 'syslistview32', '', 1, 1, 1040)",
+   "+(4, 'sysheader32', '', 1, 1, 0)",
+   "+(1, 'afxcontrolbar90s', 'Meters', 1, 1, 59421)",
+   "+(2, 'afx:00400000:8:30003100:00020058:00000000', 'Meters', 0, 1, 59430)",
+   "+(3, 'afx:00400000:8:30003100:00000000:30015b50', '', 1, 1, 0)",
+   "+(2, 'afx:00400000:8:30003100:00020058:00000000', 'Results', 0, 1, 59428)"
+  ]
+ },
+ "Artha": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 289489579 · 2.81초 · 초당 10313만 · 메모리 249MB · 저장점 579"
+  ],
+  "차이": []
+ },
+ "Regshot": {
+  "Wine 창": 24,
+  "가짜 PC 창": 24,
+  "같은 창": 24,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 4518298 · 0.05초 · 초당 9985만 · 메모리 6MB · 저장점 10"
+  ],
+  "차이": []
+ },
+ "PhotoFilmStrip": {
+  "Wine 창": 11,
+  "가짜 PC 창": 11,
+  "같은 창": 9,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 1449338527 · 23.48초 · 초당 6172만 · 메모리 583MB · 저장점 363"
+  ],
+  "차이": [
+   "-(1, 'msctls_statusbar32', '', 1, 1, -31993)",
+   "-(1, 'toolbarwindow32', '', 1, 1, -31992)",
+   "+(1, 'msctls_statusbar32', '', 1, 1, -31993)",
+   "+(1, 'toolbarwindow32', '', 1, 1, -31992)"
+  ]
+ },
+ "PWGen": {
+  "Wine 창": 26,
+  "가짜 PC 창": 26,
+  "같은 창": 20,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 414072728 · 4.60초 · 초당 9010만 · 메모리 47MB · 저장점 829"
+  ],
+  "차이": [
+   "-(2, 'tcombobox', '%{%4u%4l%2d%s%}', 1, 0, -1)",
+   "-(3, 'edit', '', 1, 0, 1001)",
+   "+(2, 'tcombobox', '', 1, 0, -1)",
+   "+(3, 'edit', '', 1, 1, 1001)",
+   "-(2, 'tedit', '5', 1, 0, -1)",
+   "+(2, 'tedit', '1', 1, 0, -1)",
+   "-(2, 'tedit', '8', 1, 1, -1)",
+   "-(2, 'tcombobox', '<default>', 1, 1, -1)",
+   "+(2, 'tedit', '1', 1, 1, -1)",
+   "+(2, 'tcombobox', '', 1, 1, -1)",
+   "-(2, 'tcombobox', '<AZ><az><09>', 1, 1, -1)",
+   "+(2, 'tcombobox', '', 1, 1, -1)"
+  ]
+ },
+ "DynDNS_Simply_Client": {
+  "Wine 창": 43,
+  "가짜 PC 창": 43,
+  "같은 창": 43,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 21294445 · 0.19초 · 초당 11212만 · 메모리 15MB · 저장점 43"
+  ],
+  "차이": []
+ },
+ "Tick5": {
+  "Wine 창": 4,
+  "가짜 PC 창": 4,
+  "같은 창": 4,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 101192036 · 1.11초 · 초당 9090만 · 메모리 42MB · 저장점 203"
+  ],
+  "차이": []
+ },
+ "winLAME": {
+  "Wine 창": 13,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(0))] 명령 10759124 · 0.10초 · 초당 10487만 · 메모리 17MB · 저장점 22"
+  ],
+  "차이": [
+   "-(0, 'atl:004b34a0', 'winLAME 2025 release 1', 1, 1, 0)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 59393)",
+   "-(1, 'wtl_splitterwindow', '', 1, 1, -1)",
+   "-(2, 'atl:004b31e8', '', 1, 1, -1)",
+   "-(3, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'wtl_panecontainer', '', 1, 1, -1)",
+   "-(3, '#32770', '', 1, 1, 0)",
+   "-(4, 'static', '', 0, 1, 4600)",
+   "-(4, 'static', '<Select a task to show details>', 1, 1, 4601)",
+   "-(4, 'static', 'Filename', 1, 1, 4602)",
+   "-(4, 'edit', '', 1, 1, 4603)",
+   "-(4, 'static', 'Description', 1, 1, -1)",
+   "-(4, 'edit', '', 1, 1, 4604)"
+  ]
+ },
+ "CrystalMark_Retro": {
+  "Wine 창": 46,
+  "가짜 PC 창": 46,
+  "같은 창": 40,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 91373833 · 0.89초 · 초당 10283만 · 메모리 83MB · 저장점 183"
+  ],
+  "차이": [
+   "-(0, '#32770', 'CrystalMark Retro 2.1.0 x86 [Admin]', 1, 1, 0)",
+   "+(0, '#32770', 'CrystalMark Retro 2.1.0 x86', 1, 1, 0)",
+   "-(1, 'button', 'Intel Xeon Processor @ 2.60GHz 2600MHz (4cores/4threads)', 1, 1, 1360)",
+   "-(1, 'button', 'NVIDIA GeForce GTX 470 [4095MB]', 1, 1, 1361)",
+   "-(1, 'button', 'The Wine Project Wine | Intel Corporation Base Board', 1, 1, 1362)",
+   "-(1, 'button', '[KVM] [Wine] Windows 10 Ultimate N [10.0 Build 19043] (x86)', 1, 1, 1363)",
+   "+(1, 'button', '(1core/1thread)', 1, 1, 1360)",
+   "+(1, 'button', '', 1, 1, 1361)",
+   "+(1, 'button', '', 1, 1, 1362)",
+   "+(1, 'button', 'Windows 7 Ultimate SP1 [6.1 Build 7601] (x86)', 1, 1, 1363)",
+   "-(1, 'button', '15.7GB', 1, 1, 1365)",
+   "+(1, 'button', '1.0GB', 1, 1, 1365)"
+  ]
+ },
+ "Shortcuts_Search_And_Replace": {
+  "Wine 창": 33,
+  "가짜 PC 창": 33,
+  "같은 창": 33,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 76609945 · 0.71초 · 초당 10803만 · 메모리 39MB · 저장점 154"
+  ],
+  "차이": []
+ },
+ "MuseScore": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 2427731133 · 52.51초 · 초당 4624만 · 메모리 521MB · 저장점 607"
+  ],
+  "차이": []
+ },
+ "Sudoku": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 104234627 · 1.01초 · 초당 10311만 · 메모리 15MB · 저장점 209"
+  ],
+  "차이": []
+ },
+ "Dia": {
+  "Wine 창": 4,
+  "가짜 PC 창": 4,
+  "같은 창": 4,
+  "완전히 같음": true,
+  "끝": [
+   "알림창: Usage: dia-win-remote.exe [diaw.exe|dia.exe] [--integrated] file1 file2 ..."
+  ],
+  "차이": []
+ },
+ "Virtual_Magnifying_Glass_Port.": {
+  "Wine 창": 0,
+  "가짜 PC 창": 3,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 274972296 · 2.31초 · 초당 11882만 · 메모리 66MB · 저장점 550"
+  ],
+  "차이": [
+   "+(0, 'window', 'Magnifying Glass', 1, 1, 0)",
+   "+(1, 'window', '', 1, 1, -1)",
+   "+(0, 'window', 'magnifier', 1, 1, 0)"
+  ]
+ },
+ "QuteCom": {
+  "Wine 창": 2,
+  "가짜 PC 창": 2,
+  "같은 창": 2,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 938233926 · 24.72초 · 초당 3795만 · 메모리 419MB · 저장점 939"
+  ],
+  "차이": []
+ },
+ "Qmmp": {
+  "Wine 창": 3,
+  "가짜 PC 창": 3,
+  "같은 창": 3,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 137921799 · 4.01초 · 초당 3443만 · 메모리 127MB · 저장점 276"
+  ],
+  "차이": []
+ },
+ "TypeFaster": {
+  "Wine 창": 4,
+  "가짜 PC 창": 4,
+  "같은 창": 4,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 6135090 · 0.19초 · 초당 3289만 · 메모리 11MB · 저장점 13"
+  ],
+  "차이": []
+ },
+ "Zaz": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 2499200000 · 35.71초 · 초당 6999만 · 메모리 514MB · 저장점 625"
+  ],
+  "차이": []
+ },
+ "Workrave": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 350592160 · 4.45초 · 초당 7874만 · 메모리 491MB · 저장점 702"
+  ],
+  "차이": []
+ },
+ "OpenShot": {
+  "Wine 창": 7,
+  "가짜 PC 창": 7,
+  "같은 창": 7,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 607250518 · 7.21초 · 초당 8427만 · 메모리 617MB · 저장점 608"
+  ],
+  "차이": []
+ },
+ "NVDA": {
+  "Wine 창": 10,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 2086896452 · 35.82초 · 초당 5827만 · 메모리 730MB · 저장점 262"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Welcome to NVDA', 1, 1, 0)",
+   "-(1, 'static', 'Welcome to NVDA!', 1, 1, -31957)",
+   "-(1, 'static', 'Most commands for controlling NVDA require you to hold down the NVDA key while pressing other keys. By default, the Insert and numpad Insert keys may both be used as the NVDA key. You can also configure NVDA to use the CapsLock as the NVDA key. Press', 1, 1, -31956)",
+   "-(1, 'button', 'Options', 1, 1, -31955)",
+   "-(2, 'static', '&Keyboard layout:', 1, 1, -31954)",
+   "-(2, 'combobox', '', 1, 1, -31953)",
+   "-(2, 'button', '&Use CapsLock as an NVDA modifier key', 1, 1, -31952)",
+   "-(2, 'button', 'St&art NVDA after I sign in', 1, 0, -31951)",
+   "-(2, 'button', '&Show this dialog when NVDA starts', 1, 1, -31950)",
+   "-(1, 'button', 'OK', 1, 1, 5100)"
+  ]
+ },
+ "EraserDrop": {
+  "Wine 창": 4,
+  "가짜 PC 창": 3,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 88412418 · 1.27초 · 초당 6943만 · 메모리 34MB · 저장점 177"
+  ],
+  "차이": [
+   "-(0, '#32770', 'AutoIt Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', 'Line -1:   Error: Subscript used with non-Array variable.', 1, 1, 65535)",
+   "+(0, 'notepad', 'Readme.txt - 메모장', 1, 1, 0)",
+   "+(1, 'edit', '', 1, 1, 1)",
+   "+(0, 'autoit v3 gui', 'EraserDrop', 1, 1, 0)"
+  ]
+ },
+ "WinWGet": {
+  "Wine 창": 14,
+  "가짜 PC 창": 14,
+  "같은 창": 13,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 37562435 · 0.44초 · 초당 8575만 · 메모리 28MB · 저장점 76"
+  ],
+  "차이": [
+   "-(1, 'ttoolbar', 'ToolBar1', 1, 1, -1)",
+   "+(1, 'ttoolbar', '', 1, 1, -1)"
+  ]
+ },
+ "Picard": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 714795266 · 9.26초 · 초당 7721만 · 메모리 378MB · 저장점 715"
+  ],
+  "차이": []
+ },
+ "A_Note": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 15502783 · 0.18초 · 초당 8613만 · 메모리 12MB · 저장점 32"
+  ],
+  "차이": []
+ },
+ "netPanzer": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 2500000000 · 21.33초 · 초당 11722만 · 메모리 554MB · 저장점 157"
+  ],
+  "차이": []
+ },
+ "PopMan": {
+  "Wine 창": 20,
+  "가짜 PC 창": 21,
+  "같은 창": 19,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 34064798 · 0.42초 · 초당 8152만 · 메모리 29MB · 저장점 69"
+  ],
+  "차이": [
+   "-(0, 'afx:00400000:8:00000000:00000000:00020062', 'PopMan', 1, 1, 0)",
+   "+(0, 'afx:00400000:8:00000000:00000000:3003adb0', 'PopMan', 1, 1, 0)",
+   "+(4, 'sysheader32', '', 0, 1, 0)"
+  ]
+ },
+ "Miranda_IM": {
+  "Wine 창": 17,
+  "가짜 PC 창": 17,
+  "같은 창": 17,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 9536445 · 0.11초 · 초당 9047만 · 메모리 14MB · 저장점 20"
+  ],
+  "차이": []
+ },
+ "VeraCrypt": {
+  "Wine 창": 4,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(0))] 명령 164196677 · 1.40초 · 초당 11701만 · 메모리 51MB · 저장점 329"
+  ],
+  "차이": [
+   "-(0, '#32770', 'VeraCrypt', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', 'Service request timeout.    Source: wWinMain:8696', 1, 1, 65535)"
+  ]
+ },
+ "Money_Manager_Ex": {
+  "Wine 창": 4,
+  "가짜 PC 창": 16,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 430377738 · 7.61초 · 초당 5658만 · 메모리 125MB · 저장점 861"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Mmex', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', \"4:22:38 PM: Error: Can't open registry key 'HKCU\\\\Control Panel\\\\International\\\\User Profile' (error 2: File not found.)\", 1, 1, 65535)",
+   "+(0, '#32770', 'License agreement', 1, 1, 0)",
+   "+(1, '_wx_systabctl32', '', 1, 1, -31989)",
+   "+(2, 'wxwindow', 'panel', 0, 1, -31988)",
+   "+(3, 'wxwindow', 'htmlWindow', 1, 1, -31983)",
+   "+(2, 'wxwindow', 'panel', 0, 1, -31987)",
+   "+(3, 'wxwindow', 'htmlWindow', 1, 1, -31982)",
+   "+(2, 'wxwindow', 'panel', 0, 1, -31986)",
+   "+(3, 'wxwindow', 'htmlWindow', 1, 1, -31981)",
+   "+(2, 'wxwindow', 'panel', 0, 1, -31985)",
+   "+(3, 'wxwindow', 'htmlWindow', 1, 1, -31980)",
+   "+(2, 'wxwindow', 'panel', 1, 1, -31984)",
+   "+(3, 'wxwindow', 'htmlWindow', 1, 1, -31979)",
+   "+(1, 'wxwindow', 'panel', 1, 1, -31978)",
+   "+(2, 'button', 'Send anonymous statistics usage data', 1, 1, -31977)",
+   "+(2, 'button', '&OK', 1, 1, 5100)",
+   "+(1, 'scrollbar', '', 1, 1, 0)"
+  ]
+ },
+ "Xenon_File_Manager": {
+  "Wine 창": 33,
+  "가짜 PC 창": 33,
+  "같은 창": 33,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 673800000 · 9.38초 · 초당 7187만 · 메모리 126MB · 저장점 674"
+  ],
+  "차이": []
+ }
+}

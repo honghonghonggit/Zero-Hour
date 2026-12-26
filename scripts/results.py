@@ -32,12 +32,13 @@ now = lambda v: {n: g[n] for n in v}
 table(["", "전체", "처음 돌렸을 때 창이 뜸", "처음에 완전히 같음", "고친 뒤 창이 뜸", "고친 뒤 완전히 같음"], [[f"{i}번째 묶음", len(v), shown(v), equal(v), shown(now(v)), equal(now(v))] for i, v in enumerate(first, 1)])
 bad = lambda v: [f"{n}(Wine {x['Wine 창']}, 가짜 PC {x['가짜 PC 창']}, 같음 {x['같은 창']})" for n, x in v.items() if not x["완전히 같음"]]
 o += [f"Wine과 다른 것: {', '.join(bad(g))}.", ""]
-o += ["### 처음 보는 프로그램", "", "SourceForge의 공개 저장소에서 무작위 순서로 모은 103개다(score/gui/fetch.py). 한 묶음(가)만 열어 보며 고쳤다. 나머지(나, 다)는 어떤 프로그램이 왜 안 뜨는지 보지 않고 3단계 끝의 본체와 지금 본체로 똑같이 한 번씩만 쟀다. 그래서 나와 다의 점수가 처음 보는 프로그램에 대한 점수다. 비교하는 Wine은 프로그램마다 새로 준비했다.", ""]
-wild = {b: (load(f"wild-{b}-{'first' if b == 'a' else 'old'}.json"), load(f"wild-{b}.json")) for b in "abc"}
+o += ["### 처음 보는 프로그램", "", "SourceForge의 공개 저장소에서 무작위 순서로 모은 103개다(score/gui/fetch.py). 묶음마다 열어 보기 전에 한 번 돌린 점수를 먼저 적었다. 가 묶음은 3단계 본체로 처음 재고 열어서 고쳤다. 나 묶음은 그 뒤의 본체로 처음 재고(이름을 보지 않고 합계만) 역시 열어서 고쳤다. 다 묶음은 열어 보지 않은 채 다 고친 본체로 한 번만 쟀다. 이때 둘은 본체가 메모리를 13GB까지 써서 꺼졌고 안 뜬 것으로 셌다. 점수를 적은 뒤에 이 결함만 고쳤고 점수는 다시 재지 않았다. 그래서 처음 보는 프로그램에 대한 점수는 \"처음 보는 채로\" 칸이고, 가장 믿을 만한 것은 다 묶음이다.", ""]
+wild = {b: {k: load(f"wild-{b}{e}.json") for k, e in v.items()} for b, v in {"a": {"옛": "-first", "뒤": ""}, "b": {"옛": "-old", "처음": "-first", "뒤": ""}, "c": {"옛": "-old", "처음": ""}}.items()}
 wine = lambda v: sum(x["Wine 창"] > 0 for x in v.values())
-row = lambda n, u, v: [n, len(v), wine(v), shown(u), shown(v), equal(u), equal(v)]
-table(["묶음", "전체", "Wine에서 뜸", "3단계 본체에서 뜸", "지금 뜸", "3단계 때 창 구성이 Wine과 완전히 같음", "지금 완전히 같음"],
-      [row({"a": "가 (보면서 고침)", "b": "나 (안 봄)", "c": "다 (안 봄)"}[b], *v) for b, v in wild.items()] + [row("나 + 다", {**wild["b"][0], **wild["c"][0]}, {**wild["b"][1], **wild["c"][1]})])
+both = lambda v: f"{shown(v)} / {equal(v)}" if v else "-"
+table(["묶음", "전체", "Wine에서 뜸", "3단계 본체로", "4단계 본체로, 처음 보는 채로", "열어서 고친 뒤"],
+      [[n, len(w["옛"]), wine(w["옛"]), both(w["옛"]), both(w.get("처음")), both(w.get("뒤"))] for n, w in zip(["가", "나", "다"], wild.values())])
+o += ["칸의 앞은 창이 뜬 개수, 뒤는 창 구성(종류, 번호, 글, 보임, 켜짐)이 Wine과 완전히 같은 개수다.", ""]
 z = load("gl.json")
 o += [f"OpenGL로 그리는 장면 {z['장면']}개를 Wine의 그림과 견줬다. 다른 점이 1% 안쪽인 것이 {z['1% 안쪽']}개다.", ""]
 u = load("unpack.json"); q = u["공개"]

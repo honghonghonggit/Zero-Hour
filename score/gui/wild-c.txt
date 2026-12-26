@@ -1,4 +1,4 @@
-# 다 고친 뒤에 처음 돌린 묶음 2
+# 다 묶음. 열어 보지 않은 채 다 고친 본체로 한 번 쟀다. 그 뒤에 고친 것은 저장점 메모리 하나뿐이고 다시 재지 않았다
 # 폴더|그 안의 프로그램 <탭> SourceForge portableapps 프로젝트의 파일 <탭> 크기 <탭> 프로그램의 SHA-256
 Texter/App/texter|texter.exe	/Texter Portable/TexterPortable_0.6_Rev_2_English.paf.exe	835760	79b7f9a4df597f88183d76d8537a2375bd9877f9bee177e7ccc176f1700a8f05
 Atomic_Tanks/App/ATanks|atanks.exe	/Atomic Tanks Portable/AtomicTanksPortableLegacyWinXP_6.2.paf.exe	3010304	02a484ff8f6e9d14ad9aac2ce69b670fa9ac9cdd74170b3bfed5ee18a45025a4

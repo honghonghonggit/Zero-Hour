@@ -1,4 +1,4 @@
-# 다 고친 뒤에 처음 돌린 묶음 1
+# 나 묶음. 가 묶음을 고친 본체로 처음 돌려 합계를 적고(results/wild-b-first.json), 그다음 열어서 고쳤다
 # 폴더|그 안의 프로그램 <탭> SourceForge portableapps 프로젝트의 파일 <탭> 크기 <탭> 프로그램의 SHA-256
 LibreCAD/App/LibreCAD|LibreCAD.exe	/LibreCAD Portable/LibreCADPortable_2.2.1.5.paf.exe	24187488	b2161400bf011c138670c12230910d61fbaac72737752c1a0595bf090cf5388a
 Lightscreen/App/Lightscreen|lightscreen.exe	/Lightscreen Portable/LightscreenPortable_2.5_English.paf.exe	8249616	261700f06b0354273f89b20555c19992eb22ce1c3299b91c183fa5a9a71ba769
