@@ -5,6 +5,7 @@
 //! 값이 곧장 이어지지 않으면 "주소를 고르는 데 쓴 값"까지 넣어 한 번 더 한다(RC4처럼 표를 쓰는 암호).
 use crate::cpu::{decode, disasm, Kind, Trace, API_BASE, ESP, LOCS, LOC_FLAGS};
 use crate::machine::Machine;
+use crate::mem::{loc, Loc, FILES};
 use crate::win::{self, Origin, Out};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -33,6 +34,17 @@ struct ApiRec {
     ret: Origin,
 }
 
+#[derive(Clone, Copy)]
+struct Turn {
+    /// 이 뒤에 오는 명령의 자리
+    at: usize,
+    from: usize,
+    to: usize,
+    n: u64,
+    /// 뒤의 스레드가 사는 공간
+    space: u32,
+}
+
 /// 한 구간의 실행 기록
 #[derive(Default)]
 struct Rec {
@@ -41,8 +53,10 @@ struct Rec {
     ins: Vec<Ins>,
     acc: Vec<Acc>,
     apis: Vec<ApiRec>,
-    /// 스레드가 바뀐 자리: 다음 명령의 자리, 앞의 스레드, 뒤의 스레드, 시각
-    turns: Vec<(usize, usize, usize, u64)>,
+    /// 스레드가 바뀐 자리
+    turns: Vec<Turn>,
+    /// 구간이 시작할 때 돌던 프로그램의 공간. 명령이 적은 주소는 모두 그때 돌던 프로그램의 것이다.
+    space: u32,
 }
 impl Rec {
     fn clear(&mut self, start: u64) {
@@ -63,8 +77,11 @@ impl Trace for Rec {
     fn tick(&mut self, n: u64) {
         self.now = n;
     }
-    fn switch(&mut self, from: usize, to: usize) {
-        self.turns.push((self.ins.len(), from, to, self.now));
+    fn begin(&mut self, space: u32) {
+        self.space = space;
+    }
+    fn switch(&mut self, from: usize, to: usize, space: u32) {
+        self.turns.push(Turn { at: self.ins.len(), from, to, n: self.now, space });
     }
     fn insn(&mut self, eip: u32, kind: Kind) {
         self.ins.push(Ins { eip, n: (self.now - self.start) as u32, from: self.acc.len() as u32, kind });
@@ -85,7 +102,9 @@ impl Trace for Rec {
 
 /// 지금 뒤를 밟고 있는 바이트들
 struct Live {
-    mem: HashMap<u32, Box<[u64; 64]>>,
+    mem: HashMap<u64, Box<[u64; 64]>>,
+    /// 지금 되짚는 명령이 속한 공간
+    space: u32,
     count: usize,
     reg: [bool; LOCS],
     /// 쉬고 있는 스레드의 레지스터 가운데 좇는 것
@@ -106,10 +125,11 @@ impl Live {
         if a.bits & REG != 0 {
             self.reg[l as usize]
         } else {
+            let l = loc(self.space, l);
             self.mem.get(&(l >> 12)).is_some_and(|p| p[(l as usize & 4095) / 64] >> (l & 63) & 1 == 1)
         }
     }
-    fn set_mem(&mut self, l: u32, on: bool) -> bool {
+    fn set_mem(&mut self, l: Loc, on: bool) -> bool {
         if !on && !self.mem.contains_key(&(l >> 12)) {
             return false;
         }
@@ -141,59 +161,68 @@ impl Live {
                 }
             }
         } else {
-            self.set_mem(l, on);
+            self.set_mem(loc(self.space, l), on);
         }
+    }
+    fn watching(&self, page: u64) -> bool {
+        self.mem.get(&page).is_some_and(|b| b.iter().any(|w| *w != 0))
     }
 }
 
 /// 기록은 하지 않고, 좇는 바이트에 무언가 쓰는지만 본다. 쪽은 바뀌었어도 정작 그 바이트는 그대로인 구간이 많다.
 struct Watch<'a> {
     live: &'a Live,
-    /// 좇는 바이트가 있는 쪽. 명령마다 표를 뒤지지 않게 비트로 먼저 거른다.
+    /// 좇는 바이트가 있는 쪽. 명령마다 표를 뒤지지 않게 비트로 먼저 거른다. 공간이 달라도 같은 칸을 쓰니 걸리면 다시 확인한다.
     pages: Vec<u64>,
+    space: u32,
     hit: bool,
 }
 impl<'a> Watch<'a> {
     fn new(live: &'a Live) -> Self {
         let mut pages = vec![0u64; 1 << 14];
-        for (p, b) in &live.mem {
-            if b.iter().any(|w| *w != 0) {
-                pages[(p >> 6) as usize] |= 1 << (p & 63);
-            }
+        for p in live.mem.keys().filter(|p| live.watching(**p)) {
+            pages[(p >> 6) as usize & 0x3fff] |= 1 << (p & 63);
         }
-        Watch { live, pages, hit: false }
+        Watch { live, pages, space: 0, hit: false }
     }
-    fn write(&mut self, a: u32, n: u32) {
+    fn write(&mut self, space: u32, a: u32, n: u32) {
         let on = |a: u32| self.pages[(a >> 18) as usize] >> (a >> 12 & 63) & 1 == 1;
-        if (0..n).any(|i| on(a.wrapping_add(i)) && self.live.has(&Acc { loc: a, size: 0, bits: 0 }, i)) {
+        let live = |l: Loc| self.live.mem.get(&(l >> 12)).is_some_and(|p| p[(l as usize & 4095) / 64] >> (l & 63) & 1 == 1);
+        if (0..n).any(|i| on(a.wrapping_add(i)) && live(loc(space, a.wrapping_add(i)))) {
             self.hit = true;
         }
     }
 }
 impl Trace for Watch<'_> {
     const ON: bool = true;
+    fn begin(&mut self, space: u32) {
+        self.space = space;
+    }
+    fn switch(&mut self, _: usize, _: usize, space: u32) {
+        self.space = space;
+    }
     fn insn(&mut self, _: u32, _: Kind) {}
     fn reg(&mut self, _: bool, _: u32, _: u32) {}
     fn mem(&mut self, def: bool, addr: u32, size: u32) {
         if def && !self.hit {
-            self.write(addr, size);
+            self.write(self.space, addr, size);
         }
     }
     fn api(&mut self, _: u32, outs: Vec<Out>, _: Origin) {
-        outs.iter().for_each(|o| self.write(o.addr, o.len));
+        outs.iter().for_each(|o| self.write((o.addr >> 32) as u32, o.addr as u32, o.len));
     }
 }
 
 /// 값이 태어난 곳 하나
 #[derive(Clone, Debug)]
 pub struct Source {
-    /// 태어난 시각. 프로그램에 박힌 값이면 0.
+    /// 태어난 시각. 프로그램에 박힌 값이면 그 프로그램이 켜진 시각.
     pub n: u64,
     pub origin: Origin,
     /// 값을 만든 윈도우 함수 이름. 박힌 값이면 빈칸.
     pub api: String,
     /// 기댄 바이트의 자리. EAX로 받은 값은 비어 있다.
-    pub addrs: Vec<u32>,
+    pub addrs: Vec<Loc>,
     pub baked: bool,
 }
 
@@ -212,6 +241,8 @@ pub enum Verdict {
 #[derive(Clone, Debug)]
 pub struct Mix {
     pub n: u64,
+    /// 섞은 프로그램
+    pub proc: u32,
     pub eip: u32,
     pub func: u32,
     pub text: String,
@@ -233,12 +264,19 @@ pub struct Report {
     /// 다시 실행한 구간과 건너뛴 구간의 수
     pub walked: usize,
     pub skipped: usize,
+    /// 다른 값이 고른 칸으로만 읽힌 표(16진수 글자표 따위). 열쇠가 아니다.
+    tables: HashSet<Loc>,
+}
+/// 박힌 값에서 표를 빼고, 남는 것이 없으면 그 출처를 지운다.
+fn without(sources: &mut Vec<Source>, tables: &HashSet<Loc>) {
+    sources.iter_mut().filter(|s| s.baked).for_each(|s| s.addrs.retain(|a| !tables.contains(a)));
+    sources.retain(|s| !s.baked || !s.addrs.is_empty());
 }
 
 struct Back {
     sources: Vec<Source>,
     /// 결과에 실제로 기여한 명령의 주소
-    touched: HashSet<u32>,
+    touched: HashSet<Loc>,
     /// 기록하며 다시 실행한 구간
     epochs: HashSet<usize>,
     skipped: usize,
@@ -248,9 +286,9 @@ const FILE: u8 = 1;
 const SECRET: u8 = 2;
 const BAKED: u8 = 4;
 
-/// n번째 명령(파일 쓰기)이 쓰려던 buf..buf+len의 내력을 조사한다.
+/// n번째 명령(파일 쓰기나 보내기)이 내보내려던 buf..buf+len의 내력을 조사한다.
 /// 끝나면 가짜 PC는 조사하기 전의 시점으로 돌아와 있다.
-pub fn investigate(m: &mut Machine, n: u64, buf: u32, len: u32) -> Report {
+pub fn investigate(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     let back = m.n;
     let mut r = attempt(m, n, buf, len, false);
     if !matches!(r.verdict, Verdict::Locked | Verdict::Copied) {
@@ -263,13 +301,23 @@ pub fn investigate(m: &mut Machine, n: u64, buf: u32, len: u32) -> Report {
         };
         if better {
             r = Report { indirect: true, ..w };
+        } else if r.verdict == Verdict::Scrambled {
+            // 열쇠가 글자표를 거쳐 왔다면 곧장 이어진 것은 표뿐이다. 넓게 본 쪽에서 표를 고른 값을 가져온다.
+            let mut own = r.sources.clone();
+            without(&mut own, &w.tables);
+            if !own.iter().any(|s| s.baked) {
+                own.extend(w.sources.into_iter().filter(|s| s.baked));
+            }
+            if own.iter().any(|s| s.baked) {
+                r.sources = own;
+            }
         }
     }
     m.seek(back);
     r
 }
 
-fn attempt(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Report {
+fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Report {
     let len = len.min(4096);
     let b = backward(m, n, buf, len, wide);
     let has = |f: fn(&Origin) -> bool| b.sources.iter().any(|s| !s.baked && f(&s.origin));
@@ -284,12 +332,15 @@ fn attempt(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Report {
         indirect: false,
         walked: b.epochs.len(),
         skipped: b.skipped,
+        tables: HashSet::new(),
     };
     if !file {
         return rep;
     }
     let f = forward(m, n, buf, len, &b, wide);
     rep.mixed = f.mixed;
+    without(&mut rep.sources, &f.tables);
+    rep.tables = f.tables;
     if secret && f.mixed > 0.5 {
         rep.verdict = Verdict::Locked;
         rep.mix = f.mix;
@@ -303,14 +354,15 @@ fn attempt(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Report {
     rep
 }
 
-fn backward(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Back {
-    let mut live = Live { mem: HashMap::new(), count: 0, reg: [false; LOCS], bank: HashMap::new(), regs: 0 };
+fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
+    let mut live = Live { mem: HashMap::new(), space: 0, count: 0, reg: [false; LOCS], bank: HashMap::new(), regs: 0 };
     for i in 0..len {
-        live.set_mem(buf.wrapping_add(i), true);
+        live.set_mem(buf + i as u64, true);
     }
     let mut found: BTreeMap<(u64, u8), Source> = BTreeMap::new();
     let mut out = Back { sources: vec![], touched: HashSet::new(), epochs: HashSet::new(), skipped: 0 };
     let mut rec = Rec::default();
+    let mut procs = vec![]; // 그때까지 켜진 프로그램마다 켜진 시각과 실행 파일의 자리
     let first = m.epochs_until(n);
     for e in (0..=first).rev() {
         if live.count + live.regs == 0 {
@@ -318,8 +370,7 @@ fn backward(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Back {
         }
         // 뒤를 밟는 쪽이 하나도 안 바뀐 구간은 다시 볼 필요가 없다.
         if e < first && live.regs == 0 {
-            let page = |p: u32| live.mem.get(&p).is_some_and(|b| b.iter().any(|w| *w != 0));
-            let still = m.epoch_pages(e).is_some_and(|mut p| !p.any(page));
+            let still = m.epoch_pages(e).is_some_and(|mut p| !p.any(|p| live.watching(p)));
             if still || {
                 let mut w = Watch::new(&live);
                 m.retrace(e, m.epoch_end(e), &mut w);
@@ -332,14 +383,19 @@ fn backward(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Back {
         out.epochs.insert(e);
         rec.clear(m.epoch_start(e));
         m.retrace(e, if e == first { n } else { m.epoch_end(e) }, &mut rec);
+        if e == first {
+            procs = m.k.procs.iter().map(|p| (p.born, p.image)).collect();
+        }
         let (mut api, mut turn) = (rec.apis.len(), rec.turns.len());
+        live.space = rec.turns.last().map_or(rec.space, |t| t.space);
         for i in (0..=rec.ins.len()).rev() {
             // 같은 자리에 둘 다 있으면 시각이 늦은 것부터 되짚는다.
-            while turn > 0 && rec.turns[turn - 1].0 == i || api > 0 && rec.apis[api - 1].at == i {
-                let t_last = turn > 0 && rec.turns[turn - 1].0 == i && (api == 0 || rec.apis[api - 1].at != i || rec.turns[turn - 1].3 >= rec.apis[api - 1].n);
+            while turn > 0 && rec.turns[turn - 1].at == i || api > 0 && rec.apis[api - 1].at == i {
+                let t_last = turn > 0 && rec.turns[turn - 1].at == i && (api == 0 || rec.apis[api - 1].at != i || rec.turns[turn - 1].n >= rec.apis[api - 1].n);
                 if t_last {
                     turn -= 1;
-                    live.swap(rec.turns[turn].2, rec.turns[turn].1);
+                    live.swap(rec.turns[turn].to, rec.turns[turn].from);
+                    live.space = if turn > 0 { rec.turns[turn - 1].space } else { rec.space };
                     continue;
                 }
                 api -= 1;
@@ -351,25 +407,27 @@ fn backward(m: &mut Machine, n: u64, buf: u32, len: u32, wide: bool) -> Back {
         }
     }
     // 끝까지 남은 것은 처음부터 있던 값이다. 실행 파일 안에 있으면 "박힌 값".
-    let main = m.k.modules[0].clone();
-    let mut left = vec![];
-    for (p, b) in &live.mem {
-        for i in (0..4096u32).filter(|i| b[*i as usize / 64] >> (i & 63) & 1 == 1) {
+    // 프로그램이 여럿이면 어느 프로그램에 박힌 값인지도 나눈다.
+    let mut left: BTreeMap<u32, Vec<Loc>> = BTreeMap::new();
+    for (p, b) in live.mem.iter().filter(|p| p.0 >> 20 < FILES as u64) {
+        let space = (p >> 20) as u32;
+        let Some(&(_, (base, size))) = procs.get(space as usize) else { continue };
+        for i in (0..4096u64).filter(|i| b[*i as usize / 64] >> (i & 63) & 1 == 1) {
             let a = p << 12 | i;
-            if a.wrapping_sub(main.base) < main.size {
-                left.push(a);
+            if (a as u32).wrapping_sub(base) < size {
+                left.entry(space).or_default().push(a);
             }
         }
     }
-    left.sort_unstable();
     out.sources = found.into_values().collect();
-    if !left.is_empty() {
-        out.sources.push(Source { n: 0, origin: Origin::Other, api: String::new(), addrs: left, baked: true });
+    for (space, mut addrs) in left {
+        addrs.sort_unstable();
+        out.sources.push(Source { n: procs[space as usize].0, origin: Origin::Other, api: String::new(), addrs, baked: true });
     }
     out
 }
 
-fn back_ins(rec: &Rec, i: usize, live: &mut Live, touched: &mut HashSet<u32>, wide: bool) {
+fn back_ins(rec: &Rec, i: usize, live: &mut Live, touched: &mut HashSet<Loc>, wide: bool) {
     let a = rec.accs(i);
     let ins = &rec.ins[i];
     if ins.kind == Kind::Mix {
@@ -383,7 +441,7 @@ fn back_ins(rec: &Rec, i: usize, live: &mut Live, touched: &mut HashSet<u32>, wi
             }
         }
         if hit {
-            touched.insert(ins.eip);
+            touched.insert(loc(live.space, ins.eip));
             for u in a.iter().filter(|x| x.bits & DEF == 0 && (wide || x.bits & ADDR == 0)) {
                 (0..u.size as u32).for_each(|k| live.set(u, k, true));
             }
@@ -402,7 +460,7 @@ fn back_ins(rec: &Rec, i: usize, live: &mut Live, touched: &mut HashSet<u32>, wi
         }
     }
     if need != 0 {
-        touched.insert(ins.eip);
+        touched.insert(loc(live.space, ins.eip));
         for u in a.iter().filter(|x| x.bits & DEF == 0) {
             if u.bits & ADDR != 0 {
                 if wide {
@@ -417,7 +475,7 @@ fn back_ins(rec: &Rec, i: usize, live: &mut Live, touched: &mut HashSet<u32>, wi
 
 fn back_api(r: &ApiRec, live: &mut Live, found: &mut BTreeMap<(u64, u8), Source>) {
     let name = || if r.id == u32::MAX { "rdtsc".to_string() } else { win::api(r.id).map_or("", |a| a.name).to_string() };
-    let mut born = |o: &Origin, addr: Option<u32>| {
+    let mut born = |o: &Origin, addr: Option<Loc>| {
         let tag = match o {
             Origin::File { .. } => 0,
             Origin::Random => 1,
@@ -447,12 +505,12 @@ fn back_api(r: &ApiRec, live: &mut Live, found: &mut BTreeMap<(u64, u8), Source>
     }
     for o in r.outs.iter().rev() {
         for i in 0..o.len {
-            if live.set_mem(o.addr.wrapping_add(i), false) {
+            if live.set_mem(o.addr + i as u64, false) {
                 match o.from {
                     Origin::Copy(s) => {
-                        live.set_mem(s.wrapping_add(i), true);
+                        live.set_mem(s + i as u64, true);
                     }
-                    _ => born(&o.from, Some(o.addr.wrapping_add(i))),
+                    _ => born(&o.from, Some(o.addr + i as u64)),
                 }
             }
         }
@@ -465,11 +523,13 @@ struct Fwd {
     copied: bool,
     mix: Option<Mix>,
     mix_baked: Option<Mix>,
+    tables: HashSet<Loc>,
 }
 
 /// 메모리와 레지스터의 바이트마다 붙이는 표
 struct Shadow {
-    mem: HashMap<u32, Box<[u8; 4096]>>,
+    mem: HashMap<u64, Box<[u8; 4096]>>,
+    space: u32,
     reg: [u8; LOCS],
     bank: HashMap<usize, [u8; LOCS]>,
 }
@@ -477,10 +537,10 @@ struct Shadow {
 const COOKED: u8 = 8;
 
 impl Shadow {
-    fn mem(&self, a: u32) -> u8 {
+    fn mem(&self, a: Loc) -> u8 {
         self.mem.get(&(a >> 12)).map_or(0, |p| p[a as usize & 4095])
     }
-    fn set(&mut self, a: u32, v: u8) {
+    fn set(&mut self, a: Loc, v: u8) {
         if let Some(p) = self.mem.get_mut(&(a >> 12)) {
             p[a as usize & 4095] = v;
         } else if v != 0 {
@@ -491,21 +551,22 @@ impl Shadow {
     }
     fn get(&self, a: &Acc, k: u32) -> u8 {
         let l = a.loc.wrapping_add(k);
-        if a.bits & REG != 0 { self.reg[l as usize] } else { self.mem(l) }
+        if a.bits & REG != 0 { self.reg[l as usize] } else { self.mem(loc(self.space, l)) }
     }
     fn put(&mut self, a: &Acc, k: u32, v: u8) {
         let l = a.loc.wrapping_add(k);
-        if a.bits & REG != 0 { self.reg[l as usize] = v } else { self.set(l, v) }
+        if a.bits & REG != 0 { self.reg[l as usize] = v } else { self.set(loc(self.space, l), v) }
     }
 }
 
-fn forward(m: &mut Machine, n: u64, buf: u32, len: u32, b: &Back, wide: bool) -> Fwd {
-    let mut sh = Shadow { mem: HashMap::new(), reg: [0; LOCS], bank: HashMap::new() };
+fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) -> Fwd {
+    let mut sh = Shadow { mem: HashMap::new(), space: 0, reg: [0; LOCS], bank: HashMap::new() };
     let mut want: HashMap<u64, u8> = HashMap::new();
     let mut first = n;
     for s in &b.sources {
         if s.baked {
             s.addrs.iter().for_each(|a| sh.set(*a, BAKED));
+            first = first.min(s.n); // 켜지자마자 다른 곳(다른 프로그램)으로 옮겨 갔을 수도 있다
             continue;
         }
         let v = match s.origin {
@@ -516,7 +577,8 @@ fn forward(m: &mut Machine, n: u64, buf: u32, len: u32, b: &Back, wide: bool) ->
         *want.entry(s.n).or_default() |= v;
         first = first.min(s.n);
     }
-    let mut hits: [BTreeMap<u32, (u64, u64)>; 2] = Default::default();
+    let mut hits: [BTreeMap<Loc, (u64, u64)>; 2] = Default::default();
+    let mut tables = HashSet::new();
     let mut rec = Rec::default();
     let last = m.epochs_until(n);
     let mut before = usize::MAX;
@@ -533,13 +595,15 @@ fn forward(m: &mut Machine, n: u64, buf: u32, len: u32, b: &Back, wide: bool) ->
         rec.clear(m.epoch_start(e));
         m.retrace(e, if e == last { n } else { m.epoch_end(e) }, &mut rec);
         let (mut api, mut turn) = (0, 0);
+        sh.space = rec.space;
         for i in 0..=rec.ins.len() {
             loop {
                 let a = rec.apis.get(api).filter(|a| a.at == i);
-                if let Some(t) = rec.turns.get(turn).filter(|t| t.0 == i && a.is_none_or(|a| t.3 < a.n)) {
-                    let new = sh.bank.remove(&t.2).unwrap_or([0; LOCS]);
+                if let Some(t) = rec.turns.get(turn).filter(|t| t.at == i && a.is_none_or(|a| t.n < a.n)) {
+                    let new = sh.bank.remove(&t.to).unwrap_or([0; LOCS]);
                     let old = std::mem::replace(&mut sh.reg, new);
-                    sh.bank.insert(t.1, old);
+                    sh.bank.insert(t.from, old);
+                    sh.space = t.space;
                     turn += 1;
                     continue;
                 }
@@ -556,34 +620,50 @@ fn forward(m: &mut Machine, n: u64, buf: u32, len: u32, b: &Back, wide: bool) ->
                 }
                 for o in &r.outs {
                     for k in 0..o.len {
-                        let t = if let Origin::Copy(s) = o.from { sh.mem(s.wrapping_add(k)) } else { v(&o.from) };
-                        sh.set(o.addr.wrapping_add(k), t);
+                        let t = if let Origin::Copy(s) = o.from { sh.mem(s + k as u64) } else { v(&o.from) };
+                        sh.set(o.addr + k as u64, t);
                     }
                 }
                 api += 1;
             }
             if i < rec.ins.len() {
+                if wide {
+                    table_read(&rec, i, &sh, &mut tables);
+                }
                 fwd_ins(&rec, i, &mut sh, &b.touched, &mut hits, wide);
             }
         }
     }
-    let tags: Vec<u8> = (0..len).map(|i| sh.mem(buf.wrapping_add(i))).collect();
+    let tags: Vec<u8> = (0..len).map(|i| sh.mem(buf + i as u64)).collect();
     let part = |f: &dyn Fn(u8) -> bool| tags.iter().filter(|t| f(**t)).count() as f64 / len.max(1) as f64;
     let mut pick = |k: usize| {
         // 가장 자주 섞은 명령이 범인이다. 같으면 먼저 섞은 쪽.
-        let (eip, (count, at)) = hits[k].iter().max_by_key(|(_, (c, n))| (*c, u64::MAX - n)).map(|(a, b)| (*a, *b))?;
-        Some(describe(m, eip, at, count))
+        let (at_eip, (count, at)) = hits[k].iter().max_by_key(|(_, (c, n))| (*c, u64::MAX - n)).map(|(a, b)| (*a, *b))?;
+        Some(describe(m, at_eip, at, count))
     };
     Fwd {
         mix: pick(0),
         mix_baked: pick(1),
         mixed: part(&|t| t & (FILE | SECRET) == FILE | SECRET),
         baked: part(&|t| t & (FILE | BAKED) == FILE | BAKED),
+        tables,
         copied: tags.iter().all(|t| t & 15 == FILE),
     }
 }
 
-fn fwd_ins(rec: &Rec, i: usize, sh: &mut Shadow, touched: &HashSet<u32>, hits: &mut [BTreeMap<u32, (u64, u64)>; 2], wide: bool) {
+/// 좇는 값이 주소를 골라 읽은 박힌 바이트를 표로 적어 둔다.
+fn table_read(rec: &Rec, i: usize, sh: &Shadow, tables: &mut HashSet<Loc>) {
+    let a = rec.accs(i);
+    let tag = |x: &Acc| (0..x.size as u32).fold(0, |t, k| t | sh.get(x, k)) & 7;
+    if !a.iter().any(|x| x.bits & ADDR != 0 && tag(x) != 0) {
+        return;
+    }
+    for u in a.iter().filter(|x| x.bits & (DEF | REG) == 0 && tag(x) == BAKED) {
+        tables.extend((0..u.size as u32).map(|k| loc(sh.space, u.loc.wrapping_add(k))));
+    }
+}
+
+fn fwd_ins(rec: &Rec, i: usize, sh: &mut Shadow, touched: &HashSet<Loc>, hits: &mut [BTreeMap<Loc, (u64, u64)>; 2], wide: bool) {
     let a = rec.accs(i);
     let ins = &rec.ins[i];
     let use_of = |x: &Acc| x.bits & DEF == 0 && (wide || x.bits & ADDR == 0);
@@ -603,8 +683,8 @@ fn fwd_ins(rec: &Rec, i: usize, sh: &mut Shadow, touched: &HashSet<u32>, hits: &
     // 이미 섞인 값끼리 만나는 것은 섞는 자리가 아니다. 한쪽은 아직 깨끗해야 한다.
     let mixing = f && pure && kinds.iter().any(|k| *k != kinds[0]);
     let real = a.iter().any(|d| d.bits & DEF != 0 && !(d.bits & REG != 0 && d.loc == LOC_FLAGS));
-    if real && mixing && (s || c) && touched.contains(&ins.eip) && (ins.kind != Kind::Move || wide) {
-        let h = hits[if s { 0 } else { 1 }].entry(ins.eip).or_insert((0, rec.start + ins.n as u64));
+    if real && mixing && (s || c) && touched.contains(&loc(sh.space, ins.eip)) && (ins.kind != Kind::Move || wide) {
+        let h = hits[if s { 0 } else { 1 }].entry(loc(sh.space, ins.eip)).or_insert((0, rec.start + ins.n as u64));
         h.0 += 1;
     }
     let cook = if ins.kind == Kind::Move { 0 } else { COOKED };
@@ -630,8 +710,13 @@ fn fwd_ins(rec: &Rec, i: usize, sh: &mut Shadow, touched: &HashSet<u32>, hits: &
     }
 }
 
-fn describe(m: &mut Machine, eip: u32, n: u64, count: u64) -> Mix {
-    let func = m.calls.range(..=eip).next_back().copied().unwrap_or(eip);
+fn describe(m: &mut Machine, at: Loc, n: u64, count: u64) -> Mix {
+    let (proc, eip) = ((at >> 32) as u32, at as u32);
+    // 그 프로그램이 돌고 있던 때로 가야 그 프로그램의 코드가 보인다. 바로 그 순간에 차례가 바뀌었을 수도 있어 자리까지 옮긴다.
+    m.seek(n);
+    let here = m.k.proc;
+    m.k.visit(&mut m.mem, proc as usize);
+    let func = m.calls.range(loc(proc, 0)..=at).next_back().map_or(eip, |f| *f as u32);
     // 함수 처음부터 풀어야 명령 경계가 맞는다.
     let mut all = vec![];
     let mut p = func;
@@ -643,8 +728,9 @@ fn describe(m: &mut Machine, eip: u32, n: u64, count: u64) -> Mix {
         all.push((p, disasm::text(&i)));
         p += i.len as u32;
     }
+    m.k.visit(&mut m.mem, here);
     let k = all.iter().position(|x| x.0 == eip).unwrap_or(0);
     let around: Vec<_> = all.iter().skip(k.saturating_sub(4)).take(9).cloned().collect();
     let text = all.get(k).map_or(String::new(), |x| x.1.clone());
-    Mix { n, eip, func, text, around, count }
+    Mix { n, proc, eip, func, text, around, count }
 }

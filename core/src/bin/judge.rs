@@ -29,7 +29,7 @@ fn main() {
     let mut out = vec![];
     for e in ev {
         let before = m.hash();
-        let r = investigate(&mut m, e.n, e.buf, e.len);
+        let r = investigate(&mut m, e.n, zero_hour::mem::loc(e.proc, e.buf), e.len);
         assert_eq!(before, m.hash(), "조사한 뒤 원래 상태로 돌아오지 않음");
         let src: Vec<String> = r.sources.iter().map(|s| {
             let k = match s.origin {
@@ -42,7 +42,7 @@ fn main() {
             let from = if let Origin::File { path, .. } = &s.origin { path.replace('\\', "/") } else { String::new() };
             format!("{{\"kind\":\"{k}\",\"path\":\"{from}\",\"n\":{},\"api\":\"{}\",\"addrs\":{:?}}}", s.n, s.api, s.addrs)
         }).collect();
-        let mix = r.mix.map_or("null".into(), |x| format!("{{\"eip\":{},\"func\":{},\"text\":\"{}\",\"count\":{}}}", x.eip, x.func, x.text, x.count));
+        let mix = r.mix.map_or("null".into(), |x| format!("{{\"proc\":{},\"eip\":{},\"func\":{},\"text\":\"{}\",\"count\":{}}}", x.proc, x.eip, x.func, x.text, x.count));
         out.push(format!(
             "{{\"path\":\"{}\",\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"walked\":{},\"skipped\":{},\"mix\":{mix},\"sources\":[{}]}}",
             e.path.replace('\\', "/"), r.verdict, r.mixed, r.indirect, r.walked, r.skipped, src.join(",")

@@ -13,6 +13,7 @@ int K ZhInput(void *, u32, int);
 void K ZhPoke(u32);
 u32 K ZhMs(void);
 void K ZhDesk(void *);
+void K ZhFront(int); // 이 프로그램이 맨 앞으로 나온다(1), 물러난다(0)
 void K ZhShown(const wch *);
 int K ZhWallpaper(const wch *);
 
@@ -70,6 +71,7 @@ static Hook *hooks;
 static u32 lock[8];
 static Pt mouse = {512, 384};
 static u8 keys[256];  // 0x80: 눌림, 1: 켜짐
+static u32 last_front, last_focus; // 다른 프로그램에 자리를 내줄 때의 앞 창과 초점
 static u32 front;     // 맨 앞 창
 static Wnd *last_click; static u32 click_time, click_msg; static Pt click_at;
 static u32 cursor_now;

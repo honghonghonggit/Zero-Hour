@@ -1,19 +1,12 @@
 //! 가짜 PC 한 대. 앞으로 돌리고, 아무 시점으로나 되감는다.
 use crate::cpu::{decode::Op, exec::Run, *};
-use crate::mem::{self, Log, Mem};
-use crate::pe::{self, Image};
-use crate::win::sched::{Obj, TState, Thread};
+use crate::mem::{self, Loc, Log, Mem};
+use crate::pe::Image;
+use crate::win::process::{self, Birth};
+use crate::win::sched::TState;
 use crate::win::{self, seh, Ctx, Event, Handle, Input, Kernel, Origin, Stop};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
-
-const STACK: (u32, u32) = (0x0010_0000, 0x000f_0000);
-const START_CODE: u32 = 0x0020_0000;
-const ENV: u32 = 0x0021_0000;
-const TEB: u32 = 0x7ffd_e000;
-const PEB: u32 = 0x7ffd_f000;
-const PARAMS: u32 = 0x0023_0000;
-const HEAP: u32 = 0x3000_0000;
 
 #[derive(Clone)]
 struct Snap {
@@ -38,9 +31,11 @@ pub struct Machine {
     /// 부르는 함수를 모두 화면에 찍는다(고칠 때만 켠다)
     pub log: bool,
     /// 불린 적이 있는 함수의 시작 주소
-    pub calls: BTreeSet<u32>,
-    recent: Vec<u32>,
+    pub calls: BTreeSet<Loc>,
+    recent: Vec<Loc>,
     cache: Cache,
+    /// 쉬고 있는 프로그램들이 해독해 둔 명령
+    rest: BTreeMap<u32, Cache>,
     snaps: Vec<Snap>,
     /// logs[i]는 저장점 i와 i+1 사이에 바뀐 쪽
     logs: Vec<Log>,
@@ -80,6 +75,12 @@ impl Machine {
         for d in ["C:\\Windows\\System32", "C:\\Zero-Hour\\Temp", "C:\\Zero-Hour\\Desktop", "C:\\Zero-Hour\\AppData", "C:\\Zero-Hour\\Documents", "C:\\Zero-Hour\\Photos", "C:\\Program Files\\Common Files"] {
             k.mkdirs(d);
         }
+        for (b, names) in crate::pe::TOOLS {
+            let b = Rc::new(b.to_vec());
+            for n in names.split(' ') {
+                k.place(&format!("C:\\Windows\\System32\\{n}.exe"), b.clone(), 0x20, 0);
+            }
+        }
         for d in &s.dirs {
             k.mkdirs(d);
         }
@@ -89,151 +90,23 @@ impl Machine {
         }
         k.mkdirs(win::parent(&s.exe_path));
         k.create(&s.exe_path, exe.to_vec(), 0x20, 0);
-        k.exe = s.exe_path.clone();
-        k.admin = exe.windows(20).any(|w| w == b"requireAdministrator");
         if s.slice > 0 {
             k.slice = s.slice;
         }
-        k.cwd = if s.cwd.is_empty() { win::parent(&s.exe_path).into() } else { s.cwd };
-        k.cmdline = if s.args.is_empty() { format!("\"{}\"", s.exe_path) } else { format!("{} {}", s.exe_path, s.args) };
+        let cwd = if s.cwd.is_empty() { win::parent(&s.exe_path).into() } else { s.cwd };
+        let cmdline = if s.args.is_empty() { format!("\"{}\"", s.exe_path) } else { format!("{} {}", s.exe_path, s.args) };
         k.stdin = Rc::new(s.stdin);
-        k.teb = TEB;
         k.born = k.next_file;
         k.screen = s.screen.unwrap_or(k.screen);
-        k.heap.next = HEAP;
-        k.heap.end = HEAP;
-        k.next_handle = 0x40;
-        let h = Rc::make_mut(&mut k.handles);
+        // 콘솔의 입력, 출력, 오류. 모든 프로그램이 함께 쓴다(process.rs가 1, 2, 3번으로 안다).
         for i in 0..3 {
-            h.insert(0x10 + 4 * i, Handle::Std(i));
+            Rc::make_mut(&mut k.opens).insert(1 + i, (1, Handle::Std(i)));
         }
+        k.next_open = 3;
 
-        const RW: u8 = mem::R | mem::W;
-        m.map(STACK.0, STACK.1, RW);
-        m.map(ENV, 0x4000, RW);
-        m.map(TEB, 0x2000, RW);
-        // 윈도우 함수의 첫 다섯 바이트를 옮겨 두고 그 자리에 자기 코드로 가는 jmp를 심는(후킹) 프로그램이 있다.
-        // 그래서 자리마다 "mov eax, 번호; ret 인자"처럼 보이는 바이트를 깔아 둔다. 해독기가 이 자리들을 알아본다(decode.rs).
-        let size = win::api_count() * 16 + 0x4000;
-        m.map(API_BASE, size, mem::R | mem::X);
-        let slots: Vec<u8> = (0..size / 16).flat_map(|i| {
-            let mut b = [0xcc; 16];
-            b[0] = 0xb8;
-            b[1..5].copy_from_slice(&i.to_le_bytes());
-            b[5..8].copy_from_slice(&[0xc2, win::api(i).map_or(0, |a| 4 * a.args), 0]);
-            b
-        }).collect();
-        m.poke(API_BASE, &slots);
-
-        let env: Vec<(String, String)> = [
-            ("APPDATA", "C:\\Zero-Hour\\AppData"),
-            ("COMPUTERNAME", win::kernel::COMPUTER),
-            ("ComSpec", "C:\\Windows\\System32\\cmd.exe"),
-            ("HOMEDRIVE", "C:"),
-            ("HOMEPATH", "\\Zero-Hour"),
-            ("NUMBER_OF_PROCESSORS", "1"),
-            ("OS", "Windows_NT"),
-            ("Path", "C:\\Windows\\System32;C:\\Windows"),
-            ("PATHEXT", ".COM;.EXE;.BAT;.CMD"),
-            ("PROCESSOR_ARCHITECTURE", "x86"),
-            ("SystemDrive", "C:"),
-            ("SystemRoot", "C:\\Windows"),
-            ("TEMP", "C:\\Zero-Hour\\Temp"),
-            ("TMP", "C:\\Zero-Hour\\Temp"),
-            ("USERNAME", "visitor"),
-            ("USERPROFILE", "C:\\Zero-Hour"),
-            ("windir", "C:\\Windows"),
-        ]
-        .map(|(a, b)| (a.to_string(), b.to_string()))
-        .to_vec();
-        let block: String = env.iter().map(|(a, b)| format!("{a}={b}\0")).collect::<String>() + "\0";
-        k.env = Rc::new(env);
-        let mut p = ENV;
-        let mut put = |m: &mut Mem, b: Vec<u8>| {
-            let a = p;
-            m.poke(a, &b);
-            p += b.len().div_ceil(4) as u32 * 4 + 4;
-            a
-        };
-        let cmd = k.cmdline.clone();
-        k.cmd_a = put(&mut m, Ctx::enc::<false>(&cmd));
-        k.cmd_w = put(&mut m, Ctx::enc::<true>(&cmd));
-        k.env_a = put(&mut m, Ctx::enc::<false>(&block));
-        k.env_w = put(&mut m, Ctx::enc::<true>(&block));
-
-        let w = |m: &mut Mem, a: u32, v: u32| m.poke(a, &v.to_le_bytes());
-        w(&mut m, TEB, u32::MAX); // 예외 처리 고리의 끝
-        w(&mut m, TEB + 4, STACK.0 + STACK.1);
-        w(&mut m, TEB + 8, STACK.0);
-        w(&mut m, TEB + 0x18, TEB);
-        w(&mut m, TEB + 0x20, 1204);
-        w(&mut m, TEB + 0x24, 1208);
-        w(&mut m, TEB + 0x30, PEB);
-        w(&mut m, PEB + 0x18, 0x0030_0000);
-
-        m.map(pe::LDR, pe::LDR_ROOM, RW);
-        w(&mut m, PEB + 0x0c, pe::LDR);
-        w(&mut m, PEB + 0x64, 1); // CPU 수
-        for (o, v) in [(0xa4, 6), (0xa8, 1), (0xac, 7601), (0xb0, 2), (0xb4, 3), (0xb8, 5), (0xbc, 1)] {
-            w(&mut m, PEB + o, v);
-        }
-        // 켜질 때 받은 것들(RTL_USER_PROCESS_PARAMETERS)
-        m.map(PARAMS, 0x1000, RW);
-        w(&mut m, PEB + 0x10, PARAMS);
-        for (o, v) in [(0, 0x1000), (4, 0x298), (8, 1), (0x18, 0x10), (0x1c, 0x14), (0x20, 0x18), (0x48, k.env_w)] {
-            w(&mut m, PARAMS + o, v);
-        }
-        let mut at = PARAMS + 0x2a0;
-        for (o, s) in [(0x24, k.cwd.clone()), (0x38, s.exe_path.clone()), (0x40, k.cmdline.clone())] {
-            let b: Vec<u8> = s.encode_utf16().take(300).chain([0]).flat_map(|c| c.to_le_bytes()).collect();
-            let n = b.len() as u32 - 2;
-            m.write_bytes(at, &b).unwrap();
-            w(&mut m, PARAMS + o, n | (n + 2) << 16);
-            w(&mut m, PARAMS + o + 4, at);
-            at += n + 4 & !3;
-        }
-        k.next_teb = TEB;
-        k.next_tid = 1208;
-        let obj = k.new_obj(Obj::Thread(1208));
-        k.threads.push(Thread::new(1208, TEB, STACK, obj));
-
-        // 실행 파일을 먼저 올려야 원하는 주소를 차지한다. 기대는 DLL은 따라 올라온다.
-        let mut inits = vec![];
-        let base = pe::add(&mut m, &mut k, exe, &s.exe_path, &mut inits)?;
-        let entry = k.modules[0].entry;
-        for d in ["ntdll.dll", "kernel32.dll"] {
-            let b = pe::ensure(&mut m, &mut k, d, &mut inits)?.unwrap();
-            if d == "ntdll.dll" {
-                k.dispatch = pe::export(&mut m, &mut k, b, "KiUserExceptionDispatcher", &mut inits)?.unwrap_or(0);
-                k.starter = pe::export(&mut m, &mut k, b, "ZhThreadStart", &mut inits)?.unwrap_or(0);
-            }
-        }
-        pe::tls_room(&mut m, &mut k, TEB);
-        w(&mut m, PEB + 8, base);
-
-        // 시작 코드: DLL 준비 → TLS 함수 → 프로그램 → 끝내기. 가짜 PC 안의 진짜 명령이다.
-        let mut code = vec![];
-        for (f, h) in inits {
-            code.extend([0x6a, 1, 0x6a, 1, 0x68]);
-            code.extend(h.to_le_bytes());
-            code.push(0xb8);
-            code.extend(f.to_le_bytes());
-            code.extend([0xff, 0xd0]);
-        }
-        for f in [entry, API_BASE + 16 * win::find_api("kernel32.dll", "ExitProcess").unwrap()] {
-            code.push(0xb8);
-            code.extend(f.to_le_bytes());
-            code.extend([0xff, 0xd0, 0x50]);
-        }
-        m.map(START_CODE, code.len() as u32, RW);
-        m.poke(START_CODE, &code);
-        m.protect(START_CODE, code.len() as u32, mem::R | mem::X);
-
-        let mut cpu = Cpu::new();
-        cpu.eip = START_CODE;
-        cpu.fs = TEB;
-        cpu.r[ESP] = STACK.0 + STACK.1 - 0x100;
-        cpu.r[EBP] = cpu.r[ESP];
+        process::birth(&mut m, &mut k, Birth { exe, path: s.exe_path, cmdline, cwd, env: process::environment(), handles: Default::default(), std: None, asleep: false, start: (0, 0), n: 0 })?;
+        let cpu = k.threads[0].cpu.clone();
+        k.teb = k.threads[0].teb;
         m.take_log(); // 여기가 0번 시각이다
         m.code_writes.clear();
         let snaps = vec![Snap { n: 0, cpu: cpu.clone(), k: k.clone() }];
@@ -251,6 +124,7 @@ impl Machine {
             calls: BTreeSet::new(),
             recent: vec![0; 1024],
             cache: Cache::new(),
+            rest: BTreeMap::new(),
             snaps,
             logs: vec![],
             at: 0,
@@ -277,7 +151,8 @@ impl Machine {
                 let from = self.k.cur;
                 if !self.k.switch(&mut self.cpu, self.n) {
                     if self.k.alive() == 0 {
-                        return Some(Stop::Exit(self.k.me().exit));
+                        let last = self.k.me().exit;
+                        return Some(Stop::Exit(self.k.procs[0].exit.unwrap_or(last)));
                     }
                     if let Some((_, d)) = &self.k.dialog {
                         return Some(Stop::Wait(d.clone()));
@@ -292,16 +167,49 @@ impl Machine {
                     self.n += 1;
                     continue;
                 }
+                let to = self.k.threads[self.k.cur].proc;
+                if to != self.k.proc {
+                    self.enter(to, t);
+                }
                 if T::ON && from != self.k.cur {
-                    t.switch(from, self.k.cur);
+                    t.switch(from, self.k.cur, self.mem.space());
                 }
             }
             self.k.resched = false;
             if let Some(s) = self.stretch(to.min(self.k.turn).min(next), t) {
+                // 여럿 가운데 하나가 오류로 죽은 것은 가짜 PC가 멈출 일이 아니다.
+                if matches!(s, Stop::Crash(_)) && self.k.company() {
+                    self.bury();
+                    self.n += 1;
+                    continue;
+                }
                 return Some(s);
             }
         }
         None
+    }
+    /// 다른 프로그램의 차례다. 메모리와 해독해 둔 명령을 바꾸고, 함께 보는 메모리의 내용을 맞춘다.
+    fn enter<T: Trace>(&mut self, to: usize, t: &mut T) {
+        let from = self.k.proc;
+        let mut outs = self.k.store(&mut self.mem);
+        self.k.visit(&mut self.mem, to);
+        outs.extend(self.k.load(&mut self.mem));
+        if T::ON && !outs.is_empty() {
+            t.api(win::SHARE, outs, Origin::Other);
+        }
+        let new = self.rest.remove(&(to as u32)).unwrap_or_else(Cache::new);
+        let old = std::mem::replace(&mut self.cache, new);
+        if self.k.procs[from].exit.is_none() {
+            self.rest.insert(from as u32, old);
+        }
+        self.fresh();
+    }
+    /// 오류로 죽은 프로그램을 치운다.
+    fn bury(&mut self) {
+        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n: self.n, outs: vec![], ret_from: Origin::Other, events: vec![] };
+        let _ = process::exit(&mut x, 0xc000_0005);
+        let events = x.events;
+        self.log_events(events);
     }
     /// 한 스레드를 lim까지 쭉 실행한다.
     fn stretch<T: Trace>(&mut self, lim: u64, t: &mut T) -> Option<Stop> {
@@ -360,10 +268,11 @@ impl Machine {
                     } else if op as u8 == Op::Call as u8 || op as u8 == Op::CallInd as u8 {
                         let e = self.cpu.eip;
                         let r = &mut self.recent[e as usize >> 2 & 1023];
-                        if *r != e {
-                            *r = e;
+                        let l = self.mem.at(e);
+                        if *r != l {
+                            *r = l;
                             if e < API_BASE {
-                                self.calls.insert(e);
+                                self.calls.insert(l);
                             }
                         }
                     }
@@ -378,8 +287,12 @@ impl Machine {
     }
     /// 고쳐진 코드의 해독 결과를 버린다.
     fn fresh(&mut self) {
-        for (a, n) in std::mem::take(&mut self.mem.code_writes) {
-            self.cache.forget(a, n);
+        for (s, a, n) in std::mem::take(&mut self.mem.code_writes) {
+            if s == self.mem.space() {
+                self.cache.forget(a, n);
+            } else if let Some(c) = self.rest.get_mut(&s) {
+                c.forget(a, n);
+            }
         }
     }
 
@@ -397,7 +310,7 @@ impl Machine {
     /// 할 일이 없는 시간을 건너뛴다. 시간 막대가 알 수 있게 사건으로 남긴다.
     fn nap(&mut self, ms: u64) {
         let from = self.mem.read(self.cpu.r[ESP], 4).unwrap_or(0);
-        let e = Event { n: self.n, ms: self.k.ms(self.n), kind: "잠", path: String::new(), detail: String::new(), from, buf: 0, len: ms as u32, off: 0, file: 0 };
+        let e = Event { n: self.n, ms: self.k.ms(self.n), kind: "잠", proc: self.k.proc as u32, path: String::new(), detail: String::new(), from, buf: 0, len: ms as u32, off: 0, file: 0 };
         self.log_events(vec![e]);
         self.k.slept += ms;
     }
@@ -411,10 +324,7 @@ impl Machine {
             }
             Input::Tick(ms) => self.nap(ms as u64),
             Input::Guard => self.k.guard = true,
-            v => {
-                self.k.queue.push(v);
-                self.k.wake(win::sched::INPUT, false);
-            }
+            v => self.give(v),
         }
     }
 
@@ -437,7 +347,7 @@ impl Machine {
             Trap::Int(n) => return Some(Stop::Missing(format!("인터럽트 {n:#x}"))),
         };
         let text = seh::why(code, &[info.first().copied().unwrap_or(0), info.get(1).copied().unwrap_or(0)], e);
-        let ev = Event { n: self.n, ms: self.k.ms(self.n), kind: "예외", path: text, detail: String::new(), from: e, buf: 0, len: 0, off: 0, file: 0 };
+        let ev = Event { n: self.n, ms: self.k.ms(self.n), kind: "예외", proc: self.k.proc as u32, path: text, detail: String::new(), from: e, buf: 0, len: 0, off: 0, file: 0 };
         self.log_events(vec![ev]);
         seh::dispatch(&mut self.cpu, &mut self.mem, &self.k, &seh::record(code, e, &info)).err()
     }
@@ -597,7 +507,7 @@ impl Machine {
             } else if i < last {
                 // 같은 쪽이 두 기록에 다 있으면 더 옛것이 진짜 원본이다.
                 let a = self.logs.last_mut().unwrap();
-                let have: std::collections::HashSet<u32> = mem::log_pages(a).collect();
+                let have: std::collections::HashSet<u64> = mem::log_pages(a).collect();
                 let (dup, new): (Log, Log) = logs.next().unwrap().into_iter().partition(|r| have.contains(&r.page()));
                 a.extend(new);
                 self.mem.drop_log(dup);
@@ -627,7 +537,9 @@ impl Machine {
         self.cpu = s.cpu.clone();
         self.k = s.k.clone();
         self.n = s.n;
+        self.mem.enter(self.k.proc as u32);
         self.cache.clear();
+        self.rest.clear();
         self.mem.code_writes.clear();
     }
 
@@ -659,16 +571,30 @@ impl Machine {
         self.snaps[i].n
     }
     /// 구간 i에서 바뀐 쪽. 아직 끝나지 않은 구간이면 None.
-    pub fn epoch_pages(&self, i: usize) -> Option<impl Iterator<Item = u32> + '_> {
+    pub fn epoch_pages(&self, i: usize) -> Option<impl Iterator<Item = u64> + '_> {
         self.logs.get(i).map(mem::log_pages)
     }
     /// 구간 i의 처음부터 n까지 기록하며 다시 실행한다.
     pub fn retrace<T: Trace>(&mut self, i: usize, n: u64, t: &mut T) {
         self.goto(i);
+        t.begin(self.mem.space());
         self.exec(n, t);
     }
     pub fn epoch_end(&self, i: usize) -> u64 {
         self.snaps.get(i + 1).map_or(self.frontier, |s| s.n)
+    }
+
+    /// 그 자리에 지금 있는 바이트. 메모리뿐 아니라 파일과 통로 속도 본다.
+    pub fn peek(&self, l: Loc) -> Option<u8> {
+        let (s, a) = ((l >> 32) as u32, l as u32);
+        let id = s & 0xff_ffff;
+        match s >> 24 {
+            0 => self.mem.peek(l),
+            1 => self.k.fs.values().find(|f| f.id == id)?.data.get(a as usize).copied(),
+            2 => self.k.pipes.get(&id).and_then(|p| p.data.get(a.checked_sub(p.gone)? as usize)).copied(),
+            4 => self.k.shared.get(&id)?.get(a as usize).copied(),
+            _ => None,
+        }
     }
 
     /// 상태 전체의 지문. 되감기가 정확한지 확인할 때만 쓴다.
@@ -676,7 +602,7 @@ impl Machine {
         let mut h = 0xcbf2_9ce4_8422_2325u64;
         let mut f = |v: u64| h = (h ^ v).wrapping_mul(0x100_0000_01b3).rotate_left(23);
         self.mem.each_page(|p, prot, b| {
-            f((p as u64) << 8 | prot as u64);
+            f(p << 8 | prot as u64);
             for c in b.chunks_exact(8) {
                 f(u64::from_le_bytes(c.try_into().unwrap()));
             }

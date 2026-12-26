@@ -91,7 +91,7 @@ fn query<const W: bool>(x: &mut Ctx) -> R {
         let b = Ctx::enc::<false>(&format!("{s}\0"));
         p = top + total + (at.value - top) / 2;
         len = b.len() as u32;
-        x.put(p, &b, Origin::Copy(at.value))?;
+        x.put(p, &b, Origin::Copy(x.m.at(at.value)))?;
     }
     x.put32(out, p)?;
     if n != 0 {

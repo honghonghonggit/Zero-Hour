@@ -313,7 +313,7 @@ static void leave(Wnd *w) {
   u32 h = w->h; Wnd *n = w->owner && w->owner->style & S_VIS ? w->owner : NULL;
   if (!n) for (n = desk->child; n; n = n->next) if (n != w && n->style & S_VIS && !(n->style & (S_OFF | S_MIN | S_CHILD)) && !(n->ex & E_TOOL)) break;
   if (n) { set_active(n, 0); return; }
-  mine()->active = 0; front = 0;
+  mine()->active = 0; front = 0; ZhFront(0);
   SendMessageW(h, 0x86, 0, 0); if (W(h)) SendMessageW(h, 6, 0, 0); if (W(h)) SendMessageW(h, 0x1c, 0, 0);
 }
 int API ShowWindow(u32 h, int c) {

@@ -7,13 +7,14 @@ pub mod kernel;
 pub mod misc;
 pub use misc::by_number;
 pub mod os;
+pub mod process;
 pub mod sched;
 pub mod seh;
 pub mod state;
 pub mod user;
 
 use crate::cpu::*;
-use crate::mem::{Fault, Mem};
+use crate::mem::{Fault, Loc, Mem};
 pub use state::*;
 
 /// 프로그램이 멈춘 이유
@@ -73,16 +74,18 @@ impl From<Fault> for Stop {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Origin {
     /// 다른 메모리에서 그대로 옮겨 옴
-    Copy(u32),
+    Copy(Loc),
     File { path: String, off: u32 },
     Random,
     Clock,
     Other,
 }
 
+/// 함께 보는 메모리의 내용을 옮긴 일. 윈도우 함수가 아니라서 번호가 따로 있다.
+pub const SHARE: u32 = u32::MAX - 1;
 #[derive(Clone, Debug)]
 pub struct Out {
-    pub addr: u32,
+    pub addr: Loc,
     pub len: u32,
     pub from: Origin,
 }
@@ -95,6 +98,8 @@ pub struct Event {
     pub kind: &'static str,
     pub path: String,
     pub detail: String,
+    /// 어느 프로그램이 한 일인가
+    pub proc: u32,
     /// 이 함수를 부른 명령의 다음 주소
     pub from: u32,
     pub buf: u32,
@@ -137,7 +142,7 @@ macro_rules! apis {
 pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
-        kernel::K32, sched::SCHED, os::OS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, advapi::BCRYPT, PRNG, WS2, WSOCK, WININET, SENSAPI, SECUR32,
+        kernel::K32, sched::SCHED, os::OS, process::PROCESS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, advapi::BCRYPT, PRNG, WS2, WSOCK, WININET, SENSAPI, SECUR32,
         CRYPT32, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, PSAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::NET_MORE, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::OPENGL, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::DOWNLOAD, absent::LAST, absent::OLEDLG, refuse::ACCOUNTS, refuse::KERNEL, refuse::CERTS, refuse::HTTP, refuse::SOCKETS, refuse::ROUTES, refuse::ECHO, refuse::TERMINAL, refuse::ETC, refuse::WEB, refuse::DOWNLOAD, refuse::SHARES, refuse::SOUND, refuse::CODECS, refuse::FILMS, refuse::NAMES, refuse::MODULES, refuse::INSTALLED,
     ]
 }
@@ -221,11 +226,42 @@ impl Ctx<'_> {
     pub fn event_io(&mut self, kind: &'static str, path: &str, detail: String, buf: u32, len: u32, off: u32) {
         let (n, ms, from) = (self.n, self.ms(), self.ret_addr());
         let file = self.k.file(path).or_else(|| self.k.file(&detail)).map_or(0, |f| f.id);
-        self.events.push(Event { n, ms, kind, path: path.into(), detail, from, buf, len, off, file });
+        let proc = self.k.proc as u32;
+        self.events.push(Event { n, ms, kind, proc, path: path.into(), detail, from, buf, len, off, file });
     }
     pub fn put(&mut self, a: u32, b: &[u8], from: Origin) -> Result<(), Stop> {
         self.m.write_bytes(a, b)?;
-        self.outs.push(Out { addr: a, len: b.len() as u32, from });
+        self.outs.push(Out { addr: self.m.at(a), len: b.len() as u32, from });
+        Ok(())
+    }
+    /// 파일의 from..to를 메모리에 넣는다. 프로그램이 썼던 자리는 쓴 쪽의 메모리까지 이어 준다.
+    pub fn put_file(&mut self, a: u32, f: &File, from: u32, to: u32) -> Result<(), Stop> {
+        self.m.write_bytes(a, &f.data[from as usize..to as usize])?;
+        for (i, j, o) in f.origins(from, to) {
+            self.outs.push(Out { addr: self.m.at(a + i - from), len: j - i, from: o });
+        }
+        Ok(())
+    }
+    /// 메모리 buf의 내용이 파일이나 통로의 to 자리로 나갔다.
+    pub fn sent(&mut self, to: Loc, len: u32, buf: u32) {
+        if len > 0 {
+            self.m.touch(to, len);
+            self.outs.push(Out { addr: to, len, from: Origin::Copy(self.m.at(buf)) });
+        }
+    }
+    /// 파일을 읽고 쓰는 자리를 옮긴다.
+    pub fn move_to(&mut self, h: u32, to: u64) {
+        if let Some(Handle::File { pos, .. }) = self.k.hnd_mut(h) {
+            *pos = to;
+        }
+    }
+    /// 켜는 프로그램에 물려줄 손잡이인지 SECURITY_ATTRIBUTES에서 읽어 적는다.
+    pub fn pass(&mut self, h: u32, attr: u32) -> Result<(), Stop> {
+        if attr != 0 && self.m.read(attr + 8, 4)? != 0 {
+            if let Some(h) = std::rc::Rc::make_mut(&mut self.k.handles).get_mut(&h) {
+                h.pass = true;
+            }
+        }
         Ok(())
     }
     pub fn put32(&mut self, a: u32, v: u32) -> Result<(), Stop> {

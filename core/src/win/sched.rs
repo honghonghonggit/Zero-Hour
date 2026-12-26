@@ -11,7 +11,7 @@ use std::rc::Rc;
 pub const TURN: u64 = 50_000;
 /// 사람의 입력을 기다리는 열쇠
 pub const INPUT: u64 = 1 << 40;
-const OBJ: u64 = 1 << 32;
+pub const OBJ: u64 = 1 << 32;
 /// 메시지가 오기를 기다리는 스레드의 열쇠. 아래쪽은 스레드 번호
 pub const POKE: u64 = 1 << 42;
 
@@ -24,6 +24,8 @@ pub enum TState {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Thread {
     pub id: u32,
+    /// 어느 프로그램의 스레드인가
+    pub proc: usize,
     /// 쉬는 동안의 레지스터. 돌고 있는 스레드의 것은 Machine이 쥐고 있다.
     pub cpu: Cpu,
     pub teb: u32,
@@ -47,8 +49,8 @@ pub struct Thread {
 }
 
 impl Thread {
-    pub fn new(id: u32, teb: u32, stack: (u32, u32), obj: u32) -> Self {
-        Thread { id, cpu: Cpu::new(), teb, stack, state: TState::Run, suspend: 0, deadline: None, keys: vec![], woken: false, phase: 0, exit: 259, obj, prio: 0, poked: false, apc: vec![] }
+    pub fn new(proc: usize, id: u32, teb: u32, stack: (u32, u32), obj: u32) -> Self {
+        Thread { id, proc, cpu: Cpu::new(), teb, stack, state: TState::Run, suspend: 0, deadline: None, keys: vec![], woken: false, phase: 0, exit: 259, obj, prio: 0, poked: false, apc: vec![] }
     }
 }
 
@@ -59,6 +61,8 @@ pub enum Obj {
     Mutex { owner: u32, count: u32 },
     Sem { count: i32, max: i32 },
     Thread(u32),
+    /// 프로그램 하나. 끝나면 신호가 온다
+    Proc(usize),
     Timer { manual: bool, on: bool, at: Option<u64>, every: u32 },
 }
 
@@ -66,6 +70,10 @@ impl Kernel {
     pub fn me(&mut self) -> &mut Thread {
         let c = self.cur;
         &mut self.threads[c]
+    }
+    /// 메모리 주소로 기다리는 열쇠. 같은 주소라도 프로그램마다 다른 곳이다.
+    pub fn key(&self, a: u32) -> u64 {
+        a as u64 | (self.proc as u64) << 44
     }
     pub fn tid(&self) -> u32 {
         self.threads[self.cur].id
@@ -89,7 +97,7 @@ impl Kernel {
         self.next_obj
     }
     pub fn obj_of(&self, h: u32) -> Option<u32> {
-        match self.handles.get(&h) {
+        match self.hnd(h) {
             Some(Handle::Obj(o)) => Some(*o),
             _ => None,
         }
@@ -141,8 +149,11 @@ impl Kernel {
         self.turn = if self.alive() > 1 { n + self.slice } else { u64::MAX };
         true
     }
-    pub fn finish(&mut self, code: u32) {
-        let t = self.me();
+    pub fn finish(&mut self, i: usize, code: u32) {
+        let t = &mut self.threads[i];
+        if t.state == TState::Dead {
+            return;
+        }
         (t.state, t.exit) = (TState::Dead, code);
         t.keys.clear();
         let (o, tid) = (t.obj, t.id);
@@ -187,6 +198,7 @@ fn take(k: &mut Kernel, o: u32, really: bool) -> Option<bool> {
         Obj::Mutex { owner, count } => (owner == 0 || owner == tid, Obj::Mutex { owner: tid, count: if count == LEFT { 1 } else { count + 1 } }),
         Obj::Sem { count, max } => (count > 0, Obj::Sem { count: count - 1, max }),
         Obj::Thread(t) => return Some(k.threads.iter().find(|x| x.id == t).is_none_or(|x| x.state == TState::Dead)),
+        Obj::Proc(i) => return Some(k.procs[i].exit.is_some()),
         Obj::Timer { manual, on, at, every } => (on, Obj::Timer { manual, on: on && manual, at, every }),
     };
     if ok && really {
@@ -201,7 +213,7 @@ pub fn wait(x: &mut Ctx, handles: &[u32], all: bool, t: u32, alert: bool) -> R {
     }
     let mut ids = vec![];
     for h in handles {
-        match x.k.handles.get(h) {
+        match x.k.hnd(*h) {
             Some(Handle::Obj(o)) => ids.push(Some(*o)),
             // 파일이나 표준 입출력은 늘 준비된 것으로 본다.
             Some(_) => ids.push(None),
@@ -246,14 +258,18 @@ fn new_handle(x: &mut Ctx, name: u32, wide: bool, o: Obj) -> R {
     if !key.is_empty() {
         if let Some(id) = x.k.names.get(&key).copied().filter(|i| x.k.objs.contains_key(i)) {
             x.err(183);
-            return Ok(x.k.open(Handle::Obj(id)));
+            let h = x.k.open(Handle::Obj(id));
+            x.pass(h, x.a(0)?)?;
+            return Ok(h);
         }
     }
     let id = x.k.new_obj(o);
     if !key.is_empty() {
         Rc::make_mut(&mut x.k.names).insert(key, id);
     }
-    Ok(x.k.open(Handle::Obj(id)))
+    let h = x.k.open(Handle::Obj(id));
+    x.pass(h, x.a(0)?)?;
+    Ok(h)
 }
 fn open_named<const W: bool>(x: &mut Ctx) -> R {
     let key = x.s::<W>(x.a(2)?)?;
@@ -312,8 +328,11 @@ fn release_sem(x: &mut Ctx) -> R {
     Ok(TRUE)
 }
 
-/// 새 스레드의 자리: 스택, TEB, 스레드 저장소
 pub fn create_thread(x: &mut Ctx, size: u32, f: u32, arg: u32, flags: u32) -> Result<Option<(u32, u32)>, Stop> {
+    Ok(spawn(x, size, f, arg, flags)?.map(|(obj, id)| (x.k.open(Handle::Obj(obj)), id)))
+}
+/// 새 스레드의 자리: 스택, TEB, 스레드 저장소. 돌려주는 것은 기다릴 물건과 스레드 번호
+pub fn spawn(x: &mut Ctx, size: u32, f: u32, arg: u32, flags: u32) -> Result<Option<(u32, u32)>, Stop> {
     let size = size.clamp(0x40000, 0x100000).div_ceil(0x10000) * 0x10000;
     let Some(stack) = x.m.find_free(0x0800_0000, size) else { return Ok(None) };
     x.m.map(stack, size, mem::R | mem::W);
@@ -323,7 +342,7 @@ pub fn create_thread(x: &mut Ctx, size: u32, f: u32, arg: u32, flags: u32) -> Re
     x.k.next_tid += 4;
     let id = x.k.next_tid;
     let peb = x.m.read(x.k.teb + 0x30, 4)?;
-    for (o, v) in [(0, INVALID), (4, stack + size), (8, stack), (0x18, teb), (0x20, 1204), (0x24, id), (0x30, peb)] {
+    for (o, v) in [(0, INVALID), (4, stack + size), (8, stack), (0x18, teb), (0x20, x.k.pid()), (0x24, id), (0x30, peb)] {
         x.m.write(teb + o, v, 4)?;
     }
     crate::pe::tls_room(x.m, x.k, teb);
@@ -337,11 +356,10 @@ pub fn create_thread(x: &mut Ctx, size: u32, f: u32, arg: u32, flags: u32) -> Re
     x.m.write(sp + 8, arg, 4)?;
     cpu.r[ESP] = sp;
     let obj = x.k.new_obj(Obj::Thread(id));
-    x.k.threads.push(Thread { cpu, suspend: flags >> 2 & 1, ..Thread::new(id, teb, (stack, size), obj) });
+    x.k.threads.push(Thread { cpu, suspend: flags >> 2 & 1, ..Thread::new(x.k.proc, id, teb, (stack, size), obj) });
     x.k.turn = x.k.turn.min(x.n + x.k.slice);
     x.k.resched = true;
-    let h = x.k.open(Handle::Obj(obj));
-    Ok(Some((h, id)))
+    Ok(Some((obj, id)))
 }
 pub fn thread_of(x: &mut Ctx, h: u32) -> Option<usize> {
     if h == INVALID - 1 {
@@ -360,11 +378,9 @@ fn suspend(x: &mut Ctx, d: i32) -> R {
 }
 fn terminate_thread(x: &mut Ctx) -> R {
     let Some(i) = thread_of(x, x.a(0)?) else { return Ok(x.err(6)) };
-    let (c, code) = (x.k.cur, x.a(1)?);
-    x.k.cur = i;
-    x.k.finish(code);
-    x.k.cur = c;
-    if i == c { Err(Stop::Block) } else { Ok(TRUE) }
+    let code = x.a(1)?;
+    process::end_thread(x, i, code)?;
+    if i == x.k.cur { Err(Stop::Block) } else { Ok(TRUE) }
 }
 
 // ---- 임계 구역. 모양은 진짜와 같다: 정보, 잠금 수, 겹친 수, 주인, 신호, 헛돌기 ----
@@ -380,7 +396,7 @@ fn cs_enter(x: &mut Ctx, try_only: bool) -> R {
     let a = x.a(0)?;
     let (me, owner) = (x.k.tid(), x.m.read(a + 12, 4)?);
     if owner != 0 && owner != me {
-        return if try_only { Ok(FALSE) } else { x.block(vec![a as u64], INVALID) };
+        return if try_only { Ok(FALSE) } else { x.block(vec![x.k.key(a)], INVALID) };
     }
     let n = x.m.read(a + 8, 4)?;
     x.m.write(a + 4, x.m.read(a + 4, 4)?.wrapping_add(1), 4)?;
@@ -403,7 +419,7 @@ fn leave(x: &mut Ctx, a: u32) -> Result<(), Stop> {
     if n == 1 {
         x.m.write(a + 12, 0, 4)?;
         if x.k.threads.len() > 1 {
-            x.k.wake(a as u64, true);
+            x.k.wake(x.k.key(a), true);
         }
     }
     Ok(())
@@ -418,14 +434,14 @@ fn srw(x: &mut Ctx, a: u32, shared: bool, try_only: bool) -> R {
         x.m.write(a, if shared { v + 16 } else { 1 }, 4)?;
         return Ok(TRUE);
     }
-    if try_only { Ok(FALSE) } else { x.block(vec![a as u64], INVALID) }
+    if try_only { Ok(FALSE) } else { x.block(vec![x.k.key(a)], INVALID) }
 }
 fn srw_leave(x: &mut Ctx, a: u32) -> R {
     let v = x.m.read(a, 4)?;
     let n = if v & 1 == 1 { 0 } else { v.saturating_sub(16) };
     x.m.write(a, n, 4)?;
     if n == 0 {
-        x.k.wake(a as u64, false);
+        x.k.wake(x.k.key(a), false);
     }
     Ok(0)
 }
@@ -441,7 +457,7 @@ fn cond_sleep(x: &mut Ctx, cs: bool) -> R {
                 srw_leave(x, lock)?;
             }
             x.k.me().phase = 1;
-            return x.block(vec![cv as u64], t);
+            return x.block(vec![x.k.key(cv)], t);
         }
         1 => {
             let ok = x.k.me().woken;
@@ -455,7 +471,7 @@ fn cond_sleep(x: &mut Ctx, cs: bool) -> R {
         let me = x.k.tid();
         let owner = x.m.read(lock + 12, 4)?;
         if owner != 0 && owner != me {
-            return x.block(vec![lock as u64], INVALID);
+            return x.block(vec![x.k.key(lock)], INVALID);
         }
         x.m.write(lock + 4, x.m.read(lock + 4, 4)?.wrapping_add(1), 4)?;
         x.m.write(lock + 8, x.m.read(lock + 8, 4)? + 1, 4)?;
@@ -481,7 +497,7 @@ fn wait_addr(x: &mut Ctx) -> R {
         return Ok(x.err(1460));
     }
     x.k.me().phase = 1;
-    x.block(vec![a as u64], t)
+    x.block(vec![x.k.key(a)], t)
 }
 /// 한 번만 하는 준비. 0은 아직, 1은 하는 중, 2는 끝남(위쪽 비트에 맡긴 값).
 fn once_begin(x: &mut Ctx) -> R {
@@ -504,13 +520,13 @@ fn once_begin(x: &mut Ctx) -> R {
             x.put32(pending, 1)?;
             Ok(TRUE)
         }
-        _ => x.block(vec![a as u64], INVALID),
+        _ => x.block(vec![x.k.key(a)], INVALID),
     }
 }
 fn once_end(x: &mut Ctx) -> R {
     let (a, flags, ctx) = (x.a(0)?, x.a(1)?, x.a(2)?);
     x.m.write(a, if flags & 4 != 0 { 0 } else { ctx & !3 | 2 }, 4)?;
-    x.k.wake(a as u64, false);
+    x.k.wake(x.k.key(a), false);
     Ok(TRUE)
 }
 
@@ -563,7 +579,7 @@ pub const SCHED: &[Api] = apis! { "kernel32.dll";
         if out != 0 { x.put32(out, id)?; }
         Ok(h)
     };
-    ExitThread 1 |x| { let c = x.a(0)?; x.k.finish(c); Err(Stop::Block) };
+    ExitThread 1 |x| { let c = x.a(0)?; process::end_thread(x, x.k.cur, c)?; Err(Stop::Block) };
     TerminateThread 2 terminate_thread;
     ResumeThread 1 |x| suspend(x, -1);
     SuspendThread 1 |x| suspend(x, 1);
@@ -625,11 +641,11 @@ pub const SCHED: &[Api] = apis! { "kernel32.dll";
     InitializeConditionVariable 1 |x| { let a = x.a(0)?; x.put32(a, 0)?; Ok(0) };
     SleepConditionVariableCS 3 |x| cond_sleep(x, true);
     SleepConditionVariableSRW 4 |x| cond_sleep(x, false);
-    WakeConditionVariable 1 |x| { let a = x.a(0)?; x.k.wake(a as u64, true); Ok(0) };
-    WakeAllConditionVariable 1 |x| { let a = x.a(0)?; x.k.wake(a as u64, false); Ok(0) };
+    WakeConditionVariable 1 |x| { let a = x.a(0)?; x.k.wake(x.k.key(a), true); Ok(0) };
+    WakeAllConditionVariable 1 |x| { let a = x.a(0)?; x.k.wake(x.k.key(a), false); Ok(0) };
     WaitOnAddress 4 wait_addr;
-    WakeByAddressSingle 1 |x| { let a = x.a(0)?; x.k.wake(a as u64, true); Ok(0) };
-    WakeByAddressAll 1 |x| { let a = x.a(0)?; x.k.wake(a as u64, false); Ok(0) };
+    WakeByAddressSingle 1 |x| { let a = x.a(0)?; x.k.wake(x.k.key(a), true); Ok(0) };
+    WakeByAddressAll 1 |x| { let a = x.a(0)?; x.k.wake(x.k.key(a), false); Ok(0) };
     InitOnceInitialize 1 |x| { let a = x.a(0)?; x.put32(a, 0)?; Ok(0) };
     InitOnceBeginInitialize 4 once_begin;
     InitOnceComplete 3 once_end;

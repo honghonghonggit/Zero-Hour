@@ -17,6 +17,7 @@ pub const USER32: &[Api] = apis! { "user32.dll";
     };
     ZhMs 0 |x| Ok(x.ms() as u32);
     ZhDesk 1 |x| { x.k.desk = x.a(0)?; Ok(0) };
+    ZhFront 1 |x| { let (i, on) = (x.k.proc, x.a(0)? != 0); if on { x.k.raise(i, false) } else { x.k.lower(i) } Ok(0) };
     ZhShown 1 |x| { let a = x.a(0)?; let t = if a == 0 { String::new() } else { x.s::<true>(a)? }; x.event("창", &t, String::new()); Ok(0) };
     ZhWallpaper 1 |x| { let p = x.path::<true>(x.a(0)?)?; x.k.wallpaper = Some(p.clone()); x.event("배경화면", &p, String::new()); Ok(TRUE) };
 };
@@ -28,7 +29,7 @@ fn picture(x: &mut Ctx) -> R {
     let to = super::kernel::alloc(x, 4 * p.px.len() as u32, false)?;
     if to != 0 {
         let b: Vec<u8> = p.px.iter().flat_map(|c| c.to_le_bytes()).collect();
-        x.put(to, &b, Origin::Copy(a))?;
+        x.put(to, &b, Origin::Copy(x.m.at(a)))?;
         let info: Vec<u8> = [p.w as u32, p.h as u32, p.kind as u32 | (p.alpha as u32) << 8].iter().flat_map(|v| v.to_le_bytes()).collect();
         x.put(o, &info, Origin::Other)?;
     }

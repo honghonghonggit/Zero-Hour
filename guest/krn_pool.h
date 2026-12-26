@@ -64,6 +64,5 @@ int API GetQueuedCompletionStatus(void *port, u32 *n, u32 *key, void **over, u32
 
 // ---- 그 밖 ----
 
-int API VirtualProtectEx(void *p, void *a, u32 n, u32 k, u32 *old) { if (p != (void *)-1) { SetLastError(5); return 0; } return VirtualProtect(a, n, k, old); }
 void API GetSystemTimePreciseAsFileTime(u64 *t) { GetSystemTimeAsFileTime(t); }
 int API GetTimeZoneInformationForYear(u16 y, void *in, u32 *o) { GetTimeZoneInformation(o); return 1; }

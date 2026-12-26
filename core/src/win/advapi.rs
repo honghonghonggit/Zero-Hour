@@ -1,5 +1,6 @@
 use super::*;
 use crate::apis;
+use crate::mem::{loc, VALUES};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -93,7 +94,8 @@ fn enum_value<const W: bool>(x: &mut Ctx) -> R {
         return Ok(234);
     }
     x.put32(n, k)?;
-    give::<W>(x, 5, ty, b)
+    let p = format!("{}\\{}", root(x, x.a(0)?).unwrap_or_default(), if s.is_empty() { "@" } else { &s });
+    give::<W>(x, 5, ty, b, &p)
 }
 fn key_info(x: &mut Ctx) -> R {
     let (k, v) = (subkeys(x)?, values(x)?);
@@ -176,7 +178,7 @@ fn root(x: &Ctx, h: u32) -> Option<String> {
         0x8000_0001 => "HKCU".into(),
         0x8000_0002 => "HKLM".into(),
         0x8000_0003 => "HKU".into(),
-        _ => match x.k.handles.get(&h) {
+        _ => match x.k.hnd(h) {
             Some(Handle::Key(p)) => p.clone(),
             _ => return None,
         },
@@ -255,6 +257,15 @@ fn set_value<const W: bool>(x: &mut Ctx) -> R {
         b = b.iter().flat_map(|c| [*c, 0]).collect();
     }
     let show = if is_text(ty) { text(&b) } else { format!("{n}바이트") };
+    // 레지스트리에 숨겨 둔 열쇠도 따라갈 수 있게, 값이 어디서 왔는지 남긴다.
+    let at = x.k.next_value;
+    x.k.next_value += b.len() as u32;
+    Rc::make_mut(&mut x.k.reg_at).insert(p.to_lowercase(), at);
+    let step = if is_text(ty) && !W { 1 } else { n.max(1) };
+    for i in (0..n).step_by(step as usize) {
+        let to = if step == 1 { 2 * i } else { i };
+        x.sent(loc(VALUES, at + to), step, a + i);
+    }
     Rc::make_mut(&mut x.k.reg).insert(p.to_lowercase(), (p.clone(), ty, b));
     x.event_io("레지스트리", &p, show, a, n, 0);
     Ok(0)
@@ -266,10 +277,10 @@ pub fn text(b: &[u8]) -> String {
 fn query_value<const W: bool>(x: &mut Ctx) -> R {
     let Some(p) = value_path::<W>(x, 1)? else { return Ok(6) };
     let Some((_, ty, b)) = x.k.reg.get(&p.to_lowercase()).cloned() else { return Ok(2) };
-    give::<W>(x, 3, ty, b)
+    give::<W>(x, 3, ty, b, &p)
 }
 /// i번째 인자부터 종류, 내용 자리, 크기 자리가 이어지는 약속
-fn give<const W: bool>(x: &mut Ctx, i: u32, ty: u32, mut b: Vec<u8>) -> R {
+fn give<const W: bool>(x: &mut Ctx, i: u32, ty: u32, mut b: Vec<u8>, path: &str) -> R {
     if is_text(ty) && !W {
         b = b.chunks_exact(2).map(|c| c[0]).collect();
     }
@@ -288,7 +299,14 @@ fn give<const W: bool>(x: &mut Ctx, i: u32, ty: u32, mut b: Vec<u8>) -> R {
     if cap < b.len() as u32 {
         return Ok(234);
     }
-    x.put(pd, &b, Origin::Other)?;
+    let Some(at) = x.k.reg_at.get(&path.to_lowercase()).copied() else {
+        x.put(pd, &b, Origin::Other)?;
+        return Ok(0);
+    };
+    let step = if is_text(ty) && !W { 1 } else { b.len().max(1) };
+    for (i, c) in b.chunks(step).enumerate() {
+        x.put(pd + (i * step) as u32, c, Origin::Copy(loc(VALUES, at + if step == 1 { 2 * i as u32 } else { 0 })))?;
+    }
     Ok(0)
 }
 fn delete_value<const W: bool>(x: &mut Ctx) -> R {

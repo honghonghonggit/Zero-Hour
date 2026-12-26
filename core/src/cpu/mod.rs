@@ -110,8 +110,10 @@ pub trait Trace {
     /// 메모리 주소를 고르는 데 쓴 레지스터
     fn addr(&mut self, _loc: u32, _size: u32) {}
     fn tick(&mut self, _n: u64) {}
-    /// 여기서부터 다른 스레드가 돈다
-    fn switch(&mut self, _from: usize, _to: usize) {}
+    /// 지금부터 기록한다. 어느 프로그램의 메모리에서 시작하는가
+    fn begin(&mut self, _space: u32) {}
+    /// 여기서부터 다른 스레드가 돈다. 다른 프로그램의 스레드일 수도 있다
+    fn switch(&mut self, _from: usize, _to: usize, _space: u32) {}
     /// 윈도우 함수 하나가 메모리와 EAX에 남긴 것
     fn api(&mut self, _id: u32, _outs: Vec<Out>, _ret: Origin) {}
 }

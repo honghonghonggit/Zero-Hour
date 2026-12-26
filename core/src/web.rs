@@ -1,6 +1,7 @@
 //! 브라우저와 주고받는 문. 글자와 JSON을 메모리에 놓고 길이를 알려 주는 단순한 약속만 쓴다.
 use crate::machine::{Machine, Setup};
 use crate::slice;
+use crate::mem::loc;
 use crate::win::{advapi, Input, Origin, Stop, DIR};
 use std::cell::RefCell;
 use std::fmt::Write;
@@ -241,7 +242,7 @@ pub extern "C" fn investigate(i: usize) -> *const u8 {
     reply(|m| {
         let Some(e) = m.events.get(i).cloned() else { return b"null".to_vec() };
         let here = m.n;
-        let r = slice::investigate(m, e.n, e.buf, e.len);
+        let r = slice::investigate(m, e.n, loc(e.proc, e.buf), e.len);
         m.seek(e.n);
         let after = m.mem.read_bytes(e.buf, e.len.min(64)).unwrap_or_default();
         let before = m.k.file(&e.path).map_or(vec![], |f| f.data.iter().skip(e.off as usize).take(after.len()).copied().collect());
@@ -258,13 +259,13 @@ pub extern "C" fn investigate(i: usize) -> *const u8 {
                 _ => "other",
             };
             if kind != "other" {
-                m.seek(s.n + !s.baked as u64);
+                m.seek(s.n + 1);
                 if s.addrs.is_empty() {
                     value = format!("{:08x}", m.cpu.r[0]);
                 } else {
                     let mut a = s.addrs.clone();
                     a.sort_unstable();
-                    value = hex(&a.iter().take(64).filter_map(|a| m.mem.read8(*a).ok()).collect::<Vec<_>>());
+                    value = hex(&a.iter().take(64).filter_map(|a| m.peek(*a)).collect::<Vec<_>>());
                 }
             }
             let (path, off) = if let Origin::File { path, off } = &s.origin { (path.as_str(), *off) } else { ("", 0) };

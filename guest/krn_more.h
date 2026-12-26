@@ -108,7 +108,6 @@ int API IsThreadAFiber(void) { return fs_get(0x10) >> 16 != 0; }
 
 int API ReplaceFileW(const wch *to, const wch *from, const wch *keep, u32 f, void *a, void *b) { if (GetFileAttributesW(to) == ~0u || GetFileAttributesW(from) == ~0u) { SetLastError(2); return 0; } if (keep && !MoveFileExW(to, keep, 1)) return 0; return MoveFileExW(from, to, 1); }
 int API ReplaceFileA(const char *to, const char *from, const char *keep, u32 f, void *a, void *b) { wch *x = widen(to, -1), *y = widen(from, -1), *z = widen(keep, -1); int r = ReplaceFileW(x, y, z, f, a, b); release(x); release(y); release(z); return r; }
-u32 API VirtualQueryEx(void *p, const void *a, void *o, u32 n) { return VirtualQuery((void *)a, o, n); }
 void API DebugBreak(void) { __asm__("int3"); }
 int API GetSystemPowerStatus(u8 *s) { s[0] = 1; s[1] = 128; s[2] = 255; s[3] = 0; ((u32 *)s)[1] = ((u32 *)s)[2] = ~0u; return 1; } // 벽 전원에 꽂혀 있고 배터리는 없다
 int API GetProcessWorkingSetSize(void *p, u32 *lo, u32 *hi) { *lo = 204800; *hi = 1413120; return 1; }
@@ -117,7 +116,6 @@ u32 API GetSystemWow64DirectoryW(wch *b, u32 n) { SetLastError(120); return 0; }
 u32 API GetSystemWow64DirectoryA(char *b, u32 n) { SetLastError(120); return 0; }
 int API SetSystemTime(const void *t) { SetLastError(1314); return 0; } // 관리자가 아니면 시계를 못 고친다
 int API SetLocalTime(const void *t) { SetLastError(1314); return 0; }
-void *API CreateRemoteThread(void *p, void *a, u32 n, void *f, void *arg, u32 fl, u32 *id) { SetLastError(5); return NULL; } // 다른 프로그램 속으로 들어가는 길은 열지 않는다
 int API WaitNamedPipeW(const wch *n, u32 ms) { SetLastError(2); return 0; }
 int API WaitNamedPipeA(const char *n, u32 ms) { SetLastError(2); return 0; }
 int API ConnectNamedPipe(void *h, void *o) { SetLastError(6); return 0; }

@@ -172,7 +172,7 @@ static void set_active(Wnd *w, int click) {
   if (W(h) != w) return;
   int newapp = !front || !W(front);
   q->active = h; front = h;
-  if (newapp) SendMessageW(h, 0x1c, 1, 0);
+  if (newapp) { ZhFront(1); SendMessageW(h, 0x1c, 1, 0); }
   if (W(h) != w) return;
 raise:;
   Wnd *top = w->parent->child; while (top && top != w && (!(top->style & S_VIS) || top->owner == w)) top = top->next;
@@ -273,7 +273,26 @@ static void hover_to(Queue *q, Wnd *w) {
   if (q->track && q->hover) q->hoverat = ZhMs() + 400;
 }
 /** 날것 하나를 어느 창의 무슨 메시지인지 정해서 q->ready에 넣는다 */
+/** 사용자가 다른 프로그램으로 옮겨 가거나(on이 0) 이 프로그램으로 돌아왔다 */
+static void switch_app(Queue *q, int on) {
+  if (on) {
+    Wnd *w = W(last_front); u32 f = last_focus; last_front = last_focus = 0;
+    if (front || !w) return;
+    set_active(w, 0);
+    if (W(f) && q->active == w->h) SetFocus(f);
+    return;
+  }
+  Wnd *w = W(front);
+  if (!w) return;
+  u32 h = w->h; last_front = h; last_focus = q->focus; front = 0; q->active = 0;
+  SendMessageW(h, 0x86, 0, 0);
+  if (W(h)) SendMessageW(h, 6, 0, 0);
+  if (W(h)) SendMessageW(h, 0x1c, 0, 0);
+  if (q->focus) { u32 f = q->focus; q->focus = 0; if (W(f)) SendMessageW(f, 8, 0, 0); }
+  present();
+}
 static void cook(Queue *q, Raw r) {
+  if (r.m == 0x1c) { switch_app(q, r.w); return; }
   if (r.m >= 0x100 && r.m <= 0x109) {
     u32 vk = r.w & 255, sys = 0, bits = 1 | r.l & 0x1ff0000;
     Wnd *f = W(q->focus ? q->focus : q->active);
@@ -341,7 +360,7 @@ static int fetch(Queue *q, int wait) {
   Raw r;
   if (!ZhInput(&r, wait, 1)) return 0;
   Queue *to = q;
-  if (r.m < 0x200) { Wnd *w = front ? W(front) : NULL; if (w) to = queue_of(w->tid); }
+  if (r.m < 0x200) { Wnd *w = W(front ? front : last_front); if (w) to = queue_of(w->tid); }
   else { Pt p = {LO(r.l), HI(r.l)}; int any = 0; for (Queue *k = queues; k; k = k->next) if (k->capture) { to = k; any = 1; } if (!any) { Wnd *w = hit(desk, p.x, p.y, 1); if (w) to = queue_of(w->tid); } }
   if (to->nr == 64) return 1;
   if (r.m == 0x200 && to->nr && to->raw[to->nr - 1].m == 0x200) to->raw[to->nr - 1] = r; else to->raw[to->nr++] = r;

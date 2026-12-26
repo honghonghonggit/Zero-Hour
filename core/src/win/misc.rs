@@ -30,7 +30,7 @@ pub const TOKENS: &[Api] = apis! { "advapi32.dll";
     GetSidSubAuthority 2 |x| Ok(x.a(0)? + 8 + 4 * x.a(1)?);
     GetSidSubAuthorityCount 1 |x| Ok(x.a(0)? + 1);
     EqualSid 2 |x| { let (a, b) = (x.a(0)?, x.a(1)?); let n = 8 + 4 * x.m.read(a + 1, 1)?; Ok((x.m.read_bytes(a, n)? == x.m.read_bytes(b, n)?) as u32) };
-    CopySid 3 |x| { let (n, to, s) = (x.a(0)?, x.a(1)?, x.a(2)?); let k = 8 + 4 * x.m.read(s + 1, 1)?; if n < k { return Ok(x.err(122)); } let b = x.m.read_bytes(s, k)?; x.put(to, &b, Origin::Copy(s))?; Ok(TRUE) };
+    CopySid 3 |x| { let (n, to, s) = (x.a(0)?, x.a(1)?, x.a(2)?); let k = 8 + 4 * x.m.read(s + 1, 1)?; if n < k { return Ok(x.err(122)); } let b = x.m.read_bytes(s, k)?; x.put(to, &b, Origin::Copy(x.m.at(s)))?; Ok(TRUE) };
     IsWellKnownSid 2 |_| Ok(FALSE);
     AllocateAndInitializeSid 11 |x| { let (auth, n) = (x.a(0)?, x.a(1)? & 255); let mut b = vec![1, n as u8]; b.extend(x.m.read_bytes(auth, 6)?); for i in 0..n.min(8) { b.extend(x.a(2 + i)?.to_le_bytes()); } let p = alloc(x, b.len() as u32, false)?; x.put(p, &b, Origin::Other)?; x.put32(x.a(10)?, p)?; Ok(TRUE) };
     FreeSid 1 |x| { let a = x.a(0)?; x.k.heap.free(a); Ok(0) };
@@ -326,11 +326,6 @@ fn blank_security(x: &mut Ctx) -> R {
 
 pub const SHELL_MORE: &[Api] = apis! { "shell32.dll";
     CommandLineToArgvW 2 argv;
-    ShellExecuteA 6 shell_execute::<false>;
-    ShellExecuteW 6 shell_execute::<true>;
-    ShellExecuteExW 1 |x| { let s = x.a(0)?; let f = x.m.read(s + 16, 4)?; let p = if f == 0 { String::new() } else { x.s::<true>(f)? }; x.event("실행 시도", &p, "가짜 PC에서는 다른 프로그램을 켜 주지 않음".into()); x.put32(s + 32, 2)?; Ok(x.err(2)) };
-    ShellExecuteExA 1 |x| { let s = x.a(0)?; let f = x.m.read(s + 16, 4)?; let p = if f == 0 { String::new() } else { x.s::<false>(f)? }; x.event("실행 시도", &p, "가짜 PC에서는 다른 프로그램을 켜 주지 않음".into()); x.put32(s + 32, 2)?; Ok(x.err(2)) };
-    FindExecutableW 3 |_| Ok(31);
     DragAcceptFiles 2 |_| Ok(0);
     DragQueryFileW 4 |_| Ok(0);
     DragQueryPoint 2 |_| Ok(0);
@@ -352,13 +347,6 @@ fn special<const W: bool>(x: &mut Ctx) -> R {
     let p = user::folder_name(x.a(2)?);
     x.out_s::<W>(x.a(1)?, 260, p)?;
     Ok(TRUE)
-}
-fn shell_execute<const W: bool>(x: &mut Ctx) -> R {
-    let p = x.s::<W>(x.a(2)?)?;
-    let a = x.a(3)?;
-    let a = if a == 0 { String::new() } else { x.s::<W>(a)? };
-    x.event("실행 시도", format!("{p} {a}").trim(), "가짜 PC에서는 다른 프로그램을 켜 주지 않음".into());
-    Ok(2)
 }
 fn argv(x: &mut Ctx) -> R {
     let (s, out) = (x.s::<true>(x.a(0)?)?, x.a(1)?);
@@ -586,12 +574,16 @@ pub const SETUPAPI: &[Api] = apis! { "setupapi.dll";
     SetupCloseFileQueue 1 |_| Ok(TRUE);
     SetupScanFileQueueW 6 |_| Ok(FALSE);
 };
+/// 첫 인자가 가리키는 프로그램. 잘못된 손잡이면 묻는 쪽 자신으로 본다.
+pub fn whose(x: &Ctx) -> Result<usize, Stop> {
+    Ok(process::of(x, x.a(0)?).unwrap_or(x.k.proc))
+}
 pub const PSAPI: &[Api] = apis! { "psapi.dll";
-    EnumProcesses 3 |x| { x.put32(x.a(0)?, 1204)?; x.put32(x.a(2)?, 4)?; Ok(TRUE) };
-    EnumProcessModules 4 |x| { if x.a(2)? >= 4 { x.put32(x.a(1)?, x.k.modules[0].base)?; } x.put32(x.a(3)?, 4)?; Ok(TRUE) };
-    GetModuleBaseNameW 4 |x| { let p = base(&x.k.modules[0].path).to_string(); x.out_s::<true>(x.a(2)?, x.a(3)?, &p) };
-    GetModuleFileNameExW 4 |x| { let p = x.k.modules[0].path.clone(); x.out_s::<true>(x.a(2)?, x.a(3)?, &p) };
-    GetProcessImageFileNameW 3 |x| { let p = x.k.modules[0].path.clone(); x.out_s::<true>(x.a(1)?, x.a(2)?, &p) };
+    EnumProcesses 3 |x| { let v: Vec<u32> = process::list(x).iter().map(|p| p.0).take(x.a(1)? as usize / 4).collect(); for (i, p) in v.iter().enumerate() { x.put32(x.a(0)? + 4 * i as u32, *p)?; } x.put32(x.a(2)?, 4 * v.len() as u32)?; Ok(TRUE) };
+    EnumProcessModules 4 |x| { if x.a(2)? >= 4 { let p = whose(x)?; x.put32(x.a(1)?, x.k.procs[p].image.0)?; } x.put32(x.a(3)?, 4)?; Ok(TRUE) };
+    GetModuleBaseNameW 4 |x| { let p = base(&x.k.procs[whose(x)?].path).to_string(); x.out_s::<true>(x.a(2)?, x.a(3)?, &p) };
+    GetModuleFileNameExW 4 |x| { let p = x.k.procs[whose(x)?].path.clone(); x.out_s::<true>(x.a(2)?, x.a(3)?, &p) };
+    GetProcessImageFileNameW 3 |x| { let p = x.k.procs[whose(x)?].path.clone(); x.out_s::<true>(x.a(1)?, x.a(2)?, &p) };
     GetProcessMemoryInfo 3 |x| { let (p, n) = (x.a(1)?, x.a(2)?); let mut b = vec![0; n.min(80) as usize]; if b.len() >= 16 { b[0] = n as u8; b[8..12].copy_from_slice(&0x40_0000u32.to_le_bytes()); b[12..16].copy_from_slice(&0x40_0000u32.to_le_bytes()); } x.put(p, &b, Origin::Other)?; Ok(TRUE) };
 };
 

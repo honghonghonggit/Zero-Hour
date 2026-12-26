@@ -61,7 +61,7 @@ pub const KERNEL: &[Api] = apis! { "kernel32.dll";
     GetCurrentProcessorNumber 0 |_| Ok(0);
     RtlCaptureStackBackTrace 4 |x| { zero(x, 3)?; Ok(0) };
     ProcessIdToSessionId 2 |x| { x.put32(x.a(1)?, 1)?; Ok(TRUE) };
-    K32EnumProcessModules 4 |x| { if x.a(2)? >= 4 { x.put32(x.a(1)?, x.k.modules[0].base)?; } x.put32(x.a(3)?, 4)?; Ok(TRUE) };
+    K32EnumProcessModules 4 |x| { if x.a(2)? >= 4 { let p = misc::whose(x)?; x.put32(x.a(1)?, x.k.procs[p].image.0)?; } x.put32(x.a(3)?, 4)?; Ok(TRUE) };
 };
 pub const CERTS: &[Api] = apis! { "crypt32.dll";
     // 믿을 만한 기관의 목록이 비어 있어서, 인증서 사슬은 끝까지 이어지지 않는다
@@ -237,8 +237,8 @@ pub const MODULES: &[Api] = apis! { "psapi.dll";
     GetDeviceDriverFileNameW 3 |x| Ok(x.err(NO_HANDLE));
     GetMappedFileNameA 4 |x| Ok(x.err(1006));
     GetMappedFileNameW 4 |x| Ok(x.err(1006));
-    GetModuleBaseNameA 4 |x| { let p = base(&x.k.modules[0].path).to_string(); x.out_s::<false>(x.a(2)?, x.a(3)?, &p) };
-    GetModuleFileNameExA 4 |x| { let p = x.k.modules[0].path.clone(); x.out_s::<false>(x.a(2)?, x.a(3)?, &p) };
+    GetModuleBaseNameA 4 |x| { let p = base(&x.k.procs[misc::whose(x)?].path).to_string(); x.out_s::<false>(x.a(2)?, x.a(3)?, &p) };
+    GetModuleFileNameExA 4 |x| { let p = x.k.procs[misc::whose(x)?].path.clone(); x.out_s::<false>(x.a(2)?, x.a(3)?, &p) };
 };
 /// 설치 관리자(MSI)로 깔린 것이 하나도 없다.
 pub const INSTALLED: &[Api] = apis! { "msi.dll";

@@ -780,6 +780,16 @@ u32 API GetTempFileNameA(const char *dir, const char *pre, u32 uniq, char *out) 
   if (r) narrow(out, b, lenw(b) + 1);
   return r;
 }
+int K CreateProcessA(const char *, char *, void *, void *, int, u32, void *, const char *, u32 *, void **);
+/** 옛날식으로 켜기. 32 이상이면 성공 */
+u32 API WinExec(const char *line, u32 show) {
+  u32 si[17] = {68}; void *pi[4]; si[11] = 1; si[12] = show;
+  u32 n = 0; while (line[n]) n++;
+  char *c = alloc(n + 1); for (u32 i = 0; i <= n; i++) c[i] = line[i];
+  int ok = CreateProcessA(NULL, c, NULL, NULL, 0, 0, NULL, NULL, si, pi); u32 e = GetLastError(); release(c);
+  if (!ok) return e == 2 || e == 3 ? e : e == 193 ? 11 : 0;
+  CloseHandle(pi[0]); CloseHandle(pi[1]); return 33;
+}
 u32 K GetFullPathNameW(const wch *, u32, wch *, wch **);
 u32 API SearchPathW(const wch *path, const wch *file, const wch *ext, u32 cap, wch *out, wch **last) {
   wch b[1024], env[1024]; Buf all = {0};

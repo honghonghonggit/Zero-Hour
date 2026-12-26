@@ -1,6 +1,7 @@
 // 견본 1: 사진 정리 프로그램인 척하면서 사진을 잠근다. 랜섬웨어의 뼈대만 흉내 낸 연습용이다.
 // 가짜 PC 밖에서는 움직이지 않고(guard.h), 암호는 일부러 라운드를 줄인 장난감이다. 퍼지거나 숨는 기능은 없다.
 //   -DCIPHER=0..5  섞는 방법   -DKEY=0 난수 · 1 시계 · 2 박힌 값   -DTHREADS 파일마다 스레드를 하나씩 띄워 한꺼번에
+//   -DPART  다른 견본(relay.c)이 부품만 가져다 쓴다
 //   -DWINDOW  창을 띄우고 단추를 눌러야 시작한다(window.h)
 #include "guard.h"
 #include <wincrypt.h>
@@ -136,6 +137,7 @@ __attribute__((noinline)) void lock_folder(const WCHAR *dir) {
   FindClose(h);
 }
 
+#ifndef PART
 static void work(void) {
   make_key();
   // 켤 때마다 다시 실행되게 등록한다. 가짜 레지스트리에만 남는다.
@@ -170,3 +172,4 @@ int WINAPI WinMain(HINSTANCE a, HINSTANCE b, LPSTR c, int d) {
   return 0;
 }
 #endif
+#endif // PART

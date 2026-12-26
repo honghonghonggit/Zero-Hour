@@ -247,6 +247,15 @@ const BUILTIN: &[(&str, &[u8])] = &[
     ("uxtheme.dll", include_bytes!("../assets/uxtheme.dll")),
     ("msimg32.dll", include_bytes!("../assets/msimg32.dll")),
 ];
+/// 가짜 윈도우에 처음부터 들어 있는 프로그램들. 첫째 파일 하나가 제 이름을 보고 노릇을 바꾼다(guest/tools/tools.c).
+pub const TOOLS: &[(&[u8], &str)] = &[
+    (
+        include_bytes!("../assets/tools.exe"),
+        "cmd ping timeout attrib reg taskkill tasklist find findstr sort more where hostname whoami rundll32 regsvr32 vssadmin wbadmin bcdedit wmic net net1 sc schtasks icacls cacls takeown netsh wevtutil cipher shutdown chcp mode",
+    ),
+    (include_bytes!("../assets/notepad.exe"), "notepad"),
+];
+
 /// 여러 이름으로 불리는 C 라이브러리는 하나가 대신한다.
 pub fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
     let crt = matches!(name, "ucrtbase.dll" | "vcruntime140.dll" | "crtdll.dll" | "msvcrt40.dll" | "msvcrt20.dll") || name.starts_with("msvcr") && !name.trim_end_matches(".dll").ends_with('d');
@@ -374,7 +383,7 @@ pub fn add(m: &mut Mem, k: &mut Kernel, b: &[u8], path: &str, inits: &mut Vec<(u
     list(m, k)?;
     img.link(m, k, base, inits)?;
     if tls && k.threads.len() + k.modules.len() > 1 {
-        let tebs: Vec<u32> = k.threads.iter().map(|t| t.teb).collect();
+        let tebs: Vec<u32> = k.threads.iter().filter(|t| t.proc == k.proc).map(|t| t.teb).collect();
         tebs.into_iter().for_each(|t| tls_room(m, k, t));
     }
     inits.extend(calls.into_iter().map(|f| (f, base)));

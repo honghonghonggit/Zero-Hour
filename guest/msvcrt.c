@@ -957,23 +957,7 @@ X u32 _beginthread(void *f, u32 stack, void *arg) { Begin *b = malloc(sizeof *b)
 X void _endthreadex(u32 c) { ExitThread(c); }
 X void _endthread(void) { ExitThread(0); }
 
-// 다른 프로그램 실행. 이 가짜 PC는 한 번에 한 프로그램만 돌리므로, 시도를 기록에 남기고 실패로 답한다.
-static int spawn(const char *p) { u32 si[17] = {68}, pi[4]; CreateProcessA(NULL, (char *)p, NULL, NULL, 0, 0, NULL, NULL, si, pi); return fail(); }
-static int spawn_w(const wch *p) { u32 si[17] = {68}, pi[4]; CreateProcessW(NULL, (wch *)p, NULL, NULL, 0, 0, NULL, NULL, si, pi); return fail(); }
-X int system(const char *c) { if (!c) return 0; return spawn(c); }
-X int _wsystem(const wch *c) { if (!c) return 0; return spawn_w(c); }
-X FILE *_popen(const char *c, const char *m) { spawn(c); return NULL; }
-X FILE *_wpopen(const wch *c, const wch *m) { spawn_w(c); return NULL; }
-X int _pclose(FILE *f) { return -1; }
-#define SPAWN(n) X int n(int m, const char *p, ...) { return spawn(p); }
-#define EXEC(n) X int n(const char *p, ...) { return spawn(p); }
-SPAWN(_spawnl) SPAWN(_spawnlp) SPAWN(_spawnle) SPAWN(_spawnlpe) SPAWN(_spawnv) SPAWN(_spawnvp) SPAWN(_spawnve) SPAWN(_spawnvpe)
-EXEC(_execl) EXEC(_execlp) EXEC(_execle) EXEC(_execlpe) EXEC(_execv) EXEC(_execvp) EXEC(_execve) EXEC(_execvpe)
-X int _wspawnv(int m, const wch *p, void *a) { return spawn_w(p); }
-X int _wspawnvp(int m, const wch *p, void *a) { return spawn_w(p); }
-X int _wspawnl(int m, const wch *p, ...) { return spawn_w(p); }
-X int _wspawnlp(int m, const wch *p, ...) { return spawn_w(p); }
-X int _cwait(int *st, int h, int a) { *_errno() = 10; return -1; }
+#include "crt_proc.h"
 // 명령줄을 나눈다. 따옴표와 역슬래시 규칙은 윈도우의 것. 첫 칸(프로그램 이름)에서는 역슬래시가 특별하지 않다.
 // globs에는 따옴표 없이 *나 ?가 든 칸을 표시한다.
 static int split_w(const wch *s, wch **v, wch *b, u8 *globs) {

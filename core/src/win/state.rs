@@ -1,6 +1,8 @@
 //! 가짜 윈도우의 상태. 저장점은 이 구조체를 통째로 `clone` 한다. 큰 것은 Rc라서 값이 싸다.
+use super::process::Proc;
 use super::sched::{Obj, Thread};
-use super::{Dialog, Input};
+use super::{Dialog, Input, Origin};
+use crate::mem::{loc, FILES};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -16,6 +18,47 @@ pub struct File {
     pub ver: u64,
     /// 이름이 바뀌어도 같은 파일이면 같은 번호
     pub id: u32,
+    /// 프로그램이 쓴 자리들(처음부터 있던 내용이 아닌 곳). 앞에서부터 겹치지 않게 적는다.
+    pub own: Rc<Vec<(u32, u32)>>,
+}
+impl File {
+    /// from..to를 프로그램이 썼다고 적는다.
+    pub fn mine(&mut self, mut from: u32, mut to: u32) {
+        if from >= to || self.own.iter().any(|(a, b)| *a <= from && to <= *b) {
+            return;
+        }
+        let v = Rc::make_mut(&mut self.own);
+        v.retain(|(a, b)| {
+            let apart = *b < from || to < *a;
+            if !apart {
+                (from, to) = (from.min(*a), to.max(*b));
+            }
+            apart
+        });
+        let i = v.partition_point(|x| x.0 < from);
+        v.insert(i, (from, to));
+    }
+    /// from..to를 읽었을 때 바이트마다의 출처. 원래 있던 내용과 프로그램이 쓴 내용으로 나뉜다.
+    pub fn origins(&self, from: u32, to: u32) -> Vec<(u32, u32, Origin)> {
+        let first = |a: u32| Origin::File { path: self.path.clone(), off: a };
+        let (mut out, mut at) = (vec![], from);
+        for &(a, b) in self.own.iter().filter(|(a, b)| *b > from && *a < to) {
+            let (a, b) = (a.max(from), b.min(to));
+            if at < a {
+                out.push((at, a, first(at)));
+            }
+            out.push((a, b, Origin::Copy(self.loc(a))));
+            at = b;
+        }
+        if at < to {
+            out.push((at, to, first(at)));
+        }
+        out
+    }
+    /// 이 파일의 off번째 바이트가 놓인 자리
+    pub fn loc(&self, off: u32) -> u64 {
+        loc(FILES + self.id, off)
+    }
 }
 pub const DIR: u32 = 0x10;
 
@@ -31,9 +74,14 @@ pub enum Handle {
     Pipe(u32, bool),
     Dir(String),
     Map { key: Option<String>, name: String, size: u32, write: bool, id: u32 },
-    /// 다른 손잡이를 복제한 것. 읽는 자리까지 함께 쓴다.
-    Same(u32),
     Crypt,
+}
+/// 프로그램이 쥔 손잡이. 열어 둔 것(opens)을 가리키기만 해서, 복제하거나 물려주면 읽는 자리까지 함께 쓴다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Held {
+    pub open: u32,
+    /// 새로 켜는 프로그램에 물려줄 것인가
+    pub pass: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +99,12 @@ pub struct Module {
     /// 시작 함수보다 먼저 불러야 할 함수
     pub calls: Vec<u32>,
 }
+/// 통로 하나. 아직 아무도 읽지 않은 내용과, 지금까지 지나간 바이트 수
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pipe {
+    pub data: Vec<u8>,
+    pub gone: u32,
+}
 /// 메모리에 펼쳐 놓은 파일
 #[derive(Clone, Debug, PartialEq)]
 pub struct View {
@@ -60,6 +114,8 @@ pub struct View {
     pub len: u32,
     pub id: u32,
     pub count: u32,
+    /// 파일이 아니라 프로그램끼리 함께 보는 메모리
+    pub share: bool,
 }
 /// 스레드마다 한 벌씩 가지는 변수의 초기값
 #[derive(Clone, Debug, PartialEq)]
@@ -74,9 +130,20 @@ pub struct Tls {
 pub struct Kernel {
     pub fs: Rc<BTreeMap<String, File>>,
     pub reg: Rc<BTreeMap<String, (String, u32, Vec<u8>)>>,
-    pub handles: Rc<BTreeMap<u32, Handle>>,
-    pub next_handle: u32,
+    /// 프로그램이 적은 레지스트리 값이 어느 자리(mem::VALUES)에 있는지. 적을 때마다 새 자리를 준다.
+    pub reg_at: Rc<BTreeMap<String, u32>>,
+    pub next_value: u32,
+    /// 열어 둔 것과 그것을 가리키는 손잡이 수. 모든 프로그램이 함께 쓴다.
+    pub opens: Rc<BTreeMap<u32, (u32, Handle)>>,
+    pub next_open: u32,
+    /// 켜진 적이 있는 프로그램 모두. 끝나도 지우지 않는다. 번호가 곧 메모리 공간의 번호다.
+    pub procs: Vec<Proc>,
+    /// 지금 도는 프로그램. 아래의 "프로그램마다 따로"인 것들이 이 프로그램의 것이다.
+    pub proc: usize,
     pub next_file: u32,
+    // 프로그램마다 따로인 것(own! 참고)
+    pub handles: Rc<BTreeMap<u32, Held>>,
+    pub next_handle: u32,
     pub modules: Rc<Vec<Module>>,
     /// 가져다 쓰려 했지만 아직 만들지 않은 함수. 부르는 순간 멈춘다.
     pub missing: Rc<Vec<String>>,
@@ -141,14 +208,64 @@ pub struct Kernel {
     pub queue: Vec<Input>,
     /// 창 목록이 적힌 자리(user32.c의 board)
     pub desk: u32,
-    /// 표준 입출력을 다른 곳으로 돌린 것
+    /// 표준 입출력의 손잡이
     pub std: [u32; 3],
-    pub pipes: Rc<BTreeMap<u32, (Vec<u8>, u32)>>,
+    /// 켠 쪽이 정해 준 창의 모양(STARTUPINFO의 표시와 ShowWindow 값)
+    pub start: (u32, u32),
+    pub pipes: Rc<BTreeMap<u32, Pipe>>,
+    /// 여러 프로그램이 함께 펼쳐 보는 메모리의 내용. 도는 프로그램이 바뀔 때마다 맞춘다(process.rs).
+    pub shared: Rc<BTreeMap<u32, Rc<Vec<u8>>>>,
     pub views: Rc<BTreeMap<u32, View>>,
     /// 마지막으로 읽거나 쓴 크기
     pub last_io: u32,
     /// 닫으면 지우기로 한 파일
     pub doomed: Rc<Vec<String>>,
+    /// 창이 앞에 나온 순서대로 적은 프로그램들. 여기 없으면 나중에 켜진 것이 앞이다
+    pub front: Vec<usize>,
+    /// 마우스를 누른 채로 끌고 있는 프로그램
+    pub grabbed: Option<usize>,
+}
+
+/// 프로그램마다 따로인 것. 쉬는 프로그램의 것은 여기에 담아 두고, 돌 차례가 되면 Kernel의 같은 이름과 맞바꾼다.
+macro_rules! own {
+    ($($f:ident: $t:ty,)*) => {
+        #[derive(Clone, Debug, Default, PartialEq)]
+        pub struct Own { $(pub $f: $t,)* }
+        impl Kernel {
+            pub fn trade(&mut self, o: &mut Own) {
+                $(std::mem::swap(&mut self.$f, &mut o.$f);)*
+            }
+        }
+    };
+}
+own! {
+    handles: Rc<BTreeMap<u32, Held>>,
+    next_handle: u32,
+    modules: Rc<Vec<Module>>,
+    missing: Rc<Vec<String>>,
+    packed: bool,
+    admin: bool,
+    exe: String,
+    cwd: String,
+    cmdline: String,
+    cmd_a: u32,
+    cmd_w: u32,
+    env_a: u32,
+    env_w: u32,
+    env: Rc<Vec<(String, String)>>,
+    heap: Heap,
+    blocks: Rc<BTreeMap<u32, u32>>,
+    tls: u64,
+    next_teb: u32,
+    next_slot: u32,
+    dispatch: u32,
+    starter: u32,
+    queue: Vec<Input>,
+    desk: u32,
+    std: [u32; 3],
+    start: (u32, u32),
+    views: Rc<BTreeMap<u32, View>>,
+    last_io: u32,
 }
 
 /// 가짜 PC는 1ms에 명령 1만 개를 실행하는 느린 컴퓨터다.
@@ -161,6 +278,12 @@ impl Kernel {
         Kernel {
             fs: Rc::default(),
             reg: Rc::new(super::advapi::factory()),
+            reg_at: Rc::default(),
+            next_value: 0,
+            opens: Rc::default(),
+            next_open: 0,
+            procs: vec![],
+            proc: 0,
             handles: Rc::default(),
             next_handle: 0x40,
             next_file: 1,
@@ -211,10 +334,14 @@ impl Kernel {
             queue: vec![],
             desk: 0,
             std: [0x10, 0x14, 0x18],
+            start: (0, 0),
             pipes: Rc::default(),
+            shared: Rc::default(),
             views: Rc::default(),
             last_io: 0,
             doomed: Rc::default(),
+            front: vec![],
+            grabbed: None,
         }
     }
     /// 주소 a가 들어 있는 VirtualAlloc 덩어리
@@ -238,16 +365,51 @@ impl Kernel {
         v
     }
     pub fn open(&mut self, h: Handle) -> u32 {
+        self.next_open += 1;
+        Rc::make_mut(&mut self.opens).insert(self.next_open, (0, h));
+        self.hold(self.next_open, false)
+    }
+    /// 이미 열린 것을 가리키는 새 손잡이
+    pub fn hold(&mut self, open: u32, pass: bool) -> u32 {
         self.next_handle += 4;
-        Rc::make_mut(&mut self.handles).insert(self.next_handle, h);
+        Rc::make_mut(&mut self.handles).insert(self.next_handle, Held { open, pass });
+        self.grab(open);
         self.next_handle
+    }
+    pub fn grab(&mut self, open: u32) {
+        if let Some(o) = Rc::make_mut(&mut self.opens).get_mut(&open) {
+            o.0 += 1;
+        }
+    }
+    pub fn hnd(&self, h: u32) -> Option<&Handle> {
+        self.opens.get(&self.handles.get(&h)?.open).map(|o| &o.1)
+    }
+    pub fn hnd_mut(&mut self, h: u32) -> Option<&mut Handle> {
+        let o = self.handles.get(&h)?.open;
+        Rc::make_mut(&mut self.opens).get_mut(&o).map(|o| &mut o.1)
+    }
+    /// 어느 프로그램이든 지금 열어 둔 모든 것
+    pub fn opened(&self) -> impl Iterator<Item = &Handle> {
+        self.opens.values().map(|o| &o.1)
+    }
+    pub fn close(&mut self, h: u32) -> bool {
+        let Some(held) = Rc::make_mut(&mut self.handles).remove(&h) else { return false };
+        let t = Rc::make_mut(&mut self.opens);
+        let Some(o) = t.get_mut(&held.open) else { return true };
+        o.0 -= 1;
+        if o.0 == 0 {
+            if let Some((_, Handle::Pipe(id, _))) = t.remove(&held.open) {
+                self.wake(super::os::PIPE | id as u64, false); // 쓰는 쪽이 사라졌으면 읽는 쪽은 끝을 봐야 한다
+            }
+        }
+        true
     }
     /// 이미 연 쪽과 새로 여는 쪽이 서로를 허락하는가. 비트는 읽기 1, 쓰기 2, 지우기 4.
     pub fn shared(&self, path: &str, want: u32, allow: u32) -> bool {
         let p = path.to_lowercase();
         // 날짜나 속성만 보려고 여는 것은 서로 막지 않는다.
         let real = |a: u32| a & 0xd001_0007 != 0;
-        want == 0 || self.handles.values().all(|h| match h {
+        want == 0 || self.opened().all(|h| match h {
             Handle::File { key, access, share, .. } if *key == p && real(*access) => {
                 let has = (access & 0x9000_0001 != 0) as u32 | ((access & 0x5000_0006 != 0) as u32) << 1;
                 want & !share == 0 && has & !allow == 0
@@ -297,10 +459,13 @@ impl Kernel {
         if self.is_dir(parent(path)) { 2 } else { 3 }
     }
     pub fn create(&mut self, path: &str, data: Vec<u8>, attr: u32, n: u64) {
+        self.place(path, Rc::new(data), attr, n);
+    }
+    pub fn place(&mut self, path: &str, data: Rc<Vec<u8>>, attr: u32, n: u64) {
         let t = START + self.ms(n) * 10_000;
         let id = self.next_file;
         self.next_file += 1;
-        let f = File { path: path.into(), data: Rc::new(data), attr, ctime: t, mtime: t, ver: n, id };
+        let f = File { path: path.into(), data, attr, ctime: t, mtime: t, ver: n, id, own: Rc::default() };
         Rc::make_mut(&mut self.fs).insert(path.to_lowercase(), f);
     }
     pub fn mkdirs(&mut self, path: &str) {

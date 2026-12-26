@@ -7,7 +7,7 @@ pub const NTDLL: &[Api] = apis! { "ntdll.dll";
     RtlGetVersion 1 |x| { super::kernel::version_ex(x, 276)?; Ok(0) };
     NtReadFile 9 |x| nt_io(x, false);
     NtWriteFile 9 |x| nt_io(x, true);
-    NtQueryInformationProcess 5 |_| Ok(0xc000_0003);
+    NtQueryInformationProcess 5 super::process::information;
     NtQuerySystemInformation 4 super::os::system_information;
     NtShutdownSystem 1 |_| Ok(0xc000_0061);
     NtSetSystemPowerState 3 |_| Ok(0xc000_0061);

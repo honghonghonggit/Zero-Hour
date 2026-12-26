@@ -2,7 +2,7 @@
 use super::kernel::*;
 use super::*;
 use crate::apis;
-use crate::mem;
+use crate::mem::{self, loc, SHARED};
 use std::rc::Rc;
 
 /// 통로를 기다리는 열쇠
@@ -48,13 +48,13 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     GetSystemWindowsDirectoryW 2 |x| x.out_s::<true>(x.a(0)?, x.a(1)?, "C:\\Windows");
     GetSystemWindowsDirectoryA 2 |x| x.out_s::<false>(x.a(0)?, x.a(1)?, "C:\\Windows");
     // 통로와 손잡이
-    CreatePipe 4 |x| { x.k.next_obj += 1; let id = x.k.next_obj; Rc::make_mut(&mut x.k.pipes).insert(id, (vec![], 0)); let (r, w) = (x.k.open(Handle::Pipe(id, false)), x.k.open(Handle::Pipe(id, true))); x.put32(x.a(0)?, r)?; x.put32(x.a(1)?, w)?; Ok(TRUE) };
+    CreatePipe 4 |x| { x.k.next_obj += 1; let id = x.k.next_obj; Rc::make_mut(&mut x.k.pipes).insert(id, Pipe::default()); let (r, w) = (x.k.open(Handle::Pipe(id, false)), x.k.open(Handle::Pipe(id, true))); let s = x.a(2)?; x.pass(r, s)?; x.pass(w, s)?; x.put32(x.a(0)?, r)?; x.put32(x.a(1)?, w)?; Ok(TRUE) };
     PeekNamedPipe 6 peek_pipe;
     CreateNamedPipeA 8 |x| { x.err(5); Ok(INVALID) };
     CreateNamedPipeW 8 |x| { x.err(5); Ok(INVALID) };
-    DuplicateHandle 7 duplicate;
-    GetHandleInformation 2 |x| { x.put32(x.a(1)?, 0)?; Ok(TRUE) };
-    SetHandleInformation 3 |_| Ok(TRUE);
+    DuplicateHandle 7 process::duplicate;
+    GetHandleInformation 2 |x| { let Some(h) = x.k.handles.get(&x.a(0)?).copied() else { return Ok(x.err(6)) }; x.put32(x.a(1)?, h.pass as u32)?; Ok(TRUE) };
+    SetHandleInformation 3 |x| { let (h, mask, v) = (x.a(0)?, x.a(1)?, x.a(2)?); let Some(h) = Rc::make_mut(&mut x.k.handles).get_mut(&h) else { return Ok(x.err(6)) }; if mask & 1 != 0 { h.pass = v & 1 != 0; } Ok(TRUE) };
     SetStdHandle 2 |x| { let (w, h) = (x.a(0)? as i32, x.a(1)?); let i = (-10 - w) as usize; if i > 2 { return Ok(x.err(6)); } x.k.std[i] = h; Ok(TRUE) };
     CreateFileMappingA 6 map_new::<false>;
     CreateFileMappingW 6 map_new::<true>;
@@ -67,12 +67,6 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     // 환경과 프로세스
     SetEnvironmentVariableA 2 set_env::<false>;
     SetEnvironmentVariableW 2 set_env::<true>;
-    CreateProcessA 10 create_process::<false>;
-    CreateProcessW 10 create_process::<true>;
-    WinExec 2 |x| { let p = x.s::<false>(x.a(0)?)?; x.event("실행 시도", &p, "가짜 PC에서는 다른 프로그램을 켜 주지 않음".into()); Ok(2) };
-    OpenProcess 3 |x| if x.a(2)? == 1204 { Ok(INVALID) } else { Ok(x.err(87)) };
-    GetExitCodeProcess 2 |x| { x.put32(x.a(1)?, 259)?; Ok(TRUE) };
-    GetProcessId 1 |_| Ok(1204);
     GetProcessVersion 1 |_| Ok(0x0004_0000);
     GetPriorityClass 1 |_| Ok(0x20);
     SetPriorityClass 2 |_| Ok(TRUE);
@@ -86,15 +80,7 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     GetSystemTimes 3 |x| { let t = (x.ms() * 10_000).to_le_bytes(); for i in 0..3 { let p = x.a(i)?; if p != 0 { x.put(p, &t, Origin::Clock)?; } } Ok(TRUE) };
     GetNumaHighestNodeNumber 1 |x| { x.put32(x.a(0)?, 0)?; Ok(TRUE) };
     GetLogicalProcessorInformation 2 |x| Ok(x.err(120));
-    ReadProcessMemory 5 |x| { let (from, to, n, done) = (x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?); let Ok(b) = x.m.read_bytes(from, n) else { return Ok(x.err(299)) }; x.put(to, &b, Origin::Copy(from))?; if done != 0 { x.put32(done, n)?; } Ok(TRUE) };
-    WriteProcessMemory 5 |x| { let (to, from, n, done) = (x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?); if x.a(0)? != INVALID { return Ok(x.err(5)); } let b = x.m.read_bytes(from, n)?; x.put(to, &b, Origin::Copy(from))?; if done != 0 { x.put32(done, n)?; } Ok(TRUE) };
     FlushInstructionCache 3 |_| Ok(TRUE);
-    CreateToolhelp32Snapshot 2 |x| Ok(x.k.open(Handle::Crypt));
-    Process32FirstW 2 process32::<true, true>;
-    Process32NextW 2 process32::<true, false>;
-    Process32First 2 process32::<false, true>;
-    Process32Next 2 process32::<false, false>;
-    Module32FirstW 2 |x| Ok(x.err(18));
     SetThreadStackGuarantee 1 |_| Ok(TRUE);
     SetThreadExecutionState 1 |_| Ok(0x8000_0000);
     SetThreadDescription 2 |_| Ok(0);
@@ -121,7 +107,6 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     HeapLock 1 |_| Ok(TRUE);
     HeapUnlock 1 |_| Ok(TRUE);
     HeapQueryInformation 5 |x| { let (p, n) = (x.a(2)?, x.a(4)?); if p != 0 { x.put32(p, 2)?; } if n != 0 { x.put32(n, 4)?; } Ok(TRUE) };
-    VirtualAllocEx 5 |x| Ok(x.err(5));
     VirtualLock 2 |_| Ok(TRUE);
     VirtualUnlock 2 |_| Ok(TRUE);
     GetLargePageMinimum 0 |_| Ok(0);
@@ -184,38 +169,6 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     OpenFile 3 open_file;
     _lclose 1 |x| { let h = x.a(0)?; Ok(if x.k.close(h) { 0 } else { INVALID }) };
 };
-
-impl Kernel {
-    /// 복제한 손잡이면 원래 손잡이의 번호
-    pub fn real(&self, h: u32) -> u32 {
-        match self.handles.get(&h) {
-            Some(Handle::Same(o)) => *o,
-            _ => h,
-        }
-    }
-    pub fn hnd(&self, h: u32) -> Option<&Handle> {
-        self.handles.get(&self.real(h))
-    }
-    pub fn close(&mut self, h: u32) -> bool {
-        let t = Rc::make_mut(&mut self.handles);
-        let Some(old) = t.remove(&h) else { return false };
-        if let Handle::Same(_) = old {
-            return true;
-        }
-        // 복제본이 남아 있으면 그쪽이 주인이 된다.
-        if let Some(d) = t.iter().find(|(_, v)| **v == Handle::Same(h)).map(|x| *x.0) {
-            t.insert(d, old);
-            for v in t.values_mut().filter(|v| **v == Handle::Same(h)) {
-                *v = Handle::Same(d);
-            }
-            return true;
-        }
-        if let Handle::Pipe(id, _) = old {
-            self.wake(PIPE | id as u64, false);
-        }
-        true
-    }
-}
 
 fn info(f: &File) -> Vec<u8> {
     let mut b = f.attr.to_le_bytes().to_vec();
@@ -286,7 +239,7 @@ fn attr_ex<const W: bool>(x: &mut Ctx) -> R {
     let p = x.path::<W>(x.a(0)?)?;
     let f = match x.k.file(&p) {
         Some(f) => f.clone(),
-        None if x.k.is_dir(&p) => File { path: p, data: Rc::default(), attr: DIR, ctime: START, mtime: START, ver: 0, id: 0 },
+        None if x.k.is_dir(&p) => File { path: p, data: Rc::default(), attr: DIR, ctime: START, mtime: START, ver: 0, id: 0, own: Rc::default() },
         None => {
             let e = x.k.absent(&p);
             return Ok(x.err(e));
@@ -343,7 +296,7 @@ fn peek_pipe(x: &mut Ctx) -> R {
     let (h, buf, cap, got, avail, left) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
     let b = match x.k.hnd(h) {
         Some(Handle::Std(0)) => x.k.stdin[x.k.stdin_at..].to_vec(),
-        Some(Handle::Pipe(id, false)) => x.k.pipes[id].0.clone(),
+        Some(Handle::Pipe(id, false)) => x.k.pipes[id].data.clone(),
         _ => return Ok(x.err(6)),
     };
     if b.is_empty() && matches!(x.k.hnd(h), Some(Handle::Std(0))) {
@@ -360,31 +313,6 @@ fn peek_pipe(x: &mut Ctx) -> R {
     }
     Ok(TRUE)
 }
-fn duplicate(x: &mut Ctx) -> R {
-    let (h, out, opt) = (x.a(1)?, x.a(3)?, x.a(6)?);
-    let new = if h == INVALID - 1 {
-        let o = x.k.me().obj;
-        x.k.open(Handle::Obj(o))
-    } else if h == INVALID {
-        INVALID
-    } else {
-        let r = x.k.real(h);
-        match x.k.handles.get(&r).cloned() {
-            Some(v @ (Handle::File { .. } | Handle::Pipe(..))) => {
-                let _ = v;
-                x.k.open(Handle::Same(r))
-            }
-            Some(v) => x.k.open(v),
-            None => return Ok(x.err(6)),
-        }
-    };
-    if opt & 1 != 0 {
-        x.k.close(h);
-    }
-    x.put32(out, new)?;
-    Ok(TRUE)
-}
-
 // ---- 파일을 메모리에 펼치기 ----
 
 fn map_new<const W: bool>(x: &mut Ctx) -> R {
@@ -392,7 +320,8 @@ fn map_new<const W: bool>(x: &mut Ctx) -> R {
     let name = if name == 0 { String::new() } else { x.s::<W>(name)? };
     x.err(0);
     if !name.is_empty() {
-        if let Some(v) = x.k.handles.values().find(|v| matches!(v, Handle::Map { name: n, .. } if *n == name)).cloned() {
+        let had = x.k.opened().find(|v| matches!(v, Handle::Map { name: n, .. } if *n == name)).cloned();
+        if let Some(v) = had {
             x.err(183);
             return Ok(x.k.open(v));
         }
@@ -426,7 +355,8 @@ fn map_new<const W: bool>(x: &mut Ctx) -> R {
 }
 fn map_open<const W: bool>(x: &mut Ctx) -> R {
     let name = x.s::<W>(x.a(2)?)?;
-    match x.k.handles.values().find(|v| matches!(v, Handle::Map { name: n, .. } if *n == name)).cloned() {
+    let had = x.k.opened().find(|v| matches!(v, Handle::Map { name: n, .. } if *n == name)).cloned();
+    match had {
         Some(v) => Ok(x.k.open(v)),
         None => Ok(x.err(2)),
     }
@@ -448,20 +378,24 @@ fn map_view(x: &mut Ctx, _at: u32) -> R {
     x.m.map(a, len, mem::R | mem::W);
     let copy = access & 1 != 0 && access & 2 == 0;
     let w = write && access & 2 != 0;
+    let share = key.is_none();
+    if let Some(b) = x.k.shared.get(&id).filter(|_| share).cloned() {
+        x.put(a, &b, Origin::Copy(loc(SHARED + id, 0)))?; // 다른 프로그램이 이미 적어 둔 내용
+    }
     if let Some(f) = key.as_ref().and_then(|k| x.k.fs.get(k)).cloned() {
         let from = (off as usize).min(f.data.len());
         let to = (from + len as usize).min(f.data.len());
-        x.put(a, &f.data[from..to], Origin::File { path: f.path.clone(), off })?;
+        x.put_file(a, &f, from as u32, to as u32)?;
         x.event_io("읽기", &f.path, String::new(), a, (to - from) as u32, off);
     }
     if !w && !copy {
         x.m.protect(a, len, mem::R);
     }
-    Rc::make_mut(&mut x.k.views).insert(a, View { key: if w { key } else { None }, off, len, id, count: 1 });
+    Rc::make_mut(&mut x.k.views).insert(a, View { key: if w { key } else { None }, off, len, id, count: 1, share });
     Ok(if off != 0 && x.k.views[&a].key.is_none() && len == size { a + off } else { a })
 }
 /// 펼친 메모리에서 바뀐 것을 파일에 되돌려 적는다.
-fn flush_view(x: &mut Ctx, a: u32) -> Result<(), Stop> {
+pub fn flush_view(x: &mut Ctx, a: u32) -> Result<(), Stop> {
     let Some(v) = x.k.views.get(&a).cloned() else { return Ok(()) };
     let Some(key) = v.key else { return Ok(()) };
     let b = x.m.read_bytes(a, v.len)?;
@@ -477,7 +411,9 @@ fn flush_view(x: &mut Ctx, a: u32) -> Result<(), Stop> {
     let last = (0..now.len()).rev().find(|i| now[*i] != b[*i]).unwrap();
     Rc::make_mut(&mut f.data)[v.off as usize + first..=v.off as usize + last].copy_from_slice(&b[first..=last]);
     (f.ver, f.mtime) = (n, t);
-    let path = f.path.clone();
+    f.mine(v.off + first as u32, v.off + last as u32 + 1);
+    let (path, to) = (f.path.clone(), f.loc(v.off + first as u32));
+    x.sent(to, (last - first + 1) as u32, a + first as u32);
     x.event_io("쓰기", &path, String::new(), a + first as u32, (last - first + 1) as u32, v.off + first as u32);
     Ok(())
 }
@@ -485,6 +421,8 @@ fn unmap_view(x: &mut Ctx) -> R {
     let a = x.a(0)?;
     let Some(v) = x.k.views.get(&a).cloned() else { return Ok(x.err(487)) };
     flush_view(x, a)?;
+    let outs = x.k.store(x.m);
+    x.outs.extend(outs);
     let t = Rc::make_mut(&mut x.k.views);
     if v.count > 1 {
         t.insert(a, View { count: v.count - 1, ..v });
@@ -532,13 +470,6 @@ pub fn env_block<const W: bool>(x: &mut Ctx) -> R {
     }
     Ok(a)
 }
-/// 다른 프로그램을 켜려는 것은 중요한 단서라 기록에 남긴다. 켜 주지는 않는다.
-fn create_process<const W: bool>(x: &mut Ctx) -> R {
-    let (a, b) = (x.a(0)?, x.a(1)?);
-    let name = if b != 0 { x.s::<W>(b)? } else { x.s::<W>(a)? };
-    x.event("실행 시도", &name, "가짜 PC에서는 다른 프로그램을 켜 주지 않음".into());
-    Ok(x.err(2))
-}
 fn module_ex<const W: bool>(x: &mut Ctx) -> R {
     let (f, a, out) = (x.a(0)?, x.a(1)?, x.a(2)?);
     let base = if f & 4 != 0 {
@@ -578,26 +509,6 @@ fn open_file(x: &mut Ctx) -> R {
     Ok(x.k.open(Handle::File { key: p.to_lowercase(), pos: 0, access, append: false, share: 3 }))
 }
 
-/// 가짜 PC에서 돌고 있는 것으로 보이는 프로그램: (번호, 부모, 이름, 스레드 수, 우선순위, 메모리 KB)
-pub fn processes(x: &Ctx) -> Vec<(u32, u32, String, u32, u32, u32)> {
-    let own = x.k.exe.rsplit('\\').next().unwrap_or("").to_string();
-    let v = [(0, 0, "System Idle Process", 1, 0, 28), (4, 0, "System", 8, 8, 236), (380, 4, "smss.exe", 1, 11, 400), (604, 380, "csrss.exe", 4, 13, 3000), (628, 380, "winlogon.exe", 6, 13, 2400), (672, 628, "services.exe", 5, 9, 3300), (848, 672, "svchost.exe", 7, 8, 4800), (1100, 1080, "explorer.exe", 9, 8, 14600)];
-    let mut v: Vec<_> = v.into_iter().map(|(a, b, n, t, p, m)| (a, b, n.to_string(), t, p, m)).collect();
-    v.push((1204, 1100, own, x.k.threads.iter().filter(|t| t.exit == 259).count().max(1) as u32, 8, x.m.used_bytes() as u32 >> 10));
-    v
-}
-fn process32<const W: bool, const FIRST: bool>(x: &mut Ctx) -> R {
-    let a = x.a(1)?;
-    let last = x.m.read(a + 8, 4)?;
-    let v = processes(x);
-    let at = if FIRST { 0 } else { v.iter().position(|p| p.0 == last).map_or(v.len(), |i| i + 1) };
-    let Some(p) = v.get(at) else { return Ok(x.err(18)) };
-    for (i, d) in [0, p.0, 0, 0, p.3, p.1, p.4, 0].into_iter().enumerate() {
-        x.put32(a + 4 + 4 * i as u32, d)?;
-    }
-    x.out_s::<W>(a + 36, 260, &p.2)?;
-    Ok(TRUE)
-}
 /// 작업 관리자 같은 프로그램이 PC의 상태를 물어보는 창구
 pub fn system_information(x: &mut Ctx) -> R {
     let (class, to, cap, got) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?);
@@ -619,7 +530,7 @@ pub fn system_information(x: &mut Ctx) -> R {
             b.resize(48, 0);
         }
         5 => {
-            let v = processes(x);
+            let v = process::list(x);
             let sizes: Vec<u32> = v.iter().map(|p| (184 + 64 * p.3 + 2 * p.2.len() as u32 + 2 + 7) & !7).collect();
             if sizes.iter().sum::<u32>() > cap {
                 if got != 0 {
@@ -632,7 +543,7 @@ pub fn system_information(x: &mut Ctx) -> R {
                 let name: Vec<u8> = p.2.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
                 let name_at = to + start as u32 + 184 + 64 * p.3;
                 words(&mut b, &[if i + 1 < v.len() { sizes[i] } else { 0 }, p.3, 0, 0, 0, 0, 0, 0, 0, 0]);
-                b.extend((if p.0 == 1204 { time } else { 0 }).to_le_bytes());
+                b.extend((if p.0 == x.k.pid() { time } else { 0 }).to_le_bytes());
                 b.extend((if p.0 == 0 { time / 2 } else { 0 }).to_le_bytes());
                 words(&mut b, &[name.len() as u32 * 0x10001 + 0x20000, if p.0 == 0 { 0 } else { name_at }, p.4, p.0, p.1, 40, 0, 0]);
                 let m = p.5 << 10;

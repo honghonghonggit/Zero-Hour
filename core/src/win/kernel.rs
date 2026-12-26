@@ -69,15 +69,15 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     GetDriveTypeA 1 |x| { let a = x.a(0)?; let s = if a == 0 { "C:".into() } else { x.s::<false>(a)? }; Ok(if s.to_uppercase().starts_with("C:") { 3 } else { 1 }) };
     GetDriveTypeW 1 |x| { let a = x.a(0)?; let s = if a == 0 { "C:".into() } else { x.s::<true>(a)? }; Ok(if s.to_uppercase().starts_with("C:") { 3 } else { 1 }) };
     // 프로세스
-    ExitProcess 1 |x| Err(Stop::Exit(x.a(0)?));
-    TerminateProcess 2 |x| if x.a(0)? == INVALID { Err(Stop::Exit(x.a(1)?)) } else { Ok(x.err(5)) };
+    ExitProcess 1 |x| { let c = x.a(0)?; process::exit(x, c) };
+    TerminateProcess 2 process::terminate;
     GetCommandLineA 0 |x| Ok(x.k.cmd_a);
     GetCommandLineW 0 |x| Ok(x.k.cmd_w);
     GetStartupInfoA 1 startup_info;
     GetStartupInfoW 1 startup_info;
     GetCurrentProcess 0 |_| Ok(INVALID);
     GetCurrentThread 0 |_| Ok(INVALID - 1);
-    GetCurrentProcessId 0 |_| Ok(1204);
+    GetCurrentProcessId 0 |x| Ok(x.k.pid());
     IsDebuggerPresent 0 |_| Ok(0);
     GetEnvironmentStringsA 0 os::env_block::<false>;
     GetEnvironmentStrings 0 os::env_block::<false>;
@@ -241,7 +241,7 @@ fn create_file<const W: bool>(x: &mut Ctx) -> R {
     } else if matches!(how, 2 | 5) {
         let had = x.k.file(&path).unwrap().data.len();
         let f = x.k.file_mut(&path).unwrap();
-        f.data = Rc::default();
+        (f.data, f.own) = (Rc::default(), Rc::default());
         f.ver = n;
         if had > 0 {
             x.event("비우기", &path, format!("{had}바이트를 비움"));
@@ -252,7 +252,9 @@ fn create_file<const W: bool>(x: &mut Ctx) -> R {
     if attr & 0x0400_0000 != 0 {
         Rc::make_mut(&mut x.k.doomed).push(key.clone());
     }
-    Ok(x.k.open(Handle::File { key, pos: 0, access, append, share }))
+    let h = x.k.open(Handle::File { key, pos: 0, access, append, share });
+    x.pass(h, x.a(3)?)?;
+    Ok(h)
 }
 
 /// 자리를 따로 정해 읽고 쓰는 방식(OVERLAPPED). 가짜 PC는 늘 그 자리에서 끝낸다.
@@ -297,17 +299,16 @@ fn read_file(x: &mut Ctx) -> R {
     io_read(x, h, buf, n, got, o, at)
 }
 pub fn io_read(x: &mut Ctx, h: u32, buf: u32, n: u32, got: u32, o: u32, at: Option<u64>) -> R {
-    let h = x.k.real(h);
-    match x.k.handles.get(&h).cloned() {
-        Some(Handle::File { key, pos, access, append, share }) => {
+    match x.k.hnd(h).cloned() {
+        Some(Handle::File { key, pos, access, .. }) => {
             if access & 0x9000_0001 == 0 {
                 return Ok(x.err(5));
             }
             let Some(f) = x.k.fs.get(&key).cloned() else { return Ok(x.err(2)) };
             let from = (at.unwrap_or(pos) as usize).min(f.data.len());
             let to = (from + n as usize).min(f.data.len());
-            x.put(buf, &f.data[from..to], Origin::File { path: f.path.clone(), off: from as u32 })?;
-            Rc::make_mut(&mut x.k.handles).insert(h, Handle::File { key, pos: to as u64, access, append, share });
+            x.put_file(buf, &f, from as u32, to as u32)?;
+            x.move_to(h, to as u64);
             if to > from {
                 x.event_io("읽기", &f.path, String::new(), buf, (to - from) as u32, from as u32);
             }
@@ -328,17 +329,20 @@ pub fn io_read(x: &mut Ctx, h: u32, buf: u32, n: u32, got: u32, o: u32, at: Opti
         }
         Some(Handle::Std(9)) => io_done(x, o, got, 0),
         Some(Handle::Pipe(id, false)) => {
-            let have = x.k.pipes[&id].0.len();
+            let p = &x.k.pipes[&id];
+            let (have, gone) = (p.data.len(), p.gone);
             if have == 0 {
-                if x.k.handles.values().any(|v| *v == Handle::Pipe(id, true)) {
+                if x.k.opened().any(|v| *v == Handle::Pipe(id, true)) {
                     return x.block(vec![os::PIPE | id as u64], INVALID);
                 }
                 io_done(x, 0, got, 0)?;
                 return Ok(x.err(109));
             }
             let k = have.min(n as usize);
-            let b: Vec<u8> = Rc::make_mut(&mut x.k.pipes).get_mut(&id).unwrap().0.drain(..k).collect();
-            x.put(buf, &b, Origin::Other)?;
+            let p = Rc::make_mut(&mut x.k.pipes).get_mut(&id).unwrap();
+            let b: Vec<u8> = p.data.drain(..k).collect();
+            p.gone += k as u32;
+            x.put(buf, &b, Origin::Copy(mem::loc(mem::PIPES + id, gone)))?;
             io_done(x, o, got, k as u32)
         }
         _ => Ok(x.err(6)),
@@ -351,9 +355,8 @@ fn write_file(x: &mut Ctx) -> R {
     io_write(x, h, buf, n, done, o, place)
 }
 pub fn io_write(x: &mut Ctx, h: u32, buf: u32, n: u32, done: u32, o: u32, place: Option<u64>) -> R {
-    let h = x.k.real(h);
-    match x.k.handles.get(&h).cloned() {
-        Some(Handle::File { key, pos, access, append, share }) => {
+    match x.k.hnd(h).cloned() {
+        Some(Handle::File { key, pos, access, append, .. }) => {
             if access & 0x5000_0006 == 0 {
                 return Ok(x.err(5));
             }
@@ -375,10 +378,11 @@ pub fn io_write(x: &mut Ctx, h: u32, buf: u32, n: u32, done: u32, o: u32, place:
             if n > 0 {
                 d[at..at + b.len()].copy_from_slice(&b);
                 (f.ver, f.mtime) = (now, t);
+                f.mine(at as u32, (at + b.len()) as u32);
             }
-            let path = f.path.clone();
-            let pos = (at + b.len()) as u64;
-            Rc::make_mut(&mut x.k.handles).insert(h, Handle::File { key, pos, access, append, share });
+            let (path, to) = (f.path.clone(), f.loc(at as u32));
+            x.sent(to, n, buf);
+            x.move_to(h, (at + b.len()) as u64);
             if n > 0 {
                 x.event_io("쓰기", &path, String::new(), buf, n, at as u32);
             }
@@ -393,7 +397,10 @@ pub fn io_write(x: &mut Ctx, h: u32, buf: u32, n: u32, done: u32, o: u32, place:
         }
         Some(Handle::Pipe(id, true)) => {
             let b = x.m.read_bytes(buf, n)?;
-            Rc::make_mut(&mut x.k.pipes).get_mut(&id).unwrap().0.extend(b);
+            let p = Rc::make_mut(&mut x.k.pipes).get_mut(&id).unwrap();
+            let to = mem::loc(mem::PIPES + id, p.gone + p.data.len() as u32);
+            p.data.extend(b);
+            x.sent(to, n, buf);
             x.k.wake(os::PIPE | id as u64, false);
             io_done(x, o, done, n)
         }
@@ -413,8 +420,7 @@ fn write_console<const W: bool>(x: &mut Ctx) -> R {
 }
 
 fn seek(x: &mut Ctx, h: u32, d: i64, how: u32) -> Result<Option<u64>, Stop> {
-    let h = x.k.real(h);
-    let Some(Handle::File { key, pos, access, append, share }) = x.k.handles.get(&h).cloned() else {
+    let Some(Handle::File { key, pos, .. }) = x.k.hnd(h).cloned() else {
         x.err(6);
         return Ok(None);
     };
@@ -429,7 +435,7 @@ fn seek(x: &mut Ctx, h: u32, d: i64, how: u32) -> Result<Option<u64>, Stop> {
         return Ok(None);
     }
     let pos = to as u64;
-    Rc::make_mut(&mut x.k.handles).insert(h, Handle::File { key, pos, access, append, share });
+    x.move_to(h, pos);
     x.err(0);
     Ok(Some(pos))
 }
@@ -497,6 +503,9 @@ fn file_type(x: &mut Ctx) -> R {
 }
 fn close(x: &mut Ctx) -> R {
     let h = x.a(0)?;
+    let_go(x, h)
+}
+pub fn let_go(x: &mut Ctx, h: u32) -> R {
     if h >= INVALID - 1 {
         return Ok(TRUE);
     }
@@ -508,7 +517,7 @@ fn close(x: &mut Ctx) -> R {
         return Ok(x.err(6));
     }
     // 닫으면 지우기로 약속한 파일
-    if x.k.doomed.contains(&key) && !x.k.handles.values().any(|v| matches!(v, Handle::File { key: k, .. } if *k == key)) {
+    if x.k.doomed.contains(&key) && !x.k.opened().any(|v| matches!(v, Handle::File { key: k, .. } if *k == key)) {
         Rc::make_mut(&mut x.k.doomed).retain(|d| *d != key);
         if x.guarded(&key, "지우기를 막음") {
             return Ok(TRUE);
@@ -588,10 +597,12 @@ fn find<const W: bool>(x: &mut Ctx, out: u32) -> R {
 }
 fn find_next<const W: bool>(x: &mut Ctx) -> R {
     let h = x.a(0)?;
-    let Some(Handle::Find { items, i }) = x.k.handles.get(&h).cloned() else { return Ok(x.err(6)) };
+    let Some(Handle::Find { items, i }) = x.k.hnd(h).cloned() else { return Ok(x.err(6)) };
     let Some(f) = items.get(i) else { return Ok(x.err(18)) };
     find_data::<W>(x, x.a(1)?, f)?;
-    Rc::make_mut(&mut x.k.handles).insert(h, Handle::Find { items: items.clone(), i: i + 1 });
+    if let Some(Handle::Find { i, .. }) = x.k.hnd_mut(h) {
+        *i += 1;
+    }
     Ok(TRUE)
 }
 fn move_file<const W: bool>(x: &mut Ctx) -> R {
@@ -664,7 +675,15 @@ fn copy_file<const W: bool>(x: &mut Ctx) -> R {
     }
     let n = x.n;
     x.k.create(&b, f.data.to_vec(), f.attr, n);
-    x.k.file_mut(&b).unwrap().mtime = f.mtime;
+    let new = x.k.file_mut(&b).unwrap();
+    let len = f.data.len() as u32;
+    new.mtime = f.mtime;
+    new.mine(0, len);
+    let to = new.loc(0);
+    for (from, end, o) in f.origins(0, len) {
+        x.outs.push(Out { addr: to + from as u64, len: end - from, from: o });
+    }
+    x.m.touch(to, len);
     x.event("베끼기", &a, b);
     Ok(TRUE)
 }
@@ -795,6 +814,12 @@ fn set_cwd<const W: bool>(x: &mut Ctx) -> R {
 fn startup_info(x: &mut Ctx) -> R {
     let mut b = [0u8; 68];
     b[0] = 68;
+    let (flags, show) = x.k.start;
+    b[0x2c..0x30].copy_from_slice(&flags.to_le_bytes());
+    b[0x30..0x32].copy_from_slice(&(show as u16).to_le_bytes());
+    if flags & 0x100 != 0 {
+        b[0x38..].copy_from_slice(&x.k.std.map(u32::to_le_bytes).concat());
+    }
     x.put(x.a(0)?, &b, Origin::Other)?;
     Ok(0)
 }
@@ -869,7 +894,10 @@ fn prot_code(p: u8) -> u32 {
     }
 }
 fn virtual_alloc(x: &mut Ctx) -> R {
-    let (a, n, p) = (x.a(0)?, x.a(1)?, x.a(3)?);
+    let (a, n, how, p) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?);
+    reserve(x, a, n, how, p)
+}
+pub fn reserve(x: &mut Ctx, a: u32, n: u32, how: u32, p: u32) -> R {
     if n == 0 || n > 0x4000_0000 {
         return Ok(x.err(87));
     }
@@ -881,7 +909,7 @@ fn virtual_alloc(x: &mut Ctx) -> R {
     } else {
         // 이미 누가 쓰는 자리를 새로 예약할 수는 없다. 빈자리를 찾을 때까지 이렇게 두드려 보는 프로그램이 있다.
         let taken = |a: u32, n: u32| (0..n.div_ceil(4096)).any(|i| x.m.prot(a.wrapping_add(i * 4096)).is_some());
-        if x.a(2)? & 0x2000 != 0 && taken(a & !0xffff, n + (a & 0xffff)) {
+        if how & 0x2000 != 0 && taken(a & !0xffff, n + (a & 0xffff)) {
             return Ok(x.err(487));
         }
         (a & !0xfff, n + (a & 0xfff))
@@ -895,6 +923,9 @@ fn virtual_alloc(x: &mut Ctx) -> R {
 }
 fn virtual_free(x: &mut Ctx) -> R {
     let (a, n, how) = (x.a(0)?, x.a(1)?, x.a(2)?);
+    release(x, a, n, how)
+}
+pub fn release(x: &mut Ctx, a: u32, n: u32, how: u32) -> R {
     if how & 0x4000 != 0 {
         x.m.unmap(a, n);
         return Ok(TRUE);
@@ -909,13 +940,25 @@ fn virtual_free(x: &mut Ctx) -> R {
 }
 fn virtual_protect(x: &mut Ctx) -> R {
     let (a, n, p, old) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?);
-    let Some(o) = x.m.prot(a) else { return Ok(x.err(487)) };
-    x.put32(old, prot_code(o))?;
-    x.m.protect(a & !0xfff, n + (a & 0xfff), prot(p));
+    let Some(was) = guard(x, a, n, p) else { return Ok(x.err(487)) };
+    x.put32(old, was)?;
     Ok(TRUE)
 }
+/// 쪽의 권한을 바꾸고 앞의 권한을 돌려준다.
+pub fn guard(x: &mut Ctx, a: u32, n: u32, p: u32) -> Option<u32> {
+    let was = x.m.prot(a)?;
+    x.m.protect(a & !0xfff, n + (a & 0xfff), prot(p));
+    Some(prot_code(was))
+}
 fn virtual_query(x: &mut Ctx) -> R {
-    let (a, out) = (x.a(0)? & !0xfff, x.a(1)?);
+    let (a, out) = (x.a(0)?, x.a(1)?);
+    for (i, v) in region(x, a).into_iter().enumerate() {
+        x.put32(out + 4 * i as u32, v)?;
+    }
+    Ok(28)
+}
+pub fn region(x: &Ctx, a: u32) -> [u32; 7] {
+    let a = a & !0xfff;
     let p = x.m.prot(a);
     let mut e = a;
     let block = x.k.block(a);
@@ -928,10 +971,7 @@ fn virtual_query(x: &mut Ctx) -> R {
         None => (0x10000, 1, 0),
         Some(p) => (0x1000, prot_code(p), ty),
     };
-    for (i, v) in [a, base, 0x40, e - a, state, pr, ty].into_iter().enumerate() {
-        x.put32(out + 4 * i as u32, v)?;
-    }
-    Ok(28)
+    [a, base, 0x40, e - a, state, pr, ty]
 }
 pub fn alloc(x: &mut Ctx, n: u32, zero: bool) -> R {
     let Some((a, grow)) = x.k.heap.alloc(n) else { return Ok(x.err(8)) };
@@ -948,7 +988,7 @@ pub fn realloc(x: &mut Ctx, a: u32, n: u32, zero: bool) -> R {
     let b = alloc(x, n, zero)?;
     if b != 0 {
         let v = x.m.read_bytes(a, old.min(n))?;
-        x.put(b, &v, Origin::Copy(a))?;
+        x.put(b, &v, Origin::Copy(x.m.at(a)))?;
         x.k.heap.free(a);
     }
     Ok(b)
@@ -1018,7 +1058,7 @@ fn str_copy<const W: bool>(x: &mut Ctx, d: u32, s: u32, cap: u32) -> R {
     }
     let n = len::<W>(x, s)?.min(cap - 1) * w;
     let b = x.m.read_bytes(s, n)?;
-    x.put(d, &b, Origin::Copy(s))?;
+    x.put(d, &b, Origin::Copy(x.m.at(s)))?;
     x.put(d + n, &[0; 2][..w as usize], Origin::Other)?;
     Ok(d)
 }

@@ -1,0 +1,782 @@
+//! 프로그램 켜고 끄기. 프로그램마다 메모리와 손잡이가 따로 있고, 파일과 통로와 시계는 함께 쓴다.
+//!
+//! 도는 프로그램은 늘 하나다. 스레드의 차례가 다른 프로그램으로 넘어갈 때 Kernel의 "프로그램마다 따로"인 것과
+//! 메모리의 쪽 표를 통째로 맞바꾼다(visit). 그래서 다른 코드는 프로그램이 여럿인 줄 몰라도 된다.
+use super::*;
+use crate::apis;
+use crate::cpu::Cpu;
+use crate::mem::{self, loc, Mem, SHARED};
+use crate::pe::{self, Image};
+use sched::{Obj, TState, Thread, OBJ};
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+const STACK: (u32, u32) = (0x0010_0000, 0x000f_0000);
+const START_CODE: u32 = 0x0020_0000;
+const ENV: u32 = 0x0021_0000;
+const TEB: u32 = 0x7ffd_e000;
+const PEB: u32 = 0x7ffd_f000;
+const PARAMS: u32 = 0x0023_0000;
+const HEAP: u32 = 0x3000_0000;
+/// 켠 사람(탐색기)의 번호와 첫 프로그램의 번호
+const EXPLORER: u32 = 1100;
+const FIRST: u32 = 1204;
+/// 끝없이 스스로를 켜는 프로그램이 브라우저까지 멈추지 않게 하는 한도: 동시에, 통틀어
+const LIMIT: (usize, usize) = (48, 400);
+
+/// 켜진 적이 있는 프로그램 하나
+#[derive(Clone, Debug, PartialEq)]
+pub struct Proc {
+    pub pid: u32,
+    /// 켠 쪽의 pid
+    pub parent: u32,
+    pub path: String,
+    pub cmdline: String,
+    /// 기다리는 스레드들이 보는 물건
+    pub obj: u32,
+    pub exit: Option<u32>,
+    /// 켜진 때와 끝난 때(명령 번호)
+    pub born: u64,
+    pub died: u64,
+    /// 실행 파일이 올라간 자리와 크기. 끝난 뒤에도 "박힌 값"을 가려내야 해서 남겨 둔다.
+    pub image: (u32, u32),
+    /// 쉬는 동안의 것들. 지금 도는 프로그램이면 비어 있다.
+    pub own: Own,
+}
+
+/// 프로그램 하나를 켜는 데 필요한 것
+pub struct Birth<'a> {
+    pub exe: &'a [u8],
+    pub path: String,
+    pub cmdline: String,
+    pub cwd: String,
+    pub env: Vec<(String, String)>,
+    /// 물려받는 손잡이와 표준 입출력. 비어 있으면 콘솔에 잇는다.
+    pub handles: BTreeMap<u32, Held>,
+    pub std: Option<[u32; 3]>,
+    pub asleep: bool,
+    /// 켜는 쪽이 정해 준 창의 모양: 표시와 ShowWindow 값(STARTUPINFO)
+    pub start: (u32, u32),
+    pub n: u64,
+}
+
+/// 새 프로그램의 메모리를 차리고 첫 스레드를 만든다. 지금 도는 프로그램은 그대로 남는다.
+pub fn birth(m: &mut Mem, k: &mut Kernel, b: Birth) -> Result<usize, String> {
+    let (me, i) = (k.proc, k.procs.len());
+    let first = i == 0;
+    let (pid, tid) = if first { (FIRST, FIRST + 4) } else { (k.next_tid + 4, k.next_tid + 8) };
+    let obj = k.new_obj(Obj::Proc(i));
+    let parent = if first { EXPLORER } else { k.pid() };
+    let (path, cmdline) = (b.path.clone(), b.cmdline.clone());
+    k.procs.push(Proc { pid, parent, path, cmdline, obj, exit: None, born: b.n, died: 0, image: (0, 0), own: Own::default() });
+    k.next_tid = tid;
+    let teb = k.teb;
+    if !first {
+        k.visit(m, i);
+    }
+    let r = settle(m, k, b, tid);
+    if !first {
+        if r.is_err() {
+            m.wipe();
+        }
+        k.visit(m, me);
+    }
+    k.teb = teb;
+    if let Err(e) = r {
+        k.threads.retain(|t| t.proc != i);
+        k.procs.pop();
+        return Err(e);
+    }
+    Ok(i)
+}
+
+fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String> {
+    let exe = s.exe;
+    k.exe = s.path.clone();
+    k.admin = exe.windows(20).any(|w| w == b"requireAdministrator");
+    k.cwd = s.cwd;
+    k.cmdline = s.cmdline;
+    k.start = s.start;
+    k.teb = TEB;
+    k.heap.next = HEAP;
+    k.heap.end = HEAP;
+    k.next_handle = s.handles.keys().max().map_or(0x40, |h| h.next_multiple_of(4)).max(0x40);
+    k.handles = Rc::new(s.handles);
+    k.std = s.std.unwrap_or([0x10, 0x14, 0x18]);
+    for i in 0..3 {
+        let h = 0x10 + 4 * i;
+        if !k.handles.contains_key(&h) {
+            Rc::make_mut(&mut k.handles).insert(h, Held { open: 1 + i, pass: true });
+        }
+    }
+    let held: Vec<u32> = k.handles.values().map(|h| h.open).collect();
+    held.into_iter().for_each(|o| k.grab(o));
+
+    const RW: u8 = mem::R | mem::W;
+    m.map(STACK.0, STACK.1, RW);
+    m.map(TEB, 0x2000, RW);
+    // 윈도우 함수의 첫 다섯 바이트를 옮겨 두고 그 자리에 자기 코드로 가는 jmp를 심는(후킹) 프로그램이 있다.
+    // 그래서 자리마다 "mov eax, 번호; ret 인자"처럼 보이는 바이트를 깔아 둔다. 해독기가 이 자리들을 알아본다(decode.rs).
+    let size = api_count() * 16 + 0x4000;
+    m.map(API_BASE, size, mem::R | mem::X);
+    let slots: Vec<u8> = (0..size / 16).flat_map(|i| {
+        let mut b = [0xcc; 16];
+        b[0] = 0xb8;
+        b[1..5].copy_from_slice(&i.to_le_bytes());
+        b[5..8].copy_from_slice(&[0xc2, api(i).map_or(0, |a| 4 * a.args), 0]);
+        b
+    }).collect();
+    m.poke(API_BASE, &slots);
+
+    let block: String = s.env.iter().map(|(a, b)| format!("{a}={b}\0")).collect::<String>() + "\0";
+    k.env = Rc::new(s.env);
+    let texts = [Ctx::enc::<false>(&k.cmdline), Ctx::enc::<true>(&k.cmdline), Ctx::enc::<false>(&block), Ctx::enc::<true>(&block)];
+    m.map(ENV, texts.iter().map(|t| t.len() as u32 + 8).sum::<u32>().max(0x4000), RW);
+    let mut p = ENV;
+    let [a, b, c, d] = texts.map(|t| {
+        let at = p;
+        m.poke(at, &t);
+        p += t.len().div_ceil(4) as u32 * 4 + 4;
+        at
+    });
+    (k.cmd_a, k.cmd_w, k.env_a, k.env_w) = (a, b, c, d);
+
+    let w = |m: &mut Mem, a: u32, v: u32| m.poke(a, &v.to_le_bytes());
+    w(m, TEB, u32::MAX); // 예외 처리 고리의 끝
+    w(m, TEB + 4, STACK.0 + STACK.1);
+    w(m, TEB + 8, STACK.0);
+    w(m, TEB + 0x18, TEB);
+    w(m, TEB + 0x20, k.pid());
+    w(m, TEB + 0x24, tid);
+    w(m, TEB + 0x30, PEB);
+    w(m, PEB + 0x18, 0x0030_0000);
+
+    m.map(pe::LDR, pe::LDR_ROOM, RW);
+    w(m, PEB + 0x0c, pe::LDR);
+    w(m, PEB + 0x64, 1); // CPU 수
+    for (o, v) in [(0xa4, 6), (0xa8, 1), (0xac, 7601), (0xb0, 2), (0xb4, 3), (0xb8, 5), (0xbc, 1)] {
+        w(m, PEB + o, v);
+    }
+    // 켜질 때 받은 것들(RTL_USER_PROCESS_PARAMETERS)
+    m.map(PARAMS, 0x1000, RW);
+    w(m, PEB + 0x10, PARAMS);
+    for (o, v) in [(0, 0x1000), (4, 0x298), (8, 1), (0x18, k.std[0]), (0x1c, k.std[1]), (0x20, k.std[2]), (0x48, k.env_w)] {
+        w(m, PARAMS + o, v);
+    }
+    let mut at = PARAMS + 0x2a0;
+    for (o, s) in [(0x24, k.cwd.clone()), (0x38, k.exe.clone()), (0x40, k.cmdline.clone())] {
+        let b: Vec<u8> = s.encode_utf16().take(300).chain([0]).flat_map(|c| c.to_le_bytes()).collect();
+        let n = b.len() as u32 - 2;
+        m.write_bytes(at, &b).unwrap();
+        w(m, PARAMS + o, n | (n + 2) << 16);
+        w(m, PARAMS + o + 4, at);
+        at += n + 4 & !3;
+    }
+    k.next_teb = TEB;
+    let obj = k.new_obj(Obj::Thread(tid));
+
+    // 실행 파일을 먼저 올려야 원하는 주소를 차지한다. 기대는 DLL은 따라 올라온다.
+    let mut inits = vec![];
+    k.threads.push(Thread::new(k.proc, tid, TEB, STACK, obj));
+    let base = pe::add(m, k, exe, &s.path, &mut inits)?;
+    let entry = k.modules[0].entry;
+    k.procs[k.proc].image = (base, k.modules[0].size);
+    for d in ["ntdll.dll", "kernel32.dll"] {
+        let b = pe::ensure(m, k, d, &mut inits)?.unwrap();
+        if d == "ntdll.dll" {
+            k.dispatch = pe::export(m, k, b, "KiUserExceptionDispatcher", &mut inits)?.unwrap_or(0);
+            k.starter = pe::export(m, k, b, "ZhThreadStart", &mut inits)?.unwrap_or(0);
+        }
+    }
+    pe::tls_room(m, k, TEB);
+    w(m, PEB + 8, base);
+
+    // 시작 코드: DLL 준비 → TLS 함수 → 프로그램 → 끝내기. 가짜 PC 안의 진짜 명령이다.
+    let mut code = vec![];
+    for (f, h) in inits {
+        code.extend([0x6a, 1, 0x6a, 1, 0x68]);
+        code.extend(h.to_le_bytes());
+        code.push(0xb8);
+        code.extend(f.to_le_bytes());
+        code.extend([0xff, 0xd0]);
+    }
+    for f in [entry, API_BASE + 16 * find_api("kernel32.dll", "ExitProcess").unwrap()] {
+        code.push(0xb8);
+        code.extend(f.to_le_bytes());
+        code.extend([0xff, 0xd0, 0x50]);
+    }
+    m.map(START_CODE, code.len() as u32, RW);
+    m.poke(START_CODE, &code);
+    m.protect(START_CODE, code.len() as u32, mem::R | mem::X);
+
+    let mut cpu = Cpu::new();
+    cpu.eip = START_CODE;
+    cpu.fs = TEB;
+    cpu.r[ESP] = STACK.0 + STACK.1 - 0x100;
+    cpu.r[EBP] = cpu.r[ESP];
+    cpu.r[EBX] = PEB; // 잠든 채로 켠 프로그램의 PEB를 여기서 찾는 코드가 있다
+    cpu.r[EAX] = entry;
+    let t = k.threads.iter_mut().find(|t| t.id == tid).unwrap();
+    t.cpu = cpu;
+    t.suspend = s.asleep as u32;
+    Ok(())
+}
+
+/// 처음 켜질 때의 환경 변수
+pub fn environment() -> Vec<(String, String)> {
+    [
+        ("APPDATA", "C:\\Zero-Hour\\AppData"),
+        ("COMPUTERNAME", kernel::COMPUTER),
+        ("ComSpec", "C:\\Windows\\System32\\cmd.exe"),
+        ("HOMEDRIVE", "C:"),
+        ("HOMEPATH", "\\Zero-Hour"),
+        ("NUMBER_OF_PROCESSORS", "1"),
+        ("OS", "Windows_NT"),
+        ("Path", "C:\\Windows\\System32;C:\\Windows"),
+        ("PATHEXT", ".COM;.EXE;.BAT;.CMD"),
+        ("PROCESSOR_ARCHITECTURE", "x86"),
+        ("SystemDrive", "C:"),
+        ("SystemRoot", "C:\\Windows"),
+        ("TEMP", "C:\\Zero-Hour\\Temp"),
+        ("TMP", "C:\\Zero-Hour\\Temp"),
+        ("USERNAME", "visitor"),
+        ("USERPROFILE", "C:\\Zero-Hour"),
+        ("windir", "C:\\Windows"),
+    ]
+    .map(|(a, b)| (a.to_string(), b.to_string()))
+    .to_vec()
+}
+
+impl Kernel {
+    pub fn pid(&self) -> u32 {
+        self.procs[self.proc].pid
+    }
+    /// 프로그램 i의 자리로 건너간다. 지금 것은 담아 두고 i의 것을 꺼낸다.
+    pub fn visit(&mut self, m: &mut Mem, i: usize) {
+        if i == self.proc {
+            return;
+        }
+        let mut now = std::mem::take(&mut self.procs[self.proc].own);
+        self.trade(&mut now);
+        self.procs[self.proc].own = now;
+        let mut next = std::mem::take(&mut self.procs[i].own);
+        self.trade(&mut next);
+        self.procs[i].own = next;
+        self.proc = i;
+        m.enter(i as u32);
+    }
+    /// 프로그램 i의 손잡이 표. 지금 것이든 쉬는 것이든.
+    pub fn table(&mut self, i: usize) -> (&mut Rc<BTreeMap<u32, Held>>, &mut u32) {
+        if i == self.proc {
+            (&mut self.handles, &mut self.next_handle)
+        } else {
+            let o = &mut self.procs[i].own;
+            (&mut o.handles, &mut o.next_handle)
+        }
+    }
+    fn running(&self, i: usize) -> bool {
+        self.threads.iter().any(|t| t.proc == i && t.state != TState::Dead)
+    }
+    /// 지금 도는 것 말고도 살아 있는 프로그램이 있는가
+    pub fn company(&self) -> bool {
+        self.threads.iter().any(|t| t.proc != self.proc && t.state != TState::Dead)
+    }
+
+    // ---- 여러 프로그램이 함께 보는 메모리 ----
+    // 한 번에 한 프로그램만 돌므로, 차례가 바뀔 때 바뀐 내용을 옮겨 주면 같은 메모리를 보는 것과 다름없다.
+
+    /// 이 프로그램이 펼쳐 둔 것 가운데 바뀐 내용을 거둔다.
+    pub fn store(&mut self, m: &mut Mem) -> Vec<Out> {
+        let mut outs = vec![];
+        for (a, v) in self.views.clone().iter().filter(|v| v.1.share) {
+            let Ok(b) = m.read_bytes(*a, v.len) else { continue };
+            let old = self.shared.get(&v.id);
+            if old.is_some_and(|o| **o == b) {
+                continue;
+            }
+            for (i, n) in changes(old.map_or(&[][..], |o| o), &b) {
+                let to = loc(SHARED + v.id, i);
+                m.touch(to, n);
+                outs.push(Out { addr: to, len: n, from: Origin::Copy(m.at(a + i)) });
+            }
+            Rc::make_mut(&mut self.shared).insert(v.id, Rc::new(b));
+        }
+        outs
+    }
+    /// 그사이 남이 바꾼 내용을 이 프로그램의 메모리에 옮긴다.
+    pub fn load(&mut self, m: &mut Mem) -> Vec<Out> {
+        let mut outs = vec![];
+        for (a, v) in self.views.clone().iter().filter(|v| v.1.share) {
+            let (Some(new), Ok(b)) = (self.shared.get(&v.id).cloned(), m.read_bytes(*a, v.len)) else { continue };
+            if *new == b {
+                continue;
+            }
+            for (i, n) in changes(&b, &new) {
+                m.poke(a + i, &new[i as usize..(i + n) as usize]);
+                outs.push(Out { addr: m.at(a + i), len: n, from: Origin::Copy(loc(SHARED + v.id, i)) });
+            }
+        }
+        outs
+    }
+}
+/// 달라진 자리들: 시작과 길이
+fn changes(old: &[u8], new: &[u8]) -> Vec<(u32, u32)> {
+    let mut v: Vec<(u32, u32)> = vec![];
+    for (i, b) in new.iter().enumerate() {
+        if old.get(i) == Some(b) {
+            continue;
+        }
+        match v.last_mut() {
+            Some((a, n)) if *a + *n == i as u32 => *n += 1,
+            _ => v.push((i as u32, 1)),
+        }
+    }
+    v
+}
+
+// ---- 끝내기 ----
+
+/// 프로그램 i를 끝낸다. 손잡이를 모두 닫고 메모리를 돌려받는다.
+impl Kernel {
+    pub fn queue_to(&mut self, i: usize, v: Input) {
+        if i == self.proc { self.queue.push(v) } else { self.procs[i].own.queue.push(v) }
+    }
+    /// 프로그램 i의 창들을 맨 앞으로 가져온다. 물러난 쪽에는 그 사실을 알린다(WM_ACTIVATEAPP).
+    /// tell이면 나온 쪽에도 알린다. 스스로 나온 프로그램은 이미 안다.
+    pub fn raise(&mut self, i: usize, tell: bool) {
+        let was = self.front.first().copied();
+        if was == Some(i) {
+            return;
+        }
+        self.front.retain(|f| *f != i);
+        self.front.insert(0, i);
+        if let Some(j) = was {
+            self.queue_to(j, Input::Msg(0x1c, 0, 0));
+        }
+        if tell {
+            self.queue_to(i, Input::Msg(0x1c, 1, 0));
+        }
+        self.wake(sched::INPUT, false);
+    }
+    /// 프로그램 i에 남은 창이 없다. 그 뒤에 있던 프로그램이 앞이 된다.
+    pub fn lower(&mut self, i: usize) {
+        let first = self.front.first() == Some(&i);
+        self.front.retain(|f| *f != i);
+        if let (true, Some(j)) = (first, self.front.first().copied()) {
+            self.queue_to(j, Input::Msg(0x1c, 1, 0));
+            self.wake(sched::INPUT, false);
+        }
+    }
+}
+
+fn end(x: &mut Ctx, i: usize, code: u32) -> Result<(), Stop> {
+    let me = x.k.proc;
+    let p = &x.k.procs[i];
+    let (path, how) = (p.path.clone(), if code >> 28 == 0xc { format!("오류로 꺼짐 {code:#010x}") } else { format!("종료 코드 {}", code as i32) });
+    if i != 0 {
+        x.event("꺼짐", &path, how);
+    }
+    let teb = x.k.teb;
+    x.k.visit(x.m, i);
+    let views: Vec<u32> = x.k.views.keys().copied().collect();
+    for a in views {
+        os::flush_view(x, a)?;
+    }
+    x.k.store(x.m);
+    let mine: Vec<u32> = x.k.threads.iter().filter(|t| t.proc == i).map(|t| t.id).collect();
+    if matches!(&x.k.dialog, Some((t, _)) if mine.contains(t)) {
+        x.k.dialog = None;
+        x.k.wake(sched::INPUT, false);
+    }
+    for t in 0..x.k.threads.len() {
+        if x.k.threads[t].proc == i {
+            x.k.finish(t, code);
+        }
+    }
+    let held: Vec<u32> = x.k.handles.keys().copied().collect();
+    for h in held {
+        kernel::let_go(x, h)?;
+    }
+    x.m.wipe();
+    let last = std::mem::take(&mut x.k.modules);
+    x.k.trade(&mut Own::default());
+    x.k.modules = Rc::new(last.iter().take(1).cloned().collect());
+    x.k.visit(x.m, me);
+    x.k.teb = teb;
+    let n = x.n;
+    let p = &mut x.k.procs[i];
+    (p.exit, p.died) = (Some(code), n);
+    let obj = p.obj;
+    x.k.lower(i);
+    x.k.wake(OBJ | obj as u64, false);
+    x.k.resched = true;
+    Ok(())
+}
+/// 지금 프로그램이 끝난다. 마지막 하나였다면 가짜 PC가 멈춘다. 그때는 마지막 모습을 볼 수 있게 메모리를 그대로 둔다.
+pub fn exit(x: &mut Ctx, code: u32) -> R {
+    if !x.k.company() {
+        return Err(Stop::Exit(if x.k.proc == 0 { code } else { x.k.procs[0].exit.unwrap_or(code) }));
+    }
+    let me = x.k.proc;
+    end(x, me, code)?;
+    Err(Stop::Block)
+}
+/// 스레드 하나가 끝난다. 그 프로그램의 마지막 스레드였다면 프로그램도 끝난다.
+pub fn end_thread(x: &mut Ctx, t: usize, code: u32) -> Result<(), Stop> {
+    let i = x.k.threads[t].proc;
+    let last = !x.k.threads.iter().enumerate().any(|(j, o)| j != t && o.proc == i && o.state != TState::Dead);
+    let others = x.k.threads.iter().any(|o| o.proc != i && o.state != TState::Dead);
+    if last && others && x.k.threads[t].state != TState::Dead {
+        return end(x, i, code);
+    }
+    x.k.finish(t, code);
+    Ok(())
+}
+pub fn terminate(x: &mut Ctx) -> R {
+    let (h, code) = (x.a(0)?, x.a(1)?);
+    let Some(i) = of(x, h) else {
+        let e = if matches!(x.k.hnd(h), Some(Handle::Crypt)) { 5 } else { 6 };
+        return Ok(x.err(e));
+    };
+    if i == x.k.proc {
+        return exit(x, code);
+    }
+    if x.k.procs[i].exit.is_some() {
+        return Ok(x.err(5));
+    }
+    let path = x.k.procs[i].path.clone();
+    x.event("끄기", &path, "다른 프로그램을 억지로 끔".into());
+    end(x, i, code)?;
+    Ok(TRUE)
+}
+/// 손잡이가 가리키는 프로그램
+pub fn of(x: &Ctx, h: u32) -> Option<usize> {
+    if h == INVALID {
+        return Some(x.k.proc);
+    }
+    match x.k.objs.get(&x.k.obj_of(h)?) {
+        Some(Obj::Proc(i)) => Some(*i),
+        _ => None,
+    }
+}
+
+// ---- 켜기 ----
+
+/// 명령줄에서 실행 파일을 찾는다. 따옴표가 없으면 윈도우처럼 빈칸에서 끊어 가며 앞에서부터 맞춰 본다.
+fn search(k: &Kernel, line: &str) -> Option<String> {
+    let line = line.trim_start();
+    let tries: Vec<&str> = match line.strip_prefix('"') {
+        Some(l) => vec![l.split('"').next().unwrap_or("")],
+        None => line.char_indices().filter(|c| c.1 == ' ' || c.1 == '\t').map(|c| &line[..c.0]).chain([line]).collect(),
+    };
+    tries.into_iter().find_map(|t| find(k, t))
+}
+/// 이름 하나를 윈도우가 찾는 순서대로 찾는다: 켜는 프로그램의 폴더, 지금 폴더, 시스템 폴더, Path
+pub fn find(k: &Kernel, name: &str) -> Option<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    let file = base(name);
+    let names = if file.contains('.') { vec![name.to_string()] } else { vec![format!("{name}.exe"), name.to_string()] };
+    let path = k.env.iter().find(|e| e.0.eq_ignore_ascii_case("path")).map_or("", |e| &e.1);
+    let mut dirs = vec![parent(&k.exe), &k.cwd, "C:\\Windows\\System32", "C:\\Windows"];
+    dirs.extend(path.split(';').filter(|d| !d.is_empty()));
+    let whole = name.contains(['\\', '/', ':']);
+    let is = |p: String| k.file(&p).filter(|f| f.attr & DIR == 0).map(|f| f.path.clone());
+    names.iter().find_map(|n| if whole { is(k.full(n)) } else { dirs.iter().find_map(|d| is(k.full(&format!("{d}\\{n}")))) })
+}
+
+fn create<const W: bool>(x: &mut Ctx) -> R {
+    let (app, line, flags, env, cwd, si, out) = (x.a(0)?, x.a(1)?, x.a(5)?, x.a(6)?, x.a(7)?, x.a(8)?, x.a(9)?);
+    let pass = x.a(4)? != 0;
+    let mut cmd = if line != 0 { x.s::<W>(line)? } else { format!("\"{}\"", x.s::<W>(app)?) };
+    let name = if app != 0 { x.s::<W>(app)? } else { cmd.clone() };
+    let found = if app != 0 { x.k.file(&x.k.full(&name)).filter(|f| f.attr & DIR == 0).map(|f| f.path.clone()) } else { search(x.k, &cmd) };
+    let Some(mut path) = found else {
+        x.event("실행 시도", &name, "그런 프로그램이 가짜 PC에 없음".into());
+        return Ok(x.err(2));
+    };
+    let mut src = Some(line).filter(|l| *l != 0);
+    let low = path.to_lowercase();
+    if low.ends_with(".bat") || low.ends_with(".cmd") {
+        path = "C:\\Windows\\System32\\cmd.exe".into();
+        cmd = format!("cmd.exe /c \"{cmd}\"");
+        src = None;
+    }
+    let cwd = if cwd == 0 { x.k.cwd.clone() } else { x.path::<W>(cwd)? };
+    if !x.k.is_dir(&cwd) {
+        return Ok(x.err(267));
+    }
+    let env = if env == 0 { x.k.env.to_vec() } else { if flags & 0x400 != 0 { block::<true>(x, env)? } else { block::<false>(x, env)? } };
+
+    // 물려줄 손잡이. 번호까지 그대로 넘어간다.
+    let mut handles = BTreeMap::new();
+    if pass {
+        handles.extend(x.k.handles.iter().filter(|h| h.1.pass).map(|h| (*h.0, *h.1)));
+    }
+    let sf = x.m.read(si + 0x2c, 4)?;
+    let mut std = x.k.std;
+    if sf & 0x100 != 0 {
+        for (i, s) in std.iter_mut().enumerate() {
+            *s = x.m.read(si + 0x38 + 4 * i as u32, 4)?;
+        }
+    } else {
+        // 켜는 쪽의 표준 입출력을 이어 쓴다. 번호가 겹치지 않는 자리에 넣는다.
+        for s in std.iter_mut().filter(|s| !(0x10..=0x18).contains(*s)) {
+            if let (Some(h), false) = (x.k.handles.get(s), handles.contains_key(s)) {
+                handles.insert(*s, *h);
+            }
+        }
+    }
+    let data = x.k.file(&path).unwrap().data.clone();
+    if let Err(e) = Image::parse(&data) {
+        x.event("실행 시도", &path, e);
+        return Ok(x.err(193));
+    }
+    let running = (0..x.k.procs.len()).filter(|i| x.k.running(*i)).count();
+    if running >= LIMIT.0 || x.k.procs.len() >= LIMIT.1 {
+        x.event("실행 시도", &path, "프로그램이 너무 많이 켜져서 막음".into());
+        return Ok(x.err(8));
+    }
+    let start = (sf, x.m.read(si + 0x30, 2)?);
+    let b = Birth { exe: &data, path: path.clone(), cmdline: cmd.clone(), cwd, env, handles, std: Some(std), asleep: flags & 4 != 0, start, n: x.n };
+    let i = match birth(x.m, x.k, b) {
+        Ok(i) => i,
+        Err(e) => {
+            x.event("실행 시도", &path, e);
+            return Ok(x.err(193));
+        }
+    };
+    x.event_io("켜기", &path, cmd.clone(), src.unwrap_or(0), if src.is_some() { cmd.encode_utf16().count() as u32 * if W { 2 } else { 1 } } else { 0 }, 0);
+    // 명령줄에 실어 보낸 값(열쇠 따위)도 따라갈 수 있게, 글자마다 어디서 왔는지 남긴다.
+    if let Some(from) = src {
+        let (a, w) = (x.k.procs[i].own.cmd_a, x.k.procs[i].own.cmd_w);
+        let n = cmd.encode_utf16().count() as u32;
+        let wide = if W { 2 } else { 1 };
+        for j in 0..n {
+            for (to, size) in [(a + j, 1), (w + 2 * j, wide)] {
+                let from = Origin::Copy(x.m.at(from + wide * j));
+                x.outs.push(Out { addr: loc(i as u32, to), len: size, from });
+            }
+        }
+    }
+    let t = x.k.threads.iter().find(|t| t.proc == i).map(|t| (t.obj, t.id)).unwrap();
+    let p = (x.k.procs[i].obj, x.k.procs[i].pid);
+    let (hp, ht) = (x.k.open(Handle::Obj(p.0)), x.k.open(Handle::Obj(t.0)));
+    for (j, v) in [hp, ht, p.1, t.1].into_iter().enumerate() {
+        x.put32(out + 4 * j as u32, v)?;
+    }
+    x.k.turn = x.k.turn.min(x.n + x.k.slice);
+    x.k.resched = true;
+    x.err(0);
+    Ok(TRUE)
+}
+fn block<const W: bool>(x: &Ctx, mut a: u32) -> Result<Vec<(String, String)>, Stop> {
+    let mut v = vec![];
+    loop {
+        let s = x.s::<W>(a)?;
+        if s.is_empty() {
+            return Ok(v);
+        }
+        a += (s.encode_utf16().count() as u32 + 1) * if W { 2 } else { 1 };
+        // "=C:=C:\\폴더"처럼 등호로 시작하는 숨은 변수도 있다
+        let cut = s[1.min(s.len())..].find('=').map(|i| i + 1);
+        if let Some(i) = cut.filter(|i| s.is_char_boundary(*i)) {
+            v.push((s[..i].to_string(), s[i + 1..].to_string()));
+        }
+    }
+}
+
+// ---- 손잡이 복제, 남의 메모리와 스레드 ----
+
+pub fn duplicate(x: &mut Ctx) -> R {
+    let (from, h, to, out, pass, opt) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(5)? != 0, x.a(6)?);
+    let (Some(a), Some(b)) = (of(x, from), of(x, to)) else { return Ok(x.err(6)) };
+    let open = if h >= INVALID - 1 {
+        let o = if h == INVALID { x.k.procs[a].obj } else { x.k.me().obj };
+        x.k.next_open += 1;
+        let id = x.k.next_open;
+        Rc::make_mut(&mut x.k.opens).insert(id, (0, Handle::Obj(o)));
+        id
+    } else {
+        match x.k.table(a).0.get(&h) {
+            Some(h) => h.open,
+            None => return Ok(x.err(6)),
+        }
+    };
+    x.k.grab(open);
+    let (t, next) = x.k.table(b);
+    *next += 4;
+    let new = *next;
+    Rc::make_mut(t).insert(new, Held { open, pass });
+    if opt & 1 != 0 && h < INVALID - 1 {
+        if a == x.k.proc {
+            x.k.close(h);
+        } else {
+            let me = x.k.proc;
+            x.k.visit(x.m, a);
+            x.k.close(h);
+            x.k.visit(x.m, me);
+        }
+    }
+    if out != 0 {
+        x.put32(out, new)?;
+    }
+    Ok(TRUE)
+}
+/// 다른 프로그램의 메모리를 만진다. 남의 프로그램에 끼어드는 것은 중요한 단서라 기록에 남긴다.
+fn reach(x: &mut Ctx, write: bool) -> R {
+    let (h, there, here, n, done) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?);
+    let Some(i) = of(x, h) else { return Ok(x.err(6)) };
+    let me = x.k.proc;
+    let r = if write {
+        let b = x.m.read_bytes(here, n)?;
+        let from = x.m.at(here);
+        x.k.visit(x.m, i);
+        let r = x.m.write_bytes(there, &b);
+        x.k.visit(x.m, me);
+        if r.is_ok() {
+            x.outs.push(Out { addr: loc(i as u32, there), len: n, from: Origin::Copy(from) });
+            if i != me {
+                let path = x.k.procs[i].path.clone();
+                x.event_io("끼어들기", &path, format!("다른 프로그램의 메모리에 {n}바이트를 써넣음"), here, n, 0);
+            }
+        }
+        r
+    } else {
+        x.k.visit(x.m, i);
+        let r = x.m.read_bytes(there, n);
+        x.k.visit(x.m, me);
+        match r {
+            Ok(b) => {
+                x.put(here, &b, Origin::Copy(loc(i as u32, there)))?;
+                Ok(())
+            }
+            Err(e) => Err(e),
+        }
+    };
+    if r.is_err() {
+        return Ok(x.err(if write { 998 } else { 299 }));
+    }
+    if done != 0 {
+        x.put32(done, n)?;
+    }
+    Ok(TRUE)
+}
+/// 다른 프로그램 안에서 할 일을 하고 돌아온다.
+fn inside(x: &mut Ctx, h: u32, f: impl FnOnce(&mut Ctx) -> R) -> R {
+    let Some(i) = of(x, h) else { return Ok(x.err(6)) };
+    let (me, teb) = (x.k.proc, x.k.teb);
+    if i != me {
+        x.k.visit(x.m, i);
+        x.k.teb = x.k.threads.iter().find(|t| t.proc == i).map_or(0, |t| t.teb); // 오류 번호가 엉뚱한 곳에 적히지 않게
+    }
+    let r = f(x);
+    x.k.visit(x.m, me);
+    x.k.teb = teb;
+    r
+}
+fn remote_thread(x: &mut Ctx) -> R {
+    let (h, size, f, arg, flags, out) = (x.a(0)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?, x.a(6)?);
+    let Some(i) = of(x, h) else { return Ok(x.err(6)) };
+    if i != x.k.proc {
+        let path = x.k.procs[i].path.clone();
+        x.event("끼어들기", &path, "다른 프로그램 안에서 코드를 돌리기 시작함".into());
+    }
+    let mut made = None;
+    inside(x, h, |x| {
+        made = sched::spawn(x, size, f, arg, flags)?;
+        Ok(0)
+    })?;
+    let Some((obj, id)) = made else { return Ok(x.err(8)) };
+    if out != 0 {
+        x.put32(out, id)?;
+    }
+    Ok(x.k.open(Handle::Obj(obj)))
+}
+
+// ---- 켜져 있는 프로그램 목록 ----
+
+/// 가짜 PC에서 돌고 있는 것으로 보이는 프로그램: (번호, 부모, 이름, 스레드 수, 우선순위, 메모리 KB)
+pub fn list(x: &Ctx) -> Vec<(u32, u32, String, u32, u32, u32)> {
+    let v = [(0, 0, "System Idle Process", 1, 0, 28), (4, 0, "System", 8, 8, 236), (380, 4, "smss.exe", 1, 11, 400), (604, 380, "csrss.exe", 4, 13, 3000), (628, 380, "winlogon.exe", 6, 13, 2400), (672, 628, "services.exe", 5, 9, 3300), (848, 672, "svchost.exe", 7, 8, 4800), (EXPLORER, 1080, "explorer.exe", 9, 8, 14600)];
+    let mut v: Vec<_> = v.into_iter().map(|(a, b, n, t, p, m)| (a, b, n.to_string(), t, p, m)).collect();
+    for (i, p) in x.k.procs.iter().enumerate().filter(|p| x.k.running(p.0)) {
+        let threads = x.k.threads.iter().filter(|t| t.proc == i && t.state != TState::Dead).count() as u32;
+        v.push((p.pid, p.parent, base(&p.path).to_string(), threads, 8, x.m.pages(i as u32) * 4));
+    }
+    v
+}
+fn process32<const W: bool, const FIRST: bool>(x: &mut Ctx) -> R {
+    let a = x.a(1)?;
+    let last = x.m.read(a + 8, 4)?;
+    let v = list(x);
+    let at = if FIRST { 0 } else { v.iter().position(|p| p.0 == last).map_or(v.len(), |i| i + 1) };
+    let Some(p) = v.get(at) else { return Ok(x.err(18)) };
+    for (i, d) in [0, p.0, 0, 0, p.3, p.1, p.4, 0].into_iter().enumerate() {
+        x.put32(a + 4 + 4 * i as u32, d)?;
+    }
+    x.out_s::<W>(a + 36, 260, &p.2)?;
+    Ok(TRUE)
+}
+fn open(x: &mut Ctx) -> R {
+    let (pass, pid) = (x.a(1)? != 0, x.a(2)?);
+    if let Some(i) = (0..x.k.procs.len()).find(|i| x.k.procs[*i].pid == pid && x.k.procs[*i].exit.is_none()) {
+        let o = x.k.procs[i].obj;
+        let h = x.k.open(Handle::Obj(o));
+        Rc::make_mut(&mut x.k.handles).get_mut(&h).unwrap().pass = pass;
+        return Ok(h);
+    }
+    // 윈도우의 부품인 척하는 것들은 이름뿐이라 열어 줄 수 없다.
+    let known = list(x).iter().any(|p| p.0 == pid);
+    Ok(x.err(if known { 5 } else { 87 }))
+}
+
+/// 프로그램의 기본 정보를 묻는 창구(ntdll)
+pub fn information(x: &mut Ctx) -> R {
+    let (h, class, out, n, got) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?);
+    let Some(i) = of(x, h) else { return Ok(0xc000_0008) };
+    let v: Vec<u32> = match class {
+        0 => {
+            let p = &x.k.procs[i];
+            vec![p.exit.unwrap_or(259), PEB, 1, 8, p.pid, p.parent]
+        }
+        // 디버거가 붙어 있는가, 64비트 위에서 도는 32비트인가
+        7 | 26 => vec![0],
+        _ => return Ok(0xc000_0003),
+    };
+    if (n as usize) < 4 * v.len() {
+        return Ok(0xc000_0004);
+    }
+    for (j, v) in v.iter().enumerate() {
+        x.put32(out + 4 * j as u32, *v)?;
+    }
+    if got != 0 {
+        x.put32(got, 4 * v.len() as u32)?;
+    }
+    Ok(0)
+}
+
+pub const PROCESS: &[Api] = apis! { "kernel32.dll";
+    ZhSurf 1 |x| { let u = x.s::<true>(x.a(0)?)?; x.event("주소 열기", &u, "인터넷 주소를 열려고 함. 가짜 PC에는 브라우저가 없음".into()); Ok(0) };
+    ZhNoOpen 1 |x| { let f = x.s::<true>(x.a(0)?)?; x.event("실행 시도", &f, "가짜 PC에 이 파일을 열 프로그램이 없음".into()); Ok(0) };
+    CreateProcessA 10 create::<false>;
+    CreateProcessW 10 create::<true>;
+    OpenProcess 3 open;
+    GetExitCodeProcess 2 |x| { let Some(i) = of(x, x.a(0)?) else { return Ok(x.err(6)) }; let c = x.k.procs[i].exit.unwrap_or(259); x.put32(x.a(1)?, c)?; Ok(TRUE) };
+    GetProcessId 1 |x| Ok(match of(x, x.a(0)?) { Some(i) => x.k.procs[i].pid, None => x.err(6) });
+    ReadProcessMemory 5 |x| reach(x, false);
+    WriteProcessMemory 5 |x| reach(x, true);
+    VirtualAllocEx 5 |x| { let (h, a, n, t, p) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?); inside(x, h, |x| kernel::reserve(x, a, n, t, p)) };
+    VirtualFreeEx 4 |x| { let (h, a, n, t) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?); inside(x, h, |x| kernel::release(x, a, n, t)) };
+    VirtualProtectEx 5 |x| { let (h, a, n, p, old) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?); let mut was = 0; let r = inside(x, h, |x| { let Some(o) = kernel::guard(x, a, n, p) else { return Ok(x.err(487)) }; was = o; Ok(TRUE) })?; if r != 0 { x.put32(old, was)?; } Ok(r) };
+    VirtualQueryEx 4 |x| { let (h, a, out) = (x.a(0)?, x.a(1)?, x.a(2)?); let mut v = [0; 7]; inside(x, h, |x| { v = kernel::region(x, a); Ok(0) })?; for (i, v) in v.into_iter().enumerate() { x.put32(out + 4 * i as u32, v)?; } Ok(28) };
+    CreateRemoteThread 7 remote_thread;
+    CreateToolhelp32Snapshot 2 |x| Ok(x.k.open(Handle::Crypt));
+    Process32FirstW 2 process32::<true, true>;
+    Process32NextW 2 process32::<true, false>;
+    Process32First 2 process32::<false, true>;
+    Process32Next 2 process32::<false, false>;
+    Module32FirstW 2 |x| Ok(x.err(18));
+};

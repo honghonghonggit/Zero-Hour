@@ -36,7 +36,7 @@ fn dos_device<const W: bool>(x: &mut Ctx) -> R {
 }
 fn image_name<const W: bool>(x: &mut Ctx) -> R {
     let (to, cap) = (x.a(2)?, x.a(3)?);
-    let (p, have) = (x.k.modules[0].path.clone(), x.m.read(cap, 4)?);
+    let (p, have) = (x.k.procs[misc::whose(x)?].path.clone(), x.m.read(cap, 4)?);
     let n = x.out_s::<W>(to, have, &p)?;
     if n >= have {
         return Ok(x.err(122));
@@ -110,7 +110,6 @@ pub const DISKS: &[Api] = apis! { "kernel32.dll";
     CreateMailslotA 4 |x| { x.err(5); Ok(INVALID) };
     CreateMailslotW 4 |x| { x.err(5); Ok(INVALID) };
     GetMailslotInfo 5 |x| Ok(x.err(6));
-    VirtualFreeEx 4 |x| Ok(x.err(5));
 };
 /// 서비스 관리자에 이을 수 없으니(OpenSCManager가 거절한다) 그 뒤의 것도 모두 잘못된 손잡이다.
 pub const SERVICES: &[Api] = apis! { "advapi32.dll";
