@@ -17,7 +17,7 @@ fn main() {
         (format!("{home}Documents\\b.txt"), text),
     ];
     let slice = a.get(3).map_or(0, |x| x.parse().unwrap()); // 스레드를 얼마나 잘게 번갈아 돌릴지
-    let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.exe"), files, slice, ..Default::default() }).unwrap();
+    let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.exe"), files, slice, net: true, ..Default::default() }).unwrap();
     m.every = a.get(2).map_or(100_000, |x| x.parse().unwrap()); // 저장 간격이 달라도 결과는 같아야 한다
     while m.n < 1_000_000_000 {
         m.run(10_000_000);
@@ -26,7 +26,7 @@ fn main() {
         }
     }
     assert_eq!(std::mem::discriminant(m.end.as_ref().unwrap()), std::mem::discriminant(&Stop::Exit(0)), "{:?}", m.end);
-    let ev: Vec<_> = m.events.iter().filter(|e| e.kind == "쓰기").cloned().collect();
+    let ev: Vec<_> = m.events.iter().filter(|e| matches!(e.kind, "쓰기" | "보냄")).cloned().collect();
     let mut out = vec![];
     for e in ev {
         let before = m.hash();
@@ -39,6 +39,7 @@ fn main() {
                     Origin::File { .. } => "file",
                     Origin::Random => "random",
                     Origin::Clock => "clock",
+                    Origin::Net(_) => "net",
                     _ => "other",
                 };
                 let from = if let Origin::File { path, .. } = &s.origin { path.replace('\\', "/") } else { String::new() };
@@ -53,11 +54,12 @@ fn main() {
         });
         let mix = r.mix.map_or("null".into(), |x| format!("{{\"proc\":{},\"eip\":{},\"func\":{},\"text\":\"{}\",\"count\":{}}}", x.proc, x.eip, x.func, x.text, x.count));
         out.push(format!(
-            "{{\"path\":\"{}\",\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"walked\":{},\"skipped\":{},\"mix\":{mix},\"cipher\":{cipher},\"sources\":[{src}]}}",
-            e.path.replace('\\', "/"), r.verdict, r.mixed, r.indirect, r.walked, r.skipped
+            "{{\"kind\":\"{}\",\"path\":\"{}\",\"len\":{},\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"walked\":{},\"skipped\":{},\"mix\":{mix},\"cipher\":{cipher},\"sources\":[{src}]}}",
+            if e.kind == "쓰기" { "write" } else { "send" }, e.path.replace('\\', "/"), e.len, r.verdict, r.mixed, r.indirect, r.walked, r.skipped
         ));
     }
     // 견본이 바탕 화면에 남긴 짧은 파일은 정답과 견주는 데 쓴다.
     let left: Vec<String> = m.k.fs.values().filter(|f| f.path.contains("Desktop\\") && f.path.ends_with(".txt") && f.data.len() < 400).map(|f| format!("{}:{}", q(&f.path.replace('\\', "/")), q(&String::from_utf8_lossy(&f.data)))).collect();
-    println!("{{\"n\":{},\"writes\":[{}],\"left\":{{{}}}}}", m.n, out.join(","), left.join(","));
+    let (sent, out): (Vec<_>, Vec<_>) = out.into_iter().partition(|s| s.starts_with("{\"kind\":\"send"));
+    println!("{{\"n\":{},\"sent\":[{}],\"writes\":[{}],\"left\":{{{}}}}}", m.n, sent.join(","), out.join(","), left.join(","));
 }

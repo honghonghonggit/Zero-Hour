@@ -6,7 +6,6 @@ use crate::apis;
 /// ERROR_PRIVILEGE_NOT_HELD. 관리자 권한이 없다
 const NO_RIGHT: u32 = 1314;
 /// ERROR_WINHTTP_CANNOT_CONNECT
-const NO_WEB: u32 = 12029;
 const NO_HANDLE: u32 = 6;
 
 fn zero(x: &mut Ctx, i: u32) -> Result<(), Stop> {
@@ -77,75 +76,11 @@ pub const CERTS: &[Api] = apis! { "crypt32.dll";
     CryptEncryptMessage 7 |x| Ok(x.err(0x8009_2004));
     PFXImportCertStore 3 |x| Ok(x.err(0x8009_3102));
 };
-pub const HTTP: &[Api] = apis! { "winhttp.dll";
-    // 준비까지는 되지만 어디에도 이어지지 않는다
-    WinHttpOpen 5 |x| Ok(x.k.open(Handle::Crypt));
-    WinHttpCloseHandle 1 |x| { let h = x.a(0)?; x.k.close(h); Ok(TRUE) };
-    WinHttpConnect 4 |x| { let s = x.s::<true>(x.a(1)?)?; x.event("인터넷", &s, "접속하려 했어요".into()); Ok(x.err(NO_WEB)) };
-    WinHttpOpenRequest 7 |x| Ok(x.err(NO_HANDLE));
-    WinHttpAddRequestHeaders 4 |x| Ok(x.err(NO_HANDLE));
-    WinHttpSendRequest 7 |x| Ok(x.err(NO_HANDLE));
-    WinHttpReceiveResponse 2 |x| Ok(x.err(NO_HANDLE));
-    WinHttpQueryHeaders 6 |x| Ok(x.err(NO_HANDLE));
-    WinHttpQueryDataAvailable 2 |x| Ok(x.err(NO_HANDLE));
-    WinHttpQueryAuthSchemes 4 |x| Ok(x.err(NO_HANDLE));
-    WinHttpReadData 4 |x| Ok(x.err(NO_HANDLE));
-    WinHttpWriteData 4 |x| Ok(x.err(NO_HANDLE));
-    WinHttpQueryOption 4 |x| Ok(x.err(12009));
-    WinHttpSetOption 4 |_| Ok(TRUE);
-    WinHttpSetCredentials 6 |x| Ok(x.err(NO_HANDLE));
-    WinHttpSetStatusCallback 4 |_| Ok(0);
-    WinHttpSetTimeouts 5 |_| Ok(TRUE);
-    WinHttpGetProxyForUrl 4 |x| Ok(x.err(12180));
-    WinHttpGetDefaultProxyConfiguration 1 |x| { let p = x.a(0)?; x.put(p, &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], Origin::Other)?; Ok(TRUE) };
-    WinHttpGetIEProxyConfigForCurrentUser 1 |x| { let p = x.a(0)?; x.put(p, &[0; 16], Origin::Other)?; Ok(TRUE) };
-};
-/// 소켓은 만들 수 있어도 이어지지 않는다. 그 뒤의 일은 모두 "이어져 있지 않음"(WSAENOTCONN)이다.
-fn no_link(x: &mut Ctx) -> R {
-    x.err(10057);
-    Ok(INVALID)
-}
-pub const SOCKETS: &[Api] = apis! { "ws2_32.dll";
-    WSASend 7 no_link;
-    WSAIoctl 9 |x| { zero(x, 6)?; x.err(10045); Ok(INVALID) };
-    WSAEnumNetworkEvents 3 |x| { let p = x.a(2)?; x.put(p, &[0; 44], Origin::Other)?; Ok(0) };
-    WSAEventSelect 3 |_| Ok(0);
-    WSAGetOverlappedResult 5 |x| { zero(x, 2)?; x.err(10057); Ok(FALSE) };
-    WSAAccept 5 |x| { x.err(10035); Ok(INVALID) };
-    WSAConnect 7 |x| { x.err(10051); Ok(INVALID) };
-    WSACloseEvent 1 |x| { let h = x.a(0)?; x.k.close(h); Ok(TRUE) };
-    // 소식이 올 일이 없으니 부탁만 받아 둔다
-    WSAAsyncSelect 4 |_| Ok(0);
-    WSAAsyncGetHostByName 5 |x| Ok(x.err(10050));
-    WSAAsyncGetHostByAddr 7 |x| Ok(x.err(10050));
-    WSACancelAsyncRequest 1 |x| { x.err(10022); Ok(INVALID) };
-    WSACancelBlockingCall 0 |x| { x.err(10022); Ok(INVALID) };
-    WSAIsBlocking 0 |_| Ok(FALSE);
-    inet_pton 3 |x| {
-        let s = x.s::<false>(x.a(1)?)?;
-        let v: Vec<u8> = s.split('.').filter_map(|p| p.parse().ok()).collect();
-        if x.a(0)? != 2 || v.len() != 4 || s.split('.').count() != 4 { return Ok(0); }
-        x.put(x.a(2)?, &v, Origin::Other)?;
-        Ok(1)
-    };
-    getnameinfo 7 |_| Ok(11001);
-    getservbyport 2 |x| Ok(x.err(11004));
-};
 pub const ROUTES: &[Api] = apis! { "iphlpapi.dll";
     GetBestRoute 3 |_| Ok(1168);
     GetIpAddrTable 3 |_| Ok(232);
     if_indextoname 2 |_| Ok(0);
     if_nametoindex 1 |_| Ok(0);
-    // 인터넷이 없는 컴퓨터: 핑을 쏠 준비는 되지만 답이 오지 않는다(11010 = 기다리다 끝남).
-    IcmpCreateFile 0 |_| Ok(0x1cc);
-    IcmpCloseHandle 1 |_| Ok(TRUE);
-    IcmpSendEcho 8 |x| Ok(x.err(11010));
-};
-/// 같은 함수들이 옛 윈도우에서는 이 DLL에 있었다.
-pub const ECHO: &[Api] = apis! { "icmp.dll";
-    IcmpCreateFile 0 |_| Ok(0x1cc);
-    IcmpCloseHandle 1 |_| Ok(TRUE);
-    IcmpSendEcho 8 |x| Ok(x.err(11010));
 };
 /// 원격으로 이어진 사람이 없는, 혼자 쓰는 컴퓨터
 pub const TERMINAL: &[Api] = apis! { "wtsapi32.dll";
@@ -162,24 +97,6 @@ pub const ETC: &[Api] = apis! { "powrprof.dll";
     SetSuspendState 3 |x| Ok(x.err(NO_RIGHT));
 };
 /// 웹 요청의 손잡이는 만들어지지 않으므로, 그것을 받는 함수는 모두 "잘못된 손잡이"다.
-pub const WEB: &[Api] = apis! { "wininet.dll";
-    HttpOpenRequestA 8 |x| Ok(x.err(NO_HANDLE));
-    HttpOpenRequestW 8 |x| Ok(x.err(NO_HANDLE));
-    HttpAddRequestHeadersA 4 |x| Ok(x.err(NO_HANDLE));
-    HttpAddRequestHeadersW 4 |x| Ok(x.err(NO_HANDLE));
-    HttpSendRequestA 5 |x| Ok(x.err(NO_HANDLE));
-    HttpSendRequestW 5 |x| Ok(x.err(NO_HANDLE));
-    HttpEndRequestA 4 |x| Ok(x.err(NO_HANDLE));
-    HttpEndRequestW 4 |x| Ok(x.err(NO_HANDLE));
-    InternetWriteFile 4 |x| { zero(x, 3)?; Ok(x.err(NO_HANDLE)) };
-    InternetQueryDataAvailable 4 |x| { zero(x, 1)?; Ok(x.err(NO_HANDLE)) };
-    InternetSetFilePointer 5 |x| { x.err(NO_HANDLE); Ok(INVALID) };
-    InternetErrorDlg 5 |_| Ok(NO_HANDLE);
-};
-pub const DOWNLOAD: &[Api] = apis! { "urlmon.dll";
-    URLDownloadToCacheFileA 6 |x| { let u = x.s::<false>(x.a(1)?)?; x.event("인터넷", &u, "파일을 내려받으려 했어요".into()); Ok(0x800c_0005) };
-    URLDownloadToCacheFileW 6 |x| { let u = x.s::<true>(x.a(1)?)?; x.event("인터넷", &u, "파일을 내려받으려 했어요".into()); Ok(0x800c_0005) };
-};
 pub const SHARES: &[Api] = apis! { "mpr.dll";
     WNetConnectionDialog1A 1 |_| Ok(1222);
     WNetConnectionDialog1W 1 |_| Ok(1222);

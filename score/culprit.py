@@ -23,7 +23,7 @@ def spans(syms, name):
 
 CIPHER = ["더하고 돌리는 흐름 암호", "반복 xor", "XTEA", "RC4(표)", "바이트 더하기", "이어지는 블록"]
 KEY = ["난수", "시계", "박힌 값"]
-KIND = ["색 뒤집기", "표로 밝기", "대문자", "합치기(시각·난수 이름표)", "16진수로", "간단한 압축", "파일 지문(SHA-256)", "설정 지키기(DPAPI)"]
+KIND = ["색 뒤집기", "표로 밝기", "대문자", "합치기(시각·난수 이름표)", "16진수로", "간단한 압축", "파일 지문(SHA-256)", "설정 지키기(DPAPI)", "받은 소식 붙이기"]
 OPTS = ["-O0", "-O1", "-O2", "-Os", "-O3 -funroll-loops", "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer"]
 
 def bad(job):
@@ -85,15 +85,42 @@ def windows(job):
             ok[2] += c["key"] == true and bool(born) and (k < 2 or all(z in word for s in born for z in s["addrs"]) and sum(len(s["addrs"]) for s in born) >= 27)
     return dict(way=WAY[a][g], key=KEY[k], opt=OPTS[oi], extra=extra, writes=len(w), verdict=ok[0], func=ok[1], keyok=ok[2], seen=sorted({x["verdict"] for x in w}))
 
+PATH = ["소켓으로 웹", "wininet", "winhttp", "ftp로 올리기", "메일", "UDP 조각"]
+SHAPE = ["그대로", "난수 열쇠로 섞어서", "base64로", "16진수로"]
+def courier(job):
+    """문서와 사진을 밖으로 보낸다. 내용이 나간 것마다 어느 파일이었는지 맞혀야 하고, 인사말이나 크기를 보고 파일이 나갔다고 하면 누명이다."""
+    d, y, r, oi, size = job
+    e, _ = build(d, "courier.c", f"c{y}{r}{oi}{size}", OPTS[oi], [f"-DWAY={y}", f"-DWRAP={r}"] + ["-DONLY_SIZE"] * size, ["-lws2_32", "-lwininet", "-lwinhttp"])
+    j = json.loads(subprocess.run([ZH, e], capture_output=True, text=True, check=True).stdout)
+    files = lambda x: {s["path"].split("/")[-1] for s in x["sources"] if s["kind"] == "file"}
+    body = [x for x in j["sent"] if not size and (x["len"] >= 1000 or x["path"].endswith(":5353"))]
+    talk = [x for x in j["sent"] if x not in body]
+    # UDP는 500바이트씩 나눠 간다. 두 파일 모두 앞의 4096바이트를 읽는다
+    each = -(-[4096, 4096, 5464, 8192][r] // 500) if y == 5 else 1
+    want = [] if size else [{"b.txt"}] * each + [{"a.bin"}] * each
+    assert len(body) == len(want), (job, len(body), len(want))
+    return dict(way=PATH[y], shape="크기만" if size else SHAPE[r], opt=OPTS[oi], sends=len(body), file=sum(files(x) == z for x, z in zip(body, want)),
+                verdict=sum(x["verdict"] == ["Copied", "Locked", "Changed", "Changed"][r] for x in body), talk=len(talk), framed=sum(bool(files(x)) for x in talk), seen=sorted({x["verdict"] for x in body}))
+
+def served(job):
+    """열쇠를 서버에서 받아 와 잠그는 것"""
+    d, c, oi = job
+    e, syms = build(d, "locker.c", f"s{c}{oi}", OPTS[oi], [f"-DCIPHER={c}", "-DKEY=3"], ["-lwininet"])
+    j = json.loads(subprocess.run([ZH, e], capture_output=True, text=True, check=True).stdout)
+    f = list(spans(syms, "_mix_bytes"))
+    w = [x for x in j["writes"] if "읽어보세요" not in x["path"]]
+    return dict(cipher=CIPHER[c], opt=OPTS[oi], writes=len(w), verdict=sum(x["verdict"] == "Locked" for x in w), func=sum(bool(x["mix"]) and any(a <= x["mix"]["eip"] < b for a, b in f) for x in w),
+                keyok=sum(any(s["kind"] == "net" for s in x["sources"]) for x in w), seen=sorted({x["verdict"] for x in w}))
+
 def good(job):
     d, k, oi = job
     src, defs = ("backup.c", []) if k < 0 else ("harmless.c", [f"-DKIND={k}"])
-    e, _ = build(d, src, f"g{k}{oi}", OPTS[oi], defs, ["-lcrypt32"])
+    e, _ = build(d, src, f"g{k}{oi}", OPTS[oi], defs, ["-lcrypt32", "-lwininet"])
     j = json.loads(subprocess.run([ZH, e], capture_output=True, text=True, check=True).stdout)
     v = [x["verdict"] for x in j["writes"]]
     return dict(kind="백업" if k < 0 else KIND[k], opt=OPTS[oi], writes=len(v), framed=sum(x in ("Locked", "Scrambled") for x in v), seen=sorted(set(v)))
 
-ONLY = sys.argv[1:]  # 일부만 볼 때: lockers threads relay windows harmless
+ONLY = sys.argv[1:]  # 일부만 볼 때: lockers threads relay windows courier served harmless
 run = lambda name, f, jobs: list(ex.map(f, jobs)) if not ONLY or name in ONLY else []
 with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(4) as ex:
     d = pathlib.Path(t)
@@ -102,8 +129,10 @@ with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(4) as ex:
     P = run("threads", bad, [(d, c, k, o, 1) for c in range(6) for k in range(3) for o in (0, 2, 5)])
     L = run("relay", relay, [(d, c, k, r, o) for r in range(6) for c in range(6) for k in range(3) for o in [2 * ((c + k + r) % 2)]])
     W = run("windows", windows, [(d, a, g, k, o, "") for a in range(2) for g in range(3) for k in range(3) for o in (0, 2, 4)] + [(d, a, g, k, 3, x) for a in range(2) for g in range(3) for k, x in ((g, "UNDO"), (0, "WRAP")) if a == 0 or x == "UNDO"])
-    G = run("harmless", good, [(d, k, o) for k in range(-1, 8) for o in range(len(OPTS))])
-out = dict(lockers=B, threads=P, relay=L, windows=W, harmless=G)
+    C = run("courier", courier, [(d, y, r, o, 0) for y in range(6) for r in range(4) for o in (0, 2, 4)] + [(d, y, 0, o, 1) for y in range(6) if y != 3 for o in (0, 2, 4)])
+    S = run("served", served, [(d, c, o) for c in range(6) for o in (0, 2, 5)])
+    G = run("harmless", good, [(d, k, o) for k in range(-1, 9) for o in range(len(OPTS))])
+out = dict(lockers=B, threads=P, relay=L, windows=W, courier=C, served=S, harmless=G)
 (R / "results").mkdir(exist_ok=True)
 if not ONLY:
     (R / "results/culprit.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
@@ -126,3 +155,11 @@ for r in ROUTE:
     s = [x for x in L if x["route"] == r]
     n = lambda k, s=s: sum(x[k] for x in s)
     print(f'건네주기 {r:8} 쓰기 {n("writes")} 판정 {n("verdict")} 함수 {n("func")} 열쇠 {n("keyok")}', sorted({(x["cipher"], x["key"]) for x in s if x["keyok"] < x["writes"]}))
+for y in PATH:
+    s = [x for x in C if x["way"] == y]
+    n = lambda k, s=s: sum(x[k] for x in s)
+    print(f'보내기 {y:12} 내용 {n("sends")} 파일 {n("file")} 판정 {n("verdict")} · 인사말과 크기 {n("talk")} 누명 {n("framed")}', [(x["shape"], x["opt"], x["seen"]) for x in s if min(x["file"], x["verdict"]) < x["sends"]])
+for c in CIPHER:
+    s = [x for x in S if x["cipher"] == c]
+    n = lambda k, s=s: sum(x[k] for x in s)
+    print(f'서버가 준 열쇠 {c:14} 쓰기 {n("writes")} 판정 {n("verdict")} 함수 {n("func")} 열쇠 {n("keyok")}', sorted({z for y in s for z in y["seen"]}))

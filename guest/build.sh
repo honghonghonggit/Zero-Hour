@@ -32,6 +32,10 @@ one winmm 0x77100000 kernel32 &
 one bcrypt 0x77000000 kernel32 &
 one advapi32 0x76f00000 kernel32 bcrypt &
 one crypt32 0x76e00000 kernel32 bcrypt advapi32 &
+one ws2_32 0x76d00000 kernel32 ws2_32 &
+one wininet 0x76c00000 kernel32 ws2_32 &
+one winhttp 0x76b00000 kernel32 ws2_32 &
+one urlmon 0x76a00000 kernel32 wininet &
 one msimg32 0x77300000 gdi32 &
 one uxtheme 0x77200000 kernel32 gdi32 user32 &
 # 명령 프롬프트 같은 기본 프로그램. 이것들은 평범한 윈도우 프로그램이라 진짜 윈도우에서도 돈다.

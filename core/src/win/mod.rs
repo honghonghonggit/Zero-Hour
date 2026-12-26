@@ -6,6 +6,7 @@ pub mod advapi;
 pub mod crypt;
 pub mod kernel;
 pub mod misc;
+pub mod net;
 pub use misc::by_number;
 pub mod os;
 pub mod process;
@@ -79,6 +80,8 @@ pub enum Origin {
     File { path: String, off: u32 },
     Random,
     Clock,
+    /// 가짜 인터넷의 어느 서버가 보내 준 것
+    Net(String),
     Other,
 }
 
@@ -143,8 +146,8 @@ macro_rules! apis {
 pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
-        kernel::K32, sched::SCHED, os::OS, process::PROCESS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, WS2, WSOCK, WININET, SENSAPI, SECUR32,
-        CRYPT32, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, PSAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::NET_MORE, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::OPENGL, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::DOWNLOAD, absent::LAST, absent::OLEDLG, refuse::ACCOUNTS, refuse::KERNEL, refuse::CERTS, refuse::HTTP, refuse::SOCKETS, refuse::ROUTES, refuse::ECHO, refuse::TERMINAL, refuse::ETC, refuse::WEB, refuse::DOWNLOAD, refuse::SHARES, refuse::SOUND, refuse::CODECS, refuse::FILMS, refuse::NAMES, refuse::MODULES, refuse::INSTALLED,
+        kernel::K32, sched::SCHED, os::OS, process::PROCESS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, net::HOST, net::WS2, net::PING, net::PING_OLD, SENSAPI, SECUR32,
+        CRYPT32, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, PSAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::URLS, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::OPENGL, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::OLEDLG, refuse::ACCOUNTS, refuse::KERNEL, refuse::CERTS, refuse::ROUTES, refuse::TERMINAL, refuse::ETC, absent::DOWNLOAD, refuse::SHARES, refuse::SOUND, refuse::CODECS, refuse::FILMS, refuse::NAMES, refuse::MODULES, refuse::INSTALLED,
     ]
 }
 pub fn api(id: u32) -> Option<&'static Api> {

@@ -75,6 +75,8 @@ pub enum Handle {
     Dir(String),
     Map { key: Option<String>, name: String, size: u32, write: bool, id: u32 },
     Crypt,
+    /// 소켓(net.rs)
+    Sock(u32),
 }
 /// 프로그램이 쥔 손잡이. 열어 둔 것(opens)을 가리키기만 해서, 복제하거나 물려주면 읽는 자리까지 함께 쓴다.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -171,6 +173,12 @@ pub struct Kernel {
     pub heap: Heap,
     /// VirtualAlloc이 내준 덩어리: 시작 주소와 크기
     pub blocks: Rc<BTreeMap<u32, u32>>,
+    /// 가짜 인터넷이 이어져 있는가
+    pub net: bool,
+    pub socks: Rc<BTreeMap<u32, super::net::Sock>>,
+    /// 물어본 이름과 지어 준 주소
+    pub hosts: Rc<BTreeMap<String, u32>>,
+    pub next_port: u16,
     pub rng: u64,
     /// 마지막으로 적은 암호 일(무엇을, 어떤 열쇠로)
     pub crypt: Option<Rc<(u32, Vec<u8>)>>,
@@ -311,6 +319,10 @@ impl Kernel {
             blocks: Rc::default(),
             rng: 0x5a65_726f_486f_7572,
             crypt: None,
+            net: false,
+            socks: Rc::default(),
+            hosts: Rc::default(),
+            next_port: 49151,
             slept: 0,
             tls: 0,
             out: Rc::default(),
@@ -401,8 +413,11 @@ impl Kernel {
         let Some(o) = t.get_mut(&held.open) else { return true };
         o.0 -= 1;
         if o.0 == 0 {
-            if let Some((_, Handle::Pipe(id, _))) = t.remove(&held.open) {
-                self.wake(super::os::PIPE | id as u64, false); // 쓰는 쪽이 사라졌으면 읽는 쪽은 끝을 봐야 한다
+            match t.remove(&held.open) {
+                // 쓰는 쪽이 사라졌으면 읽는 쪽은 끝을 봐야 한다
+                Some((_, Handle::Pipe(id, _))) => self.wake(super::os::PIPE | id as u64, false),
+                Some((_, Handle::Sock(id))) => self.hang_up(id),
+                _ => {}
             }
         }
         true

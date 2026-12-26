@@ -60,6 +60,8 @@ pub struct Setup {
     pub stdin: Vec<u8>,
     /// 비워 두면 실행 파일이 있는 폴더
     pub cwd: String,
+    /// 가짜 인터넷을 이어 줄 것인가. 끄면 인터넷이 없는 컴퓨터다
+    pub net: bool,
     /// 화면 크기. 비워 두면 1024x768
     pub screen: Option<(u32, u32)>,
 }
@@ -97,6 +99,7 @@ impl Machine {
         let cmdline = if s.args.is_empty() { format!("\"{}\"", s.exe_path) } else { format!("{} {}", s.exe_path, s.args) };
         k.stdin = Rc::new(s.stdin);
         k.born = k.next_file;
+        k.net = s.net;
         k.screen = s.screen.unwrap_or(k.screen);
         // 콘솔의 입력, 출력, 오류. 모든 프로그램이 함께 쓴다(process.rs가 1, 2, 3번으로 안다).
         for i in 0..3 {
@@ -158,7 +161,7 @@ impl Machine {
                         return Some(Stop::Wait(d.clone()));
                     }
                     let e = self.k.earliest();
-                    if self.k.threads.iter().any(|t| t.state == TState::Wait && t.keys.contains(&win::sched::INPUT)) {
+                    if self.k.threads.iter().any(|t| t.state == TState::Wait && (t.keys.contains(&win::sched::INPUT) || t.keys.iter().any(|k| k & win::net::NET != 0 && k >> 44 == 0))) {
                         return Some(Stop::Idle(e));
                     }
                     let Some(e) = e else { return Some(Stop::Crash("서로를 기다리다 멈췄어요. 깨워 줄 것이 없어요".into())) };

@@ -241,6 +241,10 @@ const BUILTIN: &[(&str, &[u8])] = &[
     ("shlwapi.dll", include_bytes!("../assets/shlwapi.dll")),
     ("riched20.dll", include_bytes!("../assets/riched20.dll")),
     ("oleaut32.dll", include_bytes!("../assets/oleaut32.dll")),
+    ("ws2_32.dll", include_bytes!("../assets/ws2_32.dll")),
+    ("wininet.dll", include_bytes!("../assets/wininet.dll")),
+    ("winhttp.dll", include_bytes!("../assets/winhttp.dll")),
+    ("urlmon.dll", include_bytes!("../assets/urlmon.dll")),
     ("winmm.dll", include_bytes!("../assets/winmm.dll")),
     ("ole32.dll", include_bytes!("../assets/ole32.dll")),
     ("gdiplus.dll", include_bytes!("../assets/gdiplus.dll")),
@@ -266,6 +270,7 @@ pub fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
         _ if crt => "msvcrt.dll",
         "riched32.dll" | "msftedit.dll" => "riched20.dll",
         "shfolder.dll" => "shell32.dll",
+        "wsock32.dll" => "ws2_32.dll",
         "cryptsp.dll" | "cryptbase.dll" => "advapi32.dll",
         _ => name,
     };

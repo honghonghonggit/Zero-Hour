@@ -256,6 +256,7 @@ pub extern "C" fn investigate(i: usize) -> *const u8 {
                 Origin::File { .. } => "file",
                 Origin::Random => "random",
                 Origin::Clock => "clock",
+                Origin::Net(_) => "net",
                 _ => "other",
             };
             if kind != "other" {

@@ -1,8 +1,12 @@
 // 채점용: 파일을 바꾸지만 잠그지는 않는 프로그램들. 여기에 "잠갔다"고 하면 누명이다.
 //   -DKIND=0 사진 색 뒤집기 · 1 표로 밝기 바꾸기 · 2 대문자로 바꾸기 · 3 두 파일 합치기(시각과 난수 이름표를 앞에 붙임)
 //          4 16진수로 풀어 쓰기 · 5 반복을 줄이는 간단한 압축 · 6 윈도우 해시로 파일 지문 적기 · 7 제 설정을 윈도우 암호로 지키기(DPAPI)
+//          8 서버에서 받은 소식을 파일 앞에 붙이기(-lwininet)
 #include "guard.h"
 #include <wincrypt.h>
+#if KIND == 8
+#include <wininet.h>
+#endif
 static unsigned char buf[4096], out[16384], lut[256];
 __attribute__((noinline)) DWORD change(DWORD n) {
   DWORD m = 0;
@@ -13,7 +17,7 @@ __attribute__((noinline)) DWORD change(DWORD n) {
     out[m++] = lut[buf[i]];
 #elif KIND == 2
     out[m++] = buf[i] >= 'a' && buf[i] <= 'z' ? buf[i] - 32 : buf[i];
-#elif KIND == 3
+#elif KIND == 3 || KIND == 8
     out[m++] = buf[i];
 #elif KIND == 4
     out[m++] = "0123456789abcdef"[buf[i] >> 4], out[m++] = "0123456789abcdef"[buf[i] & 15];
@@ -47,6 +51,11 @@ static void one(const WCHAR *from, const WCHAR *to) {
   return;
 #endif
   SetFilePointer(w, 0, 0, FILE_END);
+#if KIND == 8
+  HINTERNET i = InternetOpenA("news", 0, 0, 0, 0), u = InternetOpenUrlA(i, "http://news.zero-hour.example/today", 0, 0, 0, 0);
+  if (InternetReadFile(u, out, 100, &n)) WriteFile(w, out, n, &m, 0);
+  InternetCloseHandle(u);
+#endif
 #if KIND == 3
   HCRYPTPROV h;
   struct { DWORD tick, id[4]; } tag = {GetTickCount()};

@@ -345,6 +345,7 @@ pub fn io_read(x: &mut Ctx, h: u32, buf: u32, n: u32, got: u32, o: u32, at: Opti
             x.put(buf, &b, Origin::Copy(mem::loc(mem::PIPES + id, gone)))?;
             io_done(x, o, got, k as u32)
         }
+        Some(Handle::Sock(i)) => net::file_io(x, i, false, buf, n, got, o),
         _ => Ok(x.err(6)),
     }
 }
@@ -404,6 +405,7 @@ pub fn io_write(x: &mut Ctx, h: u32, buf: u32, n: u32, done: u32, o: u32, place:
             x.k.wake(os::PIPE | id as u64, false);
             io_done(x, o, done, n)
         }
+        Some(Handle::Sock(i)) => net::file_io(x, i, true, buf, n, done, o),
         _ => Ok(x.err(6)),
     }
 }

@@ -14,7 +14,7 @@ for c in $W; do
   for o in O0 O2 Os; do
     e=$T/${c%.c*}-$o.exe
     case $c in *.cpp) CC="i686-w64-mingw32-g++ -static";; *) CC=i686-w64-mingw32-gcc;; esac
-    $CC -$o -w "$c" -o "$e" -lgdi32 -lole32 -loleaut32 -luuid -lgdiplus -lshlwapi -lwinmm || exit 1
+    $CC -$o -w "$c" -o "$e" -lgdi32 -lole32 -loleaut32 -luuid -lgdiplus -lshlwapi -lwinmm -lcrypt32 -lbcrypt -lws2_32 -lwininet -lwinhttp -liphlpapi || exit 1
     D=$T/${c%.c*}-$o; mkdir $D # 앞 시험이 남긴 파일에 영향받지 않게 새 폴더에서
     (cd $D && wn "$e" >$T/w.txt 2>/dev/null; echo "종료 $?" >>$T/w.txt)
     ($ZH run "$e" >$T/z.txt 2>$T/z.err; echo "종료 $?" >>$T/z.txt)

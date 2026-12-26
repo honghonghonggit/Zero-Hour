@@ -382,7 +382,7 @@ fn ciphered(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     b.sources.retain(heap);
     // 열쇠를 읽어 온 파일은 "원래 내용"이 아니다.
     let file = b.sources.iter().any(|s| matches!(s.origin, Origin::File { .. }) && !from.iter().any(|k| k.n == s.n));
-    let secret = from.iter().any(|s| matches!(s.origin, Origin::Random | Origin::Clock));
+    let secret = from.iter().any(|s| matches!(s.origin, Origin::Random | Origin::Clock | Origin::Net(_)));
     let baked = from.iter().any(|s| s.baked);
     b.sources.retain(|s| !s.baked);
     b.sources.extend(from.iter().filter(|s| s.baked).cloned());
@@ -473,7 +473,7 @@ fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> (Report, 
     let b = backward(m, n, buf, len, wide);
     let has = |f: fn(&Origin) -> bool| b.sources.iter().any(|s| !s.baked && f(&s.origin));
     let file = b.passes.is_empty() && has(|o| matches!(o, Origin::File { .. }));
-    let secret = has(|o| matches!(o, Origin::Random | Origin::Clock));
+    let secret = has(|o| matches!(o, Origin::Random | Origin::Clock | Origin::Net(_)));
     let baked = b.sources.iter().any(|s| s.baked);
     let mut rep = Report {
         verdict: if file { Verdict::Changed } else { Verdict::New },
@@ -641,6 +641,7 @@ fn back_api(r: &ApiRec, live: &mut Live, found: &mut BTreeMap<(u64, u8), Source>
             Origin::File { .. } => 0,
             Origin::Random => 1,
             Origin::Clock => 2,
+            Origin::Net(_) => 4,
             _ => 3,
         };
         let s = found.entry((r.n, tag)).or_insert_with(|| Source {
@@ -732,7 +733,7 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
         }
         let v = match s.origin {
             Origin::File { .. } => FILE,
-            Origin::Random | Origin::Clock => SECRET,
+            Origin::Random | Origin::Clock | Origin::Net(_) => SECRET,
             _ => continue,
         };
         *want.entry(s.n).or_default() |= v;
@@ -772,7 +773,7 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
                 let tag = want.get(&r.n).copied().unwrap_or(0);
                 let v = |o: &Origin| match o {
                     Origin::File { .. } => FILE & tag,
-                    Origin::Random | Origin::Clock => SECRET & tag,
+                    Origin::Random | Origin::Clock | Origin::Net(_) => SECRET & tag,
                     _ => 0,
                 };
                 sh.reg[..4].fill(v(&r.ret));

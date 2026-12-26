@@ -160,7 +160,8 @@ fn main() {
     let exe = std::fs::read(&a[2]).unwrap();
     let path = Path::new(&a[2]);
     let name = path.file_name().unwrap().to_string_lossy();
-    let mut s = Setup::default();
+    // ZH_NET=1이면 가짜 인터넷을 이어 준다
+    let mut s = Setup { net: std::env::var_os("ZH_NET").is_some(), ..Default::default() };
     let app = a[1] == "app";
     let mut limit = 2_000_000_000u64;
     if app {
