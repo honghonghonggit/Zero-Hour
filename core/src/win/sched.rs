@@ -30,6 +30,8 @@ pub struct Thread {
     pub cpu: Cpu,
     pub teb: u32,
     pub stack: (u32, u32),
+    /// 처음 돌기 시작한 함수
+    pub start: u32,
     pub state: TState,
     pub suspend: u32,
     /// 이 시각(ms)이 되면 깨어난다
@@ -50,7 +52,7 @@ pub struct Thread {
 
 impl Thread {
     pub fn new(proc: usize, id: u32, teb: u32, stack: (u32, u32), obj: u32) -> Self {
-        Thread { id, proc, cpu: Cpu::new(), teb, stack, state: TState::Run, suspend: 0, deadline: None, keys: vec![], woken: false, phase: 0, exit: 259, obj, prio: 0, poked: false, apc: vec![] }
+        Thread { id, proc, cpu: Cpu::new(), teb, stack, start: 0, state: TState::Run, suspend: 0, deadline: None, keys: vec![], woken: false, phase: 0, exit: 259, obj, prio: 0, poked: false, apc: vec![] }
     }
 }
 
@@ -146,7 +148,8 @@ impl Kernel {
             self.cur = i;
             self.teb = self.threads[i].teb;
         }
-        self.turn = if self.alive() > 1 { n + self.slice } else { u64::MAX };
+        // 혼자여도 가끔은 돌아와 벽시계(process::clock)를 맞춘다. 그 시계만 보며 기다리는 프로그램이 있다
+        self.turn = n + if self.alive() > 1 { self.slice } else { 4 * PER_MS };
         true
     }
     pub fn finish(&mut self, i: usize, code: u32) {
@@ -284,13 +287,17 @@ fn set_event(x: &mut Ctx, v: bool) -> R {
 }
 pub fn set_event_of(x: &mut Ctx, h: u32, v: bool) -> bool {
     let Some(id) = x.k.obj_of(h) else { return false };
+    set_event_obj(x, id, v);
+    true
+}
+/// 손잡이가 아니라 물건의 번호로. 다른 프로그램이 건 일을 대신 끝낼 때 쓴다.
+pub fn set_event_obj(x: &mut Ctx, id: u32, v: bool) {
     if let Some(Obj::Event { on, .. }) = Rc::make_mut(&mut x.k.objs).get_mut(&id) {
         *on = v;
     }
     if v {
         x.k.wake(OBJ | id as u64, false);
     }
-    true
 }
 fn mutex(x: &mut Ctx, own: bool, name: u32, wide: bool) -> R {
     let o = if own { Obj::Mutex { owner: x.k.tid(), count: 1 } } else { Obj::Mutex { owner: 0, count: 0 } };
@@ -342,7 +349,7 @@ pub fn spawn(x: &mut Ctx, size: u32, f: u32, arg: u32, flags: u32) -> Result<Opt
     x.k.next_tid += 4;
     let id = x.k.next_tid;
     let peb = x.m.read(x.k.teb + 0x30, 4)?;
-    for (o, v) in [(0, INVALID), (4, stack + size), (8, stack), (0x18, teb), (0x20, x.k.pid()), (0x24, id), (0x30, peb)] {
+    for (o, v) in [(0, INVALID), (4, stack + size), (8, stack + super::kernel::STACK_FLOOR), (0x18, teb), (0x20, x.k.pid()), (0x24, id), (0x30, peb)] {
         x.m.write(teb + o, v, 4)?;
     }
     crate::pe::tls_room(x.m, x.k, teb);
@@ -356,7 +363,7 @@ pub fn spawn(x: &mut Ctx, size: u32, f: u32, arg: u32, flags: u32) -> Result<Opt
     x.m.write(sp + 8, arg, 4)?;
     cpu.r[ESP] = sp;
     let obj = x.k.new_obj(Obj::Thread(id));
-    x.k.threads.push(Thread { cpu, suspend: flags >> 2 & 1, ..Thread::new(x.k.proc, id, teb, (stack, size), obj) });
+    x.k.threads.push(Thread { cpu, start: f, suspend: flags >> 2 & 1, ..Thread::new(x.k.proc, id, teb, (stack, size), obj) });
     x.k.turn = x.k.turn.min(x.n + x.k.slice);
     x.k.resched = true;
     Ok(Some((obj, id)))
@@ -585,6 +592,36 @@ pub const SCHED: &[Api] = apis! { "kernel32.dll";
     SuspendThread 1 |x| suspend(x, 1);
     GetExitCodeThread 2 |x| { let Some(i) = thread_of(x, x.a(0)?) else { return Ok(x.err(6)) }; let c = x.k.threads[i].exit; x.put32(x.a(1)?, c)?; Ok(TRUE) };
     GetThreadId 1 |x| Ok(match thread_of(x, x.a(0)?) { Some(i) => x.k.threads[i].id, None => x.err(6) });
+    // NtQueryInformationThread가 묻는 것: 프로그램 번호, 스레드 번호, TEB, 끝난 값, 시작 함수, 멈춘 횟수
+    ZhThread 2 |x| {
+        let Some(i) = thread_of(x, x.a(0)?) else { return Ok(x.err(6)) };
+        let t = &x.k.threads[i];
+        let code = if t.state == TState::Dead { t.exit } else { 259 };
+        let v = [x.k.procs[t.proc].pid, t.id, t.teb, code, t.start, t.suspend];
+        let to = x.a(1)?;
+        for (i, v) in v.into_iter().enumerate() { x.put32(to + 4 * i as u32, v)?; }
+        Ok(TRUE)
+    };
+    // 신호의 종류와 지금 상태를 건드리지 않고 본다(NtQueryEvent, NtQuerySemaphore, NtQueryMutant)
+    ZhPeek 2 |x| {
+        let v = match x.k.obj_of(x.a(0)?).and_then(|o| x.k.objs.get(&o)) {
+            Some(Obj::Event { manual, on }) => [!*manual as u32, *on as u32],
+            Some(Obj::Sem { count, max }) => [*count as u32, *max as u32],
+            Some(Obj::Mutex { owner, count }) => [1u32.wrapping_sub(*count), (*owner == x.k.tid()) as u32],
+            _ => return Ok(x.err(6)),
+        };
+        let to = x.a(1)?;
+        x.put32(to, v[0])?;
+        x.put32(to + 4, v[1])?;
+        Ok(TRUE)
+    };
+    // 한 프로그램의 스레드를 모두 멈추거나 다시 돌린다(NtSuspendProcess, NtResumeProcess)
+    ZhFreeze 2 |x| {
+        let (Some(p), on) = (process::of(x, x.a(0)?), x.a(1)? != 0) else { return Ok(x.err(6)) };
+        for t in x.k.threads.iter_mut().filter(|t| t.proc == p) { t.suspend = if on { t.suspend + 1 } else { t.suspend.saturating_sub(1) }; }
+        x.k.resched = true;
+        Ok(TRUE)
+    };
     GetCurrentThreadId 0 |x| Ok(x.k.tid());
     OpenThread 3 |x| { let id = x.a(2)?; match x.k.threads.iter().find(|t| t.id == id).map(|t| t.obj) { Some(o) => Ok(x.k.open(Handle::Obj(o))), None => Ok(x.err(87)) } };
     SetThreadPriority 2 |x| { let (Some(i), p) = (thread_of(x, x.a(0)?), x.a(1)? as i32) else { return Ok(x.err(6)) }; x.k.threads[i].prio = p; Ok(TRUE) };

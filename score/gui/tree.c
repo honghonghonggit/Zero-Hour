@@ -11,6 +11,7 @@ static int ours(DWORD p) { for (int i = 0; i < pids; i++) if (pid[i] == p) retur
 static void family(DWORD root) {
   PROCESSENTRY32 e = {sizeof e};
   HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  pids = 0;
   pid[pids++] = root;
   for (int more = 1; more;) {
     more = 0;
@@ -40,6 +41,13 @@ static BOOL CALLBACK top(HWND h, LPARAM l) {
   if (ours(p) && IsWindowVisible(h)) one(h, 0);
   return TRUE;
 }
+static int shown;
+static BOOL CALLBACK any(HWND h, LPARAM l) {
+  DWORD p;
+  GetWindowThreadProcessId(h, &p);
+  if (ours(p) && IsWindowVisible(h)) shown++;
+  return TRUE;
+}
 int main(int n, char **a) {
   char line[1000] = "";
   STARTUPINFOA s = {sizeof s};
@@ -47,7 +55,14 @@ int main(int n, char **a) {
   for (int i = 3; i < n; i++) { strcat(line, i > 3 ? " \"" : "\""); strcat(line, a[i]); strcat(line, "\""); }
   if (!CreateProcessA(0, line, 0, 0, 0, 0, 0, 0, &s, &p)) return 2;
   Sleep(atoi(a[2]));
-  family(p.dwProcessId);
+  // 처음 켤 때 설정을 만들고 자기를 다시 켜는 프로그램은 오래 걸린다. 창이 없으면 30초까지 더 기다려 본다
+  for (int i = 0; i < 7; i++) {
+    family(p.dwProcessId);
+    EnumWindows(any, 0);
+    if (shown || i == 6) break;
+    Sleep(5000);
+  }
+  if (shown) Sleep(1000), family(p.dwProcessId);
   f = fopen(a[1], "wb");
   EnumWindows(top, 0);
   DWORD code;

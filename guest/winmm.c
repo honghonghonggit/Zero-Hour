@@ -23,4 +23,5 @@ u32 API timeSetEvent(u32 ms, u32 near, void *f, u32 arg, u32 flags) {
   return 0;
 }
 u32 API timeKillEvent(u32 id) { Beat *b = beats + (id & 15); if (!id || b->id != id) return 97; b->id = 0; DeleteTimerQueueTimer(0, b->timer, 0); return 0; }
+#include "wm_sound.h"
 int API DllMain(u32 h, u32 why, void *r) { return 1; }

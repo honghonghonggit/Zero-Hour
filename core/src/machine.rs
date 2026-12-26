@@ -4,6 +4,7 @@ use crate::mem::{self, Loc, Log, Mem};
 use crate::pe::Image;
 use crate::win::process::{self, Birth};
 use crate::win::sched::TState;
+use crate::unpack;
 use crate::win::{self, seh, Ctx, Event, Handle, Input, Kernel, Origin, Stop};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -190,6 +191,8 @@ impl Machine {
                 if T::ON && from != self.k.cur {
                     t.switch(from, self.k.cur, self.mem.space());
                 }
+                // 차례가 돌아올 때마다 벽시계를 맞춘다. 되감아도 같은 명령에서 같은 값이 되게 여기서만 한다.
+                process::clock(&mut self.mem, self.k.ms(self.n));
             }
             self.k.resched = false;
             if let Some(s) = self.stretch(to.min(self.k.turn).min(next), t) {
@@ -235,6 +238,10 @@ impl Machine {
             }
             let i = match self.cache.get(self.cpu.eip, &mut self.mem) {
                 Ok(i) => i,
+                Err(Trap::Look) => {
+                    self.look();
+                    continue;
+                }
                 Err(e) => {
                     if let Some(s) = self.trap(e) {
                         return Some(s);
@@ -301,6 +308,17 @@ impl Machine {
         }
         None
     }
+    /// 프로그램이 쓴 적이 있는 쪽의 코드를 처음 실행하려 한다. 파일에 없던 코드라면 포장이 풀린 순간이다.
+    /// 되감았다 다시 지나가면 같은 자리를 몇 번이고 다시 묻게 되는데, 답은 메모리와 loose에만 달려 있어서 언제나 같다.
+    #[cold]
+    fn look(&mut self) {
+        let e = self.cpu.eip;
+        if let Some((path, at, len, base)) = unpack::look(&self.mem, &self.k, e) {
+            Rc::make_mut(&mut self.k.loose).push(at);
+            let ev = Event { n: self.n, ms: self.k.ms(self.n), kind: "풀림", proc: self.k.proc as u32, path, detail: String::new(), from: base, buf: e, len, off: at, file: 0 };
+            self.log_events(vec![ev]);
+        }
+    }
     /// 고쳐진 코드의 해독 결과를 버린다.
     fn fresh(&mut self) {
         for (s, a, n) in std::mem::take(&mut self.mem.code_writes) {
@@ -352,8 +370,14 @@ impl Machine {
             Trap::Mem(f) if f.addr == e && !f.write => (0xc000_0005, vec![8, e]),
             Trap::Mem(f) => (0xc000_0005, vec![f.write as u32, f.addr]),
             Trap::Divide => (0xc000_0094, vec![]),
+            Trap::Float => {
+                // 여럿이면 앞의 것부터: 잘못된 셈, 아주 작은 입력, 0으로 나눔, 넘침, 모자람
+                let p = self.cpu.fpu.pending();
+                let code = if p & 1 != 0 && self.cpu.fpu.stack_fault() { 0xc000_0092 } else { [0xc000_0090u32, 0xc000_008d, 0xc000_008e, 0xc000_0091, 0xc000_0093, 0xc000_008f][p.trailing_zeros().min(5) as usize] };
+                (code, vec![0])
+            }
             Trap::Break => (0x8000_0003, vec![0]),
-            Trap::Halt | Trap::Api(_) => (0xc000_0096, vec![]),
+            Trap::Halt | Trap::Api(_) | Trap::Look => (0xc000_0096, vec![]),
             Trap::Unknown if bytes().starts_with(&[0x0f, 0x0b]) => (0xc000_001d, vec![]),
             Trap::Unknown => {
                 let b: Vec<String> = bytes().iter().map(|x| format!("{x:02x}")).collect();
@@ -370,8 +394,7 @@ impl Machine {
 
     fn call<T: Trace>(&mut self, id: u32, t: &mut T) -> Result<(), Stop> {
         let Some(api) = win::api(id) else {
-            let name = self.k.missing.get((id - win::api_count()) as usize).cloned();
-            return Err(Stop::Missing(name.unwrap_or_else(|| "알 수 없는 함수".into())));
+            return self.refuse(id - win::api_count(), t);
         };
         if self.k.packed {
             let exe = &self.k.modules[0];
@@ -408,6 +431,27 @@ impl Machine {
         self.log_events(events);
         if T::ON {
             t.api(id, outs, from);
+        }
+        Ok(())
+    }
+
+    /// 가짜 PC에 아직 없는 함수를 불렀다. 진짜 윈도우의 함수면 실패했다고 답하고 처음 한 번 적는다. 어디 것인지도 모르면 멈춘다.
+    fn refuse<T: Trace>(&mut self, i: u32, t: &mut T) -> Result<(), Stop> {
+        let Some(f) = self.k.missing.get(i as usize).cloned() else { return Err(Stop::Missing("알 수 없는 함수".into())) };
+        let Some(args) = f.args else { return Err(Stop::Missing(f.text())) };
+        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n: self.n, outs: vec![], ret_from: Origin::Other, events: vec![] };
+        if !x.k.refused.contains(&i) {
+            x.event("못함", &f.text(), "실패라고 답함".into());
+            Rc::make_mut(&mut x.k.refused).insert(i);
+        }
+        let v = win::known::refusal(&mut x, &f);
+        let events = x.events;
+        self.cpu.eip = self.mem.read(self.cpu.r[ESP], 4)?;
+        self.cpu.r[ESP] = self.cpu.r[ESP].wrapping_add(4 + 4 * args as u32);
+        self.cpu.r[EAX] = v;
+        self.log_events(events);
+        if T::ON {
+            t.api(win::REFUSED, vec![], Origin::Other);
         }
         Ok(())
     }

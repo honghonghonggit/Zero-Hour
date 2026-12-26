@@ -119,7 +119,81 @@ fn opcode(g: &mut Rng) -> Vec<u8> {
     v
 }
 
+/// 열 바이트 실수 두 개로 한 번 셈하고 열 바이트로 내려놓는다. 자릿수와 반올림 방향도 무작위다.
+const F80_OP: usize = 18;
+fn f80_case(g: &mut Rng) -> Case {
+    // fldcw [0x..890], fld tbyte [0x..820], fld tbyte [0x..830]
+    let mut c = vec![0xd9, 0x2d, 0x90, 8, 0, 0x10, 0xdb, 0x2d, 0x20, 8, 0, 0x10, 0xdb, 0x2d, 0x30, 8, 0, 0x10];
+    let calc = g.below(3) > 0;
+    let op: [u8; 2] = if calc {
+        match g.below(8) {
+            0..=4 => [[0xd8, 0xdc, 0xde][g.below(3) as usize], 0xc1 + 8 * [0, 1, 4, 5, 6, 7][g.below(6) as usize]],
+            5 => [0xd9, 0xfa],
+            6 => [0xd9, [0xfc, 0xfd, 0xf4, 0xe4, 0xe5][g.below(5) as usize]],
+            _ => [0xd9, [0xf5, 0xf8][g.below(2) as usize]],
+        }
+    } else {
+        [0xd9, [0xf0, 0xf1, 0xf2, 0xf3, 0xf9, 0xfb, 0xfe, 0xff][g.below(8) as usize]]
+    };
+    c.extend(op);
+    // fnstsw ax. 딱 떨어지지 않음, 아주 작은 입력, C1(올림 방향)은 우리가 적지 않으므로 지운다.
+    let mask = if matches!(op, [0xd9, 0xe5 | 0xf5 | 0xf8]) { 0xff5du16 } else if calc { 0xfd5d } else { 0xfc45 };
+    c.extend([0xdf, 0xe0, 0x66, 0x25, mask as u8, (mask >> 8) as u8]);
+    // 결과를 열 바이트, 8바이트, 4바이트, 정수로 내려놓는다
+    c.extend([0xdd, 0x15, 0x50, 8, 0, 0x10, 0xd9, 0x15, 0x58, 8, 0, 0x10, 0xdb, 0x3d, 0x40, 8, 0, 0x10]);
+    if !calc {
+        c.truncate(c.len() - 18);
+        c.extend([0xdb, 0x3d, 0x40, 8, 0, 0x10]);
+    }
+    let mut win = vec![0u8; 256];
+    let near = g.below(4) == 0;
+    let mut last = 0u16;
+    for at in [0x20, 0x30] {
+        let m = 1 << 63 | match g.below(5) {
+            0 => 0,
+            1 => (g.n() as u64) << 32,
+            2 => ((g.n() as u64) << 32 | g.n() as u64) & !0x7ff,
+            _ => (g.n() as u64) << 32 | g.n() as u64,
+        };
+        let e = if near && at == 0x30 { last.wrapping_add(g.below(4) as u16).wrapping_sub(2) & 0x7fff } else { match g.below(8) {
+            0 if calc => g.below(0x7fff) as u16,
+            1 => 0x3fff - g.below(80) as u16,
+            2 => 0x3fff + g.below(62) as u16,
+            _ => 0x3fff - 6 + g.below(10) as u16,
+        } };
+        // 정해진 범위 밖의 답은 CPU마다 달라도 되는 명령이 있다: 2^x-1은 1보다 작을 때, log2(x+1)은 0.29보다 작을 때만
+        let e = match op {
+            [0xd9, 0xf0] => 0x3ffe - g.below(70) as u16,
+            [0xd9, 0xf9] => 0x3ffc - g.below(70) as u16,
+            _ => e,
+        };
+        last = e;
+        let (m, e) = match g.below(40) {
+            0 => (0, 0),
+            1 if !matches!(op, [0xd9, 0xf0 | 0xf9]) => (1 << 63, 0x7fff),
+            2 => (3 << 62 | m, 0x7fff),
+            3 if calc => (m & !(1 << 63) | 1, 0),
+            4 if op != [0xd9, 0xf9] => (1 << 63, 0x3fff),
+            5 if calc => ((1 << 63 | m) & !(1 << 62) | 1, 0x7fff),
+            _ => (m, e),
+        };
+        win[at..at + 8].copy_from_slice(&(m | if e != 0 { 1 << 63 } else { 0 }).to_le_bytes());
+        win[at + 8..at + 10].copy_from_slice(&(e | (g.below(3) == 0) as u16 * 0x8000).to_le_bytes());
+    }
+    let cw = 0x37fu16 & !0x300 | [0x200, 0x300, 0x200, 0][g.below(4) as usize] | if calc { [0, 0, 0x400, 0x800, 0xc00][g.below(5) as usize] } else { 0 };
+    win[0x90..0x92].copy_from_slice(&cw.to_le_bytes());
+    Case { code: c, r: [1, 2, 3, 4, DATA + 0x8e0, 5, 6, 7], fl: g.n() & ARITH, win, vec: vectors(g) }
+}
+/// 사인이나 로그는 진짜 CPU도 마지막 자리가 하나쯤 어긋난다고 밝혀 두었다. 그만큼은 같은 것으로 친다.
+fn close(a: &[u8], b: &[u8]) -> bool {
+    let v = |x: &[u8]| (u16::from_le_bytes([x[8], x[9]]) as i128 * (1 << 63)) + (u64::from_le_bytes(x[..8].try_into().unwrap()) & !(1 << 63)) as i128;
+    (v(a) - v(b)).abs() <= 1
+}
+
 fn fpu_case(g: &mut Rng) -> Case {
+    if g.below(2) == 0 {
+        return f80_case(g);
+    }
     // 값 두 개를 올리고, 계산하고, 결과를 메모리와 AX에 내려놓는다.
     let mut c = vec![0xdd, 0x05, 0x20, 8, 0, 0x10, 0xdd, 0x05, 0x28, 8, 0, 0x10];
     let pop = [0xdd, 0x1d, 0x40, 8, 0, 0x10];
@@ -372,7 +446,7 @@ fn main() {
             continue;
         }
         let name = if len > 11 && first.op == Op::Fpu {
-            "Fpu".to_string()
+            if c[5] == 0x2d { format!("F80 {:02x}{:02x}", c[4 + F80_OP], c[5 + F80_OP]) } else { "Fpu".to_string() }
         } else {
             match first.op {
                 Op::Sse => format!("Sse{:03x}", first.ext),
@@ -385,7 +459,12 @@ fn main() {
         } else {
             let regs = (0..8).all(|k| p.r[k] == u(w, 8 + 4 * k));
             let fl = (p.fl ^ u(w, 40)) & (ARITH | DF) & !skip == 0;
-            let mem = m.read_bytes(DATA + 0x800, 256).unwrap() == w[44..300];
+            let mut ours = m.read_bytes(DATA + 0x800, 256).unwrap();
+            let rough = c[4] == 0xd9 && c[5] == 0x2d && c[4 + F80_OP] == 0xd9 && matches!(c[5 + F80_OP], 0xf0..=0xf3 | 0xf9 | 0xfb | 0xfe | 0xff);
+            if rough && close(&ours[0x40..0x4a], &w[44 + 0x40..44 + 0x4a]) {
+                ours[0x40..0x4a].copy_from_slice(&w[44 + 0x40..44 + 0x4a]);
+            }
+            let mem = ours == w[44..300];
             let taken = p.eip == CODE + len + 5;
             let xmm = (0..8).all(|k| p.x[k] == w[300 + 16 * k..316 + 16 * k]);
             let mmx = first.op == Op::Fpu || (0..8).all(|k| p.mm[k].to_le_bytes() == w[428 + 8 * k..436 + 8 * k]);
@@ -402,6 +481,9 @@ fn main() {
                     for k in [first.ra as usize & 7, first.rb as usize & 7] {
                         println!("  xmm{k} 전 {:02x?}\n     우리 {:02x?}\n     진짜 {:02x?}", &c[356 + 16 * k..372 + 16 * k], p.x[k], &w[300 + 16 * k..316 + 16 * k]);
                     }
+                }
+                if c[5] == 0x2d {
+                    println!("  넣은 값 {:02x?} {:02x?}", &c[132..142], &c[148..158]);
                 }
                 println!("  시작 {:x?} fl={:x}", (0..8).map(|k| u(c, 64 + 4 * k)).collect::<Vec<_>>(), u(c, 96));
                 println!("  우리 {:x?} fl={:x} 오류={fault} eip+{}", p.r, p.fl, p.eip - CODE);

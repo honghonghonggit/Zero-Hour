@@ -8,6 +8,7 @@ int K HeapFree(void *, u32, void *);
 u32 K HeapSize(void *, u32, void *);
 u32 K ZhLoad(const void *, int, u32, u32 *);
 int K ZhFind(u32, u32 *);
+int K ZhDrop(u32);
 u32 K GetLastError(void);
 void K SetLastError(u32);
 void *K GetModuleHandleW(const wch *);
@@ -63,7 +64,11 @@ static void *load(const void *name, int wide, u32 flags) {
   u32 list[2 * 64 + 1];
   if (!name) { SetLastError(87); return NULL; }
   u32 base = ZhLoad(name, wide, flags, list);
-  for (u32 i = 0; i < list[0]; i++) ((int (STD *)(u32, u32, void *))list[2 * i + 1])(list[2 * i + 2], 1, NULL);
+  for (u32 i = 0; i < list[0]; i++) {
+    int ok = ((int (STD *)(u32, u32, void *))list[2 * i + 1])(list[2 * i + 2], 1, NULL);
+    // 맨 끝은 부른 DLL 자신이다. "준비하지 못했다"고 하면 올리지 못한 것으로 친다. TLS 준비 함수는 답이 없으니 자기 시작 함수일 때만 본다
+    if (!ok && i == list[0] - 1 && list[2 * i + 2] == base) { ZhDrop(base); return NULL; }
+  }
   if (base) SetLastError(0);
   return (void *)base;
 }
@@ -266,12 +271,7 @@ const wch *API ZhString(void *m, u32 id, u32 *n) {
 
 // ---- 오류 설명과 서식 ----
 
-static const struct { u16 n; const char *s; } ERR[] = {
-  {0, "Success."}, {1, "Invalid function."}, {2, "File not found."}, {3, "Path not found."}, {4, "Too many open files."}, {5, "Access denied."}, {6, "Invalid handle."},
-  {8, "Not enough memory."}, {15, "Invalid drive."}, {18, "No more files."}, {19, "Write protected."}, {32, "Sharing violation."}, {33, "Lock violation."}, {38, "End of file."},
-  {50, "Request not supported."}, {80, "File already exists."}, {87, "Invalid parameter."}, {109, "Broken pipe."}, {110, "Open failed."}, {111, "Buffer overflow."}, {112, "Disk full."},
-  {120, "Function not implemented."}, {122, "Insufficient buffer."}, {123, "Invalid name."}, {126, "Module not found."}, {127, "Procedure not found."}, {145, "Directory not empty."},
-  {161, "Bad pathname."}, {183, "File already exists."}, {203, "Environment variable not found."}, {206, "File name is too long."}, {267, "Directory name is invalid."}, {995, "I/O operation aborted."}, {998, "Invalid access."}, {1168, "Element not found."}, {1812, "Resource data not found."}, {1813, "Resource type not found."}, {1814, "Resource name not found."}};
+#include "krn_err.h"
 typedef struct { wch *b; u32 n, cap; } Buf;
 static void add(Buf *b, wch c) {
   if (b->n + 1 >= b->cap) { b->cap = b->cap * 2 + 64; b->b = b->b ? HeapReAlloc(NULL, 0, b->b, 2 * b->cap) : HeapAlloc(NULL, 0, 2 * b->cap); }
@@ -313,6 +313,7 @@ static wch *format(const wch *src, u32 flags, u32 *args, int wide, u32 *len) {
 static u32 message(u32 flags, const void *src, u32 id, void *out, u32 cap, u32 *args, int wide) {
   const wch *s = NULL;
   wch *own = NULL;
+  if (flags & 0x100) *(void **)out = NULL; // 실패해도 받을 자리는 비워 둔다. 결과만 보고 판단하는 프로그램(파이썬)이 있다
   if (flags & 0x400) s = wide ? src : (own = widen(src, -1));
   else {
     if (flags & 0x800) {
@@ -331,7 +332,7 @@ static u32 message(u32 flags, const void *src, u32 id, void *out, u32 cap, u32 *
     }
     if (!s && flags & 0x1000)
       for (u32 i = 0; i < countof(ERR); i++)
-        if (ERR[i].n == id) { own = widen(ERR[i].s, lena(ERR[i].s) + 2); u32 n = lena(ERR[i].s); own[n] = '\r'; own[n + 1] = '\n'; own[n + 2] = 0; s = own; }
+        if (ERR[i].n == id || id >> 16 == 0x8007 && ERR[i].n == (id & 0xffff)) { own = widen(ERR[i].s, lena(ERR[i].s) + 2); u32 n = lena(ERR[i].s); own[n] = '\r'; own[n + 1] = '\n'; own[n + 2] = 0; s = own; }
     if (!s) { SetLastError(317); return 0; }
   }
   u32 n;
@@ -1008,3 +1009,5 @@ int API ZhPrintf(wch *out, u32 cap, const void *fmt, int wide, va_list ap) {
 }
 #include "krn_more.h"
 #include "krn_pool.h"
+#include "krn_sys.h"
+#include "krn_path.h"

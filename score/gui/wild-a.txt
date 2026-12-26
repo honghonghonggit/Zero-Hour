@@ -1,0 +1,46 @@
+# 고치면서 본 묶음. 처음 돌린 결과는 results/wild-a-first.json
+# 폴더|그 안의 프로그램 <탭> SourceForge portableapps 프로젝트의 파일 <탭> 크기 <탭> 프로그램의 SHA-256
+KompoZer/App/kompozer|kompozer.exe	/KompoZer Portable/KompoZerPortable_0.8_Beta_3_English.paf.exe	6829824	feee2f51df07e055fd81859c224c81f8ddbf960b4d7a2d6e11821bd9d417cffa
+Task_Coach/App/TaskCoach|taskcoach.exe	/Task Coach Portable/TaskCoachPortable_1.4.6.1.paf.exe	14697560	73d63120ba95d817aec762bb18ee93d64c880c2a275bcdab4467762b39aadbc4
+Pathological/App/Pathological|pathological.exe	/Pathological Portable/PathologicalPortable_1.1.2_English.paf.exe	6828312	61495fccdd0e588d31b89743301bb5d2adfd9e96f70fb9b045c0628e4169e752
+InfraRecorder/App/InfraRecorder|infrarecorder.exe	/InfraRecorder Portable/InfraRecorderPortable_0.53_Rev_2.paf.exe	4420384	3e3955ea1aa0c5b8638f3a200faf079653455d60b15f8f802a92d4c7c01730e6
+Billy_Mays_Caps_Lock/App/BillyMaysCapsLock|BillyMaysCapsLock.exe	/Billy Mays Caps Lock/BillyMaysCapsLock_1.0_Rev_2_English.paf.exe	1048256	bf1865529fd312e9c0f35612927aa64f9b5c285e100f68a3b57c0850210b7ec0
+Pencil2D/App/Pencil2D|pencil2d.exe	/Pencil2D Portable/Pencil2DPortable_0.6.6.paf.exe	34241696	321b6e3ab204a529fa369357fe1c0b81c4dacc8c0570ea2e461c231ebcbfdc61
+Jooleem/App/Jooleem|Jooleem.exe	/Jooleem Portable/JooleemPortable_0.1.4.2_English.paf.exe	5459880	cb68cee6c717d8477c7a6322fe2f858b278a176efd946a570c9d497afb8b42db
+PuTTY/App/putty|PUTTY.EXE	/PuTTY Portable/PuTTYPortable_0.85_English.paf.exe	1660336	4c70267ca03a00ea761ec358498b990a7221decb36eace9b7dbe6a751be0fb3b
+ToDoList/App/ToDoList|ToDoList.exe	/ToDoList Portable/ToDoListPortable_6.8.10_to_ToDoList-zip_Final_Release.paf.exe	1813432	b79595891cda741372ff4877edff9a47633ab394ce712843f7f5676eacc06059
+Links/App/links|links-g.exe	/Links Portable/LinksPortable_2.30.paf.exe	10561232	b2cca4b5da6c232e15fce9921a039829c5bddef347a04f2ec1d915049b613301
+Cppcheck/App/Cppcheck|cppcheckgui.exe	/Cppcheck Portable/CppcheckPortable_2.21.0.paf.exe	16083912	9189057137ea25778706c73f7ccfb35351fa3fe4edeb2c4353157caf41057029
+Dave_Gnukem/App/DaveGnukem|DaveGnukem.exe	/Dave Gnukem Portable/DaveGnukemPortable_1.0.1_English.paf.exe	21440016	2136e0def027183b26e71da8fb314463c7f2743d91ee040d4b17bc1327c5f3c7
+Scorched_3D/App/Scorched3D|scorched.exe	/Scorched 3D Portable/Scorched3DPortable_44.paf.exe	36377624	3298344674c2ad04d42ed955be5545138e9b27a5719cfdb40d768b2bc831b726
+WaveShop/App/WaveShop|WaveShop.exe	/WaveShop Portable/WaveShopPortable_1.0.14_English.paf.exe	3314664	f0c00d48c2ae1385cd78922eda3e29913aa375136f8cafd33a12d106aa1c44e2
+Artha/App/Artha|bin/artha.exe	/Artha Portable/ArthaPortable_1.0.3_English.paf.exe	12702888	a033000e7b069d823706a0acd5ae185dadd58866151d1d9d8e9406e2dc8c7f2f
+Regshot/App/regshot|regshot.exe	/Regshot Portable/RegshotPortable_1.9.0.paf.exe	566008	d4cba517118ff995bcafa3538fbdaee99212fe1fbc2147c0c6dc440e991b6ec9
+PhotoFilmStrip/App/PhotoFilmStrip|PhotoFilmStrip.exe	/PhotoFilmStrip Portable/PhotoFilmStripPortable_3.7.0.paf.exe	35394304	fc40a04fb2644683bb37c934c536f71bd152d6194c28e584bbb9b2d9c5c40b85
+PWGen/App/PWGen|PWGen.exe	/PWGen Portable/PWGenPortable_3.6.0.paf.exe	8001808	d48bdeb1287a29210e970e17911820a718ed9216a3c9004cb4012832b2ce2763
+DynDNS_Simply_Client/App/DynDNSSimply|dyndns_client.exe	/DynDNS Simply Client Portable/DynDNSSimplyClientPortable_2.0.0.2_Rev_2.paf.exe	1515456	2680d129dce2678f50b6bd7cddfb2abe0eac640f69ee5e4c084090fc1e95a198
+Tick5/App/Tick5|tick5gui.exe	/Tick5 Portable/Tick5Portable_1.0_Rev_2_English.paf.exe	1340832	ac41a8948c40b80ef8f5f06dc918104ddb6fdc25255adce59d92b3f67856a9ce
+winLAME/App/winLAME|winLAME.exe	/winLAME Portable/winLAMEPortable_2025_Release_1_English.paf.exe	5793168	ed342301071efaa7f3fad8615922e239985388154b4da2f68d5123b47c86ae9d
+CrystalMark_Retro/App/CrystalMarkRetro|CrystalMarkRetro32.exe	/CrystalMark Retro Portable/CrystalMarkRetroPortable_2.1.0.paf.exe	12520984	ffcbaeab0d24255ea5a2e10fca591bcabe423a3dd4a47342cd03d1ec6f878c36
+Shortcuts_Search_And_Replace/App/ShortcutsSearchAndReplace|ShortcutsSearchAndReplace.exe	/Shortcuts Search And Replace Portable/ShortcutsSearchAndReplacePortable_2.7.2_English.paf.exe	1434368	6b9530241e6d05472c88a3475c9f17178b3614d707e2806660858ce8b1f967ac
+MuseScore/App/MuseScore|bin/mscore.exe	/MuseScore Portable/MuseScorePortable_1.3_Rev_2.paf.exe	37737592	73c441e723e75ae7b71a826fa4dae71ee6ec233213c05208e64b488cdb5b735d
+Sudoku/App/sudoku|sudoku.exe	/Sudoku Portable/SudokuPortable_1.1.7.4_English.paf.exe	525208	ad321dd6c21e8b764aab5396658f173b8bd3a8de206fb110b03204f07084f35a
+Dia/App/Dia|bin/dia-win-remote.exe	/Dia Portable/DiaPortable_0.97.2_Rev_2.paf.exe	14847568	18fe55d7ff07442c33509386672a9f0c879416ddb19abd668193f3e16bf5d30c
+Virtual_Magnifying_Glass_Port./App/magnifyingglass|magnifier.exe	/Virtual Magnifying Glass Port./VirtualMagnifyingGlassPortable_3.6.paf.exe	1175648	6b069a2395994cb669f90dd5119268a0b51e07613d4812ccb8c6d621a222815e
+QuteCom/App/QuteCom|QuteCom.exe	/QuteCom Portable/QuteComPortable_2.2.1_Rev_2_UpdateFrom_2.2.1_ONLY.paf.exe	498056	3fd34d77cfca5d770bea78931edbd09968aca4ef1881b384a62927e11c6895df
+Qmmp/App/Qmmp|qmmp.exe	/Qmmp Portable/QmmpPortable_1.7.11.paf.exe	23243080	de5766b8a60a760c25fcd00a63f721cdb5d34ebe5d395be64b686d0c305ab0e4
+TypeFaster/App/TypeFaster|TypeFaster.exe	/TypeFaster Portable/TypeFasterPortable_0.4.2_Rev_2_English.paf.exe	2224496	fab43d55eb60ff5ae840adf64c9e93f450e8666a20bded68d1a17fffcc2f71c3
+Zaz/App/Zaz|Zaz.exe	/Zaz Portable/ZazPortable_1.0.0.paf.exe	21860072	ce8159c605e3052476380ffc1a47d47c48c1711b581d3f78aa5d3e5ee20af7a4
+Workrave/App/Workrave|lib/Workrave.exe	/Workrave Portable/WorkravePortableLegacy32bit_1.10.54.paf.exe	16438216	53a606a042d32e9c0af42a4ce556a08b8ec2c66cfe8fe7457e24f4118c397146
+OpenShot/App/OpenTTD|openttd.exe	/OpenShot Portable/OpenTTDPortable_13.1.paf.exe	19243080	14a1811699c4b4320691f3e5725a867351bb7dcf4965eb07408a7f91a8f96109
+NVDA/App/NVDA|nvda.exe	/NVDA Portable/NVDAPortable_2024.4.2.paf.exe	39909608	4381b0dce244ef76957d2bf36eccc0b62f966436d703b37d62fda2ac1d6b641e
+EraserDrop/App/EraserDrop|EraserDrop.exe	/EraserDrop Portable/EraserDropPortable_2.1.1_English.paf.exe	1673520	281b1e2583b872fdcd24e39e765ccc87b0ae306fd5641aa68d9bc5825f55360e
+WinWGet/App/winwget|WinWget.exe	/WinWGet Portable/WinWGetPortable_0.20.2020-1.21.2_English.paf.exe	2534064	68e3c9582a80c34cdcf898a510f81e2a90bda897446304d38966ea461e35359c
+Picard/App/Picard|picard.exe	/Picard Portable/PicardPortable_2.13.3.paf.exe	32762904	b09c9ff31c7b99cd3ed0bda45875cc3bbc8dc2e64e3eb8ba464d23f8092ae65e
+A_Note/App/ANote|A Note.exe	/A Note Portable/ANotePortable_4.2.4.paf.exe	762064	6cba9846a96230ba5561a7f96584b95ffc1e84a90117aeaed123445016e052d2
+netPanzer/App/netPanzer|netpanzer.exe	/netPanzer Portable/netPanzerPortable_0.8.7_English.paf.exe	10042816	5bf685024b68ee0babc97216a1b56aa254027acaa3196607388ca70bd1be954a
+PopMan/App/PopMan|PopMan.exe	/PopMan Portable/PopManPortable_1.3.18.paf.exe	4045424	b6288e0a4ad60a666187264a42c66ff073e39d28b819af76bea561164a6ab6a8
+Miranda_IM/App/miranda|miranda32.exe	/Miranda IM Portable/MirandaPortable_0.10.80.paf.exe	9575008	46494809f5840913485bd41c18b95feb887416108758ffcb96d08c4e9fdd3292
+VeraCrypt/App/VeraCrypt|VeraCrypt.exe	/VeraCrypt Portable/VeraCryptPortable_1.26.29.paf.exe	19278608	293427d42b76ae702ed4abb10cdeec7cdbb3155b523428a2966a61a45c03d5a1
+Money_Manager_Ex/App/MoneyManagerEx32|bin/mmex.exe	/Money Manager Ex Portable/MoneyManagerExPortable_1.9.2_Rev_2.paf.exe	30923648	0887640f4b523e879f44ca33fb4427450d4e2bf12fd6a188b371be74bc113287
+Xenon_File_Manager/App|XenonPortableW.exe	/Xenon File Manager Portable/XenonPortable_1.5.0.2.paf.exe	1904334	3d1c32c48c3af6bc0ad5e14511b00bc447c4bc1f1561129d525c6ae4da1243a6

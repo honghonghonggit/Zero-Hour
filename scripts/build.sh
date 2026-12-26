@@ -15,5 +15,10 @@ if command -v i686-w64-mingw32-gcc >/dev/null; then
   $M -DSTORY samples/relay.c -o web/public/samples/relay.exe -ladvapi32
   $M -DWRAP samples/winlock.c -o web/public/samples/winlock.exe -ladvapi32 -lbcrypt
   $M -DSTORY -DWAY=1 -DWRAP=2 samples/courier.c -o web/public/samples/courier.exe -ladvapi32 -lws2_32 -lwininet
+  # 압축해 둔 견본. 켜지면 스스로 풀린다. 공개 압축 도구 UPX를 쓴다(apt install upx-ucl)
+  if command -v upx >/dev/null; then
+    $M -DTHREADS samples/locker.c -o web/public/samples/packed.exe -ladvapi32
+    upx -qqq --lzma web/public/samples/packed.exe
+  fi
 fi
 ls -l web/public web/public/samples

@@ -275,9 +275,9 @@ int API IsWindowEnabled(u32 h) { WND(w, h, 0); return !(w->style & S_OFF); }
 int API IsIconic(u32 h) { WND(w, h, 0); return !!(w->style & S_MIN); }
 int API IsZoomed(u32 h) { WND(w, h, 0); return !!(w->style & S_MAX); }
 int API IsHungAppWindow(u32 h) { return 0; }
-u32 API GetWindowThreadProcessId(u32 h, u32 *p) { WND(w, h, 0); if (p) *p = w->pid; return w->tid; }
+u32 API GetWindowThreadProcessId(u32 h, u32 *p) { WND(w, h, 0); if (p) *p = w->pid; return w->tid ? w->tid : w->pid ? w->pid + 4 : 0; }
 u32 API GetDesktopWindow(void) { return desk->h; }
-u32 API GetShellWindow(void) { return desk->h; }
+u32 API GetShellWindow(void) { return shell[1]->h; }
 u32 API SetParent(u32 h, u32 p) {
   WND(w, h, 0);
   Wnd *np = p == (u32)-3 ? hidden : p ? W(p) : desk, *old = w->parent;
@@ -355,20 +355,21 @@ int API ShowWindowAsync(u32 h, int c) { ShowWindow(h, c); return 1; }
 int API CloseWindow(u32 h) { ShowWindow(h, 6); return 1; }
 int API OpenIcon(u32 h) { ShowWindow(h, 9); return 1; }
 int API ShowOwnedPopups(u32 h, int on) { for (Wnd *o = desk->child, *n; o; o = n) { n = o->next; if (HW(o->owner) == h) { if (!on && o->style & S_VIS) { ShowWindow(o->h, 0); o->hot = 1; } else if (on && o->hot) { o->hot = 0; ShowWindow(o->h, 8); } } } return 1; }
+static Rect *room(Wnd *w) { return w->parent ? &w->parent->cli : &w->cli; } // 바탕 화면의 창에는 부모가 없다. 그때는 자기 자리가 기준이다
 int API GetWindowPlacement(u32 h, u32 *p) {
   WND(w, h, 0);
   p[1] = w->wasmax && w->style & S_MIN ? 2 : 0;
   p[2] = !(w->style & S_VIS) && !(w->style & (S_MIN | S_MAX)) ? 1 : w->style & S_MIN ? 2 : w->style & S_MAX ? 3 : 1;
   p[3] = p[4] = p[5] = p[6] = -1;
   Rect n = w->style & (S_MIN | S_MAX) ? w->normal : w->win;
-  shift(&n, -w->parent->cli.l, -w->parent->cli.t);
+  shift(&n, -room(w)->l, -room(w)->t);
   memcpy(p + 7, &n, 16);
   return 1;
 }
 int API SetWindowPlacement(u32 h, const u32 *p) {
   WND(w, h, 0);
   Rect n = *(Rect *)(p + 7);
-  if (w->style & (S_MIN | S_MAX) || p[2] == 3) { w->normal = n; shift(&w->normal, w->parent->cli.l, w->parent->cli.t); }
+  if (w->style & (S_MIN | S_MAX) || p[2] == 3) { w->normal = n; shift(&w->normal, room(w)->l, room(w)->t); }
   if (!(w->style & (S_MIN | S_MAX))) SetWindowPos(h, 0, n.l, n.t, n.r - n.l, n.b - n.t, 0x14);
   ShowWindow(h, p[2]);
   return 1;
@@ -412,7 +413,6 @@ static u32 create(u32 ex, const wch *cn, const wch *name, u32 st, int x, int y, 
   if (!child && !(menu)) { if (c->menu) { extern u32 API LoadMenuW(u32, const wch *); menu = LoadMenuW(c->inst, c->menu); } }
   if (!child) w->menu = menu;
   w->text = copy_of(L"");
-  link_wnd(w, child ? 1 : 0);
   if (!(w->style & (S_CAP | S_CHILD))) ;
   Wnd *pp = w->parent;
   // 만들 때는 먼저 크기를 묻는다
@@ -428,6 +428,8 @@ static u32 create(u32 ex, const wch *cn, const wch *name, u32 st, int x, int y, 
   if (hooks) { u32 cbt[2] = {(u32)&cs, 0}; if (call_hooks(5, 3, h, (u32)cbt)) goto fail; }
   if (!call_wnd(w, 0x81, 0, (u32)&cs, !uni)) goto fail;
   if (W(h) != w) return 0;
+  // 부모의 자식 목록에는 이제야 들어간다. MFC의 나눔창은 이 앞의 메시지에서 부모를 다시 배치하므로, 먼저 넣으면 덜 만든 자기를 건드린다
+  { Wnd *q = w->parent->child; while (q && q != w) q = q->next; if (!q) link_wnd(w, child ? 1 : 0); }
   { Rect r = w->win; shift(&r, -pp->cli.l, -pp->cli.t); struct { Rect r[3]; Pos *p; } nc = {{r}}; call_wnd(w, 0x83, 0, (u32)&nc, 0); w->cli = nc.r[0]; shift(&w->cli, pp->cli.l, pp->cli.t); }
   if (call_wnd(w, 1, 0, (u32)&cs, !uni) == (u32)-1) { if (W(h) == w) goto fail; return 0; }
   if (W(h) != w) return 0;
@@ -507,6 +509,7 @@ u32 API FindWindowExW(u32 p, u32 after, const wch *c, const wch *n) {
   Wnd *w = p ? W(p) : desk;
   if (!w) return 0;
   w = after ? W(after) ? W(after)->next : NULL : w->child;
+  if (!p && !after) for (int i = 0; i < 2; i++) if (c && !IS_ID(c) && same(shell[i]->cls->name, c) || !c && n && same(shell[i]->text ? shell[i]->text : L"", n) && *n) return shell[i]->h;
   for (; w; w = w->next) if ((!c || (IS_ID(c) ? w->cls->atom == (u16)(u32)c : same(w->cls->name, c))) && (!n || same(w->text, n))) return w->h;
   return 0;
 }
@@ -523,7 +526,7 @@ static int each(Wnd *p, Each f, u32 v, int deep, u32 tid) {
   release(l);
   return r;
 }
-int API EnumWindows(Each f, u32 v) { return each(desk, f, v, 0, 0); }
+int API EnumWindows(Each f, u32 v) { int r = each(desk, f, v, 0, 0); for (int i = 0; i < 2 && r; i++) r = f(shell[i]->h, v); return r; }
 int API EnumChildWindows(u32 h, void *f, u32 v) { Wnd *w = h ? W(h) : desk; return w ? each(w, f, v, 1, 0) : 0; }
 int API EnumThreadWindows(u32 t, Each f, u32 v) { return each(desk, f, v, 0, t); }
 int API EnumDesktopWindows(u32 d, Each f, u32 v) { return each(desk, f, v, 0, 0); }

@@ -1,13 +1,12 @@
-//! 부동소수점(x87). 80비트 대신 64비트로 계산한다. 마지막 몇 비트는 진짜 CPU와 다를 수 있다.
+//! 부동소수점 계산기(x87). 셈은 f80.rs가 하고, 여기서는 여덟 칸짜리 쌓기 자리와 명령을 다룬다.
 use super::decode::{Arg, Insn};
 use super::exec::Run;
+use super::f80::{self, Mode, F80, IE};
 use super::*;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct St {
-    v: f64,
-    /// 64비트 정수로 읽은 값. fild/fistp로 8바이트를 옮기는 프로그램이 있어서 원본을 지킨다.
-    raw: Option<i64>,
+    v: F80,
     full: bool,
 }
 
@@ -17,30 +16,44 @@ pub struct Fpu {
     top: u32,
     pub cw: u32,
     cc: u32, // C0=1 C1=2 C2=4 C3=8
+    /// 지금까지 생긴 예외 표시(상태 단어의 아래 일곱 비트). "딱 떨어지지 않음"은 적지 않는다.
+    ex: u32,
 }
 
-const E: St = St { v: 0.0, raw: None, full: false };
+const E: St = St { v: f80::ZERO, full: false };
+const STACK: u32 = 0x40;
 
 impl Fpu {
     pub fn new() -> Self {
-        Fpu { st: [E; 8], top: 0, cw: 0x27f, cc: 0 }
+        Fpu { st: [E; 8], top: 0, cw: 0x27f, cc: 0, ex: 0 }
     }
     pub fn feed(&self, f: &mut impl FnMut(u32)) {
         for s in &self.st {
-            let b = s.v.to_bits();
-            f(b as u32);
-            f((b >> 32) as u32);
-            f(s.full as u32 | (s.raw.is_some() as u32) << 1);
+            f(s.v.m as u32);
+            f((s.v.m >> 32) as u32);
+            f(s.v.se as u32 | (s.full as u32) << 16);
         }
         f(self.top | self.cw << 8 | self.cc << 24);
+        f(self.ex);
+    }
+    /// 막아 두지 않은 예외가 기다리고 있나
+    pub fn pending(&self) -> u32 {
+        self.ex & !self.cw & 0x3f
+    }
+    pub fn stack_fault(&self) -> bool {
+        self.ex & STACK != 0
     }
     fn sw(&self) -> u32 {
         let c = self.cc;
-        (c & 7) << 8 | self.top << 11 | (c >> 3 & 1) << 14
+        self.ex | (self.pending() != 0) as u32 * 0x8080 | (c & 7) << 8 | self.top << 11 | (c >> 3 & 1) << 14
     }
     fn set_sw(&mut self, w: u32) {
         self.top = w >> 11 & 7;
         self.cc = w >> 8 & 7 | (w >> 14 & 1) << 3;
+        self.ex = w & 0x7f;
+    }
+    fn mode(&self) -> Mode {
+        Mode { bits: [24, 64, 53, 64][(self.cw >> 8 & 3) as usize], rc: self.cw >> 10 & 3 }
     }
     /// FXSAVE 모양의 앞 160바이트
     pub fn save(&self) -> [u8; 512] {
@@ -49,9 +62,9 @@ impl Fpu {
         b[2..4].copy_from_slice(&(self.sw() as u16).to_le_bytes());
         b[4] = (0..8).fold(0, |a, k| a | (self.st[k].full as u8) << k);
         for k in 0..8 {
-            let (lo, se) = to80(self.st[(self.top as usize + k) & 7].v);
-            b[32 + 16 * k..40 + 16 * k].copy_from_slice(&lo.to_le_bytes());
-            b[40 + 16 * k..42 + 16 * k].copy_from_slice(&se.to_le_bytes());
+            let v = self.st[(self.top as usize + k) & 7].v;
+            b[32 + 16 * k..40 + 16 * k].copy_from_slice(&v.m.to_le_bytes());
+            b[40 + 16 * k..42 + 16 * k].copy_from_slice(&v.se.to_le_bytes());
         }
         b
     }
@@ -60,52 +73,10 @@ impl Fpu {
         self.set_sw(u16::from_le_bytes([b[2], b[3]]) as u32);
         for k in 0..8 {
             let p = (self.top as usize + k) & 7;
-            let lo = u64::from_le_bytes(b[32 + 16 * k..40 + 16 * k].try_into().unwrap());
-            let v = from80(lo, u16::from_le_bytes([b[40 + 16 * k], b[41 + 16 * k]]));
-            self.st[p] = St { v, raw: None, full: b[4] >> p & 1 == 1 };
+            let m = u64::from_le_bytes(b[32 + 16 * k..40 + 16 * k].try_into().unwrap());
+            let se = u16::from_le_bytes([b[40 + 16 * k], b[41 + 16 * k]]);
+            self.st[p] = St { v: F80 { m, se }, full: b[4] >> p & 1 == 1 };
         }
-    }
-    fn round(&self, v: f64) -> f64 {
-        match self.cw >> 10 & 3 {
-            0 => v.round_ties_even(),
-            1 => v.floor(),
-            2 => v.ceil(),
-            _ => v.trunc(),
-        }
-    }
-    fn prec(&self, v: f64) -> f64 {
-        if self.cw >> 8 & 3 == 0 {
-            v as f32 as f64
-        } else {
-            v
-        }
-    }
-}
-
-fn from80(lo: u64, se: u16) -> f64 {
-    let sign = if se & 0x8000 != 0 { -1.0 } else { 1.0 };
-    let e = (se & 0x7fff) as i32;
-    if e == 0x7fff {
-        return if lo << 1 == 0 { sign * f64::INFINITY } else { f64::NAN };
-    }
-    if lo == 0 {
-        return sign * 0.0;
-    }
-    let (a, b) = ((e - 16383 - 63) / 2, (e - 16383 - 63) - (e - 16383 - 63) / 2);
-    sign * (lo as f64) * 2f64.powi(a) * 2f64.powi(b)
-}
-fn to80(v: f64) -> (u64, u16) {
-    let b = v.to_bits();
-    let s = ((b >> 63) as u16) << 15;
-    let (e, m) = ((b >> 52 & 0x7ff) as i32, b & ((1 << 52) - 1));
-    match e {
-        0 if m == 0 => (0, s),
-        0 => {
-            let k = m.leading_zeros();
-            (m << k, s | (16383 - 1022 + 11 - k as i32) as u16)
-        }
-        0x7ff => (1 << 63 | m << 11, s | 0x7fff),
-        _ => (1 << 63 | m << 11, s | (e - 1023 + 16383) as u16),
     }
 }
 
@@ -113,51 +84,59 @@ impl<T: Trace> Run<'_, T> {
     fn slot(&self, n: u32) -> usize {
         ((self.c.fpu.top + n) & 7) as usize
     }
-    fn fget(&mut self, n: u32) -> St {
+    fn fget(&mut self, n: u32) -> F80 {
         let p = self.slot(n);
         if T::ON {
             self.t.reg(false, LOC_FPU + p as u32 * 8, 8);
         }
         let s = self.c.fpu.st[p];
         if s.full {
-            s
+            s.v
         } else {
-            St { v: f64::NAN, raw: None, full: true }
+            self.c.fpu.ex |= IE | STACK;
+            self.c.fpu.cc &= !2;
+            f80::NAN
         }
     }
-    fn fset(&mut self, n: u32, v: f64) {
-        let v = self.c.fpu.prec(v);
-        self.fput(n, St { v, raw: None, full: true });
-    }
-    fn fput(&mut self, n: u32, s: St) {
+    fn fput(&mut self, n: u32, v: F80) {
         let p = self.slot(n);
         if T::ON {
             self.t.reg(true, LOC_FPU + p as u32 * 8, 8);
         }
-        self.c.fpu.st[p] = s;
+        self.c.fpu.st[p] = St { v, full: true };
     }
-    fn fpush(&mut self, s: St) {
+    fn fpush(&mut self, v: F80) {
         self.c.fpu.top = (self.c.fpu.top + 7) & 7;
-        self.fput(0, s);
-    }
-    fn fpushv(&mut self, v: f64) {
-        self.fpush(St { v, raw: None, full: true });
+        let over = self.c.fpu.st[self.c.fpu.top as usize].full;
+        if over {
+            self.c.fpu.ex |= IE | STACK;
+            self.c.fpu.cc |= 2;
+        }
+        self.fput(0, if over { f80::NAN } else { v });
     }
     fn fpop(&mut self) {
         let p = self.slot(0);
         self.c.fpu.st[p].full = false;
         self.c.fpu.top = (self.c.fpu.top + 1) & 7;
     }
-    fn fcmp(&mut self, a: f64, b: f64) {
-        self.c.fpu.cc = match a.partial_cmp(&b) {
+    /// 비교. quiet면 조용한 NaN에는 예외를 적지 않는다(fucom).
+    fn forder(&mut self, a: F80, b: F80, quiet: bool) -> Option<std::cmp::Ordering> {
+        let r = a.cmp(b);
+        if r.is_none() && !(quiet && [a, b].iter().all(|v| !v.is_nan() || v.m >> 62 == 3)) {
+            self.c.fpu.ex |= IE;
+        }
+        r
+    }
+    fn fcmp(&mut self, a: F80, b: F80, quiet: bool) {
+        self.c.fpu.cc = match self.forder(a, b, quiet) {
             None => 1 | 4 | 8,
             Some(std::cmp::Ordering::Less) => 1,
             Some(std::cmp::Ordering::Equal) => 8,
             _ => 0,
         };
     }
-    fn fcomi(&mut self, a: f64, b: f64) {
-        let f = match a.partial_cmp(&b) {
+    fn fcomi(&mut self, a: F80, b: F80, quiet: bool) {
+        let f = match self.forder(a, b, quiet) {
             None => ZF | PF | CF,
             Some(std::cmp::Ordering::Less) => CF,
             Some(std::cmp::Ordering::Equal) => ZF,
@@ -176,146 +155,199 @@ impl<T: Trace> Run<'_, T> {
         self.wm(a, v as u32, 4)?;
         self.wm(a.wrapping_add(4), (v >> 32) as u32, 4)
     }
-}
-
-fn arith(op: u32, a: f64, b: f64) -> f64 {
-    match op {
-        0 => a + b,
-        1 => a * b,
-        4 => a - b,
-        5 => b - a,
-        6 => a / b,
-        _ => b / a,
+    fn arith(&mut self, op: u32, a: F80, b: F80) -> F80 {
+        let (md, ex) = (self.c.fpu.mode(), &mut self.c.fpu.ex);
+        match op {
+            0 => f80::add(a, b, md, ex),
+            1 => f80::mul(a, b, md, ex),
+            4 => f80::sub(a, b, md, ex),
+            5 => f80::sub(b, a, md, ex),
+            6 => f80::div(a, b, md, ex),
+            _ => f80::div(b, a, md, ex),
+        }
+    }
+    /// 메모리의 4바이트, 8바이트 실수. 신호를 내는 NaN은 조용한 것으로 바꾸고 표시를 남긴다.
+    fn from_float(&mut self, bits: u64, wide: bool) -> F80 {
+        let (v, sig) = if wide {
+            (f64::from_bits(bits), bits << 1 > 0x7ff << 53 && bits >> 51 & 1 == 0)
+        } else {
+            // f32에서 f64로 넓히는 것은 늘 정확하지만 NaN의 자릿수는 손으로 옮긴다
+            let b = bits as u32;
+            if b << 1 > 0xff << 24 {
+                (f64::from_bits((b as u64 >> 31) << 63 | 0x7ff << 52 | (b as u64 & 0x7f_ffff) << 29), b >> 22 & 1 == 0)
+            } else {
+                (f32::from_bits(b) as f64, false)
+            }
+        };
+        if sig {
+            self.c.fpu.ex |= IE;
+        }
+        F80::from_f64(v)
+    }
+    fn env(&mut self, a: u32) -> Result<(), Trap> {
+        let mut tag = 0;
+        for k in 0..8 {
+            let s = self.c.fpu.st[k];
+            tag |= (if !s.full { 3 } else if s.v.is_zero() { 1 } else if s.v.is_nan() || s.v.is_inf() || s.v.denormal() { 2 } else { 0 }) << (2 * k);
+        }
+        let v = [self.c.fpu.cw | 0xffff0000, self.c.fpu.sw() | 0xffff0000, tag | 0xffff0000, 0, 0, 0, 0xffff0000];
+        for (k, v) in v.iter().enumerate() {
+            self.wm(a.wrapping_add(4 * k as u32), *v, 4)?;
+        }
+        Ok(())
+    }
+    fn set_env(&mut self, a: u32) -> Result<(), Trap> {
+        let cw = self.rm(a, 2)?;
+        let sw = self.rm(a.wrapping_add(4), 2)?;
+        let tag = self.rm(a.wrapping_add(8), 2)?;
+        self.c.fpu.cw = cw;
+        self.c.fpu.set_sw(sw);
+        for k in 0..8 {
+            self.c.fpu.st[k].full = tag >> (2 * k) & 3 != 3;
+        }
+        Ok(())
+    }
+    fn store80(&mut self, a: u32, v: F80) -> Result<(), Trap> {
+        self.wm(a.wrapping_add(8), v.se as u32, 2)?;
+        self.wm64(a, v.m)
+    }
+    fn load80(&mut self, a: u32) -> Result<F80, Trap> {
+        Ok(F80 { m: self.rm64(a)?, se: self.rm(a.wrapping_add(8), 2)? as u16 })
     }
 }
 
 pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
     let (grp, md) = (i.ext >> 8, i.ext & 255);
     let op = md >> 3 & 7;
-    if i.a == Arg::Mem {
+    let mem = i.a == Arg::Mem;
+    // 막아 두지 않은 예외는 다음 계산 명령에서 터진다. 상태를 보거나 비우는 명령은 기다리지 않는다.
+    if x.c.fpu.pending() != 0 && !matches!((mem, grp, op), (true, 1, 6 | 7) | (true, 5, 6 | 7) | (false, 7, 4) | (false, 3, 4)) {
+        return Err(Trap::Float);
+    }
+    let rc = x.c.fpu.cw >> 10 & 3;
+    if mem {
         let a = x.ea(i);
         match (grp, op) {
             (0 | 2 | 4 | 6, _) => {
                 let b = match grp {
-                    0 => f32::from_bits(x.rm(a, 4)?) as f64,
-                    2 => x.rm(a, 4)? as i32 as f64,
-                    4 => f64::from_bits(x.rm64(a)?),
-                    _ => x.rm(a, 2)? as i16 as f64,
+                    0 => x.rm(a, 4)? as u64,
+                    2 => x.rm(a, 4)? as i32 as u64,
+                    4 => x.rm64(a)?,
+                    _ => x.rm(a, 2)? as i16 as u64,
                 };
-                let s = x.fget(0).v;
+                let b = if grp & 2 == 2 { F80::from_i64(b as i64) } else { x.from_float(b, grp == 4) };
+                let s = x.fget(0);
                 match op {
                     2 | 3 => {
-                        x.fcmp(s, b);
+                        x.fcmp(s, b, false);
                         if op == 3 {
                             x.fpop();
                         }
                     }
-                    _ => x.fset(0, arith(op, s, b)),
+                    _ => {
+                        let v = x.arith(op, s, b);
+                        x.fput(0, v);
+                    }
                 }
             }
             (1, 0) => {
-                let v = f32::from_bits(x.rm(a, 4)?) as f64;
-                x.fpushv(v);
+                let v = x.rm(a, 4)? as u64;
+                let v = x.from_float(v, false);
+                x.fpush(v);
             }
             (5, 0) => {
-                let v = f64::from_bits(x.rm64(a)?);
-                x.fpushv(v);
+                let v = x.rm64(a)?;
+                let v = x.from_float(v, true);
+                x.fpush(v);
             }
             (1, 2 | 3) => {
-                let v = x.fget(0).v as f32;
-                x.wm(a, v.to_bits(), 4)?;
+                let v = x.fget(0);
+                let v = v.to_f32(rc, &mut x.c.fpu.ex);
+                x.wm(a, v, 4)?;
                 if op == 3 {
                     x.fpop();
                 }
             }
             (5, 2 | 3) => {
-                let v = x.fget(0).v;
+                let v = x.fget(0);
+                let v = v.to_f64(rc, &mut x.c.fpu.ex);
                 x.wm64(a, v.to_bits())?;
                 if op == 3 {
                     x.fpop();
                 }
             }
             (3, 0) => {
-                let v = x.rm(a, 4)? as i32 as f64;
-                x.fpushv(v);
+                let v = x.rm(a, 4)? as i32;
+                x.fpush(F80::from_i64(v as i64));
             }
             (7, 0) => {
-                let v = x.rm(a, 2)? as i16 as f64;
-                x.fpushv(v);
+                let v = x.rm(a, 2)? as i16;
+                x.fpush(F80::from_i64(v as i64));
             }
             // 십진수 열여덟 자리로 읽고 쓴다(fbld, fbstp). 델파이의 돈 형식이 쓴다.
             (7, 4) => {
                 let (lo, hi) = (x.rm64(a)?, x.rm(a.wrapping_add(8), 2)?);
                 let digits = |v: u64, n: u32| (0..n).rev().fold(0i64, |s, i| s * 10 + (v >> (4 * i) & 15) as i64);
-                let v = digits(hi as u64 & 0xff, 2) * 10i64.pow(16) + digits(lo, 16);
-                let neg = hi & 0x8000 != 0;
-                // 정수에는 -0이 없으므로 부호는 실수 쪽에서 붙인다
-                x.fpush(St { v: if neg { -(v as f64) } else { v as f64 }, raw: Some(if neg { -v } else { v }), full: true });
+                let v = F80::from_i64(digits(hi as u64 & 0xff, 2) * 10i64.pow(16) + digits(lo, 16));
+                x.fpush(if hi & 0x8000 != 0 { v.minus() } else { v });
             }
             (7, 6) => {
                 let s = x.fget(0);
-                let f = x.c.fpu.round(s.v);
-                let v = s.raw.unwrap_or(if f.abs() < 1e18 { f as i64 } else { i64::MIN });
-                if v.unsigned_abs() < 10u64.pow(18) {
-                    let (mut n, mut b) = (v.unsigned_abs(), [0u8; 10]);
-                    for d in b.iter_mut().take(9) {
-                        *d = (n % 10 | n / 10 % 10 << 4) as u8;
-                        n /= 100;
+                match s.to_int(rc, 64).filter(|v| v.unsigned_abs() < 10u64.pow(18)) {
+                    Some(v) => {
+                        let (mut n, mut b) = (v.unsigned_abs(), [0u8; 10]);
+                        for d in b.iter_mut().take(9) {
+                            *d = (n % 10 | n / 10 % 10 << 4) as u8;
+                            n /= 100;
+                        }
+                        b[9] = if s.neg() { 0x80 } else { 0 };
+                        x.wm64(a, u64::from_le_bytes(b[..8].try_into().unwrap()))?;
+                        x.wm(a.wrapping_add(8), u16::from_le_bytes([b[8], b[9]]) as u32, 2)?;
                     }
-                    b[9] = if f.is_sign_negative() { 0x80 } else { 0 };
-                    x.wm64(a, u64::from_le_bytes(b[..8].try_into().unwrap()))?;
-                    x.wm(a.wrapping_add(8), u16::from_le_bytes([b[8], b[9]]) as u32, 2)?;
-                } else {
-                    // 열여덟 자리를 넘으면 CPU는 "값이 없음" 표시를 적는다
-                    x.wm64(a, 0xc000_0000_0000_0000)?;
-                    x.wm(a.wrapping_add(8), 0xffff, 2)?;
+                    None => {
+                        // 열여덟 자리를 넘으면 CPU는 "값이 없음" 표시를 적는다
+                        x.c.fpu.ex |= IE;
+                        x.wm64(a, 0xc000_0000_0000_0000)?;
+                        x.wm(a.wrapping_add(8), 0xffff, 2)?;
+                    }
                 }
                 x.fpop();
             }
             (7, 5) => {
                 let v = x.rm64(a)? as i64;
-                x.fpush(St { v: v as f64, raw: Some(v), full: true });
+                x.fpush(F80::from_i64(v));
             }
             // 정수로 저장. 1번(fisttp)은 늘 버림이다.
             (3 | 7, 1 | 2 | 3) | (5, 1) | (7, 7) => {
                 let s = x.fget(0);
-                let v = if op == 1 { s.v.trunc() } else { x.c.fpu.round(s.v) };
-                let (bits, wide) = match (grp, op) {
-                    (3, _) => (32, false),
-                    (5, 1) | (7, 7) => (64, true),
-                    _ => (16, false),
+                let bits = match (grp, op) {
+                    (3, _) => 32,
+                    (5, 1) | (7, 7) => 64,
+                    _ => 16,
                 };
-                let lim = 2f64.powi(bits - 1);
-                let n = if v >= -lim && v < lim { v as i64 } else { i64::MIN >> (64 - bits) };
-                if wide {
-                    x.wm64(a, s.raw.unwrap_or(n) as u64)?;
+                let n = s.to_int(if op == 1 { 3 } else { rc }, bits).unwrap_or_else(|| {
+                    x.c.fpu.ex |= IE;
+                    i64::MIN >> (64 - bits)
+                });
+                if bits == 64 {
+                    x.wm64(a, n as u64)?;
                 } else {
-                    x.wm(a, n as u32 & if bits == 16 { 0xffff } else { u32::MAX }, bits as u32 / 8)?;
+                    x.wm(a, n as u32 & if bits == 16 { 0xffff } else { u32::MAX }, bits / 8)?;
                 }
                 if op != 2 {
                     x.fpop();
                 }
             }
             (3, 5) => {
-                let lo = x.rm64(a)?;
-                let se = x.rm(a.wrapping_add(8), 2)? as u16;
-                x.fpushv(from80(lo, se));
+                let v = x.load80(a)?;
+                x.fpush(v);
             }
             (3, 7) => {
-                let s = x.fget(0);
-                let (lo, se) = match s.raw {
-                    Some(0) | None => to80(s.v),
-                    Some(r) => {
-                        let u = r.unsigned_abs();
-                        let k = u.leading_zeros();
-                        (u << k, (16383 + 63 - k as i32) as u16 | if r < 0 { 0x8000 } else { 0 })
-                    }
-                };
-                x.wm(a.wrapping_add(8), se as u32, 2)?;
-                x.wm64(a, lo)?;
+                let v = x.fget(0);
+                x.store80(a, v)?;
                 x.fpop();
             }
-            (1, 5) => x.c.fpu.cw = x.rm(a, 2)?,
+            (1, 5) => x.c.fpu.cw = x.rm(a, 2)? & 0x1f7f | 0x40,
             (1, 7) => {
                 let v = x.c.fpu.cw;
                 x.wm(a, v, 2)?;
@@ -325,25 +357,25 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                 x.wm(a, v, 2)?;
             }
             (1, 6) => {
-                let mut tag = 0;
-                for k in 0..8 {
-                    if !x.c.fpu.st[k].full {
-                        tag |= 3 << (2 * k);
-                    }
-                }
-                let v = [x.c.fpu.cw | 0xffff0000, x.c.fpu.sw() | 0xffff0000, tag | 0xffff0000, 0, 0, 0, 0];
-                for (k, v) in v.iter().enumerate() {
-                    x.wm(a.wrapping_add(4 * k as u32), *v, 4)?;
-                }
+                x.env(a)?;
+                x.c.fpu.cw |= 0x3f; // 적어 둔 뒤에는 예외를 모두 막는다
             }
-            (1, 4) => {
-                let cw = x.rm(a, 2)?;
-                let sw = x.rm(a.wrapping_add(4), 2)?;
-                let tag = x.rm(a.wrapping_add(8), 2)?;
-                x.c.fpu.cw = cw;
-                x.c.fpu.set_sw(sw);
-                for k in 0..8 {
-                    x.c.fpu.st[k].full = tag >> (2 * k) & 3 != 3;
+            (1, 4) => x.set_env(a)?,
+            // 계산기 전체를 적고 비우기(fnsave), 되돌리기(frstor)
+            (5, 6) => {
+                x.env(a)?;
+                for n in 0..8 {
+                    let v = x.c.fpu.st[x.slot(n)].v;
+                    x.store80(a.wrapping_add(28 + 10 * n), v)?;
+                }
+                x.c.fpu = Fpu { cw: 0x37f, ..Fpu::new() };
+            }
+            (5, 4) => {
+                x.set_env(a)?;
+                for n in 0..8 {
+                    let v = x.load80(a.wrapping_add(28 + 10 * n))?;
+                    let p = x.slot(n);
+                    x.c.fpu.st[p].v = v;
                 }
             }
             _ => return Err(Trap::Unknown),
@@ -353,33 +385,29 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
     let n = md & 7;
     match (grp, op) {
         (0, 2 | 3) | (4, 2 | 3) | (5, 4 | 5) => {
-            let (a, b) = (x.fget(0).v, x.fget(n).v);
-            x.fcmp(a, b);
+            let (a, b) = (x.fget(0), x.fget(n));
+            x.fcmp(a, b, grp == 5);
             if op & 1 == 1 {
                 x.fpop();
             }
         }
         (0, _) => {
-            let (a, b) = (x.fget(0).v, x.fget(n).v);
-            x.fset(0, arith(op, a, b));
+            let (a, b) = (x.fget(0), x.fget(n));
+            let v = x.arith(op, a, b);
+            x.fput(0, v);
         }
-        (6, 3) if n == 1 => {
-            let (a, b) = (x.fget(0).v, x.fget(1).v);
-            x.fcmp(a, b);
-            x.fpop();
-            x.fpop();
-        }
-        (2, 5) if n == 1 => {
-            let (a, b) = (x.fget(0).v, x.fget(1).v);
-            x.fcmp(a, b);
+        (6, 3) | (2, 5) if n == 1 => {
+            let (a, b) = (x.fget(0), x.fget(1));
+            x.fcmp(a, b, grp == 2);
             x.fpop();
             x.fpop();
         }
         // 받는 쪽이 st(n)이면 빼기와 나누기의 방향 비트가 뒤집혀 있다.
         (4 | 6, 0 | 1 | 4..=7) => {
-            let (a, b) = (x.fget(n).v, x.fget(0).v);
+            let (a, b) = (x.fget(n), x.fget(0));
             let op = if op >= 4 { op ^ 1 } else { op };
-            x.fset(n, arith(op, a, b));
+            let v = x.arith(op, a, b);
+            x.fput(n, v);
             if grp == 6 {
                 x.fpop();
             }
@@ -388,21 +416,25 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
             let v = x.fget(n);
             x.fpush(v);
         }
-        (1, 1) => {
+        (1, 1) | (5 | 7, 1) => {
             let (a, b) = (x.fget(0), x.fget(n));
             x.fput(0, b);
             x.fput(n, a);
         }
-        (5, 2 | 3) => {
+        (5, 2 | 3) | (7, 2 | 3) | (1, 3) => {
             let v = x.fget(0);
             x.fput(n, v);
-            if op == 3 {
+            if op == 3 || grp == 7 {
                 x.fpop();
             }
         }
-        (5, 0) => {
+        // ffree, 그리고 문서에 없지만 오래된 컴파일러가 쓰는 ffreep
+        (5 | 7, 0) => {
             let p = x.slot(n);
             x.c.fpu.st[p].full = false;
+            if grp == 7 {
+                x.fpop();
+            }
         }
         (2 | 3, 0..=3) => {
             let f = x.c.fl;
@@ -418,14 +450,14 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
             }
         }
         (3 | 7, 5 | 6) => {
-            let (a, b) = (x.fget(0).v, x.fget(n).v);
-            x.fcomi(a, b);
+            let (a, b) = (x.fget(0), x.fget(n));
+            x.fcomi(a, b, op == 5);
             if grp == 7 {
                 x.fpop();
             }
         }
         (3, 4) => match n {
-            2 => x.c.fpu.cc = 0,
+            2 => x.c.fpu.ex = 0,
             3 => x.c.fpu = Fpu { cw: 0x37f, ..Fpu::new() },
             _ => {}
         },
@@ -438,94 +470,101 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
         }
         (1, 2) if n == 0 => {}
         (1, 4) => {
-            let v = x.fget(0).v;
+            // fxam은 빈 자리를 봐도 되는 명령이라 먼저 가른다
+            if n == 5 {
+                let s = x.c.fpu.st[x.slot(0)];
+                let k = match s.v {
+                    _ if !s.full => 9,
+                    v if v.is_nan() => (v.se & 0x7fff == 0x7fff && v.m >> 63 == 1) as u32,
+                    v if v.is_inf() => 5,
+                    v if v.is_zero() => 8,
+                    v if v.denormal() => 12,
+                    _ => 4,
+                };
+                x.c.fpu.cc = k | if s.v.neg() { 2 } else { 0 };
+                return Ok(());
+            }
+            let v = x.fget(0);
             match n {
-                0 => x.fset(0, -v),
-                1 => x.fset(0, v.abs()),
-                4 => x.fcmp(v, 0.0),
-                5 => {
-                    let empty = !x.c.fpu.st[x.slot(0)].full;
-                    let k = match v.classify() {
-                        _ if empty => 9,
-                        std::num::FpCategory::Nan => 1,
-                        std::num::FpCategory::Infinite => 5,
-                        std::num::FpCategory::Zero => 8,
-                        _ => 4,
-                    };
-                    x.c.fpu.cc = k | if v.is_sign_negative() { 2 } else { 0 };
-                }
+                0 => x.fput(0, v.minus()),
+                1 => x.fput(0, v.abs()),
+                4 => x.fcmp(v, f80::ZERO, false),
                 _ => return Err(Trap::Unknown),
             }
         }
         (1, 5) if n < 7 => {
-            use std::f64::consts::*;
-            x.fpushv([1.0, LOG2_10, LOG2_E, PI, LOG10_2, LN_2, 0.0][n as usize]);
+            let v = f80::constant(n, x.c.fpu.mode());
+            x.fpush(v);
         }
         (1, 6 | 7) => {
-            let a = x.fget(0).v;
-            match md & 15 {
-                0 => x.fset(0, (a * std::f64::consts::LN_2).exp_m1()),
-                1 | 9 => {
-                    let y = x.fget(1).v;
-                    let l = if md & 15 == 1 { a.log2() } else { a.ln_1p() / std::f64::consts::LN_2 };
-                    x.fset(1, y * l);
+            let (mode, k) = (x.c.fpu.mode(), md & 15);
+            match k {
+                6 => {
+                    x.c.fpu.top = (x.c.fpu.top + 7) & 7;
+                    return Ok(());
+                }
+                7 => {
+                    x.c.fpu.top = (x.c.fpu.top + 1) & 7;
+                    return Ok(());
+                }
+                _ => {}
+            }
+            let a = x.fget(0);
+            let b = if matches!(k, 1 | 3 | 5 | 8 | 9 | 13) { x.fget(1) } else { a };
+            let ex = &mut x.c.fpu.ex;
+            match k {
+                0 => {
+                    let v = f80::exp2m1(a, mode, ex);
+                    x.fput(0, v);
+                }
+                1 | 3 | 9 => {
+                    let v = match k {
+                        1 => f80::y_log2(b, a, mode, ex),
+                        3 => f80::atan2(b, a, mode, ex),
+                        _ => f80::y_log2p1(b, a, mode, ex),
+                    };
+                    x.fput(1, v);
                     x.fpop();
                 }
-                2 => {
-                    x.fset(0, a.tan());
-                    x.fpushv(1.0);
-                }
-                3 => {
-                    let y = x.fget(1).v;
-                    x.fset(1, y.atan2(a));
-                    x.fpop();
+                // 각도가 2^63 이상이면 C2를 켜고 그대로 둔다. 프로그램이 줄여서 다시 부른다.
+                2 | 11 | 14 | 15 => {
+                    let v = if k == 2 { f80::tan(a, mode, ex).map(|v| (v, f80::ONE)) } else { f80::sin_cos(a, mode, ex) };
+                    x.c.fpu.cc = x.c.fpu.cc & !4 | (v.is_none() as u32) << 2;
+                    match (v, k) {
+                        (None, _) => {}
+                        (Some((_, c)), 15) => x.fput(0, c),
+                        (Some((s, _)), 14) => x.fput(0, s),
+                        (Some((s, c)), _) => {
+                            x.fput(0, s);
+                            x.fpush(if s.is_nan() { s } else { c });
+                        }
+                    }
                 }
                 4 => {
-                    let e = if a == 0.0 { f64::NEG_INFINITY } else { ilogb(a) as f64 };
-                    x.fset(0, e);
-                    x.fpushv(if a == 0.0 { a } else { a / 2f64.powi(ilogb(a)) });
+                    let (e, m) = f80::extract(a, ex);
+                    x.fput(0, e);
+                    x.fpush(m);
                 }
                 5 | 8 => {
-                    let b = x.fget(1).v;
-                    let mut q = a / b;
-                    q = if md & 15 == 8 { q.trunc() } else { q.round_ties_even() };
-                    let r = if md & 15 == 8 { a % b } else { a - q * b };
-                    x.fset(0, r);
-                    let q = q.abs() as u64;
-                    x.c.fpu.cc = ((q >> 2 & 1) | (q & 1) << 1 | (q >> 1 & 1) << 3) as u32;
+                    let (r, q) = f80::rem(a, b, k == 5, ex);
+                    x.fput(0, r);
+                    x.c.fpu.cc = if q == 8 { 4 } else { q >> 2 & 1 | (q & 1) << 1 | (q >> 1 & 1) << 3 };
                 }
-                6 => x.c.fpu.top = (x.c.fpu.top + 7) & 7,
-                7 => x.c.fpu.top = (x.c.fpu.top + 1) & 7,
-                10 => x.fset(0, a.sqrt()),
-                11 => {
-                    x.fset(0, a.sin());
-                    x.fpushv(a.cos());
+                10 => {
+                    let v = f80::sqrt(a, mode, ex);
+                    x.fput(0, v);
                 }
                 12 => {
-                    let v = x.c.fpu.round(a);
-                    x.fset(0, v);
+                    let v = if a.is_nan() { f80::sqrt(a, mode, ex) } else { a.round(rc) };
+                    x.fput(0, v);
                 }
-                13 => {
-                    let k = x.fget(1).v.trunc().clamp(-5000.0, 5000.0) as i32;
-                    x.fset(0, a * 2f64.powi(k / 2) * 2f64.powi(k - k / 2));
+                _ => {
+                    let v = f80::scale(a, b, mode, ex);
+                    x.fput(0, v);
                 }
-                14 => x.fset(0, a.sin()),
-                _ => x.fset(0, a.cos()),
-            }
-            if matches!(md & 15, 2 | 11 | 14 | 15) {
-                x.c.fpu.cc &= !4;
             }
         }
         _ => return Err(Trap::Unknown),
     }
     Ok(())
-}
-
-fn ilogb(v: f64) -> i32 {
-    let e = (v.to_bits() >> 52 & 0x7ff) as i32;
-    if e == 0 {
-        ilogb(v * 2f64.powi(64)) - 64
-    } else {
-        e - 1023
-    }
 }

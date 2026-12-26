@@ -526,6 +526,34 @@ fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> (Report, 
     (rep, b.passes)
 }
 
+/// 포장된 프로그램이 풀린 시각과 그 프로그램이 차지한 자리(공간, 시작, 크기).
+/// 풀리기 전에 돈 것은 포장을 푸는 코드뿐이라, 그 순간 메모리에 있던 것은 모두 파일에 눌러 담아 두었던 "박힌 값"이다.
+/// 압축을 푸는 계산까지 되짚으면 출처가 흐려지기만 한다. 다만 그 전에 바깥에서 무언가를 얻었다면(난수, 파일, 서버) 누명이 될 수 있어 믿지 않는다.
+fn gates(m: &Machine, n: u64) -> Vec<(u64, u32, u32, u32)> {
+    let mut v: Vec<(u64, u32, u32, u32)> = vec![];
+    let mut tainted = HashSet::new();
+    // C 라이브러리는 켜질 때마다 스스로 시계를 본다. 그것은 프로그램이 얻은 값이 아니다.
+    let own = |e: &win::Event| m.k.procs.get(e.proc as usize).is_some_and(|p| e.from.wrapping_sub(p.image.0) < p.image.1);
+    for e in m.events.iter().take_while(|e| e.n < n) {
+        match e.kind {
+            "난수" | "읽기" | "받음" => {
+                tainted.insert(e.proc);
+            }
+            "시계" if own(e) => {
+                tainted.insert(e.proc);
+            }
+            "풀림" if !e.path.is_empty() && !tainted.contains(&e.proc) => {
+                let img = m.k.file(&e.path).and_then(|f| crate::pe::Image::parse(&f.data).ok().map(|i| i.size)).unwrap_or(0);
+                if !v.iter().any(|g| g.1 == e.proc && e.off.wrapping_sub(g.2) < g.3) {
+                    v.push((e.n, e.proc, e.from, img));
+                }
+            }
+            _ => {}
+        }
+    }
+    v
+}
+
 fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
     let mut live = Live { mem: HashMap::new(), space: 0, count: 0, reg: [false; LOCS], bank: HashMap::new(), regs: 0 };
     for i in 0..len {
@@ -537,7 +565,12 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
     let mut rec = Rec::default();
     let mut procs = vec![]; // 그때까지 켜진 프로그램마다 켜진 시각과 실행 파일의 자리
     let first = m.epochs_until(n);
+    let mut gate = gates(m, n);
+    let mut poured = vec![];
     for e in (0..=first).rev() {
+        while gate.last().is_some_and(|g| e < first && g.0 >= m.epoch_end(e)) {
+            pour(gate.pop().unwrap(), &mut live, &mut poured);
+        }
         if live.count + live.regs == 0 {
             break;
         }
@@ -557,6 +590,9 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
         let (mut api, mut turn) = (rec.apis.len(), rec.turns.len());
         live.space = rec.turns.last().map_or(rec.space, |t| t.space);
         for i in (0..=rec.ins.len()).rev() {
+            while i > 0 && gate.last().is_some_and(|g| g.0 > rec.start + rec.ins[i - 1].n as u64) {
+                pour(gate.pop().unwrap(), &mut live, &mut poured);
+            }
             // 같은 자리에 둘 다 있으면 시각이 늦은 것부터 되짚는다.
             while turn > 0 && rec.turns[turn - 1].at == i || api > 0 && rec.apis[api - 1].at == i {
                 let t_last = turn > 0 && rec.turns[turn - 1].at == i && (api == 0 || rec.apis[api - 1].at != i || rec.turns[turn - 1].n >= rec.apis[api - 1].n);
@@ -596,11 +632,25 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
         }
     }
     out.sources = found.into_values().collect();
+    out.sources.extend(poured);
     for (space, mut addrs) in left {
         addrs.sort_unstable();
         out.sources.push(Source { n: procs[space as usize].0, origin: Origin::Other, api: String::new(), addrs, baked: true });
     }
     out
+}
+
+/// 풀린 순간에 이르렀다. 그 프로그램 안에 있던 것은 더 좇지 않고 박힌 값으로 친다.
+fn pour((n, space, base, size): (u64, u32, u32, u32), live: &mut Live, out: &mut Vec<Source>) {
+    let mut addrs = vec![];
+    for (p, b) in live.mem.iter().filter(|p| (p.0 >> 20) as u32 == space) {
+        addrs.extend((0..4096u64).filter(|i| b[*i as usize / 64] >> (i & 63) & 1 == 1).map(|i| p << 12 | i).filter(|a| (*a as u32).wrapping_sub(base) < size));
+    }
+    addrs.sort_unstable();
+    addrs.iter().for_each(|a| { live.set_mem(*a, false); });
+    if !addrs.is_empty() {
+        out.push(Source { n, origin: Origin::Other, api: String::new(), addrs, baked: true });
+    }
 }
 
 fn back_ins(rec: &Rec, i: usize, live: &mut Live, touched: &mut HashSet<Loc>, wide: bool) {
@@ -740,7 +790,14 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
     let mut sh = Shadow { mem: HashMap::new(), space: 0, reg: [0; LOCS], bank: HashMap::new() };
     let mut want: HashMap<u64, u8> = HashMap::new();
     let mut first = n;
+    let gate = gates(m, n);
+    let mut late: Vec<&Source> = b.sources.iter().filter(|s| s.baked && gate.iter().any(|g| g.0 == s.n)).collect();
+    late.sort_by_key(|s| std::cmp::Reverse(s.n));
     for s in &b.sources {
+        if s.baked && gate.iter().any(|g| g.0 == s.n) {
+            first = first.min(s.n);
+            continue;
+        }
         if s.baked {
             s.addrs.iter().for_each(|a| sh.set(*a, BAKED));
             first = first.min(s.n); // 켜지자마자 다른 곳(다른 프로그램)으로 옮겨 갔을 수도 있다
@@ -774,6 +831,9 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
         let (mut api, mut turn) = (0, 0);
         sh.space = rec.space;
         for i in 0..=rec.ins.len() {
+            while late.last().is_some_and(|s| rec.ins.get(i).is_none_or(|x| s.n <= rec.start + x.n as u64)) && late.last().is_some_and(|s| i < rec.ins.len() || s.n < m.epoch_end(e)) {
+                late.pop().unwrap().addrs.iter().for_each(|a| sh.set(*a, BAKED));
+            }
             loop {
                 let a = rec.apis.get(api).filter(|a| a.at == i);
                 if let Some(t) = rec.turns.get(turn).filter(|t| t.at == i && a.is_none_or(|a| t.n < a.n)) {

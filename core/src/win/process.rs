@@ -93,9 +93,20 @@ pub fn birth(m: &mut Mem, k: &mut Kernel, b: Birth) -> Result<usize, String> {
     Ok(i)
 }
 
+/// 윈도우 7에서는 안 돈다고 스스로 적어 둔 프로그램인가. 파일 속 "supportedOS" 목록에 7은 없고 8.1이나 10만 있으면 그렇다.
+/// 가짜 PC는 보통 윈도우 7이지만, 이런 프로그램을 켤 때는 윈도우 10이 깔린 PC를 준비한다.
+fn needs_ten(exe: &[u8]) -> bool {
+    let has = |s: &[u8]| exe.windows(s.len()).any(|w| w.eq_ignore_ascii_case(s));
+    has(b"supportedOS") && !has(b"{35138b9a-5d96-4fbd-8e2d-a2440225f93a}") && (has(b"{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}") || has(b"{1f676c76-80e1-4239-95bb-83d0f6d0da78}"))
+}
+
 fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String> {
     let exe = s.exe;
     k.exe = s.path.clone();
+    if k.procs.len() == 1 && needs_ten(exe) {
+        k.os = (10, 0, 19045);
+        super::advapi::upgrade(k);
+    }
     k.admin |= exe.windows(20).any(|w| w == b"requireAdministrator");
     k.cwd = s.cwd;
     k.cmdline = s.cmdline;
@@ -105,7 +116,9 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
     k.heap.end = HEAP;
     k.next_handle = s.handles.keys().max().map_or(0x40, |h| h.next_multiple_of(4)).max(0x40);
     k.handles = Rc::new(s.handles);
-    k.std = s.std.unwrap_or([0x10, 0x14, 0x18]);
+    // 창 프로그램은 표준 입출력 없이 켜진다. 있는 척하면 "창이 없는 환경"으로 알고 제 창 대신 거기에 쓰는 프로그램이 있다.
+    let window = s.exe.get(0x3c..0x40).and_then(|b| s.exe.get(u32::from_le_bytes(b.try_into().unwrap()) as usize + 0x5c)) == Some(&2);
+    k.std = s.std.unwrap_or(if window { [0; 3] } else { [0x10, 0x14, 0x18] });
     for i in 0..3 {
         let h = 0x10 + 4 * i;
         if !k.handles.contains_key(&h) {
@@ -147,17 +160,18 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
     let w = |m: &mut Mem, a: u32, v: u32| m.poke(a, &v.to_le_bytes());
     w(m, TEB, u32::MAX); // 예외 처리 고리의 끝
     w(m, TEB + 4, STACK.0 + STACK.1);
-    w(m, TEB + 8, STACK.0);
+    w(m, TEB + 8, STACK.0 + super::kernel::STACK_FLOOR);
     w(m, TEB + 0x18, TEB);
     w(m, TEB + 0x20, k.pid());
     w(m, TEB + 0x24, tid);
     w(m, TEB + 0x30, PEB);
     w(m, PEB + 0x18, 0x0030_0000);
 
+    shared_page(m, k.os);
     m.map(pe::LDR, pe::LDR_ROOM, RW);
     w(m, PEB + 0x0c, pe::LDR);
     w(m, PEB + 0x64, 1); // CPU 수
-    for (o, v) in [(0xa4, 6), (0xa8, 1), (0xac, 7601), (0xb0, 2), (0xb4, 3), (0xb8, 5), (0xbc, 1)] {
+    for (o, v) in [(0xa4, k.os.0), (0xa8, k.os.1), (0xac, k.os.2), (0xb0, 2), (0xb4, 3), (0xb8, 5), (0xbc, 1)] {
         w(m, PEB + o, v);
     }
     // 켜질 때 받은 것들(RTL_USER_PROCESS_PARAMETERS)
@@ -668,7 +682,7 @@ fn reach(x: &mut Ctx, write: bool) -> R {
     Ok(TRUE)
 }
 /// 다른 프로그램 안에서 할 일을 하고 돌아온다.
-fn inside(x: &mut Ctx, h: u32, f: impl FnOnce(&mut Ctx) -> R) -> R {
+pub fn inside(x: &mut Ctx, h: u32, f: impl FnOnce(&mut Ctx) -> R) -> R {
     let Some(i) = of(x, h) else { return Ok(x.err(6)) };
     let (me, teb) = (x.k.proc, x.k.teb);
     if i != me {
@@ -722,6 +736,47 @@ fn process32<const W: bool, const FIRST: bool>(x: &mut Ctx) -> R {
     }
     x.out_s::<W>(a + 36, 260, &p.2)?;
     Ok(TRUE)
+}
+/// 불러온 DLL 목록. 앞서 어디까지 봤는지는 받은 칸에 적힌 주소로 안다.
+fn module32<const W: bool, const FIRST: bool>(x: &mut Ctx) -> R {
+    let a = x.a(1)?;
+    let last = x.m.read(a + 28, 4)?;
+    let v = &x.k.modules;
+    let at = if FIRST { 0 } else { v.iter().rposition(|m| m.base == last).map_or(v.len(), |i| i + 1) };
+    let Some(m) = v.get(at).cloned() else { return Ok(x.err(18)) };
+    let pid = x.k.procs[x.k.proc].pid;
+    for (i, d) in [1, pid, 0xffff, 0xffff, m.base, m.size, m.base].into_iter().enumerate() {
+        x.put32(a + 4 + 4 * i as u32, d)?;
+    }
+    x.out_s::<W>(a + 32, 256, base(&m.path))?;
+    x.out_s::<W>(a + 32 + if W { 512 } else { 256 }, 260, &m.path)?;
+    Ok(TRUE)
+}
+pub fn modules(x: &mut Ctx) -> R {
+    let (out, room) = (x.a(1)?, x.a(2)? / 4);
+    let Some(p) = misc::whose(x)? else { return Ok(x.err(6)) };
+    // 다른 프로그램의 속은 들여다보지 않으므로 실행 파일 하나만 보인다
+    let mut v = vec![x.k.procs[p].image.0];
+    if p == x.k.proc {
+        x.k.modules.iter().for_each(|m| if !v.contains(&m.base) { v.push(m.base) });
+    }
+    for (i, b) in v.iter().take(room as usize).enumerate() {
+        x.put32(out + 4 * i as u32, *b)?;
+    }
+    x.put32(x.a(3)?, 4 * v.len() as u32)?;
+    Ok(TRUE)
+}
+/// GetModuleFileNameEx가 가리키는 파일. 둘째 인자가 0이면 프로그램 자신이다.
+pub fn module_path(x: &Ctx) -> Result<Option<String>, Stop> {
+    let (Some(p), h) = (misc::whose(x)?, x.a(1)?) else { return Ok(None) };
+    if h == 0 || h == x.k.procs[p].image.0 {
+        return Ok(Some(x.k.procs[p].path.clone()));
+    }
+    Ok(x.k.modules.iter().find(|m| p == x.k.proc && m.base == h).map(|m| m.path.clone()))
+}
+pub fn module_name<const W: bool, const FULL: bool>(x: &mut Ctx) -> R {
+    let Some(p) = module_path(x)? else { return Ok(x.err(6)) };
+    x.out_s::<W>(x.a(2)?, x.a(3)?, if FULL { &p } else { base(&p) })
 }
 fn open(x: &mut Ctx) -> R {
     let (pass, pid) = (x.a(1)? != 0, x.a(2)?);
@@ -782,5 +837,52 @@ pub const PROCESS: &[Api] = apis! { "kernel32.dll";
     Process32NextW 2 process32::<true, false>;
     Process32First 2 process32::<false, true>;
     Process32Next 2 process32::<false, false>;
-    Module32FirstW 2 |x| Ok(x.err(18));
+    Module32FirstW 2 module32::<true, true>;
+    Module32NextW 2 module32::<true, false>;
+    Module32First 2 module32::<false, true>;
+    Module32Next 2 module32::<false, false>;
 };
+
+// ---- 모든 프로그램이 함께 보는 벽(KUSER_SHARED_DATA) ----
+
+/// 윈도우가 함수를 부르지 않고도 시각과 버전을 볼 수 있게 늘 같은 자리에 걸어 두는 읽기 전용 한 장
+const WALL: u32 = 0x7ffe_0000;
+fn shared_page(m: &mut Mem, os: (u32, u32, u32)) {
+    m.map(WALL, 0x1000, mem::R);
+    let mut w = |o: u32, v: u32| m.poke(WALL + o, &v.to_le_bytes());
+    w(4, 0x0fa0_0000); // 눈금 하나가 15.625ms
+    w(0x2c, 0x014c_014c); // 32비트 인텔
+    w(0x240, 0);
+    w(0x244, 0x20_0000);
+    if os.0 >= 10 {
+        w(0x260, os.2);
+    }
+    w(0x264, 1); // 서버가 아닌 보통 PC
+    w(0x268, 1);
+    w(0x26c, os.0);
+    w(0x270, os.1);
+    // CPU가 할 줄 아는 것. IsProcessorFeaturePresent의 답과 같다
+    for i in [2, 3, 6, 8, 10, 12] {
+        m.poke(WALL + 0x274 + i, &[1]);
+    }
+    let mut w = |o: u32, v: u32| m.poke(WALL + o, &v.to_le_bytes());
+    w(0x2d0, 0x100);
+    w(0x2d4, 2 << 8); // 디버거 없음. 실행 막기는 고른 프로그램만
+    w(0x2d8, 1);
+    w(0x2e8, 0x4_0000);
+    let dir: Vec<u8> = "C:\\Windows\0".encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
+    m.poke(WALL + 0x30, &dir);
+    clock(m, 0);
+}
+/// 벽시계를 맞춘다: 켜진 뒤 흐른 시간, 지금 시각, 눈금 수. 세 토막(아래, 위, 위)으로 적는 것은 진짜와 같다.
+pub fn clock(m: &mut Mem, ms: u64) {
+    let up = (ms + super::kernel::UPTIME) * 10_000;
+    let mut put = |o: u32, v: u64| {
+        let (lo, hi) = ((v as u32).to_le_bytes(), ((v >> 32) as u32).to_le_bytes());
+        m.poke(WALL + o, &[lo, hi, hi].concat());
+    };
+    put(8, up);
+    put(0x14, START + ms * 10_000);
+    put(0x320, up / 156_250);
+    m.poke(WALL, &((up / 156_250) as u32).to_le_bytes());
+}

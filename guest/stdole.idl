@@ -1,0 +1,119 @@
+// 기본 형 설명서(stdole2.tlb)의 원본. 다른 설명서들이 여기의 IUnknown, IDispatch와 글꼴, 그림을 가리킨다.
+// widl은 자동화의 기본 형을 이름으로 알아보므로 이름만 있으면 된다. 이 줄들은 설명서에 들어가지 않는다.
+typedef short VARIANT_BOOL;
+typedef short *BSTR;
+typedef long SCODE;
+typedef long HRESULT;
+typedef struct tagCY { hyper v; } CURRENCY;
+typedef struct tagVARIANT { short vt; } VARIANT;
+[uuid(00020430-0000-0000-C000-000000000046), version(2.0), helpstring("OLE Automation"), lcid(0)]
+library stdole {
+  typedef [uuid(66504301-BE0F-101A-8BBB-00AA00300CAB), public] unsigned long OLE_COLOR;
+  typedef [public] long OLE_XPOS_PIXELS;
+  typedef [public] long OLE_YPOS_PIXELS;
+  typedef [public] long OLE_XSIZE_PIXELS;
+  typedef [public] long OLE_YSIZE_PIXELS;
+  typedef [public] long OLE_XPOS_HIMETRIC;
+  typedef [public] long OLE_YPOS_HIMETRIC;
+  typedef [public] long OLE_XSIZE_HIMETRIC;
+  typedef [public] long OLE_YSIZE_HIMETRIC;
+  typedef [public] float OLE_XPOS_CONTAINER;
+  typedef [public] float OLE_YPOS_CONTAINER;
+  typedef [public] int OLE_HANDLE;
+  typedef [public] VARIANT_BOOL OLE_OPTEXCLUSIVE;
+  typedef [public] VARIANT_BOOL OLE_CANCELBOOL;
+  typedef [public] VARIANT_BOOL OLE_ENABLEDEFAULTBOOL;
+  typedef [public] BSTR FONTNAME;
+  typedef [public] CURRENCY FONTSIZE;
+  typedef [public] VARIANT_BOOL FONTBOLD;
+  typedef [public] VARIANT_BOOL FONTITALIC;
+  typedef [public] VARIANT_BOOL FONTUNDERSCORE;
+  typedef [public] VARIANT_BOOL FONTSTRIKETHROUGH;
+
+  typedef [hidden] struct GUID { unsigned long Data1; unsigned short Data2; unsigned short Data3; unsigned char Data4[8]; } GUID;
+  typedef [hidden] struct DISPPARAMS { VARIANT *rgvarg; long *rgdispidNamedArgs; unsigned int cArgs; unsigned int cNamedArgs; } DISPPARAMS;
+  typedef [hidden] struct EXCEPINFO { unsigned short wCode; unsigned short wReserved; BSTR bstrSource; BSTR bstrDescription; BSTR bstrHelpFile; unsigned long dwHelpContext; void *pvReserved; void *pfnDeferredFillIn; SCODE scode; } EXCEPINFO;
+
+  [odl, uuid(00000000-0000-0000-C000-000000000046), hidden]
+  interface IUnknown {
+    [restricted] HRESULT _stdcall QueryInterface([in] GUID *riid, [out] void **ppvObj);
+    [restricted] unsigned long _stdcall AddRef();
+    [restricted] unsigned long _stdcall Release();
+  }
+  [odl, uuid(00020400-0000-0000-C000-000000000046), restricted]
+  interface IDispatch : IUnknown {
+    [restricted] HRESULT _stdcall GetTypeInfoCount([out] unsigned int *pctinfo);
+    [restricted] HRESULT _stdcall GetTypeInfo([in] unsigned int itinfo, [in] unsigned long lcid, [out] void **pptinfo);
+    [restricted] HRESULT _stdcall GetIDsOfNames([in] GUID *riid, [in] char **rgszNames, [in] unsigned int cNames, [in] unsigned long lcid, [out] long *rgdispid);
+    [restricted] HRESULT _stdcall Invoke([in] long dispidMember, [in] GUID *riid, [in] unsigned long lcid, [in] unsigned short wFlags, [in] DISPPARAMS *pdispparams, [out] VARIANT *pvarResult, [out] EXCEPINFO *pexcepinfo, [out] unsigned int *puArgErr);
+  }
+  [odl, uuid(00020404-0000-0000-C000-000000000046), hidden]
+  interface IEnumVARIANT : IUnknown {
+    HRESULT _stdcall Next([in] unsigned long celt, [in] VARIANT *rgvar, [out] unsigned long *pceltFetched);
+    HRESULT _stdcall Skip([in] unsigned long celt);
+    HRESULT _stdcall Reset();
+    HRESULT _stdcall Clone([out] IEnumVARIANT **ppenum);
+  }
+  [odl, uuid(BEF6E002-A874-101A-8BBA-00AA00300CAB), helpstring("Font Object"), hidden]
+  interface IFont : IUnknown {
+    [propget] HRESULT Name([out, retval] BSTR *pname);
+    [propput] HRESULT Name([in] BSTR name);
+    [propget] HRESULT Size([out, retval] CURRENCY *psize);
+    [propput] HRESULT Size([in] CURRENCY size);
+    [propget] HRESULT Bold([out, retval] VARIANT_BOOL *pbold);
+    [propput] HRESULT Bold([in] VARIANT_BOOL bold);
+    [propget] HRESULT Italic([out, retval] VARIANT_BOOL *pitalic);
+    [propput] HRESULT Italic([in] VARIANT_BOOL italic);
+    [propget] HRESULT Underline([out, retval] VARIANT_BOOL *punderline);
+    [propput] HRESULT Underline([in] VARIANT_BOOL underline);
+    [propget] HRESULT Strikethrough([out, retval] VARIANT_BOOL *pstrikethrough);
+    [propput] HRESULT Strikethrough([in] VARIANT_BOOL strikethrough);
+    [propget] HRESULT Weight([out, retval] short *pweight);
+    [propput] HRESULT Weight([in] short weight);
+    [propget] HRESULT Charset([out, retval] short *pcharset);
+    [propput] HRESULT Charset([in] short charset);
+    [propget] HRESULT hFont([out, retval] OLE_HANDLE *phfont);
+    HRESULT Clone([out] IFont **ppfont);
+    HRESULT IsEqual([in] IFont *pfontOther);
+    HRESULT SetRatio([in] long cyLogical, [in] long cyHimetric);
+    HRESULT AddRefHfont([in] OLE_HANDLE hfont);
+    HRESULT ReleaseHfont([in] OLE_HANDLE hfont);
+  }
+  [uuid(BEF6E003-A874-101A-8BBA-00AA00300CAB)]
+  dispinterface Font {
+    properties:
+      [id(0)] BSTR Name;
+      [id(2)] CURRENCY Size;
+      [id(3)] VARIANT_BOOL Bold;
+      [id(4)] VARIANT_BOOL Italic;
+      [id(5)] VARIANT_BOOL Underline;
+      [id(6)] VARIANT_BOOL Strikethrough;
+      [id(7)] short Weight;
+      [id(8)] short Charset;
+    methods:
+  }
+  typedef [public] Font IFontDisp;
+  [uuid(0BE35203-8F91-11CE-9DE3-00AA004BB851)] coclass StdFont { [default] dispinterface Font; interface IFont; }
+  [odl, uuid(7BF80980-BF32-101A-8BBB-00AA00300CAB), helpstring("Picture Object"), hidden]
+  interface IPicture : IUnknown {
+    [propget] HRESULT Handle([out, retval] OLE_HANDLE *phandle);
+    [propget] HRESULT hPal([out, retval] OLE_HANDLE *phpal);
+    [propget] HRESULT Type([out, retval] short *ptype);
+    [propget] HRESULT Width([out, retval] OLE_XSIZE_HIMETRIC *pwidth);
+    [propget] HRESULT Height([out, retval] OLE_YSIZE_HIMETRIC *pheight);
+  }
+  [uuid(7BF80981-BF32-101A-8BBB-00AA00300CAB)]
+  dispinterface Picture {
+    properties:
+      [id(0)] OLE_HANDLE Handle;
+      [id(2)] OLE_HANDLE hPal;
+      [id(3)] short Type;
+      [id(4)] OLE_XSIZE_HIMETRIC Width;
+      [id(5)] OLE_YSIZE_HIMETRIC Height;
+    methods:
+  }
+  typedef [public] Picture IPictureDisp;
+  [uuid(0BE35204-8F91-11CE-9DE3-00AA004BB851)] coclass StdPicture { [default] dispinterface Picture; interface IPicture; }
+  typedef enum OLE_TRISTATE { Unchecked = 0, Checked = 1, Gray = 2 } OLE_TRISTATE;
+  typedef enum LoadPictureConstants { Default = 0, Monochrome = 1, VgaColor = 2, Color = 4 } LoadPictureConstants;
+}

@@ -104,7 +104,7 @@ static u32 send(u32 h, u32 m, u32 a, u32 b, int ansi, u32 timeout, int *ok) {
   Wnd *w = WE(h);
   if (!w) { if (ok) *ok = 0; return 0; }
   u32 me = fs_get(0x24);
-  if (!w->tid) return 0; // 바탕 창
+  if (!w->tid) return w->pid && (m == 0xd || m == 0xe) ? call_wnd(w, m, a, b, ansi) : 0; // 바탕 창. 탐색기의 창은 제목만 알려 준다
   if (w->tid == me) return call_wnd(w, m, a, b, ansi);
   Sent s = {NULL, {h, m, a, b}, ansi, me};
   push_sent(queue_of(w->tid), &s);

@@ -33,7 +33,7 @@ int API AppendMenuW(u32 h, u32 f, u32 id, const wch *t) { return add_item(h, TOP
 int API AppendMenuA(u32 h, u32 f, u32 id, const char *t) { return add_item(h, TOPMOST, f, id, (wch *)t, 0); }
 int API InsertMenuW(u32 h, u32 at, u32 f, u32 id, const wch *t) { return add_item(h, at, f, id, t, 1); }
 int API InsertMenuA(u32 h, u32 at, u32 f, u32 id, const char *t) { return add_item(h, at, f, id, (wch *)t, 0); }
-static int modify(u32 h, u32 at, u32 f, u32 id, const wch *t, int w) { Mi *i = find_item(&h, at, f & MF_POS, NULL); if (!i) return 0; u32 old = i->sub; release(i->text); memset(i, 0, sizeof *i); fill_item(i, f, id, t, w); if (old && old != i->sub) menu_free(old); M(h)->w = 0; return 1; }
+static int modify(u32 h, u32 at, u32 f, u32 id, const wch *t, int w) { Mi *i = find_item(&h, at, f & MF_POS, NULL); if (!i) return 0; u32 old = i->sub; release(i->text); memset(i, 0, sizeof *i); fill_item(i, f, id, t, w); if (!(f & MF_POP)) i->sub = old; else if (old && old != i->sub) menu_free(old); /* 아래로 펼쳐지는 메뉴는 새것을 줄 때만 바뀐다 */ M(h)->w = 0; return 1; }
 int API ModifyMenuW(u32 h, u32 at, u32 f, u32 id, const wch *t) { return modify(h, at, f, id, t, 1); }
 int API ModifyMenuA(u32 h, u32 at, u32 f, u32 id, const char *t) { return modify(h, at, f, id, (wch *)t, 0); }
 static int remove_item(u32 h, u32 id, u32 f, int deep) { int at; Mi *i = find_item(&h, id, f & MF_POS, &at); if (!i) return 0; item_free(i, deep); Menu *m = M(h); m->n--; memmove(m->v + at, m->v + at + 1, (m->n - at) * sizeof(Mi)); m->w = 0; return 1; }

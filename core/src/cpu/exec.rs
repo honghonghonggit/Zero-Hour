@@ -488,7 +488,9 @@ impl<T: Trace> Run<'_, T> {
         let mut to = next;
         let bits = 8 * s;
         match i.op {
-            Op::Nop | Op::Fwait => {}
+            Op::Nop => {}
+            Op::Fwait if self.c.fpu.pending() != 0 => return Err(Trap::Float),
+            Op::Fwait => {}
             Op::Xchg => {
                 // 두 방향의 옮기기로 나눠 적어야 출처가 뒤섞이지 않는다.
                 let ad = if i.a == Arg::Mem { self.ea(i) } else { 0 };

@@ -1,0 +1,44 @@
+// t_typelib이 쓰는 형 설명서. 여러 종류의 형과 인자를 하나씩 담았다.
+typedef short VARIANT_BOOL;
+typedef short *BSTR;
+typedef long HRESULT;
+typedef double DATE;
+typedef struct tagCY { hyper v; } CURRENCY;
+typedef struct tagVARIANT { short vt; } VARIANT;
+[object, local, uuid(00000000-0000-0000-C000-000000000046)] interface IUnknown { HRESULT QueryInterface([in] void *a, [out] void **b); unsigned long AddRef(); unsigned long Release(); }
+[object, local, uuid(00020400-0000-0000-C000-000000000046)] interface IDispatch : IUnknown {
+  HRESULT GetTypeInfoCount([out] unsigned int *a); HRESULT GetTypeInfo([in] unsigned int a, [in] unsigned long b, [out] void **c);
+  HRESULT GetIDsOfNames([in] void *a, [in] void *b, [in] unsigned int c, [in] unsigned long d, [out] long *e);
+  HRESULT Invoke([in] long a, [in] void *b, [in] unsigned long c, [in] unsigned short d, [in] void *e, [out] VARIANT *f, [out] void *g, [out] unsigned int *h);
+}
+[uuid(5a480001-0000-4000-8000-000000000001), version(2.5), helpstring("Zero-Hour test"), lcid(0)]
+library ZeroTest {
+  importlib("stdole2.tlb");
+  typedef [public, helpstring("a color")] enum Color { Red = 1, Green = 2, Blue = 40, Far = 0x7fffffff } Color;
+  typedef struct Point { long x; double y; short z[3]; BSTR name; } Point;
+  typedef union Either { long l; float f; } Either;
+  typedef [public] Color ColorAlias;
+  interface IShape;
+  [object, uuid(5a480002-0000-4000-8000-000000000001), dual, oleautomation, helpstring("A shape"), nonextensible]
+  interface IShape : IDispatch {
+    [id(1), helpstring("adds two")] HRESULT Add([in] long a, [in] short b, [out, retval] long *sum);
+    [id(2), propget] HRESULT Name([out, retval] BSTR *s);
+    [id(2), propput] HRESULT Name([in] BSTR s);
+    [id(3)] HRESULT Mix([in] double d, [in] float f, [in] VARIANT v, [in] VARIANT_BOOL b, [in, defaultvalue(7)] long n, [out, retval] double *r);
+    [id(4)] HRESULT Fail([in] long code);
+    [id(5)] HRESULT Swap([in, out] long *a, [in, out] BSTR *s);
+    [id(6)] HRESULT Opt([in] long a, [in, optional] VARIANT o, [out, retval] VARIANT *r);
+    [id(7), propget] HRESULT Tint([out, retval] Color *c);
+    [id(7), propput] HRESULT Tint([in] Color c);
+    [id(8), propget] HRESULT Self([out, retval] IShape **s);
+    [id(9), propget] HRESULT Item([in] long i, [out, retval] long *v);
+    [id(9), propput] HRESULT Item([in] long i, [in] long v);
+    [id(10)] HRESULT Money([in] CURRENCY c, [in] DATE d, [in, defaultvalue("hello")] BSTR s, [out, retval] BSTR *r);
+  }
+  [object, uuid(5a480003-0000-4000-8000-000000000001)]
+  interface IPlain : IUnknown { HRESULT Go([in] Point *p, [in] SAFEARRAY(long) a); unsigned long Raw([in] unsigned char c); }
+  [uuid(5a480004-0000-4000-8000-000000000001)]
+  dispinterface DEvents { properties: [id(20)] long Count; methods: [id(21)] void Fired([in] long n, [in] BSTR why); }
+  [uuid(5a480005-0000-4000-8000-000000000001), helpstring("Shape class")]
+  coclass Shape { [default] interface IShape; interface IPlain; [default, source] dispinterface DEvents; }
+}

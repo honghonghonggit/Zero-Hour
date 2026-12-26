@@ -32,6 +32,7 @@ int K GlobalUnlock(void *);
 void *K GlobalFree(void *);
 u32 K GlobalSize(void *);
 int K MulDiv(int, int, int);
+int K lstrcmpA(const char *, const char *);
 int K lstrcmpiW(const wch *, const wch *);
 int K lstrcmpW(const wch *, const wch *);
 int K CompareStringW(u32, u32, const wch *, int, const wch *, int);

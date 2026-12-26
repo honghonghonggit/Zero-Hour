@@ -7,5 +7,7 @@ pub mod machine;
 pub mod mem;
 pub mod pe;
 pub mod slice;
+pub mod text;
+pub mod unpack;
 pub mod web;
 pub mod win;

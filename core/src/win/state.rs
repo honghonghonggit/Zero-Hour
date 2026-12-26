@@ -72,6 +72,9 @@ pub enum Handle {
     Obj(u32),
     /// 이름 없는 통로. 번호와, 쓰는 쪽인가
     Pipe(u32, bool),
+    /// 이름 있는 통로(pipes.rs)의 한쪽 끝. r, w는 손님이 읽고 쓰는 통로, msg는 덩어리째 읽기,
+    /// quick은 기다리지 않기, late는 나중에 끝나도 되게 열었음
+    Named { id: u32, server: bool, r: u32, w: u32, msg: bool, quick: bool, late: bool },
     Dir(String),
     Map { key: Option<String>, name: String, size: u32, write: bool, id: u32 },
     Crypt,
@@ -100,12 +103,18 @@ pub struct Module {
     pub tls: Option<Tls>,
     /// 시작 함수보다 먼저 불러야 할 함수
     pub calls: Vec<u32>,
+    /// 압축된 파일이면 자기를 푸는 코드가 있는 자리(처음, 끝)
+    pub stub: Option<(u32, u32)>,
+    /// "시작 함수를 부르지 말라"며 올린 것. 제대로 다시 올리라고 하면 처음부터 새로 올려야 한다
+    pub raw: bool,
 }
 /// 통로 하나. 아직 아무도 읽지 않은 내용과, 지금까지 지나간 바이트 수
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pipe {
     pub data: Vec<u8>,
     pub gone: u32,
+    /// 한 번에 쓴 덩어리의 길이들. 덩어리를 따지지 않는 통로에서는 비어 있다
+    pub cuts: Vec<u32>,
 }
 /// 메모리에 펼쳐 놓은 파일
 #[derive(Clone, Debug, PartialEq)]
@@ -148,12 +157,18 @@ pub struct Kernel {
     pub next_handle: u32,
     pub modules: Rc<Vec<Module>>,
     /// 가져다 쓰려 했지만 아직 만들지 않은 함수. 부르는 순간 멈춘다.
-    pub missing: Rc<Vec<String>>,
+    pub missing: Rc<Vec<super::known::Lost>>,
+    /// 그 가운데 불려서 "실패"라고 답한 것들의 번호
+    pub refused: Rc<std::collections::BTreeSet<u32>>,
     /// 압축된 실행 파일(UPX 등)이 스스로 풀리는 중인가. 함수를 DLL마다 하나씩만 가져오는 것을 보고 짐작한다.
     /// 푸는 코드는 원래 프로그램이 쓰던 함수를 하나라도 못 찾으면 말없이 꺼지므로, 이때는 없는 함수도 "부르면 멈추는 자리"로 준다.
     pub packed: bool,
+    /// 파일에 없던 코드가 실행된 구역들(unpack.rs). 같은 구역을 두 번 말하지 않으려고 적어 둔다.
+    pub loose: Rc<Vec<u32>>,
     /// 실행 파일이 관리자 권한을 달라고 적어 두었으면 켠 사람이 "예"를 눌렀다고 본다.
     pub admin: bool,
+    /// 가짜 PC에 깔린 윈도우의 판(큰 번호, 작은 번호, 빌드)
+    pub os: (u32, u32, u32),
     /// 다음에 켜는 프로그램에 관리자 권한을 줄 것인가. "관리자 권한으로 실행"을 부탁받은 때
     pub raise: bool,
     /// 원래 있던 파일을 지키는 중인가. 번호가 born보다 작은 것이 원래 있던 파일이다.
@@ -163,6 +178,8 @@ pub struct Kernel {
     pub screen: (u32, u32),
     pub exe: String,
     pub cwd: String,
+    /// DLL을 더 찾아볼 폴더. SetDllDirectory가 정한 것은 번호가 0, AddDllDirectory가 더한 것은 돌려준 번호
+    pub dll_dirs: Rc<Vec<(u32, String)>>,
     pub cmdline: String,
     pub stdin: Rc<Vec<u8>>,
     pub stdin_at: usize,
@@ -227,6 +244,10 @@ pub struct Kernel {
     /// 켠 쪽이 정해 준 창의 모양(STARTUPINFO의 표시와 ShowWindow 값)
     pub start: (u32, u32),
     pub pipes: Rc<BTreeMap<u32, Pipe>>,
+    pub named: Rc<BTreeMap<u32, super::pipes::Named>>,
+    pub later: Rc<Vec<super::pipes::Later>>,
+    /// 지켜보는 폴더(watch.rs). 열쇠는 폴더 손잡이의 연 번호
+    pub watches: Rc<BTreeMap<u64, super::watch::Watch>>,
     /// 여러 프로그램이 함께 펼쳐 보는 메모리의 내용. 도는 프로그램이 바뀔 때마다 맞춘다(process.rs).
     pub shared: Rc<BTreeMap<u32, Rc<Vec<u8>>>>,
     pub views: Rc<BTreeMap<u32, View>>,
@@ -256,8 +277,10 @@ own! {
     handles: Rc<BTreeMap<u32, Held>>,
     next_handle: u32,
     modules: Rc<Vec<Module>>,
-    missing: Rc<Vec<String>>,
+    missing: Rc<Vec<super::known::Lost>>,
+    refused: Rc<std::collections::BTreeSet<u32>>,
     packed: bool,
+    loose: Rc<Vec<u32>>,
     admin: bool,
     exe: String,
     cwd: String,
@@ -293,6 +316,7 @@ impl Kernel {
             fs: Rc::default(),
             reg: Rc::new(super::advapi::factory()),
             reg_at: Rc::default(),
+            dll_dirs: Rc::default(),
             next_value: 0,
             opens: Rc::default(),
             next_open: 0,
@@ -303,7 +327,10 @@ impl Kernel {
             next_file: 1,
             modules: Rc::default(),
             missing: Rc::default(),
+            refused: Rc::default(),
             packed: false,
+            loose: Rc::default(),
+            os: (6, 1, 7601),
             admin: false,
             raise: false,
             guard: false,
@@ -337,7 +364,7 @@ impl Kernel {
             last: 0,
             threads: vec![],
             cur: 0,
-            turn: u64::MAX,
+            turn: 0,
             slice: super::sched::TURN,
             resched: false,
             objs: Rc::default(),
@@ -357,6 +384,9 @@ impl Kernel {
             std: [0x10, 0x14, 0x18],
             start: (0, 0),
             pipes: Rc::default(),
+            named: Rc::default(),
+            later: Rc::default(),
+            watches: Rc::default(),
             shared: Rc::default(),
             views: Rc::default(),
             last_io: 0,
@@ -422,7 +452,19 @@ impl Kernel {
             match t.remove(&held.open) {
                 // 쓰는 쪽이 사라졌으면 읽는 쪽은 끝을 봐야 한다
                 Some((_, Handle::Pipe(id, _))) => self.wake(super::os::PIPE | id as u64, false),
+                Some((_, Handle::Named { id, r, w, .. })) => {
+                    let n = self.named.get(&id).map_or((r, w), |n| (n.to_client, n.to_server));
+                    for p in [n.0, n.1] {
+                        self.wake(super::os::PIPE | p as u64, false);
+                    }
+                }
                 Some((_, Handle::Sock(id))) => self.hang_up(id),
+                Some((_, Handle::Dir(_))) => {
+                    let key = held.open as u64;
+                    if self.watches.contains_key(&key) {
+                        Rc::make_mut(&mut self.watches).remove(&key);
+                    }
+                }
                 _ => {}
             }
         }

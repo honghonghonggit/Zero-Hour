@@ -4,16 +4,21 @@ mod refuse;
 mod version;
 pub mod advapi;
 pub mod crypt;
+mod gl;
 pub mod kernel;
+pub mod known;
 pub mod misc;
 pub mod net;
 pub use misc::by_number;
 pub mod os;
+pub mod pipes;
 pub mod process;
+pub mod psapi;
 pub mod sched;
 pub mod seh;
 pub mod state;
 pub mod user;
+pub mod watch;
 
 use crate::cpu::*;
 use crate::mem::{Fault, Loc, Mem};
@@ -87,6 +92,8 @@ pub enum Origin {
 
 /// 함께 보는 메모리의 내용을 옮긴 일. 윈도우 함수가 아니라서 번호가 따로 있다.
 pub const SHARE: u32 = u32::MAX - 1;
+/// 가짜 PC에 없는 함수에 "실패"라고 답한 일
+pub const REFUSED: u32 = u32::MAX - 2;
 #[derive(Clone, Debug)]
 pub struct Out {
     pub addr: Loc,
@@ -146,8 +153,8 @@ macro_rules! apis {
 pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
-        kernel::K32, sched::SCHED, os::OS, process::PROCESS, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, net::HOST, net::WS2, net::PING, net::PING_OLD, SENSAPI, SECUR32,
-        CRYPT32, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DSOUND, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, PSAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::URLS, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::OPENGL, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::OLEDLG, refuse::ACCOUNTS, refuse::KERNEL, refuse::CERTS, refuse::ROUTES, refuse::TERMINAL, refuse::ETC, absent::DOWNLOAD, refuse::SHARES, refuse::SOUND, refuse::CODECS, refuse::FILMS, refuse::NAMES, refuse::MODULES, refuse::INSTALLED,
+        kernel::K32, sched::SCHED, os::OS, pipes::PIPES, process::PROCESS, psapi::K32, psapi::PSAPI, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, net::HOST, net::WS2, net::PING, net::PING_OLD, SENSAPI, SECUR32,
+        CRYPT32, watch::WATCH, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::URLS, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::OLEDLG, refuse::ACCOUNTS, refuse::KERNEL, refuse::CERTS, refuse::ROUTES, refuse::TERMINAL, refuse::ETC, absent::DOWNLOAD, refuse::SHARES, refuse::SOUND, refuse::CODECS, refuse::FILMS, refuse::NAMES, refuse::INSTALLED,
     ]
 }
 pub fn api(id: u32) -> Option<&'static Api> {
@@ -181,14 +188,24 @@ pub fn names(dll: &str) -> impl Iterator<Item = (&'static str, u32)> + '_ {
 }
 /// 본체가 직접 처리하는 DLL은 메모리에 머리글과 함수 목록만 있다(pe::husk). 자리는 여기서 정한다.
 const FAKE_DLL: u32 = 0x7b00_0000;
-pub fn fake(name: &str) -> Option<u32> {
-    let mut seen: Vec<&str> = vec![];
-    for a in tables().iter().flat_map(|t| t.iter()) {
-        if !seen.contains(&a.dll) {
-            seen.push(a.dll);
+pub fn fakes() -> &'static [&'static str] {
+    static ALL: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut v: Vec<&str> = vec![];
+        for d in tables().iter().flat_map(|t| t.iter()).map(|a| a.dll).chain(known::dlls()) {
+            if !v.contains(&d) {
+                v.push(d);
+            }
         }
-    }
-    seen.iter().position(|d| *d == name).map(|i| FAKE_DLL + i as u32 * 0x10000)
+        v
+    })
+}
+/// 우리가 만든 함수가 하나라도 든 DLL인가
+pub fn made(name: &str) -> bool {
+    tables().iter().flat_map(|t| t.iter()).any(|a| a.dll == name)
+}
+pub fn fake(name: &str) -> Option<u32> {
+    fakes().iter().position(|d| *d == name).map(|i| FAKE_DLL + i as u32 * 0x10000)
 }
 /// kernelbase, api-ms-win-… 같은 다른 이름을 하나로 모은다.
 pub fn dll_name(s: &str) -> String {
@@ -231,6 +248,7 @@ impl Ctx<'_> {
         let (n, ms, from) = (self.n, self.ms(), self.ret_addr());
         let file = self.k.file(path).or_else(|| self.k.file(&detail)).map_or(0, |f| f.id);
         let proc = self.k.proc as u32;
+        self.stirred(kind, path, &detail);
         self.events.push(Event { n, ms, kind, proc, path: path.into(), detail, from, buf, len, off, file });
     }
     pub fn put(&mut self, a: u32, b: &[u8], from: Origin) -> Result<(), Stop> {
@@ -279,7 +297,7 @@ impl Ctx<'_> {
             if c == 0 {
                 break;
             }
-            v.push(c as u16);
+            v.push(if W || c < 128 { c as u16 } else { crate::text::from_ansi(&[c as u8])[0] });
         }
         Ok(String::from_utf16_lossy(&v))
     }
@@ -287,7 +305,7 @@ impl Ctx<'_> {
         if W {
             s.encode_utf16().flat_map(|c| c.to_le_bytes()).collect()
         } else {
-            s.chars().map(|c| if (c as u32) < 256 { c as u32 as u8 } else { b'?' }).collect()
+            crate::text::to_ansi(s)
         }
     }
     /// 버퍼에 글자를 담는 함수들의 공통 약속: 들어가면 길이를, 모자라면 필요한 크기를 돌려준다.

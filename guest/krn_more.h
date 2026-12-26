@@ -116,10 +116,6 @@ u32 API GetSystemWow64DirectoryW(wch *b, u32 n) { SetLastError(120); return 0; }
 u32 API GetSystemWow64DirectoryA(char *b, u32 n) { SetLastError(120); return 0; }
 int API SetSystemTime(const void *t) { SetLastError(1314); return 0; } // 관리자가 아니면 시계를 못 고친다
 int API SetLocalTime(const void *t) { SetLastError(1314); return 0; }
-int API WaitNamedPipeW(const wch *n, u32 ms) { SetLastError(2); return 0; }
-int API WaitNamedPipeA(const char *n, u32 ms) { SetLastError(2); return 0; }
-int API ConnectNamedPipe(void *h, void *o) { SetLastError(6); return 0; }
-int API SetNamedPipeHandleState(void *h, u32 *m, u32 *a, u32 *b) { SetLastError(6); return 0; }
 int API GetNumaNodeProcessorMaskEx(u16 n, u16 *a) { memset(a, 0, 12); if (n) { SetLastError(87); return 0; } *(u32 *)a = 1; return 1; }
 /** 어느 처리기에서 돌지: 묶음 0의 처리기 하나뿐이다 */
 int API GetThreadGroupAffinity(void *t, u32 *o) { o[0] = 1; o[1] = o[2] = 0; return 1; }
@@ -143,3 +139,17 @@ u16 API GetMaximumProcessorGroupCount(void) { return 1; }
 u32 API GetActiveProcessorCount(u16 g) { return 1; }
 u32 API GetMaximumProcessorCount(u16 g) { return 1; }
 int API SetThreadGroupAffinity(void *t, const void *a, void *old) { return 1; }
+
+// ---- 이름 있는 통로로 한 번에 묻고 답 듣기 ----
+
+int K SetNamedPipeHandleState(void *, u32 *, u32 *, u32 *);
+int K WaitNamedPipeW(const wch *, u32);
+int API TransactNamedPipe(void *h, const void *in, u32 n, void *out, u32 cap, u32 *got, void *o) { u32 w; return WriteFile(h, in, n, &w, NULL) && ReadFile(h, out, cap, got, o); }
+int API CallNamedPipeW(const wch *name, const void *in, u32 n, void *out, u32 cap, u32 *got, u32 ms) {
+  u32 mode = 2; void *h = CreateFileW(name, 0xC0000000, 0, NULL, 3, 0, NULL);
+  if (h == (void *)-1) { if (GetLastError() != 231 || !WaitNamedPipeW(name, ms)) return 0; if ((h = CreateFileW(name, 0xC0000000, 0, NULL, 3, 0, NULL)) == (void *)-1) return 0; }
+  int ok = SetNamedPipeHandleState(h, &mode, NULL, NULL) && TransactNamedPipe(h, in, n, out, cap, got, NULL); u32 e = GetLastError();
+  CloseHandle(h); if (!ok) SetLastError(e);
+  return ok;
+}
+int API CallNamedPipeA(const char *name, const void *in, u32 n, void *out, u32 cap, u32 *got, u32 ms) { wch *w = widen(name, -1); int ok = CallNamedPipeW(w, in, n, out, cap, got, ms); release(w); return ok; }

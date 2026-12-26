@@ -817,8 +817,29 @@ static int STD count_font(const int *lf, const int *tm, u32 type, wch **list) { 
 G GdipNewInstalledFontCollection(void **o) { static wch *all[256]; if (!all[0]) { wch lf[46] = {0}; ((u8 *)lf)[23] = 1; u32 dc = GetDC(0); EnumFontFamiliesExW(dc, lf, count_font, (u32)all, 0); ReleaseDC(0, dc); } *o = all; return OK; }
 G GdipNewPrivateFontCollection(void **o) { *o = alloc(1024); return OK; }
 G GdipDeletePrivateFontCollection(void **o) { release(*o); *o = NULL; return OK; }
-G GdipPrivateAddFontFile(void *c, const wch *f) { return NO_FILE; } // 글꼴 파일은 아직 못 읽는다
-G GdipPrivateAddMemoryFont(void *c, const void *b, int n) { return NO_FILE; }
+// from gdi32.dll
+u32 K AddFontMemResourceEx(const void *, u32, void *, u32 *);
+int K AddFontResourceExW(const wch *, u32, void *);
+int K GetFontResourceInfoW(const wch *, u32 *, void *, u32);
+int K ZhFont(const void *, u32, u32, void *);
+static void collect(wch **list, const wch *name) { int n = 0; for (; list[n]; n++) if (same(list[n], name)) return; if (n < 255) list[n] = copy_of(name); }
+G GdipPrivateAddFontFile(wch **c, const wch *f) {
+  u32 n = 0;
+  if (!c || !f) return BAD_PARAM;
+  if (!AddFontResourceExW(f, 0x10, NULL)) return NO_FILE;
+  GetFontResourceInfoW(f, &n, NULL, 2);
+  u8 *b = alloc(n + 1); GetFontResourceInfoW(f, &n, b, 2);
+  for (u32 i = 0; i < n; i += 92) collect(c, (const wch *)(b + i + 28));
+  release(b);
+  return OK;
+}
+G GdipPrivateAddMemoryFont(wch **c, const void *b, int n) {
+  u32 k; struct { int v[13]; wch name[192]; int spare[8]; } t;
+  if (!c || !b || n <= 0) return BAD_PARAM;
+  if (!AddFontMemResourceEx(b, n, NULL, &k)) return NO_FILE;
+  for (u32 i = 0; i < k; i++) if (ZhFont(b, n, i, &t)) collect(c, t.name);
+  return OK;
+}
 G GdipGetFontCollectionFamilyCount(wch **c, int *o) { for (*o = 0; c[*o]; ++*o); return OK; }
 G GdipGetFontCollectionFamilyList(wch **c, int n, Fam **o, int *got) { for (*got = 0; *got < n && c[*got]; ++*got) generic(c[*got], &o[*got]); return OK; }
 G GdipCreateStringFormat(u32 f, u16 lang, Fmt **o) { *o = alloc(sizeof(Fmt)); (*o)->flags = f; (*o)->trim = 1; return OK; }

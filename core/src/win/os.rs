@@ -29,8 +29,6 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     UnlockFile 5 |_| Ok(TRUE);
     UnlockFileEx 5 |_| Ok(TRUE);
     DeviceIoControl 8 |x| Ok(x.err(1));
-    GetOverlappedResult 4 |x| { let n = x.m.read(x.a(1)? + 4, 4)?; x.put32(x.a(2)?, n)?; Ok(TRUE) };
-    CancelIo 1 |_| Ok(TRUE);
     CreateHardLinkW 3 |x| Ok(x.err(1));
     CreateSymbolicLinkW 3 |x| Ok(x.err(1314));
     // 디스크
@@ -50,8 +48,6 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     // 통로와 손잡이
     CreatePipe 4 |x| { x.k.next_obj += 1; let id = x.k.next_obj; Rc::make_mut(&mut x.k.pipes).insert(id, Pipe::default()); let (r, w) = (x.k.open(Handle::Pipe(id, false)), x.k.open(Handle::Pipe(id, true))); let s = x.a(2)?; x.pass(r, s)?; x.pass(w, s)?; x.put32(x.a(0)?, r)?; x.put32(x.a(1)?, w)?; Ok(TRUE) };
     PeekNamedPipe 6 peek_pipe;
-    CreateNamedPipeA 8 |x| { x.err(5); Ok(INVALID) };
-    CreateNamedPipeW 8 |x| { x.err(5); Ok(INVALID) };
     DuplicateHandle 7 process::duplicate;
     GetHandleInformation 2 |x| { let Some(h) = x.k.handles.get(&x.a(0)?).copied() else { return Ok(x.err(6)) }; x.put32(x.a(1)?, h.pass as u32)?; Ok(TRUE) };
     SetHandleInformation 3 |x| { let (h, mask, v) = (x.a(0)?, x.a(1)?, x.a(2)?); let Some(h) = Rc::make_mut(&mut x.k.handles).get_mut(&h) else { return Ok(x.err(6)) }; if mask & 1 != 0 { h.pass = v & 1 != 0; } Ok(TRUE) };
@@ -60,10 +56,16 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     CreateFileMappingW 6 map_new::<true>;
     OpenFileMappingA 3 map_open::<false>;
     OpenFileMappingW 3 map_open::<true>;
-    MapViewOfFile 5 |x| map_view(x, 0);
-    MapViewOfFileEx 6 |x| map_view(x, 0);
+    MapViewOfFile 5 |x| { let (h, access, off, n) = (x.a(0)?, x.a(1)?, x.a(3)?, x.a(4)?); map_view(x, INVALID, h, access, off, n, 0) };
+    MapViewOfFileEx 6 |x| { let (h, access, off, n, at) = (x.a(0)?, x.a(1)?, x.a(3)?, x.a(4)?, x.a(5)?); map_view(x, INVALID, h, access, off, n, at) };
+    // 지도, 프로그램, 쓰임, 자리, 길이, 바라는 주소 (NtMapViewOfSection)
+    ZhMapInto 6 |x| { let (h, p, access, off, n, at) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?); map_view(x, p, h, access, off, n, at) };
+    ZhUnmapFrom 2 |x| { let (p, a) = (x.a(0)?, x.a(1)?); process::inside(x, p, |x| unmap_view(x, a)) };
+    // 지도의 크기
+    ZhMapSize 1 |x| Ok(match x.k.hnd(x.a(0)?) { Some(Handle::Map { size, .. }) => *size, _ => x.err(6) });
+    ZhHandle 4 handle_info;
     FlushViewOfFile 2 |x| { let a = x.a(0)?; flush_view(x, a)?; Ok(TRUE) };
-    UnmapViewOfFile 1 unmap_view;
+    UnmapViewOfFile 1 |x| { let a = x.a(0)?; unmap_view(x, a) };
     // 환경과 프로세스
     SetEnvironmentVariableA 2 set_env::<false>;
     SetEnvironmentVariableW 2 set_env::<true>;
@@ -220,17 +222,48 @@ fn file_info_ex(x: &mut Ctx) -> R {
 }
 fn set_file_info(x: &mut Ctx) -> R {
     let (h, class, p) = (x.a(0)?, x.a(1)?, x.a(2)?);
+    let Some(f) = file_of(x, h) else { return Ok(FALSE) };
     match class {
+        // 시각과 속성
         0 => {
-            if let Some(f) = file_of(x, h) {
-                let m = x.m.read(p + 16, 4)? as u64 | (x.m.read(p + 20, 4)? as u64) << 32;
-                if let Some(f) = x.k.file_mut(&f.path) {
-                    if m != 0 {
-                        f.mtime = m;
-                    }
+            let m = x.m.read(p + 16, 4)? as u64 | (x.m.read(p + 20, 4)? as u64) << 32;
+            let attr = x.m.read(p + 32, 4)?;
+            if let Some(f) = x.k.file_mut(&f.path) {
+                if m != 0 && m != u64::MAX {
+                    f.mtime = m;
+                }
+                if attr != 0 {
+                    f.attr = attr & !DIR | f.attr & DIR;
                 }
             }
             Ok(TRUE)
+        }
+        // 이름 바꾸기: 덮어써도 되나, 기준 폴더, 이름 길이, 이름
+        3 => {
+            let (over, n) = (x.m.read(p, 1)? != 0, x.m.read(p + 8, 4)?);
+            let b: Vec<u16> = x.m.read_bytes(p + 12, n)?.chunks(2).map(|c| c[0] as u16 | (c[1] as u16) << 8).collect();
+            let name = String::from_utf16_lossy(&b);
+            let to = x.k.full(name.trim_start_matches("\\??\\").trim_start_matches("\\\\?\\"));
+            super::kernel::rename_open(x, h, &f.path, &to, over)
+        }
+        // 닫을 때 지우기. 마음을 바꿔 되돌릴 수도 있다
+        4 => {
+            let key = f.path.to_lowercase();
+            if f.attr & 1 != 0 {
+                return Ok(x.err(5));
+            }
+            let on = x.m.read(p, 1)? != 0;
+            let v = Rc::make_mut(&mut x.k.doomed);
+            v.retain(|d| *d != key);
+            if on {
+                v.push(key);
+            }
+            Ok(TRUE)
+        }
+        5 => Ok(TRUE), // 미리 잡아 둘 자리. 보이는 길이는 그대로다
+        6 => {
+            let n = x.m.read(p, 4)?;
+            super::kernel::set_length(x, h, n)
         }
         _ => Ok(x.err(87)),
     }
@@ -294,7 +327,16 @@ fn disk_free_ex(x: &mut Ctx) -> R {
 }
 fn peek_pipe(x: &mut Ctx) -> R {
     let (h, buf, cap, got, avail, left) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
+    let mut rest = 0;
+    let named = super::pipes::peek(x, h)?;
     let b = match x.k.hnd(h) {
+        Some(Handle::Named { .. }) => match named.unwrap() {
+            Ok((b, whole)) => {
+                rest = whole.saturating_sub(cap);
+                b
+            }
+            Err(e) => return Ok(x.err(e)),
+        },
         Some(Handle::Std(0)) => x.k.stdin[x.k.stdin_at..].to_vec(),
         Some(Handle::Pipe(id, false)) => x.k.pipes[id].data.clone(),
         _ => return Ok(x.err(6)),
@@ -306,11 +348,51 @@ fn peek_pipe(x: &mut Ctx) -> R {
     if buf != 0 {
         x.put(buf, &b[..n], Origin::Other)?;
     }
-    for (p, v) in [(got, if buf != 0 { n } else { 0 }), (avail, b.len()), (left, 0)] {
+    for (p, v) in [(got, if buf != 0 { n } else { 0 }), (avail, b.len()), (left, rest as usize)] {
         if p != 0 {
             x.put32(p, v as u32)?;
         }
     }
+    Ok(TRUE)
+}
+/// 손잡이가 가리키는 것의 종류와 이름, 함께 가리키는 손잡이 수 (NtQueryObject)
+fn handle_info(x: &mut Ctx) -> R {
+    let (h, ty, name, count) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?);
+    let dev = |p: &str| p.get(1..2).filter(|c| *c == ":").map_or(p.to_string(), |_| format!("\\Device\\HarddiskVolume1{}", &p[2..]));
+    let (t, n) = match x.k.hnd(h) {
+        None if h == INVALID => ("Process", String::new()),
+        None if h == INVALID - 1 => ("Thread", String::new()),
+        None => return Ok(x.err(6)),
+        Some(Handle::File { key, .. }) => ("File", dev(&x.k.fs.get(key).map_or(key.clone(), |f| f.path.clone()))),
+        Some(Handle::Dir(p)) => ("File", dev(p)),
+        Some(Handle::Std(_) | Handle::Pipe(..)) => ("File", String::new()),
+        Some(Handle::Named { id, .. }) => ("File", x.k.named.get(id).map_or(String::new(), |n| format!("\\Device\\NamedPipe\\{}", n.name))),
+        Some(Handle::Sock(_)) => ("File", "\\Device\\Afd".into()),
+        Some(Handle::Key(p)) => {
+            let (r, rest) = p.split_once('\\').map_or((p.as_str(), String::new()), |(a, b)| (a, format!("\\{b}")));
+            let r = match r {
+                "HKLM" => "\\REGISTRY\\MACHINE",
+                "HKCR" => "\\REGISTRY\\MACHINE\\SOFTWARE\\Classes",
+                "HKCU" => "\\REGISTRY\\USER\\S-1-5-21-23112-8230-4645-1000",
+                _ => "\\REGISTRY\\USER",
+            };
+            ("Key", format!("{r}{rest}"))
+        }
+        Some(Handle::Map { name, .. }) => ("Section", if name.is_empty() { String::new() } else { format!("\\Sessions\\1\\BaseNamedObjects\\{name}") }),
+        Some(Handle::Obj(o)) => (match x.k.objs.get(o) {
+            Some(super::sched::Obj::Event { .. }) => "Event",
+            Some(super::sched::Obj::Mutex { .. }) => "Mutant",
+            Some(super::sched::Obj::Sem { .. }) => "Semaphore",
+            Some(super::sched::Obj::Thread(_)) => "Thread",
+            Some(super::sched::Obj::Proc(_)) => "Process",
+            _ => "Timer",
+        }, String::new()),
+        Some(_) => ("Token", String::new()),
+    };
+    let shared = x.k.handles.get(&h).and_then(|v| x.k.opens.get(&v.open)).map_or(1, |o| o.0);
+    x.put(ty, &Ctx::enc::<true>(&format!("{t}\0")), Origin::Other)?;
+    x.put(name, &Ctx::enc::<true>(&format!("{n}\0")), Origin::Other)?;
+    x.put32(count, shared)?;
     Ok(TRUE)
 }
 // ---- 파일을 메모리에 펼치기 ----
@@ -361,11 +443,24 @@ fn map_open<const W: bool>(x: &mut Ctx) -> R {
         None => Ok(x.err(2)),
     }
 }
-fn map_view(x: &mut Ctx, _at: u32) -> R {
-    let (h, access, off, n) = (x.a(0)?, x.a(1)?, x.a(3)?, x.a(4)?);
-    let Some(Handle::Map { key, size, write, id, .. }) = x.k.hnd(h).cloned() else { return Ok(x.err(6)) };
+/// 지도 하나를 프로그램 p의 메모리에 펼친다. 손잡이 h는 부른 쪽의 것이다.
+fn map_view(x: &mut Ctx, p: u32, h: u32, access: u32, off: u32, n: u32, at: u32) -> R {
+    let Some(map) = x.k.hnd(h).cloned() else { return Ok(x.err(6)) };
+    if let Some(i) = process::of(x, p).filter(|i| *i != x.k.proc) {
+        let path = x.k.procs[i].path.clone();
+        x.event("끼어들기", &path, "다른 프로그램의 메모리에 함께 쓰는 자리를 펼침".into());
+    }
+    process::inside(x, p, |x| lay(x, map, access, off, n, at))
+}
+fn lay(x: &mut Ctx, map: Handle, access: u32, off: u32, n: u32, at: u32) -> R {
+    let Handle::Map { key, size, write, id, .. } = map else { return Ok(x.err(6)) };
+    // 실행하겠다고 펼치면(FILE_MAP_EXECUTE) 실행도 되게 한다
+    let run = if access & 0x20 != 0 { mem::X } else { 0 };
     if key.is_none() {
         if let Some((a, v)) = x.k.views.iter().find(|(_, v)| v.id == id).map(|(a, v)| (*a, v.clone())) {
+            if run != 0 {
+                x.m.protect(a, v.len, mem::R | mem::W | run);
+            }
             Rc::make_mut(&mut x.k.views).insert(a, View { count: v.count + 1, ..v });
             return Ok(a + off);
         }
@@ -374,8 +469,13 @@ fn map_view(x: &mut Ctx, _at: u32) -> R {
     if len == 0 {
         return Ok(x.err(87));
     }
-    let Some(a) = x.m.find_free(0x0200_0000, len) else { return Ok(x.err(8)) };
-    x.m.map(a, len, mem::R | mem::W);
+    let free = |x: &Ctx, a: u32| a & 0xffff == 0 && (0..len.div_ceil(4096)).all(|i| x.m.prot(a + 4096 * i).is_none());
+    let a = match at {
+        0 => match x.m.find_free(0x0200_0000, len) { Some(a) => a, None => return Ok(x.err(8)) },
+        a if free(x, a) => a,
+        _ => return Ok(x.err(487)),
+    };
+    x.m.map(a, len, mem::R | mem::W | run);
     let copy = access & 1 != 0 && access & 2 == 0;
     let w = write && access & 2 != 0;
     let share = key.is_none();
@@ -389,7 +489,7 @@ fn map_view(x: &mut Ctx, _at: u32) -> R {
         x.event_io("읽기", &f.path, String::new(), a, (to - from) as u32, off);
     }
     if !w && !copy {
-        x.m.protect(a, len, mem::R);
+        x.m.protect(a, len, mem::R | run);
     }
     Rc::make_mut(&mut x.k.views).insert(a, View { key: if w { key } else { None }, off, len, id, count: 1, share });
     Ok(if off != 0 && x.k.views[&a].key.is_none() && len == size { a + off } else { a })
@@ -417,9 +517,13 @@ pub fn flush_view(x: &mut Ctx, a: u32) -> Result<(), Stop> {
     x.event_io("쓰기", &path, String::new(), a + first as u32, (last - first + 1) as u32, v.off + first as u32);
     Ok(())
 }
-fn unmap_view(x: &mut Ctx) -> R {
-    let a = x.a(0)?;
-    let Some(v) = x.k.views.get(&a).cloned() else { return Ok(x.err(487)) };
+fn unmap_view(x: &mut Ctx, a: u32) -> R {
+    let Some(v) = x.k.views.get(&a).cloned() else {
+        // 프로그램 본체도 펼쳐 놓은 것이다. 남의 속을 비우고 자기 코드로 채우는 수법이 여기서 시작한다
+        let Some((base, size)) = x.k.modules.iter().find(|m| m.base == a).map(|m| (m.base, m.size)) else { return Ok(x.err(487)) };
+        x.m.unmap(base, size);
+        return Ok(TRUE);
+    };
     flush_view(x, a)?;
     let outs = x.k.store(x.m);
     x.outs.extend(outs);
@@ -558,7 +662,22 @@ pub fn system_information(x: &mut Ctx) -> R {
                 b.extend(t.to_le_bytes());
             }
         }
+        1 => words(&mut b, &[6 << 16, 0x5e03, 0x0003_0001]),
+        // 커널에 올라와 있는 것들. 주소와 크기는 지어낸 것이다
+        11 => {
+            let list = [("ntoskrnl.exe", 0x8280_0000u32, 0x41_2000u32), ("hal.dll", 0x82c1_2000, 0x3_7000), ("kdcom.dll", 0x8bc0_0000, 0x8000), ("ntfs.sys", 0x8be0_0000, 0x12_f000), ("tcpip.sys", 0x8c20_0000, 0x14_9000), ("win32k.sys", 0x9640_0000, 0x24_b000)];
+            words(&mut b, &[list.len() as u32]);
+            for (i, (n, at, size)) in list.iter().enumerate() {
+                let (dir, skip) = if n.ends_with("sys") && *n != "win32k.sys" { ("\\SystemRoot\\system32\\drivers\\", 29) } else { ("\\SystemRoot\\system32\\", 21) };
+                let start = b.len();
+                words(&mut b, &[0, 0, *at, *size, 0x0800_4000, (i as u32) * 0x10001, 1 | skip << 16]);
+                b.extend(format!("{dir}{n}").bytes());
+                b.resize(start + 284, 0);
+            }
+        }
         0x15 => b = vec![0; 36],
+        0x23 => b = vec![0, 1], // 커널 디버거 없음
+        0x67 => words(&mut b, &[8, 1]), // 드라이버 서명 확인 켜짐
         _ => return Ok(0xc000_0003),
     }
     if got != 0 {

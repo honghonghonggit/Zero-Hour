@@ -56,8 +56,6 @@ u32 API SetBoundsRect(u32 h, const Rect *r, u32 f) { return 5; }
 u32 API GetBoundsRect(u32 h, Rect *r, u32 f) { return 1; }
 int API GetDeviceGammaRamp(u32 h, u16 *p) { for (int k = 0; k < 768; k++) p[k] = (k & 255) * 257; return 1; }
 int API SetDeviceGammaRamp(u32 h, const u16 *p) { return 1; }
-int API AddFontResourceExA(const char *p, u32 f, void *r) { return 0; }
-int API RemoveFontResourceExA(const char *p, u32 f, void *r) { return 0; }
 u32 API CreateEnhMetaFileA(u32 h, const char *p, const void *r, const char *d) { return 0; }
 u32 API GetEnhMetaFileA(const char *p) { return 0; }
 u32 API GetMetaFileA(const char *p) { return 0; }

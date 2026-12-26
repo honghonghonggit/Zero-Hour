@@ -10,6 +10,9 @@ static NOINLINE u32 call_ebp(void *f, void *ebp) {
   __asm__ volatile("push %%ebx\n push %%esi\n push %%edi\n push %%ebp\n mov %2,%%ebp\n call *%1\n pop %%ebp\n pop %%edi\n pop %%esi\n pop %%ebx" : "=a"(r) : "a"(f), "d"(ebp) : "ecx", "memory", "cc");
   return r;
 }
+static void (*translate)(u32, void *);
+static void (*term)(void);
+X void *_set_se_translator(void *f) { void *o = translate; translate = f; return o; }
 typedef struct { int prev; void *filter, *handler; } Scope;
 typedef struct Reg3 { struct Reg3 *prev; void *handler; Scope *table; int level; u32 ebp; } Reg3;
 
@@ -98,6 +101,8 @@ static int __attribute__((used)) cxx_handler(Rec *r, Node *n, Context *c, void *
   if (r->code == CXX && !r->info[2]) { Rec *cur = ptd()->exc; if (cur) own = *cur; else return 1; } // throw; 로 다시 던짐
   Throw *t = own.code == CXX ? (Throw *)own.info[2] : NULL;
   void *obj = (void *)own.info[1];
+  // 메모리 오류 같은 것을 C++ 예외로 바꿔 던지는 함수를 프로그램이 정해 두었으면 부른다
+  if (!t && translate && f->ntry) { void *both[2] = {r, c}; translate(r->code, both); }
   for (int i = 0; i < f->ntry; i++) {
     Try *y = f->tr + i;
     if (n->state < y->lo || n->state > y->hi) continue;
@@ -138,8 +143,9 @@ static int __attribute__((used)) cxx_handler(Rec *r, Node *n, Context *c, void *
 __asm__(
   ".globl ___CxxFrameHandler\n.globl ___CxxFrameHandler2\n.globl ___CxxFrameHandler3\n___CxxFrameHandler:\n___CxxFrameHandler2:\n___CxxFrameHandler3:\n"
   " push %eax\n pushl 20(%esp)\n pushl 20(%esp)\n pushl 20(%esp)\n pushl 20(%esp)\n call _cxx_handler\n add $20,%esp\n ret\n"
-  ".section .drectve\n .ascii \" -export:__CxxFrameHandler -export:__CxxFrameHandler2 -export:__CxxFrameHandler3\"\n .text\n");
-static void (*term)(void);
+  // 비주얼 C++ 6이 예외를 다루는 함수의 머리에서 부른다. 처리기 주소는 eax로 받는다
+  ".globl __EH_prolog\n__EH_prolog:\n push $-1\n push %eax\n mov %fs:0,%eax\n push %eax\n mov 12(%esp),%eax\n mov %esp,%fs:0\n mov %ebp,12(%esp)\n lea 12(%esp),%ebp\n push %eax\n ret\n"
+  ".section .drectve\n .ascii \" -export:_EH_prolog -export:__CxxFrameHandler -export:__CxxFrameHandler2 -export:__CxxFrameHandler3\"\n .text\n");
 X void *set_terminate(void *f) { void *o = term; term = f; return o; }
 X void terminate(void) { if (term) term(); abort(); }
 X int __uncaught_exception(void) { return 0; }

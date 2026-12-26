@@ -1,6 +1,7 @@
 use super::*;
 use crate::apis;
 use crate::mem;
+use crate::text;
 use std::rc::Rc;
 
 pub const K32: &[Api] = apis! { "kernel32.dll";
@@ -24,7 +25,6 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     InitializeProcThreadAttributeList 4 |x| Ok(x.err(50));
     UpdateProcThreadAttribute 7 |x| Ok(x.err(50));
     DeleteProcThreadAttributeList 1 |_| Ok(0);
-    ReadDirectoryChangesW 8 |x| Ok(x.err(1));
     ReOpenFile 4 |x| Ok(x.err(6));
     FindFirstFileExA 6 find_first_ex::<false>;
     FindFirstFileExW 6 find_first_ex::<true>;
@@ -88,7 +88,7 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     GetEnvironmentVariableW 3 env_var::<true>;
     GetComputerNameA 2 computer_name::<false>;
     GetComputerNameW 2 computer_name::<true>;
-    GetVersion 0 |_| Ok(0x23f0_0206 & 0x7fff_ffff);
+    GetVersion 0 |x| Ok(x.k.os.0 | x.k.os.1 << 8 | x.k.os.2 << 16);
     GetVersionExA 1 |x| version_ex(x, 148);
     GetVersionExW 1 |x| version_ex(x, 276);
     GetSystemInfo 1 system_info;
@@ -127,8 +127,8 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     FlsGetValue 1 |x| { let i = x.a(0)? & 63; Ok(x.m.read(x.k.teb + 0xe10 + 4 * i, 4)?) };
     FlsSetValue 2 |x| { let i = x.a(0)? & 63; let v = x.a(1)?; x.put32(x.k.teb + 0xe10 + 4 * i, v)?; Ok(TRUE) };
     // 시계
-    GetTickCount 0 |x| { x.ret_from = Origin::Clock; x.event("시계", "", "GetTickCount".into()); Ok((x.ms() + 3_600_000) as u32) };
-    GetTickCount64 0 |x| { x.ret_from = Origin::Clock; x.c.r[EDX] = 0; Ok((x.ms() + 3_600_000) as u32) };
+    GetTickCount 0 |x| { x.ret_from = Origin::Clock; x.event("시계", "", "GetTickCount".into()); Ok((x.ms() + UPTIME) as u32) };
+    GetTickCount64 0 |x| { x.ret_from = Origin::Clock; x.c.r[EDX] = 0; Ok((x.ms() + UPTIME) as u32) };
     QueryPerformanceCounter 1 |x| { let v = x.n; x.put(x.a(0)?, &v.to_le_bytes(), Origin::Clock)?; Ok(TRUE) };
     QueryPerformanceFrequency 1 |x| { x.put(x.a(0)?, &(PER_MS * 1000).to_le_bytes(), Origin::Other)?; Ok(TRUE) };
     GetSystemTimeAsFileTime 1 |x| { let t = now(x, 0); x.put(x.a(0)?, &t.to_le_bytes(), Origin::Clock)?; Ok(0) };
@@ -149,10 +149,10 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     lstrcatW 2 |x| { let d = x.a(0)?; let e = d + 2 * len::<true>(x, d)?; str_copy::<true>(x, e, x.a(1)?, u32::MAX)?; Ok(d) };
     GetACP 0 |_| Ok(1252);
     GetOEMCP 0 |_| Ok(437);
-    IsValidCodePage 1 |x| Ok(matches!(x.a(0)?, 1252 | 437 | 65001) as u32);
+    IsValidCodePage 1 |x| Ok((x.a(0)? > 3 && text::page(x.a(0)?).is_some()) as u32);
     GetCPInfo 2 cp_info;
     IsDBCSLeadByte 1 |_| Ok(0);
-    IsDBCSLeadByteEx 2 |_| Ok(0);
+    IsDBCSLeadByteEx 2 |x| Ok(text::lead(x.a(0)?, x.a(1)? as u8) as u32);
     // 모듈
     GetModuleHandleA 1 module_handle::<false>;
     GetModuleHandleW 1 module_handle::<true>;
@@ -162,6 +162,7 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     DisableThreadLibraryCalls 1 |_| Ok(TRUE);
     GetProcAddress 2 proc_address;
     ZhLoad 4 zh_load;
+    ZhDrop 1 zh_drop;
     // 그 밖
     GetLastError 0 |x| Ok(x.m.read(x.k.teb + 0x34, 4)?);
     SetLastError 1 |x| { let e = x.a(0)?; x.err(e); Ok(0) };
@@ -181,12 +182,19 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     WriteConsoleW 5 write_console::<true>;
 };
 
+/// 가짜 PC가 켜진 뒤 프로그램이 시작되기까지 흐른 것으로 하는 시간(ms)
+pub const UPTIME: u64 = 3_600_000;
 const HOUR: u64 = 36_000_000_000;
 
 
 // ---- 파일 ----
 
 fn create_file<const W: bool>(x: &mut Ctx) -> R {
+    let raw = x.s::<W>(x.a(0)?)?;
+    if let Some(name) = super::pipes::pipe_name(&raw) {
+        let (access, flags) = (x.a(1)?, x.a(5)?);
+        return super::pipes::join(x, &name, access, flags);
+    }
     let path = x.path::<W>(x.a(0)?)?;
     let (access, how, attr) = (x.a(1)?, x.a(4)?, x.a(5)?);
     let exists = x.k.file(&path).is_some();
@@ -261,7 +269,7 @@ fn create_file<const W: bool>(x: &mut Ctx) -> R {
 fn overlapped(x: &Ctx, a: u32) -> Result<Option<u64>, Stop> {
     if a == 0 { Ok(None) } else { Ok(Some(x.m.read(a + 8, 4)? as u64 | (x.m.read(a + 12, 4)? as u64) << 32)) }
 }
-fn io_done(x: &mut Ctx, o: u32, count: u32, n: u32) -> R {
+pub fn io_done(x: &mut Ctx, o: u32, count: u32, n: u32) -> R {
     x.k.last_io = n;
     if count != 0 {
         x.put32(count, n)?;
@@ -299,6 +307,9 @@ fn read_file(x: &mut Ctx) -> R {
     io_read(x, h, buf, n, got, o, at)
 }
 pub fn io_read(x: &mut Ctx, h: u32, buf: u32, n: u32, got: u32, o: u32, at: Option<u64>) -> R {
+    if let Some(r) = super::pipes::read(x, h, buf, n, got, o)? {
+        return Ok(r);
+    }
     match x.k.hnd(h).cloned() {
         Some(Handle::File { key, pos, access, .. }) => {
             if access & 0x9000_0001 == 0 {
@@ -356,6 +367,9 @@ fn write_file(x: &mut Ctx) -> R {
     io_write(x, h, buf, n, done, o, place)
 }
 pub fn io_write(x: &mut Ctx, h: u32, buf: u32, n: u32, done: u32, o: u32, place: Option<u64>) -> R {
+    if let Some(r) = super::pipes::write(x, h, buf, n, done, o)? {
+        return Ok(r);
+    }
     match x.k.hnd(h).cloned() {
         Some(Handle::File { key, pos, access, append, .. }) => {
             if access & 0x5000_0006 == 0 {
@@ -480,7 +494,14 @@ fn file_size_ex(x: &mut Ctx) -> R {
     Ok(TRUE)
 }
 fn set_end(x: &mut Ctx) -> R {
-    let Some(Handle::File { key, pos, .. }) = x.k.hnd(x.a(0)?).cloned() else { return Ok(x.err(6)) };
+    let h = x.a(0)?;
+    let Some(Handle::File { pos, .. }) = x.k.hnd(h) else { return Ok(x.err(6)) };
+    let n = *pos as u32;
+    set_length(x, h, n)
+}
+/// 열어 둔 파일의 길이를 바꾼다.
+pub fn set_length(x: &mut Ctx, h: u32, pos: u32) -> R {
+    let Some(Handle::File { key, .. }) = x.k.hnd(h).cloned() else { return Ok(x.err(6)) };
     if x.guarded(&key, "길이 바꾸기를 막음") {
         return Ok(FALSE);
     }
@@ -494,7 +515,7 @@ fn set_end(x: &mut Ctx) -> R {
 fn file_type(x: &mut Ctx) -> R {
     Ok(match x.k.hnd(x.a(0)?) {
         Some(Handle::Std(9)) => 2,
-        Some(Handle::Pipe(..)) => 3,
+        Some(Handle::Pipe(..) | Handle::Named { .. }) => 3,
         Some(Handle::Std(_)) => 3, // 파이프. 화면 폭을 묻지 않게 한다.
         Some(Handle::File { .. } | Handle::Dir(_)) => 1,
         _ => {
@@ -518,6 +539,7 @@ pub fn let_go(x: &mut Ctx, h: u32) -> R {
     if !x.k.close(h) {
         return Ok(x.err(6));
     }
+    super::pipes::closed(x)?;
     // 닫으면 지우기로 약속한 파일
     if x.k.doomed.contains(&key) && !x.k.opened().any(|v| matches!(v, Handle::File { key: k, .. } if *k == key)) {
         Rc::make_mut(&mut x.k.doomed).retain(|d| *d != key);
@@ -613,6 +635,27 @@ fn move_file<const W: bool>(x: &mut Ctx) -> R {
 fn rename(x: &mut Ctx, wide: bool, replace: bool) -> R {
     let get = |x: &Ctx, i| -> Result<String, Stop> { if wide { x.path::<true>(x.a(i)?) } else { x.path::<false>(x.a(i)?) } };
     let (a, b) = (get(x, 0)?, get(x, 1)?);
+    move_to(x, a, b, replace)
+}
+/// 열어 둔 손잡이로 이름을 바꾼다. 그 손잡이는 새 이름의 파일을 계속 가리킨다.
+pub fn rename_open(x: &mut Ctx, h: u32, a: &str, b: &str, replace: bool) -> R {
+    // 자기가 열어 둔 것이 자기를 막지 않게, 옮기는 동안만 비켜 둔다
+    let was = x.k.hnd(h).cloned();
+    if let Some(Handle::File { key, .. }) = x.k.hnd_mut(h) {
+        key.clear();
+    }
+    let r = move_to(x, a.into(), b.into(), replace)?;
+    if let (Some(v), Some(mut old)) = (x.k.hnd_mut(h), was) {
+        match &mut old {
+            Handle::File { key, .. } if r != 0 => *key = b.to_lowercase(),
+            Handle::Dir(p) if r != 0 => *p = b.into(),
+            _ => {}
+        }
+        *v = old;
+    }
+    Ok(r)
+}
+fn move_to(x: &mut Ctx, a: String, b: String, replace: bool) -> R {
     let Some(mut f) = x.k.file(&a).cloned() else {
         let e = x.k.absent(&a);
         return Ok(x.err(e));
@@ -719,6 +762,7 @@ fn make_dir<const W: bool>(x: &mut Ctx) -> R {
     }
     let n = x.n;
     x.k.create(&p, vec![], DIR, n);
+    x.stir(&p, 1);
     Ok(TRUE)
 }
 fn remove_dir<const W: bool>(x: &mut Ctx) -> R {
@@ -733,6 +777,7 @@ fn remove_dir<const W: bool>(x: &mut Ctx) -> R {
         return Ok(x.err(145));
     }
     Rc::make_mut(&mut x.k.fs).remove(&key);
+    x.stir(&p, 2);
     Ok(TRUE)
 }
 fn get_attr<const W: bool>(x: &mut Ctx) -> R {
@@ -851,13 +896,16 @@ pub fn version_ex(x: &mut Ctx, min: u32) -> R {
     if size != min && size != min + 8 {
         return Ok(x.err(122));
     }
-    for (i, v) in [6, 1, 7601, 2].into_iter().enumerate() {
+    let os = x.k.os;
+    for (i, v) in [os.0, os.1, os.2, 2].into_iter().enumerate() {
         x.put32(a + 4 + 4 * i as u32, v)?;
     }
-    let pack = if min == 148 { Ctx::enc::<false>("Service Pack 1\0") } else { Ctx::enc::<true>("Service Pack 1\0") };
+    let old = os.0 == 6; // 서비스 팩은 윈도우 7까지만 있다
+    let pack = if old { "Service Pack 1\0" } else { "\0" };
+    let pack = if min == 148 { Ctx::enc::<false>(pack) } else { Ctx::enc::<true>(pack) };
     x.put(a + 20, &pack, Origin::Other)?;
     if size == min + 8 {
-        x.put(a + min, &[1, 0, 0, 0, 0, 1, 1, 0], Origin::Other)?; // 서비스 팩 1.0, 홈 프리미엄, 개인용
+        x.put(a + min, &[old as u8, 0, 0, 0, 0, 1, 1, 0], Origin::Other)?; // 서비스 팩 1.0, 홈 프리미엄, 개인용
     }
     Ok(TRUE)
 }
@@ -959,8 +1007,19 @@ fn virtual_query(x: &mut Ctx) -> R {
     }
     Ok(28)
 }
+/// 스택의 맨 아래에서 진짜로 쓸 수 있는 데까지(예약만 된 쪽 하나, 지키는 쪽 하나)
+pub const STACK_FLOOR: u32 = 0x2000;
 pub fn region(x: &Ctx, a: u32) -> [u32; 7] {
     let a = a & !0xfff;
+    // 스택은 아래에서부터 "예약, 지키는 쪽, 쓰는 자리"로 보인다. 이 모양을 보고 남은 스택을 재는 프로그램(Tcl, WebKit)이 있다
+    if let Some((b, n)) = x.k.threads.iter().filter(|t| t.proc == x.k.proc).map(|t| t.stack).find(|(b, n)| a.wrapping_sub(*b) < *n) {
+        let (len, state, prot) = match a - b {
+            0 => (0x1000, 0x2000, 0),
+            0x1000 => (0x1000, 0x1000, 0x104),
+            o => (n - o, 0x1000, 4),
+        };
+        return [a, b, 4, len, state, prot, 0x20000];
+    }
     let p = x.m.prot(a);
     let mut e = a;
     let block = x.k.block(a);
@@ -1064,38 +1123,74 @@ fn str_copy<const W: bool>(x: &mut Ctx, d: u32, s: u32, cap: u32) -> R {
     x.put(d + n, &[0; 2][..w as usize], Origin::Other)?;
     Ok(d)
 }
+/// 받을 자리가 모자라면 오류를 답하지만, 들어가는 데까지는 담아 준다.
+/// MFC와 ATL은 끝의 널 한 칸을 일부러 빼고 불러 놓고 오류를 무시하므로, 담지 않으면 모든 글이 빈 글이 된다.
 fn to_wide(x: &mut Ctx) -> R {
-    let (cp, s, n, d, cap) = (x.a(0)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
-    let n = if n == INVALID { len::<false>(x, s)? + 1 } else { n };
-    let b = x.m.read_bytes(s, n)?;
-    let t: Vec<u16> = if cp == 65001 { String::from_utf8_lossy(&b).encode_utf16().collect() } else { b.iter().map(|c| *c as u16).collect() };
+    let (cp, flags, s, n, d, cap) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
+    if s == 0 || n == 0 || d == 0 && cap != 0 || cap as i32 <= -1 || s == d {
+        return Ok(x.err(87));
+    }
+    let Some(cp) = text::page(cp) else { return Ok(x.err(87)) };
+    if flags & !15 != 0 {
+        return Ok(x.err(1004));
+    }
+    let n = if (n as i32) < 0 { len::<false>(x, s)? + 1 } else { n };
+    let (t, bad) = text::decode(cp, &x.m.read_bytes(s, n)?, flags & 4 != 0);
+    if bad && flags & 8 != 0 {
+        return Ok(x.err(1113));
+    }
     if cap == 0 {
         return Ok(t.len() as u32);
     }
-    if t.len() as u32 > cap {
-        return Ok(x.err(122));
-    }
-    x.put(d, &t.iter().flat_map(|c| c.to_le_bytes()).collect::<Vec<_>>(), Origin::Other)?;
-    Ok(t.len() as u32)
+    let fits = t.len().min(cap as usize);
+    x.put(d, &t[..fits].iter().flat_map(|c| c.to_le_bytes()).collect::<Vec<_>>(), Origin::Other)?;
+    Ok(if fits < t.len() { x.err(122) } else { t.len() as u32 })
 }
 fn to_bytes(x: &mut Ctx) -> R {
-    let (cp, s, n, d, cap) = (x.a(0)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
-    let n = if n == INVALID { len::<true>(x, s)? + 1 } else { n };
+    let (cp, flags, s, n, d, cap) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
+    let (or, used) = (x.a(6)?, x.a(7)?);
+    if s == 0 || n == 0 || d == 0 && cap != 0 || cap as i32 <= -1 || s == d {
+        return Ok(x.err(87));
+    }
+    let Some(cp) = text::page(cp) else { return Ok(x.err(87)) };
+    let n = if (n as i32) < 0 { len::<true>(x, s)? + 1 } else { n };
     let v: Vec<u16> = x.m.read_bytes(s, 2 * n)?.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-    let t = String::from_utf16_lossy(&v);
-    let b = if cp == 65001 { t.into_bytes() } else { Ctx::enc::<false>(&t) };
+    let or = if or == 0 {
+        vec![b'?']
+    } else {
+        let two = text::lead(cp, x.m.read(or, 1)? as u8);
+        x.m.read_bytes(or, 1 + two as u32)?
+    };
+    let (b, fits, bad) = text::encode(cp, &v, &or, flags & 0x400 != 0, if cap == 0 { usize::MAX } else { cap as usize });
+    if bad && cp == text::UTF8 && flags & 0x80 != 0 {
+        return Ok(x.err(1113));
+    }
+    if used != 0 {
+        x.put32(used, (bad && cp != text::UTF8) as u32)?;
+    }
     if cap == 0 {
         return Ok(b.len() as u32);
     }
-    if b.len() as u32 > cap {
-        return Ok(x.err(122));
-    }
-    x.put(d, &b, Origin::Other)?;
-    Ok(b.len() as u32)
+    x.put(d, &b[..fits], Origin::Other)?;
+    Ok(if fits < b.len() { x.err(122) } else { b.len() as u32 })
 }
-fn cp_info(x: &mut Ctx) -> R {
+/// CPINFO: 한 글자가 차지하는 가장 큰 바이트 수, 모르는 글자 대신 쓸 글자, 두 바이트 글자의 첫 바이트 범위
+pub fn cp_bytes(cp: u32) -> Option<[u8; 20]> {
+    let cp = text::page(cp)?;
     let mut b = [0u8; 20];
     (b[0], b[4]) = (1, b'?');
+    match cp {
+        text::UTF8 => (b[0], b[4]) = (4, b'?'),
+        949 => (b[0], b[6], b[7]) = (2, 0x81, 0xfe),
+        _ => {}
+    }
+    Some(b)
+}
+fn cp_info(x: &mut Ctx) -> R {
+    let Some(b) = cp_bytes(x.a(0)?) else { return Ok(x.err(87)) };
+    if x.a(1)? == 0 {
+        return Ok(x.err(87));
+    }
     x.put(x.a(1)?, &b[..18], Origin::Other)?;
     Ok(TRUE)
 }
@@ -1104,7 +1199,7 @@ fn cp_info(x: &mut Ctx) -> R {
 
 pub fn find_module(x: &Ctx, name: &str) -> Option<u32> {
     let n = dll_name(name);
-    x.k.modules.iter().find(|m| m.name == n).map(|m| m.base).or_else(|| fake(&n))
+    x.k.modules.iter().find(|m| m.name == n).map(|m| m.base).or_else(|| fake(&n).filter(|b| x.m.prot(*b).is_some() || made(&n) && crate::pe::builtin(&n).is_none()))
 }
 fn module_handle<const W: bool>(x: &mut Ctx) -> R {
     let a = x.a(0)?;
@@ -1122,7 +1217,41 @@ fn zh_load(x: &mut Ctx) -> R {
     let (name, wide, list) = (x.a(0)?, x.a(1)? != 0, x.a(3)?);
     let name = if wide { x.s::<true>(name)? } else { x.s::<false>(name)? };
     let mut inits = vec![];
-    let r = crate::pe::ensure(x.m, x.k, &name, &mut inits).map_err(Stop::Missing)?;
+    let quiet = x.a(2)? & 1 != 0;
+    // 속만 들여다본 DLL(Qt가 부품을 고를 때 이렇게 한다)을 제대로 쓰려는 것이면, 준비가 안 된 채로 주지 않고 새로 올린다.
+    if !quiet && find_module(x, &name).is_some_and(|b| x.k.modules.iter().any(|m| m.base == b && m.raw)) {
+        for (b, n) in x.k.modules.iter().filter(|m| m.raw).map(|m| (m.base, m.size)).collect::<Vec<_>>() {
+            x.m.unmap(b, n);
+        }
+        Rc::make_mut(&mut x.k.modules).retain(|m| !m.raw);
+    }
+    let before = x.k.modules.len();
+    // 폴더째로 적어 부른 DLL이 기대는 다른 DLL은, 부탁하면 그 폴더에서도 찾는다.
+    let dirs = x.k.dll_dirs.clone();
+    if x.a(2)? & 0x108 != 0 && name.contains('\\') {
+        let d = parent(&x.k.full(&name)).to_string();
+        Rc::make_mut(&mut x.k.dll_dirs).insert(0, (u32::MAX, d));
+    }
+    // 자원만 볼 때(DATAFILE 등)와 시작 함수를 부르지 말라고 할 때
+    let r = if x.a(2)? & 0x62 != 0 && find_module(x, &name).is_none() {
+        let p = x.k.full(&name);
+        x.k.file(&p).map(|f| f.data.clone()).map(|b| crate::pe::only_data(x.m, x.k, &b, &p)).transpose()
+    } else {
+        crate::pe::ensure(x.m, x.k, &name, &mut inits)
+    };
+    x.k.dll_dirs = dirs;
+    let r = match r {
+        Ok(r) => r,
+        Err(e) => {
+            x.event("없는 기능", &name, format!("DLL을 올리지 못했다고 답함: {e}"));
+            x.put32(list, 0)?;
+            return Ok(x.err(193)); // ERROR_BAD_EXE_FORMAT
+        }
+    };
+    if quiet {
+        inits.clear();
+        Rc::make_mut(&mut x.k.modules).iter_mut().skip(before).for_each(|m| m.raw = true);
+    }
     inits.truncate(64);
     x.put32(list, inits.len() as u32)?;
     for (i, (f, b)) in inits.into_iter().enumerate() {
@@ -1145,13 +1274,65 @@ fn module_name<const W: bool>(x: &mut Ctx) -> R {
     let n = x.out_s::<W>(x.a(1)?, cap, &p)?;
     Ok(n.min(cap))
 }
+/// 압축된 파일이 자기를 푸는 코드가 묻는 중인가. 이때 "없다"고 하면 푸는 일을 포기한다.
+fn unpacking(x: &Ctx) -> bool {
+    let from = x.ret_addr();
+    x.k.modules.iter().any(|m| m.stub.is_some_and(|(a, b)| (a..b).contains(&from)))
+}
+/// DLL을 찾아볼 폴더를 하나 정한다. NULL이면 정한 것을 지운다.
+pub fn dll_dir<const W: bool>(x: &mut Ctx) -> R {
+    let a = x.a(0)?;
+    let d = if a == 0 { String::new() } else { x.s::<W>(a)? };
+    let v = Rc::make_mut(&mut x.k.dll_dirs);
+    v.retain(|d| d.0 != 0);
+    if !d.is_empty() {
+        v.insert(0, (0, d));
+    }
+    Ok(TRUE)
+}
+pub fn dll_dir_now<const W: bool>(x: &mut Ctx) -> R {
+    let d = x.k.dll_dirs.iter().find(|d| d.0 == 0).map_or(String::new(), |d| d.1.clone());
+    if x.a(0)? as usize <= d.len() {
+        return Ok(d.len() as u32 + 1);
+    }
+    x.out_s::<W>(x.a(1)?, x.a(0)?, &d)
+}
+/// 폴더를 더하고, 나중에 뺄 때 쓸 번호를 돌려준다.
+pub fn dll_dir_add(x: &mut Ctx) -> R {
+    let d = x.s::<true>(x.a(0)?)?;
+    if !d.contains(':') {
+        return Ok(x.err(87)); // 온전한 경로만 받는다
+    }
+    if x.k.file(&d).is_none_or(|f| f.attr & DIR == 0) {
+        return Ok(x.err(2));
+    }
+    let v = Rc::make_mut(&mut x.k.dll_dirs);
+    let id = v.iter().map(|d| d.0).max().unwrap_or(0).max(0x30_0000) + 8;
+    v.push((id, d));
+    Ok(id)
+}
+pub fn dll_dir_del(x: &mut Ctx) -> R {
+    let id = x.a(0)?;
+    Rc::make_mut(&mut x.k.dll_dirs).retain(|d| d.0 != id || id == 0);
+    Ok(TRUE)
+}
+/// 시작 함수가 "준비하지 못했다"고 한 DLL을 목록에서 뺀다.
+fn zh_drop(x: &mut Ctx) -> R {
+    let b = x.a(0)?;
+    std::rc::Rc::make_mut(&mut x.k.modules).retain(|m| m.base != b);
+    Ok(x.err(1114)) // ERROR_DLL_INIT_FAILED
+}
+fn expected(dll: &str, name: &str) -> bool {
+    const PROBED: [&str; 14] = ["kernel32", "kernelbase", "ntdll", "user32", "gdi32", "advapi32", "shell32", "shcore", "dwmapi", "uxtheme", "msvcrt", "ucrtbase", "powrprof", "version"];
+    !PROBED.contains(&dll.trim_end_matches(".dll")) && known::Lost::new(dll, name).args.is_some()
+}
 fn proc_address(x: &mut Ctx) -> R {
     let (h, a) = (x.a(0)?, x.a(1)?);
     let name = if a < 0x10000 { format!("#{a}") } else { x.s::<false>(a)? };
     let h = if h == 0 { x.k.modules[0].base } else { h };
     let dll = match x.k.modules.iter().find(|m| m.base == h) {
         Some(m) => m.name.clone(),
-        None => tables().iter().flat_map(|t| t.iter()).map(|a| a.dll).find(|d| fake(d) == Some(h)).unwrap_or("").to_string(),
+        None => fakes().iter().find(|d| fake(d) == Some(h)).map_or(String::new(), |d| d.to_string()),
     };
     for n in [&name[..], by_number(&dll, &name)] {
         if let Some(p) = crate::pe::export(x.m, x.k, h, n, &mut vec![]).map_err(Stop::Missing)? {
@@ -1160,7 +1341,9 @@ fn proc_address(x: &mut Ctx) -> R {
     }
     Ok(match find_api(&dll, by_number(&dll, &name)) {
         Some(i) => API_BASE + 16 * i,
-        None if x.k.packed && !dll.is_empty() => crate::pe::resolve(x.m, x.k, &dll, &name, &mut vec![]).map_err(Stop::Missing)?,
+        // 있는지 보고 없으면 옛 방법을 쓰는 함수는 대개 아래의 DLL에 있다. 거기서는 없다고 하는 편이 낫고,
+        // 그 밖의 DLL에서는 윈도우에 당연히 있는 줄 알고 찾는 것이라 "부르면 실패하는 함수"를 준다.
+        None if (x.k.packed || unpacking(x) || expected(&dll, &name)) && !dll.is_empty() => crate::pe::resolve(x.m, x.k, &dll, &name, &mut vec![]).map_err(Stop::Missing)?,
         None => {
             x.event("없는 기능", &name, "그런 함수는 없다고 답함".into());
             x.err(127)

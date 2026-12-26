@@ -3,6 +3,7 @@
 //!   zh events a.exe [한도]            사건까지 보여 준다
 //!   zh gui a.exe 각본 결과이름 [작업폴더]   창 프로그램을 각본대로 만지고 화면을 찍는다
 //!   zh trace a.exe [한도]             프로그램이 부른 윈도우 함수를 인자, 결과와 함께 적는다
+//!   zh why a.exe [명령 수]             멈춘 까닭을 찾는다. 끝에서 그만큼 되감아 부른 함수와 스택을 적는다
 //!   zh app a.exe 작업폴더 결과폴더 입력 한도 인자   진짜 프로그램 채점용(score/apps/run.py)
 use std::path::Path;
 use zero_hour::machine::*;
@@ -70,6 +71,70 @@ fn trace(m: &mut Machine, limit: u64) {
         let args: Vec<String> = (1..7).map(|i| show(m, m.mem.read(esp + 4 * i, 4).unwrap_or(0))).collect();
         println!("{:>9} {}{} {:x}: {}", m.n, "  ".repeat(open.len() + 1), name, back, args.join(" "));
         open.push((back, esp, name));
+    }
+}
+
+/// 멈춘 자리에서 back개 명령만큼 되감아, 거기서부터 누가 어느 함수를 불렀는지와 멈춘 순간의 스택을 적는다.
+fn why(m: &mut Machine, back: u64) {
+    let end = m.n;
+    // ZH_DUMP="시작,길이,파일": 압축이 풀린 뒤의 메모리를 파일로 꺼내 역어셈블러로 본다
+    if let Some((a, r)) = std::env::var("ZH_DUMP").ok().as_deref().and_then(|v| v.split_once(',')) {
+        let (n, f) = r.split_once(',').expect("ZH_DUMP=시작,길이,파일");
+        let (a, n) = (u32::from_str_radix(a, 16).unwrap(), u32::from_str_radix(n, 16).unwrap());
+        let b: Vec<u8> = (a..a + n).map(|p| m.mem.read8(p).unwrap_or(0)).collect();
+        std::fs::write(f, b).unwrap();
+    }
+    m.seek(end.saturating_sub(back));
+    let mut names = std::collections::HashMap::new();
+    for d in m.k.modules.iter() {
+        names.extend(d.exports.iter().filter_map(|(n, o)| Some((*d.ords.get(o)?, n.clone()))));
+    }
+    let place = |m: &Machine, a: u32| m.k.modules.iter().find(|d| a.wrapping_sub(d.base) < d.size).map(|d| format!("{}+{:x}", d.name, a - d.base));
+    let show = |m: &Machine, v: u32| {
+        let b = m.mem.read_bytes(v, 40).unwrap_or_default();
+        let plain = |c: &&u8| (32..127).contains(*c);
+        let (a, w): (Vec<u8>, Vec<u8>) = (b.iter().take_while(plain).copied().collect(), b.iter().step_by(2).take_while(plain).copied().collect());
+        if v > 0x10000 && a.len() > 2 { format!("\"{}\"", String::from_utf8_lossy(&a)) } else if v > 0x10000 && w.len() > 2 && b[1] == 0 { format!("L\"{}\"", String::from_utf8_lossy(&w)) } else { format!("{v:x}") }
+    };
+    // ZH_AT=주소,주소…  그 명령에 닿을 때마다 레지스터를 적는다
+    let at: Vec<u32> = std::env::var("ZH_AT").unwrap_or_default().split(',').filter_map(|s| u32::from_str_radix(s, 16).ok()).collect();
+    let mut open: Vec<(u32, String)> = vec![];
+    while m.n < end {
+        let (eip, esp) = (m.cpu.eip, m.cpu.r[4]);
+        if at.contains(&eip) {
+            println!("{:>9} @{eip:x} {:x?} [ebp-4]={:x}", m.n, m.cpu.r, m.mem.read(m.cpu.r[5].wrapping_sub(4), 4).unwrap_or(0));
+        }
+        if let Some(i) = open.iter().rposition(|o| o.0 == eip) {
+            println!("{:>9} {}= {:x}  {}", m.n, "  ".repeat(i.min(20)), m.cpu.r[0], open[i].1);
+            open.truncate(i);
+        }
+        let api = eip.wrapping_sub(0x7a00_0000) / 16;
+        let name = if eip % 16 != 0 || eip < 0x7a00_0000 { names.get(&eip).cloned() } else if api < zero_hour::win::api_count() { zero_hour::win::api(api).map(|f| f.name.to_string()) } else { m.k.missing.get((api - zero_hour::win::api_count()) as usize).map(|f| f.text() + " (없음)") };
+        if let Some(name) = name {
+            let from = m.mem.read(esp, 4).unwrap_or(0);
+            let args: Vec<String> = (1..7).map(|i| show(m, m.mem.read(esp + 4 * i, 4).unwrap_or(0))).collect();
+            println!("{:>9} {}{name}({}) ← {}", m.n, "  ".repeat(open.len().min(20)), args.join(", "), place(m, from).unwrap_or(format!("{from:x}")));
+            open.push((from, name));
+        }
+        let n = m.n + 1;
+        m.seek(n);
+    }
+    // ZH_MEM=주소:길이,…  멈춘 순간의 메모리를 적는다
+    for s in std::env::var("ZH_MEM").unwrap_or_default().split(',') {
+        let Some((a, n)) = s.split_once(':').and_then(|(a, n)| Some((u32::from_str_radix(a, 16).ok()?, u32::from_str_radix(n, 16).ok()?))) else { continue };
+        println!("{a:x}: {:02x?}", m.mem.read_bytes(a, n).unwrap_or_default());
+    }
+    let r = m.cpu.r;
+    println!("eip {:x} {} eax {:x} ecx {:x} edx {:x} ebx {:x} esp {:x} ebp {:x} esi {:x} edi {:x}", m.cpu.eip, place(m, m.cpu.eip).unwrap_or_default(), r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
+    for i in 0..400 {
+        let v = m.mem.read(r[4].wrapping_add(4 * i), 4).unwrap_or(0);
+        if let Some(p) = place(m, v) {
+            let b = m.mem.read_bytes(v.wrapping_sub(7), 7).unwrap_or_default();
+            // 부르는 명령 바로 뒤를 가리키는 값만 되돌아갈 자리로 친다
+            if b.len() == 7 && (b[2] == 0xe8 || b[5] == 0xff || b[4] == 0xff || b[1] == 0xff || b[3] == 0xff || b[0] == 0xff) {
+                println!("  스택 +{:<4x} {p}", 4 * i);
+            }
+        }
     }
 }
 
@@ -176,10 +241,12 @@ fn main() {
         }
         limit = a[6].parse().unwrap();
         s.args = a[7].clone();
-    } else if matches!(&a[1][..], "gui" | "missing" | "trace") {
-        s.exe_path = format!("C:\\app\\{name}");
+    } else if matches!(&a[1][..], "gui" | "missing" | "trace" | "why") {
+        // ZH_ROOT는 프로그램이 폴더 안쪽(bin 등)에 있을 때 통째로 넣을 맨 위 폴더
+        let root = std::env::var_os("ZH_ROOT").map(std::path::PathBuf::from);
+        let near = root.as_deref().unwrap_or(path.parent().unwrap());
+        s.exe_path = format!("C:\\app\\{}", path.strip_prefix(near).unwrap().to_string_lossy().replace('/', "\\"));
         // 윈도우 폴더째로 받은 것이면 곁의 파일은 윈도우의 부품이지 프로그램의 것이 아니다.
-        let near = path.parent().unwrap();
         let system = near.join("ntdll.dll").exists() || near.join("system32").exists();
         read_dir(near, "C:\\app", !system, &mut s.files, &mut s.dirs);
         if system {
@@ -215,7 +282,7 @@ fn main() {
     m.log = std::env::var("ZH_LOG").is_ok();
     let t = std::time::Instant::now();
     if a[1] == "missing" {
-        m.k.missing.iter().for_each(|f| println!("{f}"));
+        m.k.missing.iter().for_each(|f| println!("{}{}", f.text(), if f.args.is_none() { " (모름)" } else { "" }));
         return;
     }
     if a[1] == "gui" {
@@ -229,7 +296,20 @@ fn main() {
     }
     if a[1] == "trace" {
         trace(&mut m, a.get(3).map_or(5_000_000, |x| x.parse().unwrap()));
-        m.k.missing.iter().for_each(|f| println!("없음 {f}"));
+        m.k.missing.iter().for_each(|f| println!("없음 {}", f.text()));
+        limit = 0;
+    }
+    if a[1] == "why" {
+        spend(&mut m, std::env::var("ZH_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(250_000)); // ZH_MS: 볼 때까지 흘려보낼 시간(밀리초)
+        // 프로그램이 남긴 기록 파일에 까닭이 적혀 있을 때가 많다. ZH_CAT에 이름의 일부를 주면 끝에 보여 준다.
+        if let Ok(n) = std::env::var("ZH_CAT") {
+            for f in m.k.fs.values().filter(|f| f.path.to_lowercase().contains(&n)) {
+                let t = String::from_utf8_lossy(&f.data);
+                let skip = t.chars().count().saturating_sub(4000);
+                println!("── {} ──\n{}", f.path, t.chars().skip(skip).collect::<String>());
+            }
+        }
+        why(&mut m, a.get(3).map_or(3_000, |x| x.parse().unwrap()));
         limit = 0;
     }
     while m.n < limit {
@@ -247,6 +327,16 @@ fn main() {
     if a[1] == "events" {
         for e in &m.events {
             eprintln!("{:>12} {:>6}ms {} {} {} +{} {}B", e.n, e.ms, e.kind, e.path, e.detail, e.off, e.len);
+        }
+    }
+    // ZH_FRESH=1이면 포장이 풀린 사건을, 2면 그때 나온 코드까지 적는다
+    if let Ok(v) = std::env::var("ZH_FRESH") {
+        for e in m.events.iter().filter(|e| e.kind == "풀림").cloned().collect::<Vec<_>>() {
+            eprintln!("[풀림] {} {} {} {}", e.n, e.proc, e.len, if e.path.is_empty() { "메모리" } else { &e.path });
+            if v == "2" {
+                let s = zero_hour::unpack::story(&mut m, e.n, &e.path, e.buf).unwrap();
+                s.after.iter().for_each(|(a, t)| eprintln!("  {a:08x} {t}"));
+            }
         }
     }
     eprintln!("[{:?}] 명령 {} · {:.2}초 · 초당 {:.0}만 · 메모리 {}MB · 저장점 {}", m.end, m.n, sec, m.n as f64 / sec / 1e4, m.mem.used_bytes() >> 20, m.snap_count());

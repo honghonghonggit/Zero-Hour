@@ -1,0 +1,426 @@
+{
+ "LibreCAD": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x0000002e (주소 0x006af27f)\"))] 명령 274451 · 0.01초 · 초당 4587만 · 메모리 26MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, 'qt5152qwindowicon', 'Welcome', 1, 1, 0)"
+  ]
+ },
+ "Lightscreen": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"gdi32.dll의 GetCharABCWidthsFloatW\"))] 명령 8376576 · 0.32초 · 초당 2638만 · 메모리 28MB · 저장점 17"
+  ],
+  "차이": [
+   "-(0, 'qt5qwindowicon', 'Options - Lightscreen', 1, 1, 0)"
+  ]
+ },
+ "LMarbles": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"user32.dll의 LoadKeyboardLayoutA\"))] 명령 135336 · 0.00초 · 초당 4119만 · 메모리 8MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, 'sdl_app', 'LMarbles 1.0.8', 1, 1, 0)"
+  ]
+ },
+ "Puzzle_Collection": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 43710570 · 0.46초 · 초당 9546만 · 메모리 8MB · 저장점 88"
+  ],
+  "차이": []
+ },
+ "ClamWin": {
+  "Wine 창": 5,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"pywintypes23.dll의 ?PyWinGlobals_Ensure@@YAXXZ\"))] 명령 10444052 · 0.13초 · 초당 8062만 · 메모리 11MB · 저장점 21"
+  ],
+  "차이": [
+   "-(0, '#32770', 'ClamWin Free Antivirus', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', '&Yes', 1, 1, 6)",
+   "-(1, 'button', '&No', 1, 1, 7)",
+   "-(1, 'static', 'ClamWin Free Antivirus is not configured. Would you like to configure it now?', 1, 1, 65535)"
+  ]
+ },
+ "Brutal_Chess": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"user32.dll의 LoadKeyboardLayoutA\"))] 명령 253691 · 0.01초 · 초당 2830만 · 메모리 7MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, 'sdl_app', 'Brutal Chess 0.5.2', 1, 1, 0)"
+  ]
+ },
+ "Sumatra_PDF": {
+  "Wine 창": 30,
+  "가짜 PC 창": 29,
+  "같은 창": 26,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 39551237 · 0.73초 · 초당 5411만 · 메모리 44MB · 저장점 80"
+  ],
+  "차이": [
+   "-(3, 'msctls_updown32', '', 0, 1, 0)",
+   "-(2, 'button', '', 0, 1, 100)",
+   "-(2, 'button', '', 0, 1, 101)",
+   "+(2, 'button', '', 1, 1, 100)",
+   "+(2, 'button', '', 1, 1, 101)",
+   "-(2, 'button', '', 0, 1, 103)",
+   "+(2, 'button', '', 1, 1, 103)"
+  ]
+ },
+ "Litecoin": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"gdi32.dll의 GetCharABCWidthsFloatW\"))] 명령 113781174 · 1.24초 · 초당 9201만 · 메모리 45MB · 저장점 228"
+  ],
+  "차이": [
+   "-(0, 'qt5qwindowicon', 'Welcome', 1, 1, 0)"
+  ]
+ },
+ "Checksum_Control": {
+  "Wine 창": 159,
+  "가짜 PC 창": 159,
+  "같은 창": 159,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 127337523 · 1.72초 · 초당 7419만 · 메모리 79MB · 저장점 255"
+  ],
+  "차이": []
+ },
+ "Pingus": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"user32.dll의 LoadKeyboardLayoutA\"))] 명령 49345336 · 0.69초 · 초당 7140만 · 메모리 19MB · 저장점 99"
+  ],
+  "차이": [
+   "-(0, 'sdl_app', 'Pingus 0.7.6', 1, 1, 0)"
+  ]
+ },
+ "The_Mana_World": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"user32.dll의 LoadKeyboardLayoutA\"))] 명령 2454472 · 0.04초 · 초당 5831만 · 메모리 41MB · 저장점 5"
+  ],
+  "차이": []
+ },
+ "Free_Download_Manager": {
+  "Wine 창": 133,
+  "가짜 PC 창": 5,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 33909987 · 0.38초 · 초당 8809만 · 메모리 31MB · 저장점 68"
+  ],
+  "차이": [
+   "-(0, 'afx:00400000:8:00020050:00000006:00000000', '', 1, 1, 0)",
+   "-(0, 'atl:0084a2e8', '', 1, 1, 0)",
+   "-(0, '#32770', 'Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', 'Sorry, FDM Community service is currently unavailable. Please try again later.', 1, 1, 65535)",
+   "-(0, 'free download manager main window', 'Free Download Manager', 1, 0, 0)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 59393)",
+   "-(1, 'rebarwindow32', '', 1, 1, 59396)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 59392)",
+   "-(1, 'afx:00400000:b:00020050:00000010:00000000', '', 1, 1, 59648)",
+   "-(2, 'afx:00400000:0:00000000:00000010:00000000', '', 1, 1, 273)",
+   "-(3, 'afx:00400000:0:00000000:00000010:00000000', '', 1, 1, 273)",
+   "-(4, 'systabcontrol32', '', 1, 1, 20755)",
+   "-(4, 'afx:00400000:0', '', 1, 1, 289)",
+   "-(5, 'afx:00400000:0:00020050:00000006:00000000', '', 1, 1, 289)",
+   "-(6, 'syslistview32', '', 1, 1, -1)",
+   "-(7, 'sysheader32', '', 1, 1, 0)",
+   "-(6, 'systabcontrol32', '', 1, 1, 20753)",
+   "-(7, 'afx:00400000:0:00020050:00000010:00000000', '', 1, 1, 4639)",
+   "-(8, 'syslistview32', '', 1, 1, -1)",
+   "-(9, 'sysheader32', '', 1, 1, 0)",
+   "-(8, 'afx:00400000:0:00020050:00000006:00000000', '', 0, 1, 289)",
+   "-(8, 'afx:00400000:0:00020050:00000006:00000000', '', 0, 1, 4634)",
+   "-(9, 'afx:00400000:3:00020050:01900024:00000000', '', 1, 1, -1)",
+   "-(9, '#32770', '', 1, 1, 0)",
+   "-(10, 'static', '', 0, 1, 1213)",
+   "-(10, 'msctls_trackbar32', 'Slider1', 1, 1, 1214)",
+   "-(10, 'static', '', 0, 1, 1215)",
+   "-(10, 'static', '00:00:00/00:00:00', 1, 1, 1221)",
+   "-(10, 'static', '50%', 1, 1, 1250)",
+   "-(10, 'static', 'Duration:', 1, 1, 1217)",
+   "-(10, 'button', 'Media Info', 1, 1, 1222)",
+   "-(10, 'static', 'file name', 1, 1, 1218)",
+   "-(10, 'static', 'Size:', 1, 1, 1097)",
+   "-(10, 'static', 'Available:', 1, 1, 1098)",
+   "-(10, 'static', '-', 1, 1, 1219)",
+   "-(10, 'static', '-', 1, 1, 1220)",
+   "-(10, 'static', 'Volume:', 1, 1, 1223)",
+   "-(10, 'button', 'Convert', 1, 0, 1312)"
+  ]
+ },
+ "CuteMarkEd": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x00000000 (주소 0x688f23cd)\"))] 명령 17605237 · 0.38초 · 초당 4595만 · 메모리 193MB · 저장점 36"
+  ],
+  "차이": [
+   "-(0, 'qt5qwindowicon', 'untitled.md - CuteMarkEd', 1, 1, 0)"
+  ]
+ },
+ "WhoDat": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"gdi32.dll의 GetCharABCWidthsFloatW\"))] 명령 157005767 · 1.74초 · 초당 9025만 · 메모리 62MB · 저장점 315"
+  ],
+  "차이": [
+   "-(0, 'qwidget', 'WhoDat', 1, 1, 0)"
+  ]
+ },
+ "Password_Gorilla": {
+  "Wine 창": 15,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 1331045 · 0.02초 · 초당 7174만 · 메모리 7MB · 저장점 3"
+  ],
+  "차이": [
+   "-(0, 'tktoplevel', 'Open Password Database', 1, 1, 0)",
+   "-(1, 'tkchild', '', 1, 1, 0)",
+   "-(2, 'tkchild', '', 1, 1, 0)",
+   "-(3, 'tkchild', '', 1, 1, 0)",
+   "-(3, 'tkchild', '', 1, 1, 0)",
+   "-(4, 'tkchild', '', 1, 1, 0)",
+   "-(4, 'tkchild', '', 1, 1, 0)",
+   "-(4, 'tkchild', '', 1, 1, 0)",
+   "-(3, 'tkchild', '', 1, 1, 0)",
+   "-(4, 'tkchild', '', 1, 1, 0)",
+   "-(3, 'tkchild', '', 1, 1, 0)",
+   "-(4, 'tkchild', '', 1, 1, 0)",
+   "-(4, 'tkchild', '', 1, 1, 0)",
+   "-(3, 'tkchild', '', 1, 1, 0)",
+   "-(2, 'tkchild', '', 1, 1, 0)"
+  ]
+ },
+ "WinDjView": {
+  "Wine 창": 23,
+  "가짜 PC 창": 23,
+  "같은 창": 23,
+  "완전히 같음": true,
+  "끝": [
+   "알림창: WinDjView is currently not the default viewer for DjVu files. Would you like to always open DjVu files with WinDjView? &Always perform this check when starting WinDjView"
+  ],
+  "차이": []
+ },
+ "LameXP": {
+  "Wine 창": 5,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"gdi32.dll의 GetCharABCWidthsFloatW\"))] 명령 2401725263 · 38.05초 · 초당 6311만 · 메모리 258MB · 저장점 601"
+  ],
+  "차이": [
+   "-(0, 'qwidget', 'About LameXP', 1, 1, 0)",
+   "-(0, 'qwidget', 'LameXP - Audio Encoder Front-end', 1, 0, 0)",
+   "-(1, 'qwidget', 'menubar', 1, 1, 0)",
+   "-(1, 'qwidget', 'centralwidget', 1, 1, 0)",
+   "-(1, 'qwidget', 'qt_rubberband', 0, 1, 0)"
+  ]
+ },
+ "MahJonggSolitaire3DPortable": {
+  "Wine 창": 13,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"gdi32.dll의 GetCharABCWidthsFloatW\"))] 명령 3943238 · 0.08초 · 초당 5210만 · 메모리 17MB · 저장점 8"
+  ],
+  "차이": [
+   "-(0, 'qwidget', 'Mahjongg Solitaire 3D', 1, 1, 0)",
+   "-(1, 'qwidget', 'automatic status bar', 1, 1, 0)",
+   "-(2, 'qwidget', 'QStatusBar::resizer', 1, 1, 0)",
+   "-(1, 'qwidget', 'qt_central_widget', 1, 1, 0)",
+   "-(2, 'qwidget', 'customMenuBar', 1, 1, 0)",
+   "-(2, 'qwidget', 'textLabel_GameNr', 1, 1, 0)",
+   "-(2, 'qwidget', 'textLabel_PlayingNr', 1, 1, 0)",
+   "-(2, 'qwidgetowndc', 'GLWidget', 1, 1, 0)",
+   "-(1, 'qwidget', 'qt_hide_dock', 0, 1, 0)",
+   "-(1, 'qwidget', 'qt_right_dock', 1, 1, 0)",
+   "-(1, 'qwidget', 'qt_left_dock', 1, 1, 0)",
+   "-(1, 'qwidget', 'qt_bottom_dock', 1, 1, 0)",
+   "-(1, 'qwidget', 'qt_top_dock', 1, 1, 0)"
+  ]
+ },
+ "LMMS": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x00000058 (주소 0x77c100c1)\"))] 명령 4044511 · 0.07초 · 초당 5533만 · 메모리 37MB · 저장점 9"
+  ],
+  "차이": [
+   "-(0, 'qt5qwindowicon', 'Working directory', 1, 1, 0)"
+  ]
+ },
+ "Pencil_Project": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 392147 · 0.00초 · 초당 10202만 · 메모리 3MB · 저장점 1"
+  ],
+  "차이": []
+ },
+ "UNetbootin": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"gdi32.dll의 GetCharABCWidthsFloatW\"))] 명령 2109768822 · 24.67초 · 초당 8553만 · 메모리 99MB · 저장점 528"
+  ],
+  "차이": [
+   "-(0, 'qt5qwindowicon', 'UNetbootin', 1, 1, 0)"
+  ]
+ },
+ "SWI-Prolog": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(0))] 명령 33024095 · 0.41초 · 초당 8051만 · 메모리 32MB · 저장점 67"
+  ],
+  "차이": [
+   "-(0, 'plterm-4194304', 'SWI-Prolog (Multi-threaded, version 5.10.2)', 1, 1, 0)"
+  ]
+ },
+ "X-Moto": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"userenv.dll의 GetUserProfileDirectoryA\"))] 명령 376559 · 0.01초 · 초당 5220만 · 메모리 31MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, 'sdl_app', 'X-Moto 0.6.3', 1, 1, 0)"
+  ]
+ },
+ "CDEx": {
+  "Wine 창": 5,
+  "가짜 PC 창": 5,
+  "같은 창": 5,
+  "완전히 같음": true,
+  "끝": [
+   "알림창: Failed to load the wnaspi32.dll driver! Use the \"Native NT SCSI library\" driver option instead?"
+  ],
+  "차이": []
+ },
+ "Hex-a-Hop": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"user32.dll의 LoadKeyboardLayoutA\"))] 명령 50296409 · 0.43초 · 초당 11833만 · 메모리 21MB · 저장점 101"
+  ],
+  "차이": []
+ },
+ "RocksnDiamonds": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x00000010 (주소 0x0050427b)\"))] 명령 174416054 · 2.75초 · 초당 6331만 · 메모리 130MB · 저장점 349"
+  ],
+  "차이": [
+   "-(0, 'sdl_app', \"Rocks'n'Diamonds 4.4.2.3 (100 %)\", 1, 1, 0)"
+  ]
+ },
+ "Textify": {
+  "Wine 창": 11,
+  "가짜 PC 창": 11,
+  "같은 창": 9,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 2185563 · 0.02초 · 초당 9215만 · 메모리 4MB · 저장점 5"
+  ],
+  "차이": [
+   "-(1, 'syslink', 'Textify v1.10.4 <a href=\"https://ramensoftware.com/textify\">Homepage</a>', 1, 1, 1001)",
+   "+(1, 'syslink', 'Textify v%s <a href=\"https://ramensoftware.com/textify\">Homepage</a>', 1, 1, 1001)",
+   "-(1, 'button', '&Apply', 1, 0, 1)",
+   "+(1, 'button', '&Apply', 1, 1, 1)"
+  ]
+ },
+ "Sigil": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"gdi32.dll의 GetCharABCWidthsFloatW\"))] 명령 35878665 · 0.52초 · 초당 6859만 · 메모리 85MB · 저장점 72"
+  ],
+  "차이": [
+   "-(0, 'qt5qwindowicon', 'untitled.epub - Sigil', 1, 1, 0)"
+  ]
+ },
+ "DVDStyler": {
+  "Wine 창": 7,
+  "가짜 PC 창": 7,
+  "같은 창": 7,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 41031806 · 0.66초 · 초당 6211만 · 메모리 121MB · 저장점 83"
+  ],
+  "차이": []
+ },
+ "WinPenguins": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"kernel32.dll의 ActivateActCtx\"))] 명령 449396 · 0.01초 · 초당 8096만 · 메모리 10MB · 저장점 1"
+  ],
+  "차이": []
+ }
+}

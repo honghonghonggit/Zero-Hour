@@ -10,7 +10,7 @@ const SID: [u32; 7] = [0x0000_0501, 0x0500_0000, 21, 0x5a48, 0x2026, 0x1225, 100
 const NO_CLASS: u32 = 0x8004_0154;
 const NOT_IMPL: u32 = 0x8000_4001;
 /// 토큰이라는 손잡이
-const TOKEN: u32 = 0x5a48_0004;
+pub const TOKEN: u32 = 0x5a48_0004;
 
 pub const TOKENS: &[Api] = apis! { "advapi32.dll";
     OpenProcessToken 3 |x| { x.put32(x.a(2)?, TOKEN)?; Ok(TRUE) };
@@ -97,7 +97,7 @@ fn account<const W: bool>(x: &mut Ctx) -> R {
     x.put32(x.a(6)?, 1)?;
     Ok(TRUE)
 }
-fn token_info(x: &mut Ctx) -> R {
+pub fn token_info(x: &mut Ctx) -> R {
     let (class, p, n, need) = (x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?);
     let mut b = vec![];
     match class {
@@ -110,6 +110,15 @@ fn token_info(x: &mut Ctx) -> R {
                 b[..4].copy_from_slice(&(p + 4).to_le_bytes());
             }
         }
+        5 => {
+            // 사용자가 속한 으뜸 무리(Domain Users에 해당하는 513번)
+            b.extend((p + 4).to_le_bytes());
+            let mut sid = SID.to_vec();
+            *sid.last_mut().unwrap() = 513;
+            b.extend(sid.iter().flat_map(|v| v.to_le_bytes()));
+        }
+        6 => b.extend([0; 4]), // 새 물건에 붙일 접근 목록 없음
+        8 => b.extend(1u32.to_le_bytes()), // 빌려 온 신분이 아닌 본래 신분
         2 | 3 => b.extend([0; 4]),        // 무리와 권한 없음
         18 => b.extend((1 + x.k.admin as u32).to_le_bytes()), // 권한 상승 방식: 기본, 또는 올린 상태
         20 => b.extend((x.k.admin as u32).to_le_bytes()),
@@ -383,6 +392,21 @@ fn file_op<const W: bool>(x: &mut Ctx) -> R {
     Ok(0)
 }
 
+/// 사용자 폴더를 적어 준다. 자리가 모자라면 필요한 글자 수를 알린다.
+fn known_dir<const W: bool>(x: &mut Ctx, i: u32, dir: &str) -> R {
+    let (to, c) = (x.a(i)?, x.a(i + 1)?);
+    if c == 0 {
+        return Ok(x.err(87));
+    }
+    let have = x.m.read(c, 4)?;
+    let need = dir.len() as u32 + 1;
+    x.put32(c, need)?;
+    if to == 0 || have < need {
+        return Ok(x.err(122));
+    }
+    x.out_s::<W>(to, have, dir)?;
+    Ok(TRUE)
+}
 pub const USERENV: &[Api] = apis! { "userenv.dll";
     ExpandEnvironmentStringsForUserW 4 |x| {
         let s = x.s::<true>(x.a(1)?)?;
@@ -399,7 +423,17 @@ pub const USERENV: &[Api] = apis! { "userenv.dll";
         let n = x.out_s::<true>(x.a(2)?, have, &out)?;
         Ok(if n >= have { x.err(122) } else { TRUE })
     };
-    GetUserProfileDirectoryW 3 |x| { let (p, c) = (x.a(1)?, x.a(2)?); let have = x.m.read(c, 4)?; let n = x.out_s::<true>(p, have, "C:\\Zero-Hour")?; if n >= have { x.put32(c, n)?; return Ok(x.err(122)); } x.put32(c, n + 1)?; Ok(TRUE) };
+    GetUserProfileDirectoryW 3 |x| known_dir::<true>(x, 1, "C:\\Zero-Hour");
+    GetUserProfileDirectoryA 3 |x| known_dir::<false>(x, 1, "C:\\Zero-Hour");
+    GetAllUsersProfileDirectoryW 2 |x| known_dir::<true>(x, 0, "C:\\ProgramData");
+    GetAllUsersProfileDirectoryA 2 |x| known_dir::<false>(x, 0, "C:\\ProgramData");
+    GetProfilesDirectoryW 2 |x| known_dir::<true>(x, 0, "C:\\Users");
+    GetProfilesDirectoryA 2 |x| known_dir::<false>(x, 0, "C:\\Users");
+    GetDefaultUserProfileDirectoryW 2 |x| known_dir::<true>(x, 0, "C:\\Users\\Default");
+    GetDefaultUserProfileDirectoryA 2 |x| known_dir::<false>(x, 0, "C:\\Users\\Default");
+    GetProfileType 1 |x| { x.put32(x.a(0)?, 0)?; Ok(TRUE) };
+    CreateEnvironmentBlock 3 |x| { let to = x.a(0)?; let b = super::os::env_block::<true>(x)?; x.put32(to, b)?; Ok(TRUE) };
+    DestroyEnvironmentBlock 1 |_| Ok(TRUE);
 };
 /// 소리 장치는 없다(MMSYSERR_NODRIVER 6, BADDEVICEID 2).
 pub const WINMM: &[Api] = apis! { "winmm.dll";
@@ -457,12 +491,6 @@ pub const MSACM: &[Api] = apis! { "msacm32.dll";
     acmStreamPrepareHeader 3 |_| Ok(5);
     acmStreamUnprepareHeader 3 |_| Ok(5);
 };
-pub const DSOUND: &[Api] = apis! { "dsound.dll";
-    DirectSoundCreate 3 |_| Ok(0x8878_0078);
-    DirectSoundCreate8 3 |_| Ok(0x8878_0078);
-    DirectSoundEnumerateA 2 |_| Ok(0);
-    DirectSoundEnumerateW 2 |_| Ok(0);
-};
 pub const DDRAW: &[Api] = apis! { "ddraw.dll";
     DirectDrawCreate 3 |_| Ok(0x8876_00ff);
     DirectDrawCreateEx 4 |_| Ok(0x8876_00ff);
@@ -493,22 +521,11 @@ pub const SETUPAPI: &[Api] = apis! { "setupapi.dll";
     SetupDiSetSelectedDriverW 3 |x| Ok(x.err(13));
     SetupDiBuildDriverInfoList 3 |x| Ok(x.err(13));
     SetupDiCallClassInstaller 3 |x| Ok(x.err(13));
-    SetupOpenFileQueue 0 |_| Ok(INVALID);
-    SetupCloseFileQueue 1 |_| Ok(TRUE);
-    SetupScanFileQueueW 6 |_| Ok(FALSE);
 };
-/// 첫 인자가 가리키는 프로그램. 잘못된 손잡이면 묻는 쪽 자신으로 본다.
-pub fn whose(x: &Ctx) -> Result<usize, Stop> {
-    Ok(process::of(x, x.a(0)?).unwrap_or(x.k.proc))
+/// 첫 인자가 가리키는 프로그램. 잘못된 손잡이면 없다고 한다.
+pub fn whose(x: &Ctx) -> Result<Option<usize>, Stop> {
+    Ok(process::of(x, x.a(0)?))
 }
-pub const PSAPI: &[Api] = apis! { "psapi.dll";
-    EnumProcesses 3 |x| { let v: Vec<u32> = process::list(x).iter().map(|p| p.0).take(x.a(1)? as usize / 4).collect(); for (i, p) in v.iter().enumerate() { x.put32(x.a(0)? + 4 * i as u32, *p)?; } x.put32(x.a(2)?, 4 * v.len() as u32)?; Ok(TRUE) };
-    EnumProcessModules 4 |x| { if x.a(2)? >= 4 { let p = whose(x)?; x.put32(x.a(1)?, x.k.procs[p].image.0)?; } x.put32(x.a(3)?, 4)?; Ok(TRUE) };
-    GetModuleBaseNameW 4 |x| { let p = base(&x.k.procs[whose(x)?].path).to_string(); x.out_s::<true>(x.a(2)?, x.a(3)?, &p) };
-    GetModuleFileNameExW 4 |x| { let p = x.k.procs[whose(x)?].path.clone(); x.out_s::<true>(x.a(2)?, x.a(3)?, &p) };
-    GetProcessImageFileNameW 3 |x| { let p = x.k.procs[whose(x)?].path.clone(); x.out_s::<true>(x.a(1)?, x.a(2)?, &p) };
-    GetProcessMemoryInfo 3 |x| { let (p, n) = (x.a(1)?, x.a(2)?); let mut b = vec![0; n.min(80) as usize]; if b.len() >= 16 { b[0] = n as u8; b[8..12].copy_from_slice(&0x40_0000u32.to_le_bytes()); b[12..16].copy_from_slice(&0x40_0000u32.to_le_bytes()); } x.put(p, &b, Origin::Other)?; Ok(TRUE) };
-};
 
 /// 이름 대신 번호로 가져가는 함수들
 pub fn by_number<'a>(dll: &str, name: &'a str) -> &'a str {

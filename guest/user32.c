@@ -64,6 +64,9 @@ typedef struct Timer { struct Timer *next; u32 h, id, ms, due, proc, tid; int sy
 typedef struct Hook { struct Hook *next; int kind; u32 proc, tid, h; } Hook;
 
 static Wnd *wnds[4096], *desk, *hidden;
+/// 탐색기가 띄운 바탕 화면과 작업 표시줄. 이름으로 찾는 프로그램이 있어서 찾으면 나오지만, 그려지지는 않고 말을 걸어도 답하지 않는다
+static Wnd *shell[2];
+#define EXPLORER 1100
 static Class *classes;
 static Queue *queues;
 static Timer *timers;
@@ -158,6 +161,15 @@ int API DllMain(u32 h, u32 why, void *r) {
   hidden = alloc(sizeof *desk + 64); hidden->h = 0x10012; hidden->style = S_POPUP; wnds[9] = hidden;
   static Class dc = {.name = L"#32769"}, hc = {.name = L"Message"};
   desk->cls = &dc; hidden->cls = &hc; desk->proc = hidden->proc = (u32)DefWindowProcW; desk->uni = hidden->uni = 1;
+  static Class tc = {.name = L"Shell_TrayWnd"}, pc = {.name = L"Progman"};
+  for (int i = 0; i < 2; i++) {
+    Wnd *w = shell[i] = alloc(sizeof *w + 64);
+    w->h = 0x10014 + 2 * i; w->style = S_VIS | S_POPUP; w->pid = EXPLORER; w->parent = desk; w->uni = 1; w->proc = (u32)DefWindowProcW;
+    w->cls = i ? &pc : &tc; w->win = w->cli = w->normal = i ? desk->win : (Rect){0, SCREEN_H, SCREEN_W, SCREEN_H + 30};
+    w->text = i ? copy_of(L"Program Manager") : copy_of(L""); w->ex = 0x80;
+    wnds[10 + i] = w;
+  }
+  shell[0]->next = shell[1];
   struct { int h, w, e, o, wt; u8 b[8]; wch f[32]; } lf = {-12, 0, 0, 0, 400, {0}, L"Tahoma"};
   ui_font = CreateFontIndirectW(&lf); lf.wt = 700; ui_bold = CreateFontIndirectW(&lf);
   board.all = desk; ZhDesk(&board);

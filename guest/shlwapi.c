@@ -89,7 +89,8 @@ int API PathCompactPathExW(wch *d, const wch *s, u32 n, u32 f) { int k = lenw(s)
 int API PathCompactPathW(u32 dc, wch *p, u32 w) { int n = w / 6; if ((int)lenw(p) > n) { wch t[260]; PathCompactPathExW(t, p, MIN(n, 259), 0); put_text(p, t, 260); } return 1; }
 void API PathSetDlgItemPathW(u32 h, int id, const wch *p) { SetDlgItemTextW(h, id, p); }
 int API PathSearchAndQualifyW(const wch *p, wch *d, u32 n) { return GetFullPathNameW(p, n, d, NULL) != 0; }
-int API PathMakePrettyW(wch *p) { return 0; }
+/** 모두 큰 글자로 된 이름만 첫 글자 말고는 작게 */
+int API PathMakePrettyW(wch *p) { for (wch *q = p; *q; q++) if (*q >= 'a' && *q <= 'z') return 0; if (*p) for (p++; *p; p++) *p = low(*p); return 1; }
 void API PathUndecorateW(wch *p) {}
 int API PathCommonPrefixW(const wch *a, const wch *b, wch *d) { int i = 0, k = 0; for (; a[i] && low(a[i]) == low(b[i]); i++) if (a[i] == '\\') k = i; if ((!a[i] || a[i] == '\\') && (!b[i] || b[i] == '\\')) k = i; if (k == 2) k = 3; if (d) put_text(d, a, k + 1); return k; }
 int API PathRelativePathToW(wch *d, const wch *f, u32 fa, const wch *t, u32 ta) { wch a[260]; put_text(a, f, 260); if (!(fa & 16)) PathRemoveFileSpecW(a); int k = PathCommonPrefixW(a, t, NULL); if (!k) return 0; int n = 0; const wch *p = a + k; if (*p == '\\') p++; if (!*p) { d[n++] = '.'; } while (*p) { if (n) d[n++] = '\\'; d[n++] = '.'; d[n++] = '.'; while (*p && *p != '\\') p++; if (*p) p++; } t += k; if (*t && *t != '\\') d[n++] = '\\'; put_text(d + n, t, 260 - n); return 1; }
@@ -151,7 +152,13 @@ wch *API StrFormatKBSizeW(i64 v, wch *d, u32 cap) { u32 k = (v + 1023) >> 10; if
 u32 API StrFormatByteSizeEx(u64 v, u32 f, wch *d, u32 cap) { StrFormatByteSizeW(v, d, cap); return 0; }
 char *API StrFormatByteSizeA(u32 v, char *d, u32 cap) { wch w[64]; StrFormatByteSizeW(v, w, 64); WideCharToMultiByte(0, 0, w, -1, d, cap, NULL, NULL); return d; }
 char *API StrFormatByteSize64A(i64 v, char *d, u32 cap) { wch w[64]; StrFormatByteSizeW(v, w, 64); WideCharToMultiByte(0, 0, w, -1, d, cap, NULL, NULL); return d; }
-int API StrFromTimeIntervalW(wch *d, u32 cap, u32 ms, int digits) { u32 s = ms / 1000; return s < 60 ? say(d, cap, L" %d sec", s) : say(d, cap, L" %d min %d sec", s / 60, s % 60); }
+static int digits_of(u32 v) { int n = 1; while (v /= 10) n++; return n; }
+/** digits는 보여 줄 숫자의 개수. 넘치는 아랫자리는 0으로 적는다 */
+int API StrFromTimeIntervalW(wch *d, u32 cap, u32 ms, int digits) {
+  static const wch *const U[] = {L"hr", L"min", L"sec"}; u32 s = (ms + 500) / 1000, v[3] = {s / 3600, s / 60 % 60, s % 60}; wch t[80] = {0}; int n = 0, from = v[0] ? 0 : v[1] ? 1 : 2;
+  for (int i = from; i < 3 && digits > 0; i++) { int k = digits_of(v[i]); u32 x = v[i], cut = 1; for (int j = k; j > digits; j--) cut *= 10; n += say(t + n, 80 - n, L" %d %s", x / cut * cut, U[i]); digits -= k; }
+  if (d && cap) put_text(d, t, cap); return n;
+}
 int X wnsprintfW(wch *d, int cap, const wch *f, ...) { va_list v; va_start(v, f); Out o = {.w = d, .cap = cap - 1}; format_text(&o, f, 1, v); va_end(v); int n = MIN(o.n, cap - 1); d[n] = 0; return o.n >= cap ? -1 : n; }
 int API wvnsprintfW(wch *d, int cap, const wch *f, va_list v) { Out o = {.w = d, .cap = cap - 1}; format_text(&o, f, 1, v); int n = MIN(o.n, cap - 1); d[n] = 0; return o.n >= cap ? -1 : n; }
 int X wnsprintfA(char *d, int cap, const char *f, ...) { va_list v; va_start(v, f); Out o = {.b = d, .cap = cap - 1}; format_text(&o, f, 0, v); va_end(v); int n = MIN(o.n, cap - 1); d[n] = 0; return o.n >= cap ? -1 : n; }
@@ -167,26 +174,31 @@ u32 API SHSetValueW(u32 r, const wch *k, const wch *v, u32 ty, const void *d, u3
 u32 API SHDeleteValueW(u32 r, const wch *k, const wch *v) { u32 h, e = RegOpenKeyExW(r, k, 0, 0xf003f, &h); if (e) return e; e = RegDeleteValueW(h, v); RegCloseKey(h); return e; }
 u32 API SHSetValueA(u32 r, const char *k, const char *v, u32 ty, const void *d, u32 n) { wch *a = wide(k); u32 h = r, e = 0; if (a && *a) e = RegCreateKeyExW(r, a, 0, NULL, 0, 2, NULL, &h, NULL); release(a); if (e) return e; e = RegSetValueExA(h, v, 0, ty, d, n); if (h != r) RegCloseKey(h); return e; }
 u32 API SHDeleteKeyW(u32 r, const wch *k) { u32 h, e = RegOpenKeyExW(r, k, 0, 0xf003f, &h); if (e) return e; wch n[260]; for (;;) { u32 c = 260; if (RegEnumKeyExW(h, 0, n, &c, NULL, NULL, NULL, NULL)) break; if ((e = SHDeleteKeyW(h, n))) break; } RegCloseKey(h); return e ? e : RegDeleteKeyW(r, k); }
-u32 API SHDeleteEmptyKeyW(u32 r, const wch *k) { return RegDeleteKeyW(r, k); }
+u32 API SHQueryInfoKeyW(u32, u32 *, u32 *, u32 *, u32 *);
+u32 API SHDeleteEmptyKeyW(u32 r, const wch *k) { u32 h, n = 0, e = RegOpenKeyExW(r, k, 0, 0x20019, &h); if (e) return e; SHQueryInfoKeyW(h, &n, NULL, NULL, NULL); RegCloseKey(h); return n ? 1020 : RegDeleteKeyW(r, k); } // 안에 다른 열쇠가 있으면 지우지 않는다
 u32 API SHQueryValueExW(u32 h, const wch *v, u32 *x, u32 *ty, void *d, u32 *n) { return RegQueryValueExW(h, v, x, ty, d, n); }
 u32 API SHQueryInfoKeyW(u32 h, u32 *a, u32 *b, u32 *c, u32 *d) { return RegQueryInfoKeyW(h, NULL, NULL, NULL, a, b, NULL, c, d, NULL, NULL, NULL); }
 u32 API SHEnumKeyExW(u32 h, u32 i, wch *n, u32 *c) { return RegEnumKeyExW(h, i, n, c, NULL, NULL, NULL, NULL); }
 u32 API SHEnumValueW(u32 h, u32 i, wch *n, u32 *c, u32 *t, void *d, u32 *k) { return RegEnumValueW(h, i, n, c, NULL, t, d, k); }
 u32 API SHCopyKeyW(u32 s, const wch *k, u32 d, u32 r) { u32 h = s, e = 0; if (k && (e = RegOpenKeyExW(s, k, 0, 0x20019, &h))) return e; wch n[260]; for (u32 i = 0;; i++) { u32 c = 260, t, z = 65536; u8 *b = alloc(z); e = RegEnumValueW(h, i, n, &c, NULL, &t, b, &z); if (!e) RegSetValueExW(d, n, 0, t, b, z); release(b); if (e) break; } for (u32 i = 0;; i++) { u32 c = 260, q; if (RegEnumKeyExW(h, i, n, &c, NULL, NULL, NULL, NULL)) break; if (!RegCreateKeyExW(d, n, 0, NULL, 0, 0xf003f, NULL, &q, NULL)) { SHCopyKeyW(h, n, q, 0); RegCloseKey(q); } } if (k) RegCloseKey(h); return 0; }
-int API SHRegGetBoolUSValueW(const wch *k, const wch *v, int hk, int def) { return def; }
-u32 API SHRegGetUSValueW(const wch *k, const wch *v, u32 *t, void *d, u32 *n, int hk, void *def, u32 nd) { return SHGetValueW(hk ? 0x80000002 : 0x80000001, k, v, t, d, n); }
 u32 API SHRegGetValueW(u32 h, const wch *k, const wch *v, u32 f, u32 *t, void *d, u32 *n) { return SHGetValueW(h, k, v, t, d, n); }
-u32 API AssocQueryStringW(u32 f, int s, const wch *a, const wch *x, wch *o, u32 *n) { return 0x80070483; }
 int API AssocIsDangerous(const wch *s) { return 0; }
 u32 API SHAutoComplete(u32 h, u32 f) { return 0; }
-int API SHCreateThread(void *f, void *p, u32 fl, void *cb) { return 0; }
 void *API SHLockShared(void *h, u32 p) { return GlobalLock(h); }
 int API SHUnlockShared(void *p) { return 1; }
 u32 API ColorHLSToRGB(u16 h, u16 l, u16 s) { int c = MulDiv(240 - (l < 120 ? 120 - l : l - 120) * 2, s, 240), k = h / 40 % 6, f = h % 40, x = MulDiv(c, k & 1 ? 40 - f : f, 40), m = l - c / 2, t[3] = {0, x, c}; static const u8 R[] = {2, 1, 0, 0, 1, 2}, G[] = {1, 2, 2, 1, 0, 0}, B[] = {0, 0, 1, 2, 2, 1}; int r = MulDiv(t[R[k]] + m, 255, 240), g = MulDiv(t[G[k]] + m, 255, 240), b = MulDiv(t[B[k]] + m, 255, 240); return (r & 255) | (g & 255) << 8 | (b & 255) << 16; }
 void API ColorRGBToHLS(u32 v, u16 *h, u16 *l, u16 *s) { int r = v & 255, g = v >> 8 & 255, b = v >> 16 & 255, hi = MAX(r, MAX(g, b)), lo = MIN(r, MIN(g, b)), d = hi - lo, t = hi + lo; *l = (t * 240 + 255) / 510; if (!d) { *h = 160; *s = 0; return; } *s = *l <= 120 ? (d * 240 + t / 2) / t : (d * 240 + (510 - t) / 2) / (510 - t); int q = r == hi ? (g - b) * 40 / d : g == hi ? 80 + (b - r) * 40 / d : 160 + (r - g) * 40 / d; *h = (q + 240) % 240; }
-u32 API UrlCreateFromPathW(const wch *p, wch *u, u32 *n, u32 f) { wch t[600]; int k = say(t, 600, L"file:///%s", p); for (int i = 0; i < k; i++) if (t[i] == '\\') t[i] = '/'; if ((u32)k + 1 > *n) { *n = k + 1; return 0x80004003; } put_text(u, t, *n); *n = k; return 0; }
-u32 API PathCreateFromUrlW(const wch *u, wch *p, u32 *n, u32 f) { if (cmpn(u, L"file:", 5, 1)) return 0x80070057; u += 5; while (*u == '/') u++; put_text(p, u, *n); for (wch *q = p; *q; q++) if (*q == '/') *q = '\\'; *n = lenw(p); return 0; }
-int API UrlIsW(const wch *u, int k) { return k == 0 ? PathIsURLW(u) : k == 3 ? !cmpn(u, L"file:", 5, 1) : 0; }
+u32 API UrlCreateFromPathW(const wch *p, wch *u, u32 *n, u32 f) { // 빈칸과 주소에 못 쓰는 글자는 %와 숫자로
+  static const wch H[] = L"0123456789ABCDEF"; wch *t = alloc(6 * lenw(p) + 40); if (PathIsURLW(p)) { u32 l = lenw(p); if (l + 1 > *n) { release(t); *n = l + 1; return 0x80004003; } put_text(u, p, *n); *n = l; release(t); return 1; }
+  int k = say(t, 20, L"file:"); if (p[1] == ':' ) k += say(t + k, 10, L"///"); for (; *p; p++) { wch c = *p; if (c == '\\') t[k++] = '/'; else if (c <= 32 || c == '%' || c == '#' || c == '<' || c == '>' || c == '"' || c == '^' || c == '`' || c == '{' || c == '|' || c == '}' || c == '?' || c > 126 && c < 256) t[k++] = '%', t[k++] = H[c >> 4 & 15], t[k++] = H[c & 15]; else t[k++] = c; } t[k] = 0;
+  if ((u32)k + 1 > *n) { *n = k + 1; release(t); return 0x80004003; } put_text(u, t, *n); *n = k; release(t); return 0;
+}
+static int hex_of(wch c) { return c >= '0' && c <= '9' ? c - '0' : low(c) >= 'a' && low(c) <= 'f' ? low(c) - 'a' + 10 : -1; }
+u32 API PathCreateFromUrlW(const wch *u, wch *p, u32 *n, u32 f) {
+  if (cmpn(u, L"file:", 5, 1)) return 0x80070057; u += 5; int bars = 0; while (u[bars] == '/' || u[bars] == '\\') bars++; wch *t = alloc(2 * lenw(u) + 8); int k = 0; u += bars; if (bars == 2 || bars > 3) t[k++] = '\\', t[k++] = '\\'; else if (bars && u[1] != ':' && u[1] != '|') t[k++] = '\\';
+  for (; *u; u++) { if (*u == '%' && hex_of(u[1]) >= 0 && hex_of(u[2]) >= 0) t[k++] = hex_of(u[1]) << 4 | hex_of(u[2]), u += 2; else t[k++] = *u == '/' ? '\\' : *u; } if (t[1] == '|') t[1] = ':';
+  if ((u32)k + 1 > *n) { *n = k + 1; release(t); return 0x80004003; } put_text(p, t, *n); *n = k; release(t); return 0;
+}
 u32 API HashData(const u8 *s, u32 n, u8 *d, u32 k) { for (u32 i = 0; i < k; i++) d[i] = i; for (u32 i = 0; i < n; i++) for (u32 j = 0; j < k; j++) d[j] = (d[j] ^ s[i]) * 167 + j; return 0; }
 u32 API DllGetVersion(u32 *p) { p[1] = 6; p[2] = 0; if (p[0] >= 20) { p[3] = 2900; p[4] = 2; } return 0; }
 // ---- COM 도우미 ----
@@ -228,3 +240,5 @@ int API PathParseIconLocationW(wch *p) { int n = 0, neg = 0; wch *c = NULL; for 
 int API PathIsSystemFolderW(const wch *p, u32 a) { if (p) a = GetFileAttributesW(p); return a != ~0u && a & 0x10 && a & 5; }
 int API PathMakeSystemFolderW(const wch *p) { u32 a = GetFileAttributesW(p); return a != ~0u && a & 0x10 && SetFileAttributesW(p, a & ~2 | 4); }
 int API PathUnmakeSystemFolderW(const wch *p) { u32 a = GetFileAttributesW(p); return a != ~0u && a & 0x10 && SetFileAttributesW(p, a & ~4); }
+#include "shl_url.h"
+#include "shl_rest.h"

@@ -12,6 +12,10 @@ pub const X: u8 = 4;
 const SAVED: u8 = 8;
 /// 해독해 둔 명령이 있는 쪽. 여기에 쓰면 해독 결과를 버려야 한다.
 const CODE: u8 = 16;
+/// 윈도우가 올려 준 뒤로 프로그램이 쓴 적이 있는 쪽. 여기서 실행되는 것은 파일에 없던 코드일 수 있다(unpack.rs).
+const WROTE: u8 = 32;
+/// 되감을 때 함께 돌려놓는 표시
+const KEPT: u8 = 7 | WROTE;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fault {
@@ -127,7 +131,7 @@ impl Mem {
     fn drop_page(&mut self, p: usize) {
         if self.flags[p] & SAVED == 0 {
             // 원본을 기록에 그대로 넘긴다. 베낄 것이 없다.
-            self.log.push(PageRec { page: key(self.now, p), slot: self.map[p], prot: self.flags[p] & 7 });
+            self.log.push(PageRec { page: key(self.now, p), slot: self.map[p], prot: self.flags[p] & KEPT });
         } else {
             self.free.push(self.map[p]);
         }
@@ -149,7 +153,7 @@ impl Mem {
             return;
         }
         let old = self.map[p];
-        self.log.push(PageRec { page: key(self.now, p), slot: old, prot: self.flags[p] & 7 });
+        self.log.push(PageRec { page: key(self.now, p), slot: old, prot: self.flags[p] & KEPT });
         if old != NONE {
             let new = self.slot();
             let copy = *self.slots[old as usize];
@@ -206,6 +210,10 @@ impl Mem {
         None
     }
 
+    /// 프로그램이 쓴 적이 있는 쪽인가
+    pub fn wrote(&self, addr: u32) -> bool {
+        self.flags[addr as usize / PAGE] & WROTE != 0
+    }
     pub fn mark_code(&mut self, addr: u32) {
         self.flags[addr as usize / PAGE] |= CODE;
     }
@@ -243,7 +251,7 @@ impl Mem {
     #[inline(always)]
     pub fn write(&mut self, a: u32, v: u32, size: u32) -> Result<(), Fault> {
         let (p, o) = ((a >> 12) as usize, a as usize & 4095);
-        if o + size as usize <= PAGE && self.flags[p] & (W | SAVED | CODE) == W | SAVED {
+        if o + size as usize <= PAGE && self.flags[p] & (W | SAVED | CODE | WROTE) == W | SAVED | WROTE {
             let s = &mut self.slots[self.map[p] as usize];
             match size {
                 4 => s[o..o + 4].copy_from_slice(&v.to_le_bytes()),
@@ -267,6 +275,7 @@ impl Mem {
             let q = a.wrapping_add(i as u32);
             let p = (q >> 12) as usize;
             self.save(p);
+            self.flags[p] |= WROTE;
             if self.flags[p] & CODE != 0 && (i == 0 || q & 4095 == 0) {
                 self.code_writes.push((self.now, q, b.len() as u32));
             }
@@ -275,6 +284,14 @@ impl Mem {
         Ok(())
     }
 
+    /// 네 바이트로 줄 맞은 값 하나를 빨리 읽는다. 그림의 점을 하나씩 집을 때 쓴다.
+    pub fn word(&self, a: u32) -> Result<u32, Fault> {
+        let (p, o) = ((a >> 12) as usize, a as usize & 4092);
+        if self.flags[p] & R == 0 {
+            return Err(Fault { addr: a, write: false });
+        }
+        Ok(u32::from_le_bytes(self.slots[self.map[p] as usize][o..o + 4].try_into().unwrap()))
+    }
     pub fn read_bytes(&self, a: u32, n: u32) -> Result<Vec<u8>, Fault> {
         let mut out = Vec::with_capacity(n.min(1 << 20) as usize);
         let mut i = 0;
@@ -307,6 +324,7 @@ impl Mem {
             let (p, o) = ((q >> 12) as usize, q as usize & 4095);
             let k = (PAGE - o).min(b.len() - i);
             self.save(p);
+            self.flags[p] |= WROTE;
             if self.flags[p] & CODE != 0 {
                 self.code_writes.push((self.now, q, k as u32));
             }
@@ -364,7 +382,7 @@ impl Mem {
         for r in log {
             let p = r.page as usize & NPAGE - 1;
             let Some((map, flags)) = self.table(r.page) else { continue };
-            let now = PageRec { page: r.page, slot: map[p], prot: flags[p] & 7 };
+            let now = PageRec { page: r.page, slot: map[p], prot: flags[p] & KEPT };
             map[p] = r.slot;
             flags[p] = r.prot;
             *r = now;

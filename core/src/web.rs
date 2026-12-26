@@ -312,6 +312,26 @@ pub extern "C" fn investigate(i: usize) -> *const u8 {
     })
 }
 
+/// 포장이 풀린 사건의 이야기
+#[no_mangle]
+pub extern "C" fn unpacked(i: usize) -> *const u8 {
+    reply(|m| {
+        let Some(e) = m.events.get(i).filter(|e| e.kind == "풀림").cloned() else { return b"null".to_vec() };
+        let here = m.n;
+        let s = crate::unpack::story(m, e.n, &e.path, e.buf);
+        m.seek(here);
+        let Some(s) = s else { return b"null".to_vec() };
+        let code = |v: &[(u32, String)]| v.iter().map(|(a, t)| format!("[{a},{}]", q(t))).collect::<Vec<_>>().join(",");
+        let list = |v: &[String]| v.iter().take(400).map(|t| q(&t.chars().take(200).collect::<String>())).collect::<Vec<_>>().join(",");
+        let map = |v: &[u8]| v.iter().map(|c| (b'0' + c) as char).collect::<String>();
+        format!(
+            "{{\"event\":{i},\"n\":{},\"apart\":{},\"first\":{},\"real\":{},\"packed\":{},\"fresh\":{},\"before\":[{}],\"after\":[{}],\"calls\":[{}],\"words\":[{}],\"maps\":[\"{}\",\"{}\"]}}",
+            e.n, s.apart, s.first, s.real, s.packed, s.fresh, code(&s.before), code(&s.after), list(&s.calls), list(&s.words), map(&s.maps[0]), map(&s.maps[1])
+        )
+        .into_bytes()
+    })
+}
+
 /// 바이트 하나에 든 정보량(0~8비트). 8에 가까우면 뒤죽박죽이다.
 fn bits(b: &[u8]) -> f64 {
     let mut c = [0usize; 256];

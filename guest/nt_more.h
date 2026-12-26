@@ -31,7 +31,21 @@ static wch *plain(const Str *s, wch *b, u32 cap) {
   memcpy(b, p, 2 * n); b[n] = 0;
   return b;
 }
+/** 파일 이름. 커널이 쓰는 여러 머리말을 보통의 경로로 바꾸고, 기준 폴더가 있으면 그 아래로 본다 */
+u32 K GetFinalPathNameByHandleW(u32, wch *, u32, u32);
+static int heads(const wch *s, const char *h) { u32 n = 0; for (; h[n]; n++) if (up(s[n]) != up(h[n])) return 0; return n; }
+static wch *file_name(const Attr *a, wch *b, u32 cap) {
+  static const char *const H[][2] = {{"\\Device\\HarddiskVolume1\\", "C:\\"}, {"\\SystemRoot\\", "C:\\Windows\\"}, {"\\DosDevices\\", ""}, {"\\GLOBAL\?\?\\", ""}, {"\\Device\\NamedPipe\\", "\\\\.\\pipe\\"}, {"pipe\\", "\\\\.\\pipe\\"}};
+  wch t[600]; u32 n = 0; plain(a->name, t, 600);
+  const wch *s = t;
+  if (a->root) { n = GetFinalPathNameByHandleW(a->root, b, cap, 0); if (n >= cap) n = 0; if (n > 4 && b[2] == '?') { for (u32 i = 4; i <= n; i++) b[i - 4] = b[i]; n -= 4; } if (n && *s && b[n - 1] != '\\') b[n++] = '\\'; }
+  else for (u32 i = 0; i < countof(H); i++) { int k = heads(t, H[i][0]); if (k) { s += k; for (const char *q = H[i][1]; *q; q++) b[n++] = *q; break; } }
+  while (*s && n < cap - 1) b[n++] = *s++;
+  b[n] = 0;
+  return b;
+}
 static wch *base_name(const Attr *a, wch *b, u32 cap) { if (!a || !a->name) return NULL; wch *p = plain(a->name, b, cap), *t = p; for (; *p; p++) if (*p == '\\') t = p + 1; return t; }
+static wch *obj_name(const void *a, wch *b) { return base_name(a, b, 300); }
 
 u32 API LdrLoadDll(const wch *path, u32 *flags, const Str *n, u32 *m) { wch b[300]; *m = LoadLibraryExW(plain(n, b, 300), 0, 0); return *m ? 0 : 0xC0000135; }
 u32 API LdrUnloadDll(u32 m) { return FreeLibrary(m) ? 0 : 0xC0000135; }
@@ -60,14 +74,14 @@ u32 API NtCreateFile(u32 *h, u32 acc, const Attr *a, Io *io, u64 *size, u32 attr
   static const u8 HOW[] = {2, 3, 1, 4, 5, 2}; // 덮어쓰기, 열기, 새로, 열거나 새로, 비우기, 덮거나 새로
   wch b[600]; if (how > 5 || !a || !a->name) return BAD_PARAM;
   if (!(acc & 0xf0000000)) acc |= (acc & 1 ? 0x80000000 : 0) | (acc & 6 ? 0x40000000 : 0);
-  u32 f = CreateFileW(plain(a->name, b, 600), acc, share, NULL, HOW[how], (attr ? attr : 0x80) | (opt & 1 || opt & 0x4000 ? 0x2000000 : 0), 0);
+  u32 f = CreateFileW(file_name(a, b, 600), acc, share, NULL, HOW[how], (attr ? attr : 0x80) | (opt & 1 || opt & 0x4000 ? 0x2000000 : 0), 0);
   u32 e = f == ~0u ? lost() : 0;
   if (!e) *h = f;
   if (io) { io->status = e; io->info = e ? 0 : how == 2 || (how == 3 && GetLastError() != 183) ? 2 : 1; }
   return e;
 }
 u32 API NtOpenFile(u32 *h, u32 acc, const Attr *a, Io *io, u32 share, u32 opt) { return NtCreateFile(h, acc, a, io, NULL, 0, share, 1, opt, NULL, 0); }
-u32 API NtDeleteFile(const Attr *a) { wch b[600]; return DeleteFileW(plain(a->name, b, 600)) ? 0 : lost(); }
+u32 API NtDeleteFile(const Attr *a) { wch b[600]; return DeleteFileW(file_name(a, b, 600)) ? 0 : lost(); }
 u32 API NtFlushBuffersFile(u32 h, Io *io) { FlushFileBuffers(h); io->status = io->info = 0; return 0; }
 u32 API NtCancelIoFile(u32 h, Io *io) { io->status = io->info = 0; return 0; }
 // 디스크를 직접 다루는 명령은 받지 않는다(STATUS_INVALID_DEVICE_REQUEST)
@@ -105,16 +119,3 @@ i64 STD dv_i(i64 a, i64 b, i64 *r) { *r = a % b; return a / b; }
 #define DVRM(name, f) __asm__(".globl _" name "\n_" name ":\n sub $8,%esp\n mov %esp,%eax\n push %eax\n pushl 28(%esp)\n pushl 28(%esp)\n pushl 28(%esp)\n pushl 28(%esp)\n call _" f "@20\n pop %ecx\n pop %ebx\n ret $16\n"); __asm__(".section .drectve\n .ascii \" -export:" name "\"\n .text\n");
 DVRM("_aulldvrm", "dv_u")
 DVRM("_alldvrm", "dv_i")
-
-// ---- 커널의 이름 나무와 레지스트리를 직접 더듬는 길. 여기서는 언제나 "그런 이름이 없다"고 답한다 ----
-
-enum { NO_NAME = 0xC0000034 };
-u32 API NtOpenSymbolicLinkObject(u32 *h, u32 acc, const Attr *a) { return NO_NAME; }
-u32 API NtQuerySymbolicLinkObject(u32 h, Str *o, u32 *n) { return BAD_HANDLE; }
-u32 API NtOpenDirectoryObject(u32 *h, u32 acc, const Attr *a) { return NO_NAME; }
-u32 API NtOpenSection(u32 *h, u32 acc, const Attr *a) { return NO_NAME; }
-u32 API NtOpenMutant(u32 *h, u32 acc, const Attr *a) { return NO_NAME; }
-u32 API NtOpenKey(u32 *h, u32 acc, const Attr *a) { return NO_NAME; }
-u32 API NtQueryValueKey(u32 h, const Str *n, u32 k, void *o, u32 cap, u32 *need) { return BAD_HANDLE; }
-u32 API RtlQueryRegistryValues(u32 where, const wch *p, void *t, void *ctx, void *env) { return NO_NAME; }
-u32 API RtlWriteRegistryValue(u32 where, const wch *p, const wch *n, u32 ty, const void *d, u32 z) { return 0xC0000022; }

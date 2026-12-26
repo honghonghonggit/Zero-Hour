@@ -15,6 +15,10 @@ if [ -d "${APPS:=/tmp/apps}/x" ]; then
   python3 -I score/apps/run.py $APPS --save | tail -1
   python3 -I score/gui/run.py $APPS/x results/gui.json | grep 전체
 fi
+# 처음 보는 프로그램 묶음. 받는 법: python3 score/gui/fetch.py score/gui/wild-a.txt /tmp/wild
+if [ -d "${WILD:=/tmp/wild}" ]; then for b in a b c; do python3 -I score/gui/run.py $WILD results/wild-$b.json --from score/gui/wild-$b.txt --blind | grep 전체; done; fi
+python3 score/gl/run.py results/gl.json | tail -1
+python3 -I score/unpack.py $([ -d $APPS/x ] && echo $APPS/x)
 $M samples/locker.c -o $T/locker.exe -ladvapi32; $M samples/backup.c -o $T/backup.exe; $M samples/long.c -o $T/long.exe; $M samples/relay.c -o $T/relay.exe -ladvapi32 -lshell32
 i686-w64-mingw32-gcc -O2 -w score/win/t_thread.c -o $T/thread.exe; i686-w64-mingw32-g++ -O2 -w -static score/win/t_except.cpp -o $T/except.exe
 # 시간을 재는 것은 하나씩

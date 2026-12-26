@@ -27,11 +27,17 @@ export type Report = {
   cipher: { n: number; name: string; open: boolean; rsa: boolean; api: string; key: string; from: Source[] } | null;
 };
 
+/** 포장(압축)이 풀린 순간의 이야기. maps는 메모리를 120칸으로 나누어 얼마나 차 있는지(0~9), 올린 직후와 풀린 순간 */
+export type Unpacked = {
+  event: number; n: number; apart: boolean; first: number; real: number; packed: number; fresh: number;
+  before: [number, string][]; after: [number, string][]; calls: string[]; words: string[]; maps: [string, string];
+};
+
 type Exports = {
   memory: WebAssembly.Memory;
   alloc(n: number): number; out_len(): number; boot(p: number, n: number): number;
   run(n: number): void; seek(n: number): void; answer(v: number): void;
-  state(): number; events(from: number): number; file(p: number, n: number): number; investigate(i: number): number;
+  state(): number; events(from: number): number; file(p: number, n: number): number; investigate(i: number): number; unpacked(i: number): number;
   input(wait: number, msg: number, w: number, l: number): void; windows(): number; pixels(i: number): number;
   branch(n: number): void; swap(): void; follow(steps: number): number;
 };
@@ -90,5 +96,6 @@ export class Core {
   state(): State { return this.json(this.x.state()); }
   events(from: number): Ev[] { return this.json(this.x.events(from)); }
   file(path: string): Uint8Array { return this.bytes(this.x.file(...this.put(enc.encode(path)))).slice(); }
+  unpacked(i: number): Unpacked | null { return this.json(this.x.unpacked(i)); }
   investigate(i: number): Report { return this.json(this.x.investigate(i)); }
 }

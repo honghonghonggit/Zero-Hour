@@ -1,0 +1,6 @@
+; 오류 설명은 한 자리에 둔다. 실제로는 ole32가 갖고 oleaut32가 가리키지만 물건을 oleaut32에서 만들므로 거꾸로 했다
+LIBRARY ole32.dll
+EXPORTS
+  CreateErrorInfo = oleaut32.CreateErrorInfo
+  GetErrorInfo = oleaut32.GetErrorInfo
+  SetErrorInfo = oleaut32.SetErrorInfo

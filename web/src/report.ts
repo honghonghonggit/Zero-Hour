@@ -7,7 +7,7 @@ import { el, type Kid } from './dom';
 import { drawBmp, H, nice, W } from './files';
 import { explain, procName, tree } from './procs';
 import { count, drops, leaked, port, saying, told } from './sent';
-import { key, KINDS, op, verdict } from './words';
+import { key, KINDS, op, verdict, weight } from './words';
 
 const CSS = `
 @page { size: A4; margin: 16mm 15mm; }
@@ -93,6 +93,12 @@ async function build(f: Facts): Promise<string> {
     const r = hit && rep(hit.i), v = r && verdict(r);
     return row(v?.bad || !after ? 'bad' : '', nice(item.path), item.photo && el('div', 'shots', shot(item.data), after && shot(after)), el('b', '', !after ? '지워짐' : v ? v.tag : '그대로'), hit && t(hit.n));
   })));
+  if (f.open.length) kids.push(el('h2', '', '압축해 둔 코드'), ...f.open.flatMap(({ e, u }): Kid[] => [
+    el('dl', '', el('dt', '', '프로그램'), el('dd', '', e.path ? nice(e.path) : '메모리에 만든 코드'), el('dt', '', '풀린 때'), el('dd', '', t(e.n)),
+      ...(u.apart ? [] : [el('dt', '', '크기'), el('dd', '', `파일 ${u.packed.toLocaleString()}바이트, 풀린 뒤 새로 생긴 내용 ${u.fresh.toLocaleString()}바이트`), el('dt', '', '시작 자리'), el('dd', 'mono', `${addr(u.first)} → ${addr(u.real)}`)]),
+      ...(u.calls.length ? [el('dt', '', '드러난 함수'), el('dd', 'mono', u.calls.slice(0, 80).join(', ') + (u.calls.length > 80 ? ` 등 ${u.calls.length}개` : ''))] : []),
+      ...(u.words.length ? [el('dt', '', '드러난 글'), el('dd', 'mono', [...u.words].sort((a, b) => weight(b) - weight(a)).slice(0, 20).join(' · '))] : [])),
+    el('pre', '', ...u.after.map(([a, x], i) => (i ? `  ${addr(a)}  ${x}\n` : el('b', '', `▶ ${addr(a)}  ${x}\n`))))]));
   if (net.length) kids.push(el('h2', '', '인터넷으로 한 일'), table(['받은 곳', '때', '한 일'], net.flatMap((d) => (d.list.length ? told(d).map(({ e, load }) => row(load?.files.length ? 'bad' : '', `${d.to} (${port(d.to)})`, t(e.n), el('b', '', saying(e, load)))) : [row('', `${d.to} (${port(d.to)})`, '', '잇기만 했어요')])).slice(0, 80)), el('p', 'note', '받은 곳은 모두 가짜 PC 속의 가짜 서버입니다. 진짜 인터넷으로는 아무것도 나가지 않았습니다.'));
   if (all.length > 1) kids.push(el('h2', '', '이어서 켜진 프로그램'), table(['프로그램', '켜진 때', '명령'], tree(all).map(({ i, deep }) => {
     const x = explain(all, i), name = el('b', '', `${'　'.repeat(deep)}${deep ? '└ ' : ''}${procName(all, i)}`);
@@ -107,6 +113,7 @@ async function build(f: Facts): Promise<string> {
   })), rows.length > most && el('p', 'note', `모두 ${rows.length}줄 가운데 앞의 ${most}줄만 실었습니다.`));
   kids.push(el('h2', '', '읽을 때 알아 둘 것'), el('ul', '',
     el('li', '', '진짜 윈도우가 아니라 브라우저 안의 가짜 PC에서 돌린 결과입니다. 가짜 PC를 알아채고 얌전히 구는 프로그램도 있습니다.'),
+    f.lacks.length > 0 && el('li', '', `가짜 윈도우에 아직 없는 기능 ${f.lacks.length}가지를 불러서 실패했다고 답했습니다(${f.lacks.slice(0, 12).join(', ')}${f.lacks.length > 12 ? ' 등' : ''}). 진짜 PC에서는 다르게 움직였을 수 있습니다.`),
     el('li', '', '해로운 행동을 못 봤다는 말이 안전하다는 뜻은 아닙니다. 돌려 본 시간 동안 하지 않은 일은 알 수 없습니다.'),
     el('li', '', '쓰거나 보낸 것마다 앞의 4,096바이트까지 어디서 왔는지 거슬러 갔습니다. 파일마다 처음 바뀐 순간을 살폈습니다.'),
     el('li', '', `가짜 시계는 언제나 ${hhmmss(0).slice(0, 5)}에 시작합니다. 위의 시각은 켠 뒤로 흐른 시간입니다.`)));

@@ -11,9 +11,6 @@ void *K MapViewOfFile(void *, u32, u32, u32, u32);
 int K UnmapViewOfFile(void *);
 int K MulDiv(int, int, int);
 void K SetLastError(u32);
-// from gdi32.dll
-int K ZhGlyph(int, int, int, int, void *, int);
-// from kernel32.dll
 
 static void *alloc(u32 n) { return HeapAlloc(NULL, 8, n); }
 static void release(void *p) { if (p) HeapFree(NULL, 0, p); }
@@ -27,7 +24,7 @@ typedef struct { int type, stock; int style, width; u32 color; } Pen;
 typedef struct Bitmap { int type, stock; int w, h, bpp, stride, up; u8 *bits; u32 *pal; int colors; int own; void *view; u32 mask[3]; int section; int dc; } Bitmap;
 typedef struct { int type, stock; int style; u32 color, hatch; Bitmap *pat; } Brush;
 typedef struct { int adv; short left, top, w, h; u8 cover[]; } Glyph;
-typedef struct { int type, stock; struct { int h, w, esc, orient, weight; u8 it, ul, st, cs, op, cp, q, pf; wch face[32]; } lf; int em, asc, desc, face, cell, sx; Glyph *ascii[256]; struct { wch c; Glyph *g; } *more; int nmore; } Font;
+typedef struct { int type, stock; struct { int h, w, esc, orient, weight; u8 it, ul, st, cs, op, cp, q, pf; wch face[32]; } lf; int em, asc, desc, face, cell, sx, lean, thick; struct Face *own; Glyph *ascii[256]; struct { u32 c; Glyph *g; } *more; int nmore; } Font;
 typedef struct Dc {
   int type, stock;
   Bitmap *bm;
@@ -1225,81 +1222,18 @@ int API LineDDA(int x0, int y0, int x1, int y1, void (STD *f)(int, int, u32), u3
 
 // ---- 글자 ----
 
-static int same_name(const wch *a, const char *b) { while (*b && low(*a) == *b) a++, b++; return !*b; }
-static int is_fixed(const wch *f) { static const char *n[] = {"courier", "fixedsys", "terminal", "consolas", "lucida console", "monospace", "bitstream vera sans mono", "dejavu sans mono", "gulimche", "dotumche"}; for (u32 i = 0; i < countof(n); i++) if (same_name(f, n[i])) return 1; return 0; }
-u32 API CreateFontIndirectW(const void *lf) {
-  Font *f = alloc(sizeof *f);
-  f->type = FONT;
-  memcpy(&f->lf, lf, sizeof f->lf);
-  int h = f->lf.h ? f->lf.h : -12, fixed = is_fixed(f->lf.face) || (!f->lf.face[0] && (f->lf.pf & 3) == 1);
-  // 양수는 줄 높이, 음수는 글자 크기. Tahoma와 비슷하게 줄 높이를 글자 크기의 약 1.2배로 둔다
-  f->em = h < 0 ? -h : MAX(1, (h * 10 + 6) / 12);
-  if (f->em > 400) f->em = 400;
-  f->asc = (f->em * 100 + 50) / 100; f->desc = MAX(1, (f->em * 21 + 50) / 100);
-  if (h > 0) { f->desc = MAX(1, h - f->asc); f->asc = h - f->desc; }
-  f->face = fixed ? 2 : f->lf.weight >= 600 ? 1 : 0;
-  f->cell = fixed ? MAX(1, f->lf.w ? f->lf.w : (f->em * 6 + 5) / 10) : 0;
-  f->sx = fixed ? 1000 : f->lf.w ? MIN(3000, f->lf.w * 2000 / f->em) : 930;
-  return handle(f);
-}
-static void widen_lf(wch *d, const u8 *lf) { memcpy(d, lf, 28); for (int i = 0; i < 32; i++) d[14 + i] = lf[28 + i]; }
-u32 API CreateFontIndirectA(const void *lf) { wch t[46]; widen_lf(t, lf); return CreateFontIndirectW(t); }
-u32 API CreateFontIndirectExW(const void *lf) { return CreateFontIndirectW(lf); }
-u32 API CreateFontW(int h, int w, int e, int o, int wt, u32 it, u32 ul, u32 st, u32 cs, u32 op, u32 cp, u32 q, u32 pf, const wch *f) {
-  struct { int v[5]; u8 b[8]; wch face[32]; } lf = {{h, w, e, o, wt}, {it, ul, st, cs, op, cp, q, pf}};
-  for (int i = 0; f && f[i] && i < 31; i++) lf.face[i] = f[i];
-  return CreateFontIndirectW(&lf);
-}
-u32 API CreateFontA(int h, int w, int e, int o, int wt, u32 it, u32 ul, u32 st, u32 cs, u32 op, u32 cp, u32 q, u32 pf, const char *f) {
-  wch t[32] = {0}; for (int i = 0; f && f[i] && i < 31; i++) t[i] = (u8)f[i];
-  return CreateFontW(h, w, e, o, wt, it, ul, st, cs, op, cp, q, pf, t);
-}
-static Glyph *load(Font *f, wch c) {
-  struct { int adv, left, top, w, h; u8 cover[]; } *t = NULL;
-  int cap = 32 + (f->em * 2 + 4) * (f->em * 2 + 4) * MAX(1, f->sx / 1000), face = f->face;
-  t = alloc(cap);
-  int ok = ZhGlyph(face, f->em, f->sx, c, t, cap);
-  if (!ok && face) ok = ZhGlyph(0, f->em, f->sx, c, t, cap); // 굵은 글꼴과 고정폭 글꼴에 없는 글자는 보통 글꼴에서
-  int thick = ok && face == 1 && f->lf.weight >= 600 && c > 0xff;
-  if (!ok) { // 없는 글자는 빈 네모
-    int w = f->em / 2 + 1, h = f->em * 7 / 10;
-    t->adv = (w + 2) * 64; t->left = 1; t->top = -h; t->w = w; t->h = h;
-    if (c <= ' ') t->w = t->h = 0;
-    for (int y = 0; y < t->h; y++) for (int x = 0; x < w; x++) t->cover[y * w + x] = !y || !x || y == h - 1 || x == w - 1 ? 160 : 0;
-  }
-  Glyph *g = alloc(sizeof *g + (t->w + 1) * t->h);
-  g->adv = (t->adv + 32) >> 6; g->left = t->left; g->top = t->top; g->w = t->w + thick; g->h = t->h;
-  for (int y = 0; y < t->h; y++) for (int x = 0; x < g->w; x++) {
-    int a = x < t->w ? t->cover[y * t->w + x] : 0, b = thick && x ? t->cover[y * t->w + x - 1] : 0;
-    g->cover[y * g->w + x] = MAX(a, b);
-  }
-  if (f->cell) { int wide = c >= 0x1100 && (c < 0x2000 || (c >= 0x3000 && c < 0xfb00) || c >= 0xff00); int cell = f->cell * (wide ? 2 : 1); g->left += (cell - g->adv) / 2; g->adv = cell; }
-  release(t);
-  return g;
-}
-static Glyph *glyph(Font *f, wch c) {
-  if (c < 32) c = c == 9 || c == 10 || c == 13 ? 32 : c;
-  if (c < 256) { if (!f->ascii[c]) f->ascii[c] = load(f, c); return f->ascii[c]; }
-  int lo = 0, hi = f->nmore;
-  while (lo < hi) { int m = (lo + hi) / 2; if (f->more[m].c < c) lo = m + 1; else hi = m; }
-  if (lo < f->nmore && f->more[lo].c == c) return f->more[lo].g;
-  if (!(f->nmore & 63)) f->more = f->more ? HeapReAlloc(NULL, 0, f->more, (f->nmore + 64) * 8) : alloc(512);
-  for (int i = f->nmore; i > lo; i--) f->more[i] = f->more[i - 1];
-  f->nmore++;
-  f->more[lo].c = c; f->more[lo].g = load(f, c);
-  return f->more[lo].g;
-}
-static Font *font_of(Dc *d) { Font *f = obj(d->font, FONT); return f ? f : obj(stock[13], FONT); }
-static int text_w(Dc *d, Font *f, const wch *s, int n, const int *dx) {
+#include "gdi_font.h"
+static int text_w(Dc *d, Font *f, const wch *s, int n, const int *dx, u32 by) {
   int w = 0, sp = 0;
-  for (int i = 0; i < n; i++) { w += dx ? W_(d, dx[i]) : glyph(f, s[i])->adv + d->extra; sp += s[i] == ' '; }
+  for (int i = 0; i < n; i++) { w += dx ? W_(d, dx[i]) : glyph(f, s[i] | by)->adv + d->extra; sp += !by && s[i] == ' '; }
   return d->justn && !dx ? w + d->just * sp / d->justn : w;
 }
 static int out_text(u32 h, int x, int y, u32 opt, const Rect *rc, const wch *s, u32 n, const int *dx) {
   GET(d, Dc, h, DC, 0);
   Font *f = font_of(d);
   if (d->align & 1) { x = d->cx; y = d->cy; }
-  int px = X_(d, x) + d->ox, py = Y_(d, y) + d->oy, w = text_w(d, f, s, n, dx), hh = f->asc + f->desc;
+  u32 by = opt & 16 ? INDEX : 0; // ETO_GLYPH_INDEX
+  int px = X_(d, x) + d->ox, py = Y_(d, y) + d->oy, w = text_w(d, f, s, n, dx, by), hh = f->asc + f->desc;
   if ((d->align & 6) == 6) { px -= w / 2; } else if (d->align & 2) { px -= w; if (d->align & 1) d->cx -= w; } else if (d->align & 1) d->cx += w;
   if ((d->align & 24) == 24) py -= f->asc; else if (d->align & 8) py -= hh;
   Rect box = {0};
@@ -1310,13 +1244,13 @@ static int out_text(u32 h, int x, int y, u32 opt, const Rect *rc, const wch *s, 
   Bitmap *b = d->bm;
   int base = py + f->asc, sp = 0, sx = px;
   for (u32 i = 0; i < n; i++) {
-    Glyph *q = glyph(f, s[i]);
+    Glyph *q = glyph(f, s[i] | by);
     Rect r = {px + q->left, base + q->top, px + q->left + q->w, base + q->top + q->h}, c;
-    if (f->lf.it) r.r += f->em / 5;
-    if (s[i] != ' ' && cross(&c, &r, &g->box)) for (int k = 0; k < g->n; k++) {
+    if (f->lean) r.r += f->em / 5;
+    if ((by || s[i] != ' ') && cross(&c, &r, &g->box)) for (int k = 0; k < g->n; k++) {
       if (!cross(&c, &r, &g->r[k]) || (rc && opt & 4 && !cross(&c, &c, &box))) continue;
       for (int yy = c.t; yy < c.b; yy++) {
-        int lean = f->lf.it ? (base - yy) / 5 : 0;
+        int lean = f->lean ? (base - yy) / 5 : 0;
         for (int xx = c.l; xx < c.r; xx++) {
           int u = xx - r.l - lean;
           if ((u32)u >= (u32)q->w) continue;
@@ -1331,7 +1265,7 @@ static int out_text(u32 h, int x, int y, u32 opt, const Rect *rc, const wch *s, 
       }
     }
     px += dx ? W_(d, dx[i]) : q->adv + d->extra;
-    if (s[i] == ' ' && d->justn && !dx) { px += d->just * (sp + 1) / d->justn - d->just * sp / d->justn; sp++; }
+    if (!by && s[i] == ' ' && d->justn && !dx) { px += d->just * (sp + 1) / d->justn - d->just * sp / d->justn; sp++; }
   }
   Paint p = {.color = d->text};
   int thin = MAX(1, f->em / 14);
@@ -1346,15 +1280,18 @@ int API TextOutW(u32 h, int x, int y, const wch *s, int n) { return out_text(h, 
 int API TextOutA(u32 h, int x, int y, const char *s, int n) { return ExtTextOutA(h, x, y, 0, NULL, s, n, NULL); }
 typedef struct { int x, y, n; void *s; u32 opt; Rect rc; int *dx; } PolyText;
 int API PolyTextOutW(u32 h, const PolyText *p, int n) { while (n--) { ExtTextOutW(h, p->x, p->y, p->opt, &p->rc, p->s, p->n, p->dx); p++; } return 1; }
-int API GetTextExtentExPointW(u32 h, const wch *s, int n, int max, int *fit, int *dx, Pt *size) {
+static int extent(u32 h, const wch *s, int n, int max, int *fit, int *dx, Pt *size, u32 by) {
   GET(d, Dc, h, DC, 0);
   Font *f = font_of(d);
   int w = 0, k = 0;
-  for (int i = 0; i < n; i++) { w += glyph(f, s[i])->adv + d->extra; int v = plain(d) ? w : MulDiv(w, d->wex, d->vex); if (v <= max) { k = i + 1; if (dx) dx[i] = v; } }
+  for (int i = 0; i < n; i++) { w += glyph(f, s[i] | by)->adv + d->extra; int v = plain(d) ? w : MulDiv(w, d->wex, d->vex); if (v <= max) { k = i + 1; if (dx) dx[i] = v; } }
   if (fit) *fit = k;
-  if (size) { size->x = text_w(d, f, s, n, NULL); size->y = f->asc + f->desc; if (!plain(d)) { size->x = MulDiv(size->x, d->wex, d->vex); size->y = MulDiv(size->y, d->wey, d->vey); if (size->x < 0) size->x = -size->x; if (size->y < 0) size->y = -size->y; } }
+  if (size) { size->x = text_w(d, f, s, n, NULL, by); size->y = f->asc + f->desc; if (!plain(d)) { size->x = MulDiv(size->x, d->wex, d->vex); size->y = MulDiv(size->y, d->wey, d->vey); if (size->x < 0) size->x = -size->x; if (size->y < 0) size->y = -size->y; } }
   return 1;
 }
+int API GetTextExtentExPointW(u32 h, const wch *s, int n, int max, int *fit, int *dx, Pt *size) { return extent(h, s, n, max, fit, dx, size, 0); }
+int API GetTextExtentExPointI(u32 h, const wch *s, int n, int max, int *fit, int *dx, Pt *size) { return extent(h, s, n, max, fit, dx, size, INDEX); }
+int API GetTextExtentPointI(u32 h, const wch *s, int n, Pt *size) { return extent(h, s, n, 0, NULL, NULL, size, INDEX); }
 int API GetTextExtentExPointA(u32 h, const char *s, int n, int max, int *fit, int *dx, Pt *size) { wch *w = widen(s, n); int k = GetTextExtentExPointW(h, w, n, max, fit, dx, size); release(w); return k; }
 int API GetTextExtentPoint32W(u32 h, const wch *s, int n, Pt *z) { return GetTextExtentExPointW(h, s, n, 0, NULL, NULL, z); }
 int API GetTextExtentPointW(u32 h, const wch *s, int n, Pt *z) { return GetTextExtentPoint32W(h, s, n, z); }
@@ -1364,50 +1301,46 @@ int API GetCharWidth32W(u32 h, u32 a, u32 b, int *p) { GET(d, Dc, h, DC, 0); for
 int API GetCharWidth32A(u32 h, u32 a, u32 b, int *p) { return GetCharWidth32W(h, a, b, p); }
 int API GetCharWidthW(u32 h, u32 a, u32 b, int *p) { return GetCharWidth32W(h, a, b, p); }
 int API GetCharWidthA(u32 h, u32 a, u32 b, int *p) { return GetCharWidth32W(h, a, b, p); }
-typedef struct { int a; u32 b; int c; } Abc;
-int API GetCharABCWidthsW(u32 h, u32 a, u32 b, Abc *p) { GET(d, Dc, h, DC, 0); for (u32 c = a; c <= b; c++, p++) { Glyph *g = glyph(font_of(d), c); p->a = g->w ? g->left : 0; p->b = MAX(1, g->w); p->c = g->adv - p->a - (int)p->b; } return 1; }
-int API GetCharABCWidthsA(u32 h, u32 a, u32 b, Abc *p) { return GetCharABCWidthsW(h, a, b, p); }
-int API GetCharWidthI(u32 h, u32 a, u32 n, const u16 *i, int *p) { GET(d, Dc, h, DC, 0); for (u32 k = 0; k < n; k++) p[k] = glyph(font_of(d), i ? i[k] : a + k)->adv; return 1; }
+#include "gdi_glyph.h"
 static void metrics(Font *f, int *m, u8 *t) {
+  Face *p = f->own;
   int sum = 0; for (int c = 'a'; c <= 'z'; c++) sum += glyph(f, c)->adv + glyph(f, c - 32)->adv;
-  int ave = f->cell ? f->cell : (glyph(f, 'x')->adv * 0 + (sum + 26) / 52);
-  int v[11] = {f->asc + f->desc, f->asc, f->desc, MAX(0, f->asc + f->desc - f->em), 0, ave, f->cell ? f->cell * 2 : f->em * 2, f->lf.weight ? f->lf.weight : 400, 0, 96, 96};
+  int ave = f->cell ? f->cell : p && p->ave > 0 ? part(p->ave, f->em, p->em) * f->sx / 1000 : (sum + 26) / 52;
+  int v[11] = {f->asc + f->desc, f->asc, f->desc, MAX(0, f->asc + f->desc - f->em), 0, ave, f->cell ? f->cell * 2 : f->em * 2, p && !f->thick ? p->weight : f->lf.weight ? f->lf.weight : 400, 0, 96, 96};
   memcpy(m, v, 44);
-  t[0] = f->lf.it; t[1] = f->lf.ul; t[2] = f->lf.st; t[3] = f->cell ? 0x36 : 0x27; t[4] = f->lf.cs == 1 ? 0 : f->lf.cs; // 0x01은 "폭이 여러 가지"라는 뜻
+  t[0] = f->lf.it; t[1] = f->lf.ul; t[2] = f->lf.st; t[3] = f->cell ? 0x36 : p ? 0x20 | (curvy(p) ? 2 : 6) | !p->fixed : 0x27; t[4] = p && p->symbol ? 2 : f->lf.cs == 1 ? 0 : f->lf.cs; // 0x01은 "폭이 여러 가지"라는 뜻
 }
 int API GetTextMetricsW(u32 h, int *m) { GET(d, Dc, h, DC, 0); static const u16 c[4] = {0x20, 0xfffd, 0x1f, 0x20}; metrics(font_of(d), m, (u8 *)m + 52); memcpy(m + 11, c, 8); return 1; }
 int API GetTextMetricsA(u32 h, int *m) { GET(d, Dc, h, DC, 0); static const u8 c[4] = {0x20, 0xff, 0x1f, 0x20}; metrics(font_of(d), m, (u8 *)m + 48); memcpy(m + 11, c, 4); return 1; }
-u32 API GetOutlineTextMetricsW(u32 h, u32 n, void *p) { return 0; }
-u32 API GetOutlineTextMetricsA(u32 h, u32 n, void *p) { return 0; }
-int API GetTextFaceW(u32 h, int n, wch *p) { GET(d, Dc, h, DC, 0); Font *f = font_of(d); const wch *s = f->lf.face[0] ? f->lf.face : f->cell ? L"Fixedsys" : L"System"; int k = lenw(s) + 1; if (!p) return k; if (k > n) k = n; memcpy(p, s, 2 * k); p[k - 1] = 0; return k; }
+int API GetTextFaceW(u32 h, int n, wch *p) { GET(d, Dc, h, DC, 0); Font *f = font_of(d); const wch *s = f->own ? f->own->name : f->lf.face[0] ? f->lf.face : f->cell ? L"Fixedsys" : L"System"; int k = lenw(s) + 1; if (!p) return k; if (k > n) k = n; memcpy(p, s, 2 * k); p[k - 1] = 0; return k; }
 int API GetTextFaceA(u32 h, int n, char *p) { wch t[33]; int k = GetTextFaceW(h, 33, t); if (!p) return k; if (k > n) k = n; for (int i = 0; i < k; i++) p[i] = t[i]; p[k - 1] = 0; return k; }
 int API GetTextCharset(u32 h) { return 0; }
 int API GetTextCharsetInfo(u32 h, void *p, u32 f) { if (p) memset(p, 0, 24); return 0; }
 int API TranslateCharsetInfo(u32 v, u32 *p, u32 f) { memset(p, 0, 32); p[0] = f == 1 ? v & 255 : 0; p[1] = 1252; p[6] = 1; return 1; }
-u32 API GetFontData(u32 h, u32 t, u32 o, void *p, u32 n) { return ~0u; }
 u32 API GetFontLanguageInfo(u32 h) { return 0; }
-u32 API GetGlyphIndicesW(u32 h, const wch *s, int n, u16 *p, u32 f) { u8 t[2048]; for (int i = 0; i < n; i++) p[i] = ZhGlyph(0, 8, 1000, s[i], t, sizeof t) ? s[i] : f & 1 ? 0xffff : 0; return n; }
-u32 API GetGlyphIndicesA(u32 h, const char *s, int n, u16 *p, u32 f) { for (int i = 0; i < n; i++) p[i] = (u8)s[i]; return n; }
-u32 API GetGlyphOutlineW(u32 h, u32 c, u32 f, void *m, u32 n, void *p, const void *x) { return ~0u; }
-u32 API GetGlyphOutlineA(u32 h, u32 c, u32 f, void *m, u32 n, void *p, const void *x) { return ~0u; }
 u32 API GetKerningPairsW(u32 h, u32 n, void *p) { return 0; }
 u32 API GetKerningPairsA(u32 h, u32 n, void *p) { return 0; }
 u32 API GetCharacterPlacementW(u32 h, const wch *s, int n, int max, void *r, u32 f) { Pt z; GetTextExtentPoint32W(h, s, n, &z); return z.x | z.y << 16; }
 u32 API GetFontUnicodeRanges(u32 h, u32 *p) { if (p) { p[0] = 28; p[1] = 0; p[2] = 0x5f + 11172; p[3] = 2; p[4] = 0x20 | 0x5f << 16; p[5] = 0xac00 | 11172 << 16; } return 24; }
 static const wch *const NAMES[] = {L"Tahoma", L"MS Shell Dlg", L"MS Sans Serif", L"Arial", L"Times New Roman", L"Courier New", L"Fixedsys", L"System", L"Pretendard"};
+static int enum_one(const wch *name, Face *own, void *cb, u32 v, int wide) {
+  u32 f = make_font(12, name); Font *q = obj(f, FONT);
+  struct { int m[11]; wch c[4]; u8 t[5]; u8 pad[3]; u32 more[4]; } tw = {0}; struct { int m[11]; u8 c[4]; u8 t[5]; u8 pad[3]; u32 more[4]; } ta = {0};
+  metrics(q, tw.m, tw.t); metrics(q, ta.m, ta.t); tw.c[0] = ta.c[0] = 32; tw.c[1] = 0xfffd; ta.c[1] = 255;
+  u8 lf[356] = {0}; q->lf.pf = q->cell || (own && own->fixed) ? 0x31 : 0x22; if (own && own->symbol) q->lf.cs = 2; memcpy(lf, &q->lf, 28);
+  for (int k = 0; k < 32; k++) if (wide) { ((wch *)(lf + 28))[k] = ((wch *)(lf + 92))[k] = name[k]; if (!name[k]) break; } else { lf[28 + k] = lf[60 + k] = name[k]; if (!name[k]) break; }
+  int r = ((int (STD *)(void *, void *, u32, u32))cb)(lf, wide ? (void *)&tw : (void *)&ta, own && curvy(own) ? 2 : 4, v);
+  DeleteObject(f);
+  return r;
+}
 static int enum_fonts(u32 h, const wch *want, void *cb, u32 v, int wide) {
   GET(d, Dc, h, DC, 0);
-  int r = 1;
-  for (u32 i = 0; i < countof(NAMES) && r; i++) {
-    int same = 1; if (want && want[0]) { const wch *a = want, *b = NAMES[i]; while (*a && low(*a) == low(*b)) a++, b++; same = !*a && !*b; }
-    if (!same) continue;
-    u32 f = make_font(12, NAMES[i]); Font *q = obj(f, FONT);
-    struct { int m[11]; wch c[4]; u8 t[5]; u8 pad[3]; u32 more[4]; } tw = {0}; struct { int m[11]; u8 c[4]; u8 t[5]; u8 pad[3]; u32 more[4]; } ta = {0};
-    metrics(q, tw.m, tw.t); metrics(q, ta.m, ta.t); tw.c[0] = ta.c[0] = 32; tw.c[1] = 0xfffd; ta.c[1] = 255;
-    u8 lf[356] = {0}; q->lf.pf = q->cell ? 0x31 : 0x22; memcpy(lf, &q->lf, 28);
-    for (int k = 0; k < 32; k++) if (wide) { ((wch *)(lf + 28))[k] = ((wch *)(lf + 92))[k] = NAMES[i][k]; if (!NAMES[i][k]) break; } else { lf[28 + k] = lf[60 + k] = NAMES[i][k]; if (!NAMES[i][k]) break; }
-    r = ((int (STD *)(void *, void *, u32, u32))cb)(lf, wide ? (void *)&tw : (void *)&ta, 4, v);
-    DeleteObject(f);
+  int r = 1, all = !want || !want[0];
+  for (u32 i = 0; i < countof(NAMES) && r; i++) if (all || alike(want, NAMES[i], ~0u)) r = enum_one(NAMES[i], NULL, cb, v, wide);
+  for (Face *f = faces; f && r; f = f->next) {
+    int twice = 0; // 굵기만 다른 형제는 이름을 물어봤을 때만 하나씩 알려 준다
+    for (Face *g = faces; all && g != f; g = g->next) twice |= g->owner && alike(g->name, f->name, ~0u);
+    if (f->owner && !twice && (all || alike(want, f->name, 31))) r = enum_one(f->name, f, cb, v, wide);
   }
   return r;
 }
@@ -1417,14 +1350,6 @@ int API EnumFontFamiliesW(u32 h, const wch *n, void *cb, u32 v) { return enum_fo
 int API EnumFontFamiliesA(u32 h, const char *n, void *cb, u32 v) { wch t[33] = {0}; for (int i = 0; n && n[i] && i < 32; i++) t[i] = (u8)n[i]; return enum_fonts(h, t, cb, v, 0); }
 int API EnumFontsW(u32 h, const wch *n, void *cb, u32 v) { return enum_fonts(h, n, cb, v, 1); }
 int API EnumFontsA(u32 h, const char *n, void *cb, u32 v) { return EnumFontFamiliesA(h, n, cb, v); }
-int API AddFontResourceW(const wch *p) { return 0; }
-int API AddFontResourceA(const char *p) { return 0; }
-int API AddFontResourceExW(const wch *p, u32 f, void *r) { return 0; }
-int API RemoveFontResourceW(const wch *p) { return 0; }
-int API RemoveFontResourceA(const char *p) { return 0; }
-int API RemoveFontResourceExW(const wch *p, u32 f, void *r) { return 0; }
-int API GetFontResourceInfoW(const wch *p, u32 *n, void *b, u32 t) { return 0; }
-u32 API AddFontMemResourceEx(void *p, u32 n, void *r, u32 *k) { return 0; }
 
 // ---- 색판. 화면이 모든 색을 보여 주므로 이름만 있다 ----
 
@@ -1472,11 +1397,15 @@ u32 API CopyEnhMetaFileW(u32 h, const wch *p) { return 0; }
 u32 API SetWinMetaFileBits(u32 n, const void *p, u32 h, const void *m) { return 0; }
 int API EnumMetaFile(u32 h, u32 m, void *f, u32 v) { return 0; }
 int API EnumEnhMetaFile(u32 h, u32 m, void *f, void *v, const Rect *r) { return 0; }
-int API ChoosePixelFormat(u32 h, const void *p) { return 0; }
-int API SetPixelFormat(u32 h, int i, const void *p) { return 0; }
-int API GetPixelFormat(u32 h) { return 0; }
-int API DescribePixelFormat(u32 h, int i, u32 n, void *p) { return 0; }
-int API SwapBuffers(u32 h) { return 0; }
+// 3차원 그림의 꼴 고르기. 진짜처럼 opengl32에 넘긴다
+u32 K LoadLibraryA(const char *);
+u32 K GetProcAddress(u32, const char *);
+#define TO_GL(name, args) u32 f = GetProcAddress(LoadLibraryA("opengl32.dll"), name); return f ? ((int (STD *)())f) args : 0;
+int API ChoosePixelFormat(u32 h, const void *p) { TO_GL("wglChoosePixelFormat", (h, p)) }
+int API SetPixelFormat(u32 h, int i, const void *p) { TO_GL("wglSetPixelFormat", (h, i, p)) }
+int API GetPixelFormat(u32 h) { TO_GL("wglGetPixelFormat", (h)) }
+int API DescribePixelFormat(u32 h, int i, u32 n, void *p) { TO_GL("wglDescribePixelFormat", (h, i, n, p)) }
+int API SwapBuffers(u32 h) { TO_GL("wglSwapBuffers", (h)) }
 int API GetICMProfileW(u32 h, u32 *n, wch *p) { return 0; }
 int API SetICMMode(u32 h, int m) { return 1; }
 #include "gdi_more.h"

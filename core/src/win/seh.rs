@@ -9,9 +9,21 @@ pub const NTDLL: &[Api] = apis! { "ntdll.dll";
     NtWriteFile 9 |x| nt_io(x, true);
     NtQueryInformationProcess 5 super::process::information;
     NtQuerySystemInformation 4 super::os::system_information;
+    NtOpenProcessToken 3 |x| { x.put32(x.a(2)?, super::misc::TOKEN)?; Ok(0) };
+    NtOpenProcessTokenEx 4 |x| { x.put32(x.a(3)?, super::misc::TOKEN)?; Ok(0) };
+    NtOpenThreadToken 4 |_| Ok(0xc000_007c); // 스레드가 빌려 온 신분은 없다
+    NtOpenThreadTokenEx 5 |_| Ok(0xc000_007c);
+    NtQueryInformationToken 5 |x| {
+        if super::misc::token_info(x)? != 0 {
+            return Ok(0);
+        }
+        // 크기가 모자랄 때와 모르는 것을 물을 때만 실패한다
+        Ok(if x.a(1)? == 1 || matches!(x.a(1)?, 2..=6 | 8 | 12 | 18 | 20 | 26 | 29) { 0xc000_0023 } else { 0xc000_0003 })
+    };
+    NtSetInformationToken 4 |_| Ok(0);
     NtShutdownSystem 1 |_| Ok(0xc000_0061);
     NtSetSystemPowerState 3 |_| Ok(0xc000_0061);
-    NtClose 1 |x| { let h = x.a(0)?; Ok(if x.k.close(h) { 0 } else { 0xc000_0008 }) };
+    NtClose 1 |x| { let h = x.a(0)?; Ok(if super::kernel::let_go(x, h)? != 0 { 0 } else { 0xc000_0008 }) };
     RtlNtStatusToDosError 1 |x| Ok(match x.a(0)? { 0 => 0, 0xc000_0011 => 38, 0xc000_014b => 109, 0xc000_0008 => 6, 0xc000_0022 => 5, 0xc000_0061 => 1314, _ => 317 });
     // 디버거에 보내는 말은 받아 줄 디버거가 없다.
     DbgPrint 0 |_| Ok(0);
@@ -22,7 +34,7 @@ pub const NTDLL: &[Api] = apis! { "ntdll.dll";
     NtContinue 2 |x| { let b = x.m.read_bytes(x.a(0)?, CONTEXT as u32)?; load(x.c, &b); Err(Stop::Jump) };
     ZhRaise 1 raise;
     ZhCrash 1 |x| { let r = x.a(0)?; let g = |i: u32| x.m.read(r + 4 * i, 4).unwrap_or(0); Err(Stop::Crash(why(g(0), &[g(5), g(6)], g(3)))) };
-    RtlCaptureContext 1 |x| { let a = x.a(0)?; let mut c = x.c.clone(); leave(x, &mut c, 1)?; x.m.write_bytes(a, &save(&c))?; Ok(0) };
+    RtlCaptureContext 1 capture;
 };
 
 fn nt_io(x: &mut Ctx, write: bool) -> R {
@@ -44,6 +56,7 @@ fn nt_io(x: &mut Ctx, write: bool) -> R {
 }
 /// 다른 스레드의 레지스터 보기와 바꾸기
 pub const CONTEXTS: &[Api] = apis! { "kernel32.dll";
+    RtlCaptureContext 1 capture;
     GetThreadContext 2 |x| { let (h, p) = (x.a(0)?, x.a(1)?); let Some(i) = sched::thread_of(x, h) else { return Ok(x.err(6)) }; let c = if i == x.k.cur { x.c.clone() } else { x.k.threads[i].cpu.clone() }; let f = x.m.read(p, 4)?; let mut b = save(&c); b[..4].copy_from_slice(&f.to_le_bytes()); if f & 0x20 != 0x20 { b.truncate(0xcc); } x.put(p, &b, Origin::Other)?; Ok(TRUE) };
     SetThreadContext 2 |x| { let (h, p) = (x.a(0)?, x.a(1)?); let Some(i) = sched::thread_of(x, h) else { return Ok(x.err(6)) }; if i == x.k.cur { return Ok(x.err(5)); } let f = x.m.read(p, 4)?; let mut b = save(&x.k.threads[i].cpu); let n = x.m.read_bytes(p, 0xcc)?; for (bit, r) in [(1, 0xb8..0xcc), (2, 0x9c..0xb8), (4, 0x8c..0x9c), (8, 0x1c..0x8c)] { if f & bit != 0 { b[r.clone()].copy_from_slice(&n[r]); } } load(&mut x.k.threads[i].cpu, &b); Ok(TRUE) };
 };
@@ -133,6 +146,9 @@ pub fn why(code: u32, info: &[u32], addr: u32) -> String {
         0xc000_0005 if info[1] == addr && info[0] != 1 => return format!("실행할 수 없는 주소 0x{addr:08x}로 뛰었어요 (주소 0x{addr:08x})"),
         0xc000_0005 => format!("{} 수 없는 주소 0x{:08x}", if info[0] == 1 { "쓸" } else { "읽을" }, info[1]),
         0xc000_0094 | 0xc000_0095 => "0으로 나눴어요".into(),
+        0xc000_008e => "실수를 0으로 나눴어요".into(),
+        0xc000_0090 | 0xc000_0092 => "실수로 할 수 없는 셈을 했어요".into(),
+        0xc000_0091 => "실수가 담을 수 없을 만큼 커졌어요".into(),
         0x8000_0003 => "디버거를 부르는 명령을 만났어요".into(),
         0xc000_0096 => "허락되지 않은 명령이에요".into(),
         0xc000_001d => "일부러 멈추는 명령을 만났어요".into(),
@@ -140,4 +156,12 @@ pub fn why(code: u32, info: &[u32], addr: u32) -> String {
         c => format!("처리하지 못한 예외 0x{c:08x}"),
     };
     format!("{w} (주소 0x{addr:08x})")
+}
+/// 부른 쪽으로 돌아간 순간의 레지스터를 적어 준다.
+fn capture(x: &mut Ctx) -> R {
+    let a = x.a(0)?;
+    let mut c = x.c.clone();
+    leave(x, &mut c, 1)?;
+    x.m.write_bytes(a, &save(&c))?;
+    Ok(0)
 }

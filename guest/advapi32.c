@@ -177,3 +177,5 @@ u32 API SystemFunction041(u8 *p, u32 n, u32 fl) { return veil(p, n, 1); }
 // RtlGenRandom의 본이름
 int API SystemFunction036(void *p, u32 n) { ZhRandom(p, n); return 1; }
 int API DllMain(u32 h, u32 why, void *r) { return 1; }
+#include "adv_acl.h"
+#include "adv_lsa.h"

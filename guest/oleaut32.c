@@ -344,13 +344,8 @@ u32 API BstrFromVector(Arr *a, wch **o) { *o = SysAllocStringByteLen((void *)a->
 // ---- 형 설명서와 오류 설명 ----
 
 static u32 none(void **o) { if (o) *o = NULL; return 0; }
-u32 API LoadTypeLib(const wch *f, void **o) { none(o); return 0x80029c4a; }
-u32 API LoadTypeLibEx(const wch *f, u32 k, void **o) { none(o); return 0x80029c4a; }
-u32 API LoadRegTypeLib(const void *g, u16 a, u16 b, u32 l, void **o) { none(o); return 0x8002801d; } // 등록되지 않은 것
-u32 API RegisterTypeLib(void *t, const wch *p, const wch *h) { return 0; }
-u32 API UnRegisterTypeLib(const void *g, u16 a, u16 b, u32 l, u32 k) { return 0x8002801c; }
-u32 API QueryPathOfRegTypeLib(const void *g, u16 a, u16 b, u32 l, wch **o) { none((void **)o); return 0x8002801d; }
-u32 API CreateStdDispatch(void *a, void *b, void *c, void **o) { none(o); return NOT_IMPL; }
+u32 API GetErrorInfo(u32 r, void **o);
+#include "ole_type.h"
 u32 API DispGetIDsOfNames(void *t, wch **n, u32 k, int *id) { return t ? CALL_(t, 10, n, k, id) : BAD_ARG; }
 u32 API DispInvoke(void *me, void *t, int id, u16 f, void *p, void *r, void *x, u32 *e) { return t ? CALL_(t, 11, me, id, f, p, r, x, e) : BAD_ARG; }
 u32 API RegisterActiveObject(void *u, const void *g, u32 f, u32 *id) { *id = 1; return 0; }
@@ -359,7 +354,29 @@ u32 API GetActiveObject(const void *g, void *r, void **o) { none(o); return 0x80
 static void *error_info;
 u32 API GetErrorInfo(u32 r, void **o) { *o = error_info; error_info = NULL; return *o ? 0 : S_FALSE; }
 u32 API SetErrorInfo(u32 r, void *e) { if (e) CALL_(e, 1); com_drop(error_info); error_info = e; return 0; }
-u32 API CreateErrorInfo(void **o) { none(o); return NO_MEMORY; }
+
+// 오류 설명 하나. 쓰는 얼굴(ICreateErrorInfo)과 읽는 얼굴(IErrorInfo)이 따로 있어 표를 두 개 갖는다.
+typedef struct { Obj make; void *read; Guid who; wch *text[3]; u32 ctx; } Trouble; // text: 낸 곳, 설명, 도움말 파일
+static const Guid MAKE_ERR = {0x22f03340, 0x547d, 0x101b, {0x8e, 0x65, 8, 0, 0x2b, 0x2b, 0xd1, 0x19}}, READ_ERR = {0x1cf2b120, 0x547d, 0x101b, {0x8e, 0x65, 8, 0, 0x2b, 0x2b, 0xd1, 0x19}};
+#define WHOLE(p) ((Trouble *)((u8 *)(p) - __builtin_offsetof(Trouble, read)))
+static u32 STD er_ask(Trouble *t, const Guid *g, void **o) { *o = guid_eq(g, &OLE_GUID(0)) || guid_eq(g, &MAKE_ERR) ? (void *)t : guid_eq(g, &READ_ERR) ? &t->read : NULL; if (!*o) return NO_FACE; t->make.refs++; return 0; }
+static u32 STD er_free(Trouble *t) { if (--t->make.refs) return t->make.refs; for (int i = 0; i < 3; i++) SysFreeString(t->text[i]); release(t); return 0; }
+static u32 STD er_who(Trouble *t, const Guid *g) { t->who = *g; return 0; }
+static u32 er_put(Trouble *t, int i, const wch *s) { SysFreeString(t->text[i]); t->text[i] = SysAllocString(s); return 0; }
+static u32 STD er_src(Trouble *t, const wch *s) { return er_put(t, 0, s); }
+static u32 STD er_say(Trouble *t, const wch *s) { return er_put(t, 1, s); }
+static u32 STD er_file(Trouble *t, const wch *s) { return er_put(t, 2, s); }
+static u32 STD er_ctx(Trouble *t, u32 c) { t->ctx = c; return 0; }
+static u32 STD rd_ask(void *p, const Guid *g, void **o) { return er_ask(WHOLE(p), g, o); }
+static u32 STD rd_add(void *p) { return ++WHOLE(p)->make.refs; }
+static u32 STD rd_free(void *p) { return er_free(WHOLE(p)); }
+static u32 STD rd_who(void *p, Guid *g) { *g = WHOLE(p)->who; return 0; }
+static u32 STD rd_src(void *p, wch **s) { *s = SysAllocString(WHOLE(p)->text[0]); return 0; }
+static u32 STD rd_say(void *p, wch **s) { *s = SysAllocString(WHOLE(p)->text[1]); return 0; }
+static u32 STD rd_file(void *p, wch **s) { *s = SysAllocString(WHOLE(p)->text[2]); return 0; }
+static u32 STD rd_ctx(void *p, u32 *c) { *c = WHOLE(p)->ctx; return 0; }
+static void *MAKE_VT[] = {er_ask, com_add, er_free, er_who, er_src, er_say, er_file, er_ctx}, *READ_VT[] = {rd_ask, rd_add, rd_free, rd_who, rd_src, rd_say, rd_file, rd_ctx};
+u32 API CreateErrorInfo(void **o) { if (!o) return BAD_ARG; Trouble *t = alloc(sizeof *t); t->make = (Obj){MAKE_VT, 1}; t->read = READ_VT; *o = t; return 0; }
 
 // ---- 그림(IPicture) ----
 
@@ -435,4 +452,4 @@ u32 API OleCreateFontIndirect(void *d, const void *g, void **o) { none(o); retur
 u32 K GetSysColor(int);
 u32 API OleTranslateColor(u32 c, u32 pal, u32 *o) { u32 v = c >> 31 ? GetSysColor(c & 255) : c & 0xffffff; if (o) *o = v; return 0; }
 u32 API OaBuildVersion(void) { return 0x0a0011d8; }
-int API DllMain(void *h, u32 why, void *r) { return 1; }
+int API DllMain(u32 h, u32 why, void *r) { if (why == 1) self_ = h; return 1; }

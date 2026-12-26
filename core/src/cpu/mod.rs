@@ -2,6 +2,7 @@
 pub mod decode;
 pub mod disasm;
 pub mod exec;
+pub mod f80;
 pub mod fpu;
 pub mod sse;
 
@@ -53,10 +54,14 @@ pub enum Trap {
     Api(u32),
     Mem(Fault),
     Divide,
+    /// 계산기(x87)에서 막아 두지 않은 예외
+    Float,
     Unknown,
     Break,
     Int(u8),
     Halt,
+    /// 프로그램이 쓴 적이 있는 쪽에서 처음 실행하는 명령. 오류가 아니라, 포장이 풀리는 순간인지 보라는 신호다. 다시 물으면 명령을 준다.
+    Look,
 }
 impl From<Fault> for Trap {
     fn from(f: Fault) -> Self {
@@ -96,6 +101,9 @@ impl Cache {
             mem.mark_code(eip);
             mem.mark_code(eip.wrapping_add(i.len as u32 - 1));
             self.v[k] = i;
+            if mem.wrote(eip) {
+                return Err(Trap::Look);
+            }
         }
         Ok(&self.v[k])
     }

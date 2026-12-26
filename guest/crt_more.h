@@ -26,9 +26,9 @@ X int _getmaxstdio(void) { return 512; }
 X int _setmaxstdio(int n) { return n; }
 X int _resetstkoflw(void) { return 1; }
 X u32 _get_doserrno(u32 *o) { *o = GetLastError(); return 0; }
-X int _get_winmajor(u32 *o) { *o = 6; return 0; }
-X int _get_winminor(u32 *o) { *o = 1; return 0; }
-X int _get_osver(u32 *o) { *o = 7601; return 0; }
+X int _get_winmajor(u32 *o) { *o = _winmajor; return 0; }
+X int _get_winminor(u32 *o) { *o = _winminor; return 0; }
+X int _get_osver(u32 *o) { *o = _osver; return 0; }
 X u32 _set_controlfp(u32 v, u32 m) { return _controlfp(v, m); }
 X u64 _rotl64(u64 v, int n) { n &= 63; return n ? v << n | v >> 64 - n : v; }
 X u64 _rotr64(u64 v, int n) { n &= 63; return n ? v >> n | v << 64 - n : v; }
@@ -61,30 +61,6 @@ SPLIT_S(char, _splitpath_s, _splitpath, _makepath, _makepath_s, strlen, strcpy)
 SPLIT_S(wch, _wsplitpath_s, _wsplitpath, _wmakepath, _wmakepath_s, wcslen, wcscpy)
 X int _wputenv_s(const wch *k, const wch *v) { wch *t = malloc(2 * (wcslen(k) + wcslen(v) + 2)); wcscpy(t, k); wcscat(t, L"="); wcscat(t, v); int r = _wputenv(t); free(t); return r ? 22 : 0; }
 
-// 가장 가까운 정수: 반올림은 짝수 쪽으로(계산기의 기본 방식)
-static double nearest(double x) { double r; __asm__("frndint" : "=t"(r) : "0"(x)); return r; }
-X float rintf(float x) { return nearest(x); }
-X double nearbyint(double x) { return nearest(x); }
-X float nearbyintf(float x) { return nearest(x); }
-X int lrint(double x) { return (int)nearest(x); }
-X int lrintf(float x) { return (int)nearest(x); }
-X i64 llrint(double x) { return (i64)nearest(x); }
-X i64 llrintf(float x) { return (i64)nearest(x); }
-X int lroundf(float x) { return (int)round(x); }
-X i64 llround(double x) { return (i64)round(x); }
-X i64 llroundf(float x) { return (i64)round(x); }
-X float fmaxf(float a, float b) { return a != a || b > a ? b : a; }
-X float fminf(float a, float b) { return a != a || b < a ? b : a; }
-X double fdim(double a, double b) { return a > b ? a - b : 0; }
-X double copysign(double a, double b) { return _copysign(a, b); }
-X float copysignf(float a, float b) { return _copysign(a, b); }
-X float _copysignf(float a, float b) { return _copysign(a, b); }
-X double exp2(double x) { return pow(2, x); }
-X double expm1(double x) { return x > -1e-5 && x < 1e-5 ? x + x * x / 2 : exp(x) - 1; }
-X double log1p(double x) { double r, one = 0.6931471805599453094; if (x < -0.29 || x > 0.29) return log(1 + x); __asm__("fldln2; fxch; fyl2xp1" : "=t"(r) : "0"(x)); return r; }
-X double asinh(double x) { double a = x < 0 ? -x : x, r = log1p(a + a * a / (1 + sqrt(a * a + 1))); return x < 0 ? -r : r; }
-X double acosh(double x) { return log(x + sqrt(x * x - 1)); }
-X double atanh(double x) { return log1p(2 * x / (1 - x)) / 2; }
 X int _dclass(double x) { u64 b = *(u64 *)&x; int e = b >> 52 & 0x7ff; return e == 0x7ff ? b << 12 ? 2 : 1 : e ? -1 : b << 1 ? -2 : 0; }
 X int _fdclass(float x) { u32 b = *(u32 *)&x, e = b >> 23 & 255; return e == 255 ? b << 9 ? 2 : 1 : e ? -1 : b << 1 ? -2 : 0; }
 X int _dsign(double x) { return (*(u64 *)&x >> 63) << 15; }

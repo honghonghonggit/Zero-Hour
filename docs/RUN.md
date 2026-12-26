@@ -21,11 +21,12 @@ npm run single
 ## 본체와 견본 다시 만들기, 채점 (Linux)
 ```
 python3 -m pip install pillow cryptography   # 그림 읽기와 암호 채점용
-sudo apt install gcc-mingw-w64-i686 g++-mingw-w64-i686 gcc-multilib wine wine32 xvfb p7zip-full
+sudo apt install gcc-mingw-w64-i686 g++-mingw-w64-i686 gcc-multilib wine wine32 xvfb p7zip-full libgl1:i386 pulseaudio upx-ucl
 rustup target add wasm32-unknown-unknown
 guest/build.sh          # 가짜 PC 속 DLL(guest/를 고쳤을 때만)
 scripts/build.sh        # 본체와 견본을 web/public에 넣는다
 python3 score/apps/fetch.py /tmp/apps   # 채점에 쓰는 공개 프로그램 받기(약 350MB, 7z 필요). 없으면 그 채점만 건너뛴다
+python3 score/gui/fetch.py score/gui/wild-a.txt /tmp/wild   # 처음 보는 프로그램 묶음. b와 c도 같은 방법으로 받는다
 score/all.sh            # 전체 채점. docs/RESULTS.md를 다시 만든다
 ```
 화면을 브라우저로 눌러 보는 시험(playwright 필요):
@@ -42,4 +43,4 @@ core/target/release/zh gui a.exe 각본.txt 그림   # 창을 각본대로 누�
 ZH_NET=1 core/target/release/zh events a.exe     # 가짜 인터넷을 이어서 돌리기
 core/target/release/whatif a.exe 40              # 40개 순간에서 막아 보기
 ```
-안 본 문제는 `score/apps/run.py 폴더 --held`와 `score/gui/run.py 폴더/x 결과.json --held`로 재고, 합계만 본다.
+안 본 문제는 `score/apps/run.py 폴더 --held`, `score/gui/run.py 폴더/x 결과.json --held`, `score/gui/run.py /tmp/wild 결과.json --from score/gui/wild-b.txt --blind`로 재고, 합계만 본다.

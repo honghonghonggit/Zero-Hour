@@ -53,6 +53,7 @@ int K HeapFree(void *, u32, void *);
 u32 K HeapSize(void *, u32, void *);
 void *K GetStdHandle(int);
 char *K GetCommandLineA(void);
+u32 K GetVersion(void);
 wch *K GetCommandLineW(void);
 char *K GetEnvironmentStringsA(void);
 wch *K GetEnvironmentStringsW(void);
@@ -672,94 +673,7 @@ X int rand(void) { u32 *s = &ptd()->seed; return (*s = *s * 214013 + 2531011) >>
 X int abs(int v) { return v < 0 ? -v : v; }
 X int labs(int v) { return abs(v); }
 X void _sleep(u32 ms) { Sleep(ms); }
-#define F1(name, code) X double name(double x) { __asm__ volatile("fldl %0\n" code "\nfstpl %0" : "+m"(x) : : "st", "st(1)", "st(2)", "eax"); return x; }
-F1(sqrt, "fsqrt") F1(fabs, "fabs") F1(sin, "fsin") F1(cos, "fcos") F1(tan, "fptan\nfstp %%st(0)") F1(atan, "fld1\nfpatan")
-F1(log, "fldln2\nfxch\nfyl2x") F1(log10, "fldlg2\nfxch\nfyl2x")
-static double rnd(double x, int m) {
-  wch a, b;
-  __asm__ volatile("fnstcw %0" : "=m"(a));
-  b = (a & ~0xc00) | m;
-  __asm__ volatile("fldcw %1\nfldl %0\nfrndint\nfstpl %0\nfldcw %2" : "+m"(x) : "m"(b), "m"(a) : "st");
-  return x;
-}
-X double floor(double x) { return rnd(x, 0x400); }
-X double ceil(double x) { return rnd(x, 0x800); }
-static double pow2(double y) { // 2^y
-  __asm__ volatile("fldl %0\nfld %%st(0)\nfrndint\nfsub %%st(0),%%st(1)\nfxch\nf2xm1\nfld1\nfaddp\nfscale\nfstp %%st(1)\nfstpl %0" : "+m"(y) : : "st", "st(1)", "st(2)");
-  return y;
-}
-X double exp(double x) { __asm__ volatile("fldl %0\nfldl2e\nfmulp\nfstpl %0" : "+m"(x) : : "st", "st(1)"); return pow2(x); }
-X double pow(double x, double y) {
-  if (y == 0) return 1;
-  if (y == (int)y && y > -65 && y < 65) { // 작은 정수 지수는 곱해서 정확하게
-    double r = 1; int n = y < 0 ? -(int)y : (int)y;
-    for (double b = x; n; n >>= 1, b *= b) if (n & 1) r *= b;
-    return y < 0 ? 1 / r : r;
-  }
-  if (x == 0) return 0;
-  double l = x < 0 ? -x : x;
-  __asm__ volatile("fldl %1\nfldl %0\nfyl2x\nfstpl %0" : "+m"(l) : "m"(y) : "st", "st(1)");
-  l = pow2(l);
-  return x < 0 && floor(y / 2) * 2 != y ? -l : l;
-}
-X double fmod(double x, double y) {
-  __asm__ volatile("fldl %1\nfldl %0\n1:fprem\nfnstsw %%ax\ntest $4,%%ah\njnz 1b\nfstpl %0\nfstp %%st(0)" : "+m"(x) : "m"(y) : "eax", "st", "st(1)");
-  return x;
-}
-X double atan2(double y, double x) { __asm__ volatile("fldl %0\nfldl %1\nfpatan\nfstpl %0" : "+m"(y) : "m"(x) : "st", "st(1)"); return y; }
-
-
-X double sinh(double x) { double e = exp(x < 0 ? -x : x), r = (x < 0 ? -x : x) < 1e-5 ? (x < 0 ? -x : x) : (e - 1 / e) / 2; return x < 0 ? -r : r; }
-X double cosh(double x) { double e = exp(x < 0 ? -x : x); return (e + 1 / e) / 2; }
-X double tanh(double x) { double y = x < 0 ? -x : x; if (y > 22) return x < 0 ? -1 : 1; if (y < 1e-5) return x; double e = exp(2 * y); y = 1 - 2 / (e + 1); return x < 0 ? -y : y; }
-X double asin(double x) { if (x < -1 || x > 1) { *_errno() = 33; return 0.0 / 0.0; } return atan2(x, sqrt((1 - x) * (1 + x))); }
-X double acos(double x) { if (x < -1 || x > 1) { *_errno() = 33; return 0.0 / 0.0; } return atan2(sqrt((1 - x) * (1 + x)), x); }
-X double modf(double x, double *i) { *i = rnd(x, 0xc00); double r = x - *i; if ((*(u64 *)&x << 1) == 0x7ffull << 53) r = 0; return *(u64 *)&x >> 63 && r == 0 ? -0.0 : r; }
-X double trunc(double x) { return rnd(x, 0xc00); }
-X double round(double x) { double t = trunc(x), d = x - t; return d >= 0.5 ? t + 1 : d <= -0.5 ? t - 1 : t; }
-X double rint(double x) { return rnd(x, 0); }
-X int lround(double x) { return (int)round(x); }
-X double ldexp(double x, int e) { double k = e; __asm__ volatile("fldl %1\nfldl %0\nfscale\nfstpl %0\nfstp %%st(0)" : "+m"(x) : "m"(k) : "st", "st(1)"); return x; }
-X double scalbn(double x, int e) { return ldexp(x, e); }
-X double frexp(double x, int *e) { u64 b = *(u64 *)&x; int k = b >> 52 & 0x7ff; *e = 0; if (!(b << 1) || k == 0x7ff) return x; if (!k) { x = ldexp(x, 64); b = *(u64 *)&x; k = (b >> 52 & 0x7ff) - 64; } *e = k - 1022; b = b & ~(0x7ffull << 52) | 1022ull << 52; return *(double *)&b; }
-X double _hypot(double a, double b) { __asm__ volatile("fldl %0\nfmul %%st(0)\nfldl %1\nfmul %%st(0)\nfaddp\nfsqrt\nfstpl %0" : "+m"(a) : "m"(b) : "st", "st(1)"); return a; }
-X double hypot(double a, double b) { return _hypot(a, b); }
-X double log2(double x) { __asm__ volatile("fld1\nfldl %0\nfyl2x\nfstpl %0" : "+m"(x) : : "st", "st(1)"); return x; }
-X double cbrt(double x) { return x < 0 ? -pow(-x, 1.0 / 3) : pow(x, 1.0 / 3); }
-X double _copysign(double a, double b) { u64 x = *(u64 *)&a << 1 >> 1 | *(u64 *)&b >> 63 << 63; return *(double *)&x; }
-X double _chgsign(double a) { return -a; }
-X int _isnan(double x) { return (*(u64 *)&x << 1) > 0x7ffull << 53; }
-X int _finite(double x) { return (*(u64 *)&x >> 52 & 0x7ff) != 0x7ff; }
-X int _fpclass(double x) { u64 b = *(u64 *)&x; int n = b >> 63, e = b >> 52 & 0x7ff; u64 m = b << 12; return e == 0x7ff ? m ? (m >> 63 ? 2 : 1) : n ? 4 : 0x200 : !e ? m ? n ? 0x10 : 0x80 : n ? 0x20 : 0x40 : n ? 8 : 0x100; }
-X double _nextafter(double a, double b) { if (a == b || _isnan(a) || _isnan(b)) return b; i64 v = *(i64 *)&a; if (a == 0) { v = 1 | (b < 0 ? 1ull << 63 : 0); return *(double *)&v; } v += (a < b) == (a > 0) ? 1 : -1; return *(double *)&v; }
-X double _logb(double x) { int e; frexp(x, &e); return e - 1; }
-X double _cabs(double a, double b) { return _hypot(a, b); }
-// 베셀 함수: 잘 알려진 유리식 근사와 점화식
-static double bes(double x, int one, int y) {
-  static const double z[4][6] = {{57568490574.0, -13362590354.0, 651619640.7, -11214424.18, 77392.33017, -184.9052456}, {57568490411.0, 1029532985.0, 9494680.718, 59272.64853, 267.8532712, 1}, {72362614232.0, -7895059235.0, 242396853.1, -2972611.439, 15704.48260, -30.16036606}, {144725228442.0, 2300535178.0, 18583304.74, 99447.43394, 376.9991397, 1}};
-  double a = x < 0 ? -x : x, p = 0, q = 0;
-  if (a < 8 && !y) { double t = x * x; for (int i = 5; i >= 0; i--) p = p * t + z[2 * one][i], q = q * t + z[2 * one + 1][i]; return one ? x * p / q : p / q; }
-  // 나머지는 적분을 직접 셈한다
-  double s = 0, pi = 3.14159265358979323846; int n = 2000;
-  for (int i = 0; i < n; i++) { double t = (i + 0.5) * pi / n; s += y ? sin(a * sin(t) - one * t) : cos(one * t - a * sin(t)); }
-  s /= n;
-  if (y) { double h = 0; for (int i = 0; i < 20000; i++) { double t = (i + 0.5) * 10 / 20000; h += (exp(one * t) + (one ? -1 : 1) * exp(-one * t)) * exp(-a * sinh(t)); } s -= h * 10 / 20000 / pi; return s; }
-  return one && x < 0 ? -s : s;
-}
-X double _j0(double x) { return bes(x, 0, 0); }
-X double _j1(double x) { return bes(x, 1, 0); }
-X double _y0(double x) { return bes(x, 0, 1); }
-X double _y1(double x) { return bes(x, 1, 1); }
-X double _jn(int n, double x) { double a = _j0(x), b = _j1(x); if (!n) return a; if (n < 0) return (n & 1 ? -1 : 1) * _jn(-n, x); if (x == 0) return 0; if (n < (x < 0 ? -x : x)) { for (int i = 1; i < n; i++) { double t = 2 * i / x * b - a; a = b; b = t; } return b; } double k = 0, p = 1, s = 0, r = 0; for (int i = 2 * ((n + 40) / 2); i > 0; i--) { double t = 2 * i / x * p - k; k = p; p = t; if (i - 1 == n) r = p; if (!((i - 1) & 1)) s += (i - 1 ? 2 : 1) * p; if (p > 1e10 || p < -1e10) p *= 1e-10, k *= 1e-10, r *= 1e-10, s *= 1e-10; } return r / s; }
-X double _yn(int n, double x) { double a = _y0(x), b = _y1(x); if (!n) return a; for (int i = 1; i < n; i++) { double t = 2 * i / x * b - a; a = b; b = t; } return b; }
-X int _matherr(void *e) { return 0; }
-#define FL(n) X float n##f(float x) { return n(x); }
-FL(sqrt) FL(sin) FL(cos) FL(tan) FL(atan) FL(asin) FL(acos) FL(exp) FL(log) FL(log10) FL(floor) FL(ceil) FL(fabs) FL(sinh) FL(cosh) FL(tanh) FL(trunc) FL(round) FL(log2)
-X float powf(float a, float b) { return pow(a, b); }
-X float fmodf(float a, float b) { return fmod(a, b); }
-X float atan2f(float a, float b) { return atan2(a, b); }
-X double fmax(double a, double b) { return a > b || _isnan(b) ? a : b; }
-X double fmin(double a, double b) { return a < b || _isnan(b) ? a : b; }
+#include "crt_math.h"
 typedef struct { int q, r; } Div;
 X i64 div(int a, int b) { Div d = {a / b, a % b}; return *(i64 *)&d; }
 X i64 ldiv(int a, int b) { return div(a, b); }
@@ -819,7 +733,8 @@ X void _set_app_type(int t) { _app_type = t; }
 X void __setusermatherr(void *f) {}
 X void __lconv_init(void) {}
 static char dot[] = ".", none[] = "";
-static struct { char *s[10]; char c[8]; } lc = {{dot, none, none, none, none, none, none, none, none, none}, {127, 127, 127, 127, 127, 127, 127, 127}};
+static wch wdot[] = L".", wnone[] = L"";
+static struct { char *s[10]; char c[8]; wch *w[8]; } lc = {{dot, none, none, none, none, none, none, none, none, none}, {127, 127, 127, 127, 127, 127, 127, 127}, {wdot, wnone, wnone, wnone, wnone, wnone, wnone, wnone}};
 X void *localeconv(void) { return &lc; }
 X void **__p___lconv(void) { static void *p = &lc; return &p; }
 X char *setlocale(int c, const char *s) {
@@ -1060,6 +975,7 @@ X void *__RTDynamicCast(void *o, int off, TypeInfo *from, TypeInfo *to, int ref)
 #include "crt_eh.h"
 #include "crt_more.h"
 #include "crt_loc.h"
+#include "crt_extra.h"
 
 int STD DllMain(void *h, u32 why, void *r) {
   if (why != 1) return 1;
@@ -1068,6 +984,7 @@ int STD DllMain(void *h, u32 why, void *r) {
   for (int i = 0; i < 48; i++) InitializeCriticalSection(locks[i]);
   ctype_init();
   io_init();
+  u32 os = GetVersion(); _winmajor = os & 255; _winminor = os >> 8 & 255; _osver = os >> 16; _winver = _winmajor << 8 | _winminor;
   _acmdln = GetCommandLineA();
   _wcmdln = GetCommandLineW();
   u32 n = wcslen(_wcmdln);

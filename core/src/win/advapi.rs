@@ -130,6 +130,16 @@ fn user_name<const W: bool>(x: &mut Ctx) -> R {
 
 // ---- 레지스트리. 열쇠는 "경로\\이름"으로, 폴더는 이름이 빈 값으로 둔다 ----
 
+/// 윈도우 10이 깔린 PC로 바꾼다.
+pub fn upgrade(k: &mut Kernel) {
+    const NT: &str = "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\";
+    let reg = Rc::make_mut(&mut k.reg);
+    for (n, v) in [("ProductName", "Windows 10 Pro"), ("CurrentVersion", "6.3"), ("CurrentBuild", "19045"), ("CurrentBuildNumber", "19045"), ("ReleaseId", "2009"), ("DisplayVersion", "22H2")] {
+        let p = format!("{NT}{n}");
+        reg.insert(p.to_lowercase(), (p, 1, v.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()));
+    }
+    reg.remove(&format!("{NT}CSDVersion").to_lowercase());
+}
 /// 막 설치한 윈도우에 이미 들어 있는 값. 설치 프로그램은 프로그램 폴더의 자리를 여기서 읽는다.
 pub fn factory() -> BTreeMap<String, (String, u32, Vec<u8>)> {
     const WIN: &str = "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\";
@@ -151,6 +161,21 @@ pub fn factory() -> BTreeMap<String, (String, u32, Vec<u8>)> {
     put(NT, "SystemRoot", "C:\\Windows");
     for (n, v) in [("AppData", "AppData"), ("Local AppData", "AppData"), ("Desktop", "Desktop"), ("Personal", "Documents"), ("My Pictures", "Photos")] {
         put(&format!("{USER}Explorer\\Shell Folders\\"), n, &format!("C:\\Zero-Hour\\{v}"));
+    }
+    // 나라와 언어 설정. Tcl로 만든 프로그램은 쓸 말을 여기서 고르고, 칸이 아예 없으면 시작하다 멈춘다. 값은 GetLocaleInfo가 하는 답과 같다.
+    const INTL: &str = "HKCU\\Control Panel\\International\\";
+    for (n, v) in [
+        ("Locale", "00000409"), ("LocaleName", "en-US"), ("sLanguage", "ENU"), ("sCountry", "United States"), ("iCountry", "1"), ("sShortDate", "M/d/yyyy"), ("sLongDate", "dddd, MMMM d, yyyy"),
+        ("sTimeFormat", "h:mm:ss tt"), ("sDate", "/"), ("sTime", ":"), ("s1159", "AM"), ("s2359", "PM"), ("sDecimal", "."), ("sThousand", ","), ("sGrouping", "3;0"), ("sList", ","),
+        ("sCurrency", "$"), ("sMonDecimalSep", "."), ("sMonThousandSep", ","), ("sMonGrouping", "3;0"), ("sPositiveSign", ""), ("sNegativeSign", "-"), ("sNativeDigits", "0123456789"),
+        ("iDigits", "2"), ("iLZero", "1"), ("iCurrDigits", "2"), ("iCurrency", "0"), ("iNegCurr", "0"), ("iNegNumber", "1"), ("iMeasure", "1"), ("iDate", "0"), ("iTime", "0"), ("iTLZero", "0"),
+        ("iCalendarType", "1"), ("iFirstDayOfWeek", "6"), ("iFirstWeekOfYear", "0"),
+    ] {
+        put(INTL, n, v);
+    }
+    const DESK: &str = "HKCU\\Control Panel\\Desktop\\";
+    for (n, v) in [("DragFullWindows", "1"), ("FontSmoothing", "2"), ("ScreenSaveActive", "0"), ("WheelScrollLines", "3"), ("CursorBlinkRate", "530"), ("MenuShowDelay", "400"), ("Wallpaper", "")] {
+        put(DESK, n, v);
     }
     for d in ["Run\\", "RunOnce\\", "Uninstall\\"] {
         put(&format!("{WIN}{d}"), "", "");
@@ -179,6 +204,11 @@ fn open_key<const W: bool>(x: &mut Ctx, out: u32, create: bool) -> R {
             p = format!("{p}\\{}", s.trim_matches('\\'));
         }
     }
+    // HKEY_USERS 아래 자기 번호로 들어가면 HKEY_CURRENT_USER와 같은 곳이다
+    const ME: &str = "HKU\\S-1-5-21-23112-8230-4645-1000";
+    if p.get(..ME.len()).is_some_and(|h| h.eq_ignore_ascii_case(ME)) && !p[ME.len()..].starts_with('_') {
+        p = format!("HKCU{}", &p[ME.len()..]);
+    }
     let low = p.to_lowercase() + "\\";
     let exists = !p.contains('\\') || x.k.reg.keys().any(|k| k.starts_with(&low));
     if !exists {
@@ -197,7 +227,8 @@ fn open_key<const W: bool>(x: &mut Ctx, out: u32, create: bool) -> R {
 fn value_path<const W: bool>(x: &Ctx, i: u32) -> Result<Option<String>, Stop> {
     let Some(p) = root(x, x.a(0)?) else { return Ok(None) };
     let a = x.a(i)?;
-    Ok(Some(format!("{p}\\{}", if a == 0 { "@".into() } else { x.s::<W>(a)? })))
+    let n = if a == 0 { String::new() } else { x.s::<W>(a)? };
+    Ok(Some(format!("{p}\\{}", if n.is_empty() { "@" } else { &n }))) // 이름이 빈 글자여도 "기본값"이다
 }
 /// 이름 없는 값 하나만 다루던 옛 함수들. 하위 자리의 "@"를 쓴다.
 fn default_path<const W: bool>(x: &Ctx) -> Result<Option<String>, Stop> {
@@ -305,7 +336,9 @@ fn delete_value<const W: bool>(x: &mut Ctx) -> R {
 }
 pub fn delete_key<const W: bool>(x: &mut Ctx) -> R {
     let Some(p) = root(x, x.a(0)?) else { return Ok(6) };
-    let low = format!("{p}\\{}\\", x.s::<W>(x.a(1)?)?).to_lowercase();
+    let sub = x.s::<W>(x.a(1)?)?;
+    // 빈 이름은 손잡이가 가리키는 폴더 자신이다
+    let low = if sub.is_empty() { format!("{p}\\") } else { format!("{p}\\{sub}\\") }.to_lowercase();
     // 하위 폴더가 있으면 지울 수 없다.
     if x.k.reg.keys().any(|k| k.strip_prefix(&low).is_some_and(|r| r.contains('\\'))) {
         return Ok(5);

@@ -15,8 +15,8 @@ typedef struct { void *h; u8 flag, pipech; u8 pad[2]; int init; u32 cs[6]; } Fd;
 #define D_APPEND 32
 #define D_DEV 64
 #define D_TEXT 128
-static Fd fds[256];
-X Fd *__pioinfo[64];
+X Fd *__pioinfo[64]; // 32개씩 묶은 덩어리. 파이썬 2.7처럼 _msize로 한 덩어리의 크기를 재는 프로그램이 있어서 힙에 하나씩 받는다
+#define FD(i) (__pioinfo[(i) >> 5][(i) & 31])
 X Fd __badioinfo;
 X FILE _iob[20] = {{.flag = F_READ, .file = 0}, {.flag = F_WRITE, .file = 1}, {.flag = F_WRITE | F_NOBUF, .file = 2}};
 static FILE *more[236];
@@ -35,11 +35,11 @@ static int fail(void) {
   *__doserrno() = e;
   return -1;
 }
-static Fd *fd_of(int fd) { if ((u32)fd >= 256 || !(fds[fd].flag & D_OPEN)) { *_errno() = 9; return NULL; } return fds + fd; }
+static Fd *fd_of(int fd) { if ((u32)fd >= 256 || !(FD(fd).flag & D_OPEN)) { *_errno() = 9; return NULL; } return &FD(fd); }
 static int fd_new(void *h, u32 fl) {
   u32 t = GetFileType(h) & 0x7fff;
   for (int i = 0; i < 256; i++)
-    if (!(fds[i].flag & D_OPEN)) { fds[i].h = h; fds[i].pipech = 10; fds[i].flag = D_OPEN | fl | (t == 2 ? D_DEV : t == 3 ? D_PIPE : 0); return i; }
+    if (!(FD(i).flag & D_OPEN)) { FD(i).h = h; FD(i).pipech = 10; FD(i).flag = D_OPEN | fl | (t == 2 ? D_DEV : t == 3 ? D_PIPE : 0); return i; }
   *_errno() = 24;
   return -1;
 }
@@ -58,7 +58,7 @@ static int open_fd(void *path, int wide, int m, int share, int pm) {
   int text = m & 0x8000 ? 0 : m & 0x4000 ? 1 : _fmode != 0x8000;
   int fd = fd_new(h, (m & 8 ? D_APPEND : 0) | (text ? D_TEXT : 0));
   if (fd < 0) CloseHandle(h);
-  else if (text && (m & 3) == 2 && !(fds[fd].flag & (D_DEV | D_PIPE))) {
+  else if (text && (m & 3) == 2 && !(FD(fd).flag & (D_DEV | D_PIPE))) {
     // 글자 방식으로 읽고 쓰려 열면 끝의 Ctrl+Z를 지운다
     char c; u32 n;
     if (SetFilePointer(h, -1, NULL, 2) != ~0u && ReadFile(h, &c, 1, &n, NULL) && n && c == 26) { SetFilePointer(h, -1, NULL, 2); SetEndOfFile(h); }
@@ -78,7 +78,7 @@ X int _close(int fd) {
   Fd *f = fd_of(fd);
   if (!f) return -1;
   int shared = 0;
-  for (int i = 0; i < 256; i++) shared |= i != fd && fds[i].flag & D_OPEN && fds[i].h == f->h;
+  for (int i = 0; i < 256; i++) shared |= i != fd && FD(i).flag & D_OPEN && FD(i).h == f->h;
   f->flag = 0;
   return shared || CloseHandle(f->h) ? 0 : fail();
 }
@@ -92,9 +92,9 @@ X int _dup2(int a, int b) {
   Fd *f = fd_of(a); void *h;
   if (!f) return -1;
   if (a == b) return 0;
-  if ((u32)b < 256 && fds[b].flag & D_OPEN) _close(b);
+  if ((u32)b < 256 && FD(b).flag & D_OPEN) _close(b);
   if (!DuplicateHandle((void *)-1, f->h, (void *)-1, &h, 0, 1, 2)) return fail();
-  fds[b] = *f; fds[b].h = h;
+  FD(b) = *f; FD(b).h = h;
   if (b < 3) SetStdHandle(-10 - b, h);
   return 0;
 }
@@ -220,7 +220,7 @@ X int _filbuf(FILE *f) {
   f->flag |= F_READ;
   if (f->flag & F_NOBUF && !f->base) { f->base = (char *)&f->charbuf; f->bufsiz = 1; }
   f_buf(f);
-  if (f == _iob && fds[f->file].flag & D_DEV) fflush(_iob + 1);
+  if (f == _iob && FD(f->file).flag & D_DEV) fflush(_iob + 1);
   f->ptr = f->base;
   int n = _read(f->file, f->base, f->bufsiz);
   if (n <= 0) { f->flag |= n ? F_ERR : F_EOF; f->cnt = 0; return -1; }
@@ -290,7 +290,7 @@ X int fputs(const char *s, FILE *f) { char b[1024]; int t = st_begin(f, b); u32 
 X int puts(const char *s) { fputs(s, _iob + 1); return PUT('\n', _iob + 1) < 0 ? -1 : 0; }
 X int feof(FILE *f) { return f->flag & F_EOF; }
 X int ferror(FILE *f) { return f->flag & F_ERR; }
-X void clearerr(FILE *f) { f->flag &= ~(F_EOF | F_ERR); fds[f->file].flag &= ~D_EOF; }
+X void clearerr(FILE *f) { f->flag &= ~(F_EOF | F_ERR); FD(f->file).flag &= ~D_EOF; }
 X int _fileno(FILE *f) { return f->file; }
 X int setvbuf(FILE *f, char *b, int m, u32 n) {
   fflush(f);
@@ -347,7 +347,7 @@ X i64 _ftelli64(FILE *f) {
   if (f->cnt < 0) f->cnt = 0;
   i64 at = _lseeki64(f->file, 0, 1);
   if (at < 0 || !f->base) return at;
-  int text = fds[f->file].flag & D_TEXT;
+  int text = FD(f->file).flag & D_TEXT;
   if (f->flag & F_WRITE) { int n = f->ptr - f->base; if (text) for (char *p = f->base; p < f->ptr; p++) n += *p == '\n'; return at + n; }
   if (!(f->flag & F_READ) || !f->cnt) return at;
   if (!text) return at - f->cnt;
@@ -355,9 +355,9 @@ X i64 _ftelli64(FILE *f) {
   u32 back = 0;
   for (int i = 0; i < f->cnt; i++) back += f->ptr[i] == '\n' ? 2 : 1;
   char *raw = malloc(back); u32 got;
-  SetFilePointer(fds[f->file].h, at - back, NULL, 0);
-  ReadFile(fds[f->file].h, raw, back, &got, NULL);
-  SetFilePointer(fds[f->file].h, at, NULL, 0);
+  SetFilePointer(FD(f->file).h, at - back, NULL, 0);
+  ReadFile(FD(f->file).h, raw, back, &got, NULL);
+  SetFilePointer(FD(f->file).h, at, NULL, 0);
   // 맨 뒤부터 남은 글자 수만큼 거슬러 간다
   int k = got;
   for (int i = f->cnt; i > 0 && k > 0; i--) { k--; if (raw[k] == '\n' && k > 0 && raw[k - 1] == '\r') k--; }
@@ -365,20 +365,20 @@ X i64 _ftelli64(FILE *f) {
   return at - (got - k);
 }
 X int ftell(FILE *f) { return _ftelli64(f); }
-X void rewind(FILE *f) { fflush(f); f->flag &= ~(F_ERR | F_EOF); fds[f->file].flag &= ~D_EOF; if (f->flag & F_RW) f->flag &= ~(F_READ | F_WRITE); _lseeki64(f->file, 0, 0); }
+X void rewind(FILE *f) { fflush(f); f->flag &= ~(F_ERR | F_EOF); FD(f->file).flag &= ~D_EOF; if (f->flag & F_RW) f->flag &= ~(F_READ | F_WRITE); _lseeki64(f->file, 0, 0); }
 X int fgetpos(FILE *f, i64 *p) { *p = _ftelli64(f); return *p < 0 ? -1 : 0; }
 X int fsetpos(FILE *f, const i64 *p) { return _fseeki64(f, *p, 0); }
 X int _getw(FILE *f) { int v; return fread(&v, 4, 1, f) ? v : -1; }
 X int _putw(int v, FILE *f) { return fwrite(&v, 4, 1, f) ? v : -1; }
 // 넓은 글자. 글자 방식이면 한 바이트로 줄여 쓴다.
-X u16 fputwc(u16 c, FILE *f) { if (!(fds[f->file].flag & D_TEXT)) return fwrite(&c, 2, 1, f) ? c : 0xffff; return PUT(c < 256 ? c : '?', f) < 0 ? 0xffff : c; }
+X u16 fputwc(u16 c, FILE *f) { if (!(FD(f->file).flag & D_TEXT)) return fwrite(&c, 2, 1, f) ? c : 0xffff; return PUT(c < 256 ? c : '?', f) < 0 ? 0xffff : c; }
 X u16 putwc(u16 c, FILE *f) { return fputwc(c, f); }
 X u16 putwchar(u16 c) { return fputwc(c, _iob + 1); }
 X u16 _fputwchar(u16 c) { return fputwc(c, _iob + 1); }
-X u16 fgetwc(FILE *f) { if (!(fds[f->file].flag & D_TEXT)) { u16 c; return fread(&c, 2, 1, f) ? c : 0xffff; } int c = GET(f); return c < 0 ? 0xffff : c; }
+X u16 fgetwc(FILE *f) { if (!(FD(f->file).flag & D_TEXT)) { u16 c; return fread(&c, 2, 1, f) ? c : 0xffff; } int c = GET(f); return c < 0 ? 0xffff : c; }
 X u16 getwc(FILE *f) { return fgetwc(f); }
 X u16 getwchar(void) { return fgetwc(_iob); }
-X u16 ungetwc(u16 c, FILE *f) { if (!(fds[f->file].flag & D_TEXT)) { if (ungetc(c >> 8, f) < 0) return 0xffff; } return ungetc(c & 255, f) < 0 ? 0xffff : c; }
+X u16 ungetwc(u16 c, FILE *f) { if (!(FD(f->file).flag & D_TEXT)) { if (ungetc(c >> 8, f) < 0) return 0xffff; } return ungetc(c & 255, f) < 0 ? 0xffff : c; }
 X int fputws(const wch *s, FILE *f) { char b[1024]; int t = st_begin(f, b), r = 0; for (; *s; s++) if (fputwc(*s, f) == 0xffff) r = -1; st_end(f, t); return r; }
 X int _putws(const wch *s) { fputws(s, _iob + 1); return fputwc('\n', _iob + 1) == 0xffff ? -1 : 0; }
 X wch *fgetws(wch *s, int n, FILE *f) { int i = 0; u16 c; while (i < n - 1 && (c = fgetwc(f)) != 0xffff) { s[i++] = c; if (c == '\n') break; } if (!i) return NULL; s[i] = 0; return s; }
@@ -533,11 +533,13 @@ X int _putch(int c) { char b = c; u32 w; WriteFile(GetStdHandle(-11), &b, 1, &w,
 X int _cputs(const char *s) { u32 w; WriteFile(GetStdHandle(-11), s, strlen(s), &w, NULL); return 0; }
 
 static void io_init(void) {
-  for (int i = 0; i < 8; i++) __pioinfo[i] = fds + 32 * i;
+  for (int i = 0; i < 8; i++) __pioinfo[i] = HeapAlloc(GetProcessHeap(), 8, 32 * sizeof(Fd));
   for (int i = 0; i < 3; i++) {
     void *h = GetStdHandle(-10 - i);
     u32 t = h && h != (void *)-1 ? GetFileType(h) : 0;
-    fds[i].h = h; fds[i].pipech = 10;
-    fds[i].flag = D_OPEN | D_TEXT | (t == 3 ? D_PIPE : t == 1 ? 0 : D_DEV);
+    FD(i).pipech = 10;
+    FD(i).h = h ? h : (void *)-2; // 표준 입출력이 없는 창 프로그램. 진짜 C 라이브러리도 이때 -2를 넣고 _fileno도 -2를 답한다
+    if (!h) _iob[i].file = -2;
+    FD(i).flag = D_OPEN | D_TEXT | (t == 3 ? D_PIPE : t == 1 ? 0 : D_DEV);
   }
 }

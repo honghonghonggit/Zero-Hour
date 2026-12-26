@@ -187,12 +187,13 @@ u32 API RtlRandomEx(u32 *seed) { return *seed = ((u64)*seed * 0x7fffffed + 0x7ff
 u32 API RtlUniform(u32 *seed) { return RtlRandomEx(seed); }
 
 // ---- 물건: 손잡이는 kernel32의 것과 같다 ----
-static u32 fail(void) { switch (GetLastError()) { case 5: return 0xC0000022; case 6: return BAD_HANDLE; case 87: return BAD_PARAM; case 298: return 0xC0000047; } return 0xC0000001; }
-u32 API NtCreateEvent(u32 *h, u32 acc, void *a, u32 kind, u8 on) { *h = CreateEventW(NULL, !kind, on, NULL); return *h ? 0 : fail(); }
+static u32 fail(void) { switch (GetLastError()) { case 5: return 0xC0000022; case 6: return BAD_HANDLE; case 87: return BAD_PARAM; case 298: return 0xC0000047; case 8: return 0xC0000017; case 487: return 0xC0000018; case 2: return NOT_THERE; case 183: return 0xC0000035; case 299: return 0x8000000D; case 998: return 0xC0000005; case 122: return TOO_SMALL; } return 0xC0000001; }
+static wch *obj_name(const void *a, wch *b); // nt_more.h
+u32 API NtCreateEvent(u32 *h, u32 acc, void *a, u32 kind, u8 on) { wch b[300]; *h = CreateEventW(NULL, !kind, on, obj_name(a, b)); return *h ? GetLastError() == 183 ? 0x40000000 : 0 : fail(); }
 u32 API NtSetEvent(u32 h, int *was) { return SetEvent(h) ? 0 : fail(); }
 u32 API NtResetEvent(u32 h, int *was) { return ResetEvent(h) ? 0 : fail(); }
 u32 API NtClearEvent(u32 h) { return ResetEvent(h) ? 0 : fail(); }
-u32 API NtCreateSemaphore(u32 *h, u32 acc, void *a, int n, int most) { *h = CreateSemaphoreW(NULL, n, most, NULL); return *h ? 0 : fail(); }
+u32 API NtCreateSemaphore(u32 *h, u32 acc, void *a, int n, int most) { wch b[300]; *h = CreateSemaphoreW(NULL, n, most, obj_name(a, b)); return *h ? GetLastError() == 183 ? 0x40000000 : 0 : fail(); }
 u32 API NtReleaseSemaphore(u32 h, int n, int *was) { return ReleaseSemaphore(h, n, was) ? 0 : fail(); }
 static u32 span(const i64 *t) { return !t ? ~0u : *t >= 0 ? 0 : (u32)(-*t / 10000); } // 음수는 지금부터 100나노초 단위
 u32 API NtWaitForSingleObject(u32 h, u8 alert, const i64 *t) { u32 r = WaitForSingleObjectEx(h, span(t), alert); return r == ~0u ? fail() : r; }
@@ -215,5 +216,13 @@ u32 API RtlSetDaclSecurityDescriptor(u8 *d, u8 has, void *acl, u8 def) { *(u16 *
 u32 API RtlCreateAcl(u8 *a, u32 n, u32 v) { memset(a, 0, 8); a[0] = v; *(u16 *)(a + 2) = n; return 0; }
 u32 API RtlAddAccessAllowedAce(u8 *a, u32 v, u32 mask, const u8 *sid) { u32 at = 8, n = 8 + RtlLengthSid(sid); for (u32 i = 0; i < *(u16 *)(a + 4); i++) at += *(u16 *)(a + at + 2); if (at + n > *(u16 *)(a + 2)) return 0xC0000099; *(u32 *)(a + at) = n << 16; *(u32 *)(a + at + 4) = mask; memcpy(a + at + 8, sid, n - 8); ++*(u16 *)(a + 4); return 0; }
 
-int API DllMain(void *h, u32 why, void *r) { return 1; }
 #include "nt_more.h"
+#include "nt_mem.h"
+#include "nt_obj.h"
+#include "nt_reg.h"
+#include "nt_file.h"
+#include "rtl_str.h"
+#include "rtl_misc.h"
+#include "rtl_zip.h"
+
+int API DllMain(void *h, u32 why, void *r) { if (why == 1) peb_ready(); return 1; }

@@ -36,17 +36,14 @@ fn dos_device<const W: bool>(x: &mut Ctx) -> R {
 }
 fn image_name<const W: bool>(x: &mut Ctx) -> R {
     let (to, cap) = (x.a(2)?, x.a(3)?);
-    let (p, have) = (x.k.procs[misc::whose(x)?].path.clone(), x.m.read(cap, 4)?);
+    let Some(p) = misc::whose(x)?.map(|i| x.k.procs[i].path.clone()) else { return Ok(x.err(6)) };
+    let have = x.m.read(cap, 4)?;
     let n = x.out_s::<W>(to, have, &p)?;
     if n >= have {
         return Ok(x.err(122));
     }
     x.put32(cap, n)?;
     Ok(TRUE)
-}
-fn my_path<const W: bool>(x: &mut Ctx) -> R {
-    let p = x.k.modules[0].path.clone();
-    x.out_s::<W>(x.a(2)?, x.a(3)?, &p)
 }
 /// 바이트 개수를 돌려주는 자리에 "하나도 없음"을 적는다.
 fn none_at(x: &mut Ctx, i: u32, v: R) -> R {
@@ -94,19 +91,17 @@ pub const DISKS: &[Api] = apis! { "kernel32.dll";
     IsWow64Process 2 |x| { x.put32(x.a(1)?, 0)?; Ok(TRUE) };
     QueryFullProcessImageNameA 4 image_name::<false>;
     QueryFullProcessImageNameW 4 image_name::<true>;
-    K32GetModuleFileNameExA 4 my_path::<false>;
-    K32GetModuleFileNameExW 4 my_path::<true>;
-    K32GetProcessImageFileNameW 3 |x| x.out_s::<true>(x.a(1)?, x.a(2)?, "\\Device\\HarddiskVolume1\\app.exe");
-    SetDllDirectoryA 1 |_| Ok(TRUE);
-    SetDllDirectoryW 1 |_| Ok(TRUE);
+    SetDllDirectoryA 1 kernel::dll_dir::<false>;
+    SetDllDirectoryW 1 kernel::dll_dir::<true>;
+    GetDllDirectoryA 2 kernel::dll_dir_now::<false>;
+    GetDllDirectoryW 2 kernel::dll_dir_now::<true>;
+    AddDllDirectory 1 kernel::dll_dir_add;
+    RemoveDllDirectory 1 kernel::dll_dir_del;
+    SetDefaultDllDirectories 1 |_| Ok(TRUE);
     GetThreadUILanguage 0 |_| Ok(0x409);
     SetThreadUILanguage 1 |x| x.a(0);
     EnumUILanguagesA 3 |_| Ok(TRUE);
     EnumUILanguagesW 3 |_| Ok(TRUE);
-    FindFirstChangeNotificationA 3 |x| Ok(x.k.open(Handle::Crypt));
-    FindFirstChangeNotificationW 3 |x| Ok(x.k.open(Handle::Crypt));
-    FindNextChangeNotification 1 |_| Ok(TRUE);
-    FindCloseChangeNotification 1 |x| { let h = x.a(0)?; x.k.close(h); Ok(TRUE) };
     CreateMailslotA 4 |x| { x.err(5); Ok(INVALID) };
     CreateMailslotW 4 |x| { x.err(5); Ok(INVALID) };
     GetMailslotInfo 5 |x| Ok(x.err(6));
@@ -194,11 +189,6 @@ pub const SHELL_REST: &[Api] = apis! { "shell32.dll";
 };
 /// 보안 정책은 관리자만 만진다.
 pub const POLICY: &[Api] = apis! { "advapi32.dll";
-    LsaOpenPolicy 4 |x| none_at(x, 3, Ok(0xc000_0022));
-    LsaClose 1 |_| Ok(0);
-    LsaAddAccountRights 4 |_| Ok(0xc000_0022);
-    LsaNtStatusToWinError 1 |_| Ok(5);
-    LookupAccountNameW 7 |x| Ok(x.err(1332));
     LookupAccountNameA 7 |x| Ok(x.err(1332));
     EncryptFileA 1 |x| Ok(x.err(5));
     EncryptFileW 1 |x| Ok(x.err(5));
@@ -214,51 +204,7 @@ pub const COM: &[Api] = apis! { "ole32.dll";
     CoGetObject 4 |x| none_at(x, 3, Ok(0x8000_4001));
 };
 
-/// 3차원 그림을 그려 줄 그래픽 카드가 없다. 그림판(context)을 만들지 못하니 나머지는 불려도 할 일이 없다.
-pub const OPENGL: &[Api] = apis! { "opengl32.dll";
-    wglCreateContext 1 |x| Ok(x.err(2000));
-    wglDeleteContext 1 |x| Ok(x.err(6));
-    wglMakeCurrent 2 |x| { let c = x.a(1)?; Ok(if c == 0 { TRUE } else { x.err(6) }) };
-    wglGetProcAddress 1 |x| Ok(x.err(127));
-    wglGetCurrentDC 0 |_| Ok(0);
-    wglGetCurrentContext 0 |_| Ok(0);
-    wglShareLists 2 |x| Ok(x.err(6));
-    glGetError 0 |_| Ok(0x502);
-    glGetString 1 |_| Ok(0);
-    glBegin 1 |_| Ok(0);
-    glEnd 0 |_| Ok(0);
-    glBindTexture 2 |_| Ok(0);
-    glCallList 1 |_| Ok(0);
-    glClear 1 |_| Ok(0);
-    glClearColor 4 |_| Ok(0);
-    glColor3f 3 |_| Ok(0);
-    glColor4f 4 |_| Ok(0);
-    glDeleteLists 2 |_| Ok(0);
-    glDeleteTextures 2 |_| Ok(0);
-    glDisable 1 |_| Ok(0);
-    glEnable 1 |_| Ok(0);
-    glEndList 0 |_| Ok(0);
-    glFlush 0 |_| Ok(0);
-    glFrustum 12 |_| Ok(0);
-    glGenLists 1 |_| Ok(0);
-    glGenTextures 2 |_| Ok(0);
-    glGetBooleanv 2 |_| Ok(0);
-    glGetIntegerv 2 |_| Ok(0);
-    glIndexi 1 |_| Ok(0);
-    glLoadIdentity 0 |_| Ok(0);
-    glMatrixMode 1 |_| Ok(0);
-    glNewList 2 |_| Ok(0);
-    glNormal3f 3 |_| Ok(0);
-    glOrtho 12 |_| Ok(0);
-    glPixelStorei 2 |_| Ok(0);
-    glTexCoord2f 2 |_| Ok(0);
-    glTexImage2D 9 |_| Ok(0);
-    glTexSubImage2D 9 |_| Ok(0);
-    glTexParameteri 3 |_| Ok(0);
-    glVertex3f 3 |_| Ok(0);
-    glVertex3i 3 |_| Ok(0);
-    glViewport 4 |_| Ok(0);
-};
+/// 3차원 그림 가운데 DirectX는 없다. OpenGL은 guest/opengl32.c에 있다.
 pub const D3D: &[Api] = apis! { "d3d9.dll"; Direct3DCreate9 1 |_| Ok(0); };
 pub const IME: &[Api] = apis! { "imm32.dll";
     // 한글 같은 글자를 짜 맞추는 입력기가 없다

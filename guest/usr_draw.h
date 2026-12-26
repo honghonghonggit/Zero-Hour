@@ -1,16 +1,16 @@
 // 네모 계산과 글 쓰기, 자잘한 그림
 
-int API SetRect(Rect *r, int l, int t, int e, int b) { *r = (Rect){l, t, e, b}; return 1; }
-int API SetRectEmpty(Rect *r) { *r = (Rect){0}; return 1; }
-int API CopyRect(Rect *d, const Rect *s) { *d = *s; return 1; }
+int API SetRect(Rect *r, int l, int t, int e, int b) { if (!r) return 0; *r = (Rect){l, t, e, b}; return 1; }
+int API SetRectEmpty(Rect *r) { if (!r) return 0; *r = (Rect){0}; return 1; }
+int API CopyRect(Rect *d, const Rect *s) { if (!d || !s) return 0; *d = *s; return 1; }
 int API IsRectEmpty(const Rect *r) { return !r || empty(r); }
-int API EqualRect(const Rect *a, const Rect *b) { return !memcmp(a, b, 16); }
-int API InflateRect(Rect *r, int x, int y) { r->l -= x; r->r += x; r->t -= y; r->b += y; return 1; }
-int API OffsetRect(Rect *r, int x, int y) { shift(r, x, y); return 1; }
-int API PtInRect(const Rect *r, Pt p) { return in_rect(r, p.x, p.y); }
-int API IntersectRect(Rect *d, const Rect *a, const Rect *b) { return cross(d, a, b); }
-int API UnionRect(Rect *d, const Rect *a, const Rect *b) { if (empty(a)) { if (empty(b)) { *d = (Rect){0}; return 0; } *d = *b; } else if (empty(b)) *d = *a; else *d = (Rect){MIN(a->l, b->l), MIN(a->t, b->t), MAX(a->r, b->r), MAX(a->b, b->b)}; return 1; }
-int API SubtractRect(Rect *d, const Rect *a, const Rect *b) { Rect x, r = *a; if (cross(&x, a, b)) { if (x.t == r.t && x.b == r.b) { if (x.l == r.l) r.l = x.r; else if (x.r == r.r) r.r = x.l; } else if (x.l == r.l && x.r == r.r) { if (x.t == r.t) r.t = x.b; else if (x.b == r.b) r.b = x.t; } } *d = r; return !empty(&r); }
+int API EqualRect(const Rect *a, const Rect *b) { return a && b && !memcmp(a, b, 16); }
+int API InflateRect(Rect *r, int x, int y) { if (!r) return 0; r->l -= x; r->r += x; r->t -= y; r->b += y; return 1; }
+int API OffsetRect(Rect *r, int x, int y) { if (!r) return 0; shift(r, x, y); return 1; }
+int API PtInRect(const Rect *r, Pt p) { return r && in_rect(r, p.x, p.y); }
+int API IntersectRect(Rect *d, const Rect *a, const Rect *b) { if (!d || !a || !b) return 0; return cross(d, a, b); }
+int API UnionRect(Rect *d, const Rect *a, const Rect *b) { if (!d || !a || !b) return 0; if (empty(a)) { if (empty(b)) { *d = (Rect){0}; return 0; } *d = *b; } else if (empty(b)) *d = *a; else *d = (Rect){MIN(a->l, b->l), MIN(a->t, b->t), MAX(a->r, b->r), MAX(a->b, b->b)}; return 1; }
+int API SubtractRect(Rect *d, const Rect *a, const Rect *b) { if (!d || !a || !b) return 0; Rect x, r = *a; if (cross(&x, a, b)) { if (x.t == r.t && x.b == r.b) { if (x.l == r.l) r.l = x.r; else if (x.r == r.r) r.r = x.l; } else if (x.l == r.l && x.r == r.r) { if (x.t == r.t) r.t = x.b; else if (x.b == r.b) r.b = x.t; } } *d = r; return !empty(&r); }
 int API FillRect(u32 dc, const Rect *r, u32 b) { return ZhFill(dc, r, brush_of(b), 0xf0); }
 int API InvertRect(u32 dc, const Rect *r) { return PatBlt(dc, r->l, r->t, r->r - r->l, r->b - r->t, 0x550009); }
 int API FrameRect(u32 dc, const Rect *r, u32 b) {

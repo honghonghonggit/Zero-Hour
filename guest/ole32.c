@@ -142,9 +142,11 @@ u32 API CoGetClassObject(const Guid *g, u32 where, void *server, const Guid *fac
   for (Factory *f = factories; f; f = f->next) if (guid_eq(g, &f->g)) return CALL_(f->f, 0, face, o);
   wch k[40], path[261];
   StringFromGUID2(g, k, 40);
-  int own = !reg_text(L"CLSID\\", k, L"\\InprocServer32", path); // 등록된 적이 없으면 셸이 늘 가지고 있는 것인지 본다
+  int sound = g->a == 0x47d4d946 || g->a == 0x3901cc3f; // DirectSound, DirectSound8
+  int own = !sound && !reg_text(L"CLSID\\", k, L"\\InprocServer32", path); // 등록된 적이 없으면 셸이 늘 가지고 있는 것인지 본다
   if (own && g->a != 0x21401 && g->a != 0x21400 && g->a != 0x56fdf344 && g->a != 0x4657278a && g->a != 0xbb2763) return NO_CLASS;
   if (own) memcpy(path, L"shell32.dll", 24);
+  if (sound) memcpy(path, L"dsound.dll", 22);
   u32 lib = LoadLibraryW(path), get = lib ? GetProcAddress(lib, "DllGetClassObject") : 0;
   return get ? ((u32 (STD *)())get)(g, face, o) : NO_CLASS;
 }
@@ -176,8 +178,6 @@ u32 API CoGetApartmentType(u32 *a, u32 *b) { *a = 3; *b = 0; return 0; }
 u32 API CoGetCurrentProcess(void) { return GetCurrentThreadId(); }
 u32 API CoWaitForMultipleHandles(u32 f, u32 ms, u32 n, const u32 *h, u32 *i) { *i = WaitForMultipleObjects(n, h, f & 1, ms); return *i == 0x102 ? 0x80010115 : 0; }
 static void *error_info;
-u32 API GetErrorInfo(u32 r, void **o) { *o = error_info; error_info = NULL; return *o ? 0 : S_FALSE; }
-u32 API SetErrorInfo(u32 r, void *e) { if (e) CALL_(e, 1); com_drop(error_info); error_info = e; return 0; }
 u32 API OleRun(void *u) { return 0; }
 
 // ---- 속성 값, 메뉴, 저장소 ----
