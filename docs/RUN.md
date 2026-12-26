@@ -20,7 +20,7 @@ npm run single
 
 ## 본체와 견본 다시 만들기, 채점 (Linux)
 ```
-python3 -m pip install pillow   # 그림 읽기 채점용
+python3 -m pip install pillow cryptography   # 그림 읽기와 암호 채점용
 sudo apt install gcc-mingw-w64-i686 g++-mingw-w64-i686 gcc-multilib wine wine32 xvfb p7zip-full
 rustup target add wasm32-unknown-unknown
 guest/build.sh          # 가짜 PC 속 DLL(guest/를 고쳤을 때만)
@@ -39,6 +39,7 @@ node score/web.cjs      # 다른 터미널, 저장소 맨 위에서
 core/target/release/zh events a.exe              # 한 일 목록
 core/target/release/zh trace a.exe               # 부른 윈도우 함수 전부
 core/target/release/zh gui a.exe 각본.txt 그림   # 창을 각본대로 누르고 화면 찍기
+ZH_NET=1 core/target/release/zh events a.exe     # 가짜 인터넷을 이어서 돌리기
 core/target/release/whatif a.exe 40              # 40개 순간에서 막아 보기
 ```
 안 본 문제는 `score/apps/run.py 폴더 --held`와 `score/gui/run.py 폴더/x 결과.json --held`로 재고, 합계만 본다.

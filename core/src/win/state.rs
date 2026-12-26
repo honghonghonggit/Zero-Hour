@@ -154,6 +154,8 @@ pub struct Kernel {
     pub packed: bool,
     /// 실행 파일이 관리자 권한을 달라고 적어 두었으면 켠 사람이 "예"를 눌렀다고 본다.
     pub admin: bool,
+    /// 다음에 켜는 프로그램에 관리자 권한을 줄 것인가. "관리자 권한으로 실행"을 부탁받은 때
+    pub raise: bool,
     /// 원래 있던 파일을 지키는 중인가. 번호가 born보다 작은 것이 원래 있던 파일이다.
     pub guard: bool,
     pub born: u32,
@@ -303,6 +305,7 @@ impl Kernel {
             missing: Rc::default(),
             packed: false,
             admin: false,
+            raise: false,
             guard: false,
             born: 0,
             screen: (1024, 768),

@@ -71,9 +71,12 @@ pub fn birth(m: &mut Mem, k: &mut Kernel, b: Birth) -> Result<usize, String> {
     k.procs.push(Proc { pid, parent, path, cmdline, obj, exit: None, born: b.n, died: 0, image: (0, 0), own: Own::default() });
     k.next_tid = tid;
     let teb = k.teb;
+    // 권한은 켠 쪽에서 물려받는다.
+    let above = !first && k.admin | std::mem::take(&mut k.raise);
     if !first {
         k.visit(m, i);
     }
+    k.admin = above;
     let r = settle(m, k, b, tid);
     if !first {
         if r.is_err() {
@@ -93,7 +96,7 @@ pub fn birth(m: &mut Mem, k: &mut Kernel, b: Birth) -> Result<usize, String> {
 fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String> {
     let exe = s.exe;
     k.exe = s.path.clone();
-    k.admin = exe.windows(20).any(|w| w == b"requireAdministrator");
+    k.admin |= exe.windows(20).any(|w| w == b"requireAdministrator");
     k.cwd = s.cwd;
     k.cmdline = s.cmdline;
     k.start = s.start;
@@ -760,6 +763,7 @@ pub fn information(x: &mut Ctx) -> R {
 
 pub const PROCESS: &[Api] = apis! { "kernel32.dll";
     ZhSurf 1 |x| { let u = x.s::<true>(x.a(0)?)?; x.event("주소 열기", &u, "인터넷 주소를 열려고 함. 가짜 PC에는 브라우저가 없음".into()); Ok(0) };
+    ZhElevate 0 |x| { x.k.raise = true; x.event("권한", "", "관리자 권한".into()); Ok(0) };
     ZhNoOpen 1 |x| { let f = x.s::<true>(x.a(0)?)?; x.event("실행 시도", &f, "가짜 PC에 이 파일을 열 프로그램이 없음".into()); Ok(0) };
     CreateProcessA 10 create::<false>;
     CreateProcessW 10 create::<true>;

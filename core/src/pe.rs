@@ -346,7 +346,9 @@ fn publish(m: &mut Mem, k: &Kernel, base: u32, name: &str) {
         }
     }
     let n = all.len() as u32;
-    let to = (LISTS..LISTS + 0x80_0000).step_by(0x4_0000).find(|a| m.prot(*a).is_none()).unwrap();
+    // 넘겨주는 함수의 글자까지 모두 들어갈 자리. DLL을 수십 개 쓰는 프로그램도 있어 꼭 맞게 잡는다.
+    let room = 41 + 10 * n + name.len() as u32 + all.iter().map(|(n, v)| n.len() as u32 + 1 + v.as_ref().err().map_or(0, |f| f.len() as u32 + 1)).sum::<u32>();
+    let to = m.find_free(LISTS, room).expect("함수 목록을 둘 자리가 없다");
     let rva = to.wrapping_sub(base);
     // 머리글 40바이트, 주소, 이름의 자리, 이름의 번호, 글자 순서로 놓는다. 넘겨주는 함수의 글자는 이 범위 안에 있어야 한다.
     let (funcs, names, nums) = (40, 40 + 4 * n, 40 + 8 * n);

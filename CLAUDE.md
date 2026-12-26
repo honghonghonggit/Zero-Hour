@@ -13,4 +13,5 @@
 - guest/를 고치면 guest/build.sh를 먼저 돌린다. 만들어진 DLL(core/assets)도 함께 커밋한다.
 - 받은 프로그램은 저장소에 넣지 않는다. score/apps/fetch.py에 주소와 지문만 적는다.
 - 안 본 문제(--held)는 고치는 동안 돌리지 않는다. 열어 본 것은 본 문제로 옮긴다.
+- 밖으로 보내는 견본은 `.example` 주소만 쓴다. 가짜 인터넷(core/src/win/net.rs)에서 진짜 통신을 부르지 않는다.
 - 화면에 나오는 말은 처음 보는 사람도 알 수 있게 쓴다. 문구는 web/src/words.ts.

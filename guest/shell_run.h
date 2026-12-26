@@ -4,6 +4,7 @@ u32 K SearchPathW(const wch *, const wch *, const wch *, u32, wch *, wch **);
 u32 K GetEnvironmentVariableW(const wch *, wch *, u32);
 u32 K ExpandEnvironmentStringsW(const wch *, wch *, u32);
 void K ZhSurf(const wch *);              // 인터넷 주소를 열려고 했다
+void K ZhElevate(void);                   // 다음 것은 관리자 권한으로 켠다
 void K ZhNoOpen(const wch *);            // 열어 줄 프로그램이 없다
 
 static int tails(const wch *s, const wch *e) { int n = lenw(s), k = lenw(e); return n >= k && !lstrcmpiW(s + n - k, e); }
@@ -38,6 +39,7 @@ static u32 open_it(const wch *verb, const wch *file, const wch *args, const wch 
   if (note) { put_text(p, L"notepad.exe ", 13); p += 12; put_text(p, path, 600); }
   else { *p++ = '"'; put_text(p, path, 600); p += lenw(path); *p++ = '"'; *p = 0; if (args && *args) { *p++ = ' '; put_text(p, args, lenw(args) + 1); } }
   si[11] = 1; si[12] = show;
+  if (verb && !lstrcmpiW(verb, L"runas")) ZhElevate();
   int ok = CreateProcessW(note ? L"C:\\Windows\\System32\\notepad.exe" : path, line, NULL, NULL, 0, 0, NULL, dir && *dir && attr_of(dir) != ~0u ? dir : NULL, si, pi);
   release(line);
   if (!ok) { u32 e = GetLastError(); return e == 2 || e == 3 || e == 5 ? e : e == 193 ? 11 : 8; }

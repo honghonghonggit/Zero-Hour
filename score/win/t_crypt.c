@@ -4,7 +4,7 @@
 #include <bcrypt.h>
 #include <stdio.h>
 static void hex(const char *t, const BYTE *b, int n) { printf("%s %d: ", t, n); for (int i = 0; i < n; i++) printf("%02x", b[i]); puts(""); }
-static BYTE msg[300];
+static BYTE msg[307]; // 7칸 밀어서 300바이트를 읽는 곳이 있다
 static HCRYPTPROV hp;
 static void hashes(void) {
   static const struct { ALG_ID a; const wchar_t *n; } A[] = {{CALG_MD4, L"MD4"}, {CALG_MD5, L"MD5"}, {CALG_SHA1, L"SHA1"}, {CALG_SHA_256, L"SHA256"}, {CALG_SHA_384, L"SHA384"}, {CALG_SHA_512, L"SHA512"}};

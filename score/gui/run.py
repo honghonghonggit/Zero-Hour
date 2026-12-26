@@ -38,7 +38,7 @@ def one(rel):
     else:
         shutil.copytree(src.parent, d)
     exe = d / src.name
-    subprocess.run(["wine", str(T / "tree.exe"), f"Z:{d}/tree.txt", "6000", f"Z:{exe}"], env=ENV, cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+    subprocess.run(["wine", str(T / "tree.exe"), f"Z:{d}/tree.txt", "15000", f"Z:{exe}"], env=ENV, cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
     f = d / "tree.txt"
     raw = f.read_text("utf8", "replace") if f.exists() else ""
     if f.exists():

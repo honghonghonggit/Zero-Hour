@@ -2433,6 +2433,3545 @@
    ]
   }
  ],
+ "relay": [
+  {
+   "route": "명령줄",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "명령줄",
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "통로",
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "파일",
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "레지스트리",
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "공유 메모리",
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "더하고 돌리는 흐름 암호",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "반복 xor",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "반복 xor",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "반복 xor",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "XTEA",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "XTEA",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "XTEA",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "RC4(표)",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "RC4(표)",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "RC4(표)",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 0,
+   "func": 0,
+   "keyok": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "바이트 더하기",
+   "key": "난수",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "바이트 더하기",
+   "key": "시계",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "바이트 더하기",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "이어지는 블록",
+   "key": "난수",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "이어지는 블록",
+   "key": "시계",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "route": "남의 메모리에 쓰기",
+   "cipher": "이어지는 블록",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Scrambled"
+   ]
+  }
+ ],
+ "windows": [
+  {
+   "way": "옛 함수 AES-256",
+   "key": "난수",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "난수",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "시계",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "시계",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "난수",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "난수",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "시계",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "시계",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "난수",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "난수",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "시계",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "시계",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "난수",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "난수",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "시계",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "시계",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "난수",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "난수",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "시계",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "시계",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "난수",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "난수",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "난수",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "시계",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "시계",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "시계",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "박힌 값",
+   "opt": "-O0",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "박힌 값",
+   "opt": "-O2",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "박힌 값",
+   "opt": "-O3 -funroll-loops",
+   "extra": "",
+   "writes": 2,
+   "verdict": 2,
+   "func": 2,
+   "keyok": 2,
+   "seen": [
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "난수",
+   "opt": "-Os",
+   "extra": "UNDO",
+   "writes": 4,
+   "verdict": 4,
+   "func": 4,
+   "keyok": 4,
+   "seen": [
+    "Changed",
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 AES-256",
+   "key": "난수",
+   "opt": "-Os",
+   "extra": "WRAP",
+   "writes": 4,
+   "verdict": 4,
+   "func": 4,
+   "keyok": 4,
+   "seen": [
+    "Locked",
+    "New"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "시계",
+   "opt": "-Os",
+   "extra": "UNDO",
+   "writes": 4,
+   "verdict": 4,
+   "func": 4,
+   "keyok": 4,
+   "seen": [
+    "Changed",
+    "Locked"
+   ]
+  },
+  {
+   "way": "옛 함수 3DES",
+   "key": "난수",
+   "opt": "-Os",
+   "extra": "WRAP",
+   "writes": 4,
+   "verdict": 4,
+   "func": 4,
+   "keyok": 4,
+   "seen": [
+    "Locked",
+    "New"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "박힌 값",
+   "opt": "-Os",
+   "extra": "UNDO",
+   "writes": 4,
+   "verdict": 4,
+   "func": 4,
+   "keyok": 4,
+   "seen": [
+    "Changed",
+    "Scrambled"
+   ]
+  },
+  {
+   "way": "옛 함수 RC4",
+   "key": "난수",
+   "opt": "-Os",
+   "extra": "WRAP",
+   "writes": 4,
+   "verdict": 4,
+   "func": 4,
+   "keyok": 4,
+   "seen": [
+    "Locked",
+    "New"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256",
+   "key": "난수",
+   "opt": "-Os",
+   "extra": "UNDO",
+   "writes": 4,
+   "verdict": 4,
+   "func": 4,
+   "keyok": 4,
+   "seen": [
+    "Changed",
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 3DES",
+   "key": "시계",
+   "opt": "-Os",
+   "extra": "UNDO",
+   "writes": 4,
+   "verdict": 4,
+   "func": 4,
+   "keyok": 4,
+   "seen": [
+    "Changed",
+    "Locked"
+   ]
+  },
+  {
+   "way": "새 함수 AES-256 GCM",
+   "key": "박힌 값",
+   "opt": "-Os",
+   "extra": "UNDO",
+   "writes": 4,
+   "verdict": 4,
+   "func": 4,
+   "keyok": 4,
+   "seen": [
+    "Changed",
+    "Scrambled"
+   ]
+  }
+ ],
+ "courier": [
+  {
+   "way": "소켓으로 웹",
+   "shape": "그대로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "그대로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "그대로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "base64로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "base64로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "base64로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "16진수로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "16진수로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "16진수로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "그대로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "그대로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "그대로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "base64로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "base64로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "base64로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "16진수로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "16진수로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "wininet",
+   "shape": "16진수로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "그대로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "그대로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "그대로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "base64로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "base64로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "base64로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "16진수로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "16진수로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "winhttp",
+   "shape": "16진수로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 3,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "그대로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "그대로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "그대로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "base64로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "base64로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "base64로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "16진수로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "16진수로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "ftp로 올리기",
+   "shape": "16진수로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 11,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "그대로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "그대로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "그대로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "base64로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "base64로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "base64로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "16진수로",
+   "opt": "-O0",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "16진수로",
+   "opt": "-O2",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "메일",
+   "shape": "16진수로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 2,
+   "file": 2,
+   "verdict": 2,
+   "talk": 15,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "그대로",
+   "opt": "-O0",
+   "sends": 18,
+   "file": 18,
+   "verdict": 18,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "그대로",
+   "opt": "-O2",
+   "sends": 18,
+   "file": 18,
+   "verdict": 18,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "그대로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 18,
+   "file": 18,
+   "verdict": 18,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Copied"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O0",
+   "sends": 18,
+   "file": 18,
+   "verdict": 18,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O2",
+   "sends": 18,
+   "file": 18,
+   "verdict": 18,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "난수 열쇠로 섞어서",
+   "opt": "-O3 -funroll-loops",
+   "sends": 18,
+   "file": 18,
+   "verdict": 18,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "base64로",
+   "opt": "-O0",
+   "sends": 22,
+   "file": 22,
+   "verdict": 22,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "base64로",
+   "opt": "-O2",
+   "sends": 22,
+   "file": 22,
+   "verdict": 22,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "base64로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 22,
+   "file": 22,
+   "verdict": 22,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "16진수로",
+   "opt": "-O0",
+   "sends": 34,
+   "file": 34,
+   "verdict": 34,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "16진수로",
+   "opt": "-O2",
+   "sends": 34,
+   "file": 34,
+   "verdict": 34,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "16진수로",
+   "opt": "-O3 -funroll-loops",
+   "sends": 34,
+   "file": 34,
+   "verdict": 34,
+   "talk": 1,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "크기만",
+   "opt": "-O0",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 5,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "크기만",
+   "opt": "-O2",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 5,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "소켓으로 웹",
+   "shape": "크기만",
+   "opt": "-O3 -funroll-loops",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 5,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "wininet",
+   "shape": "크기만",
+   "opt": "-O0",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 5,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "wininet",
+   "shape": "크기만",
+   "opt": "-O2",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 5,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "wininet",
+   "shape": "크기만",
+   "opt": "-O3 -funroll-loops",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 5,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "winhttp",
+   "shape": "크기만",
+   "opt": "-O0",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 5,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "winhttp",
+   "shape": "크기만",
+   "opt": "-O2",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 5,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "winhttp",
+   "shape": "크기만",
+   "opt": "-O3 -funroll-loops",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 5,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "메일",
+   "shape": "크기만",
+   "opt": "-O0",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 17,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "메일",
+   "shape": "크기만",
+   "opt": "-O2",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 17,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "메일",
+   "shape": "크기만",
+   "opt": "-O3 -funroll-loops",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 17,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "크기만",
+   "opt": "-O0",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 3,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "크기만",
+   "opt": "-O2",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 3,
+   "framed": 0,
+   "seen": []
+  },
+  {
+   "way": "UDP 조각",
+   "shape": "크기만",
+   "opt": "-O3 -funroll-loops",
+   "sends": 0,
+   "file": 0,
+   "verdict": 0,
+   "talk": 3,
+   "framed": 0,
+   "seen": []
+  }
+ ],
+ "served": [
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "더하고 돌리는 흐름 암호",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "반복 xor",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "XTEA",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "RC4(표)",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "바이트 더하기",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "opt": "-O0",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "opt": "-O2",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  },
+  {
+   "cipher": "이어지는 블록",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 5,
+   "verdict": 5,
+   "func": 5,
+   "keyok": 5,
+   "seen": [
+    "Locked"
+   ]
+  }
+ ],
  "harmless": [
   {
    "kind": "백업",
@@ -2816,6 +6355,174 @@
    "framed": 0,
    "seen": [
     "Changed"
+   ]
+  },
+  {
+   "kind": "파일 지문(SHA-256)",
+   "opt": "-O0",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "파일 지문(SHA-256)",
+   "opt": "-O1",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "파일 지문(SHA-256)",
+   "opt": "-O2",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "파일 지문(SHA-256)",
+   "opt": "-Os",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "파일 지문(SHA-256)",
+   "opt": "-O3 -funroll-loops",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "파일 지문(SHA-256)",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "Changed"
+   ]
+  },
+  {
+   "kind": "설정 지키기(DPAPI)",
+   "opt": "-O0",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "New"
+   ]
+  },
+  {
+   "kind": "설정 지키기(DPAPI)",
+   "opt": "-O1",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "New"
+   ]
+  },
+  {
+   "kind": "설정 지키기(DPAPI)",
+   "opt": "-O2",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "New"
+   ]
+  },
+  {
+   "kind": "설정 지키기(DPAPI)",
+   "opt": "-Os",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "New"
+   ]
+  },
+  {
+   "kind": "설정 지키기(DPAPI)",
+   "opt": "-O3 -funroll-loops",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "New"
+   ]
+  },
+  {
+   "kind": "설정 지키기(DPAPI)",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 2,
+   "framed": 0,
+   "seen": [
+    "New"
+   ]
+  },
+  {
+   "kind": "받은 소식 붙이기",
+   "opt": "-O0",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "받은 소식 붙이기",
+   "opt": "-O1",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "받은 소식 붙이기",
+   "opt": "-O2",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "받은 소식 붙이기",
+   "opt": "-Os",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "받은 소식 붙이기",
+   "opt": "-O3 -funroll-loops",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
+   ]
+  },
+  {
+   "kind": "받은 소식 붙이기",
+   "opt": "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer",
+   "writes": 7,
+   "framed": 0,
+   "seen": [
+    "Copied",
+    "New"
    ]
   }
  ]

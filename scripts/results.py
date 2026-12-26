@@ -11,8 +11,11 @@ def table(head, rows):
 o += ["## 1. 가짜 CPU와 실제 CPU", "", "무작위로 만든 명령을 양쪽에서 실행해 레지스터, 플래그, 메모리를 비교했다. 규격에 정해지지 않은 플래그와, 비교용 프로세스가 자기 스택을 두는 높은 주소를 건드리는 명령은 뺐다.", ""]
 table(["비교한 명령", "다른 것", "명령 종류"], [[f"{sum(x['같음'] + x['다름'] for x in c['cpu']):,}", sum(x["다름"] for x in c["cpu"]), max(x["명령 종류"] for x in c["cpu"])]])
 w = c["win"][0]
-o += ["## 2. 가짜 윈도우와 Wine", "", "같은 exe를 양쪽에서 돌려 출력과 종료 코드를 비교했다. 시험 프로그램 10개(파일, 글자, 시스템, 출력, 스레드, 예외, 창, 셸, COM, GDI+)를 세 가지 최적화로 컴파일했다. 실제 윈도우와 비교한 것은 아니다.", ""]
+o += ["## 2. 가짜 윈도우와 Wine", "", f"같은 exe를 양쪽에서 돌려 출력과 종료 코드를 비교했다. 시험 프로그램 {(w['같음'] + w['다름']) // 3}개(파일, 글자, 시스템, 출력, 스레드, 예외, 창, 셸, COM, GDI+, 다른 프로그램 띄우기, 명령 프롬프트, 암호, 통신)를 세 가지 최적화로 컴파일했다. 실제 윈도우와 비교한 것은 아니다.", ""]
 table(["exe", "같음", "다름"], [[w["같음"] + w["다름"], w["같음"], w["다름"]]])
+x, n = load("crypt.json"), load("net.json")
+o += [f"Wine과 견줄 수 없는 암호(무작위가 섞이거나 Wine에 없는 것)는 OpenSSL과 서로 풀어 보게 했다. {x['same'] + len(x['bad'])}가지 가운데 틀린 것 {len(x['bad'])}가지다.", ""]
+o += [f"가짜 인터넷은 여러 방법으로 말을 거는 프로그램 하나로 봤다. 받은 답 {n['줄']}줄 가운데 정답과 다른 것 {n['다름']}줄, 인터넷을 끊었을 때 밖에 닿은 것 {n['끊었을 때 나간 것']}번이다.", ""]
 o += ["## 3. 실제 프로그램", "", "인터넷에 공개된 32비트 윈도우 프로그램을 고치지 않고 켜서 Wine과 비교했다. 주소와 지문은 score/apps/fetch.py에 있고 프로그램 자체는 저장소에 없다. \"안 본 것\"은 만드는 동안 결과를 열어 보지 않은 것이다.", ""]
 count = lambda f: (lambda v: (len(v), sum(x["ok"] for x in v)))(load(f))
 (n0, g0), (n1, g1), (h0, a0), (h1, a1) = map(count, ("apps-before.json", "apps.json", "held-before.json", "held.json"))
@@ -50,6 +53,15 @@ table(["합계: 파일 쓰기", "판정 맞음", "함수 맞음", "열쇠 맞음
 miss = [" + ".join(a) for a, b in g.items() if b[1] < b[0]]
 if miss: o += [f"놓친 것: {', '.join(miss)}. 누명을 씌우지 않으려고 간접 증거만 있을 때는 \"잠갔다\"고 하지 않고 \"내용이 바뀌었다\"까지만 말한다.", ""]
 o += [f"파일마다 스레드를 하나씩 띄워 한꺼번에 잠그는 견본도 봤다. 파일 쓰기 {sum(x['writes'] for x in P)}번 가운데 판정이 맞은 것이 {sum(x['verdict'] for x in P)}번, 함수와 열쇠까지 맞은 것이 {sum(min(x['func'], x['keyok']) for x in P)}번이다.", ""]
+add = lambda v, *f: [sum(x[i] for x in v) for i in f]
+def by(v, name): return {a: [x for x in v if x[name] == a] for a in dict.fromkeys(x[name] for x in v)}
+o += [f"열쇠를 만든 프로그램이 다른 프로그램에 건네 잠그게 하는 견본도 봤다. 건네는 길 6가지, 암호 6종, 열쇠 3종으로 {len(k['relay'])}개다. 놓친 것은 모두 프로그램에 박힌 열쇠를 쓰는 RC4이고, 위와 같은 까닭이다." if all(x["key"] == "박힌 값" and "RC4" in x["cipher"] for x in k["relay"] if x["verdict"] < x["writes"]) else "열쇠를 만든 프로그램이 다른 프로그램에 건네 잠그게 하는 견본도 봤다.", ""]
+table(["건네는 길", "파일 쓰기", "판정 맞음", "함수 맞음", "열쇠 맞음"], [[a, *add(v, "writes", "verdict", "func", "keyok")] for a, v in by(k["relay"], "route").items()])
+o += ["윈도우의 암호 함수로 잠그는 견본이다. 옛 함수(CryptoAPI)와 새 함수(CNG)를 모두 썼다.", ""]
+table(["방식", "파일 쓰기", "판정 맞음", "함수 맞음", "열쇠 맞음"], [[a, *add(v, "writes", "verdict", "func", "keyok")] for a, v in by(k["windows"], "way").items()])
+o += ["파일은 그대로 두고 내용만 밖으로 보내는 견본이다. 어느 파일이 나갔는지와 어떻게 바꿔 보냈는지를 맞혀야 한다. 인사말이나 파일 크기만 보낸 것을 \"내용이 나갔다\"고 하면 누명이다.", ""]
+table(["보내는 길", "내용을 보냄", "파일 맞음", "판정 맞음", "인사말과 크기만 보냄", "누명"], [[a, *add(v, "sends", "file", "verdict", "talk", "framed")] for a, v in by(k["courier"], "way").items()])
+o += [f"열쇠를 가짜 서버에서 받아 잠그는 견본은 파일 쓰기 {add(k['served'], 'writes')[0]}번 가운데 판정이 맞은 것이 {add(k['served'], 'verdict')[0]}번, 함수가 맞은 것이 {add(k['served'], 'func')[0]}번, 열쇠가 맞은 것이 {add(k['served'], 'keyok')[0]}번이다.", ""]
 o += ["평범한 프로그램에 누명을 씌우는지도 봤다.", ""]
 h = defaultdict(lambda: [0, 0])
 for x in G: h[x["kind"]][0] += x["writes"]; h[x["kind"]][1] += x["framed"]
