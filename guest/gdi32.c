@@ -1273,7 +1273,7 @@ static int out_text(u32 h, int x, int y, u32 opt, const Rect *rc, const wch *s, 
   if (f->lf.st) fill(d, (Rect){sx, base - f->em * 3 / 10, sx + w, base - f->em * 3 / 10 + thin}, &p, 0xf0);
   return 1;
 }
-static wch *widen(const char *s, int n) { wch *w = alloc(2 * n + 2); for (int i = 0; i < n; i++) w[i] = (u8)s[i]; return w; }
+static wch *widen(const char *s, int n) { wch *w = alloc(2 * n + 2); for (int i = 0; i < n; i++) w[i] = from_ansi(s[i]); return w; }
 int API ExtTextOutW(u32 h, int x, int y, u32 opt, const Rect *r, const wch *s, u32 n, const int *dx) { return out_text(h, x, y, opt, r, s, n, dx); }
 int API ExtTextOutA(u32 h, int x, int y, u32 opt, const Rect *r, const char *s, u32 n, const int *dx) { wch *w = widen(s, n); int k = out_text(h, x, y, opt, r, w, n, dx); release(w); return k; }
 int API TextOutW(u32 h, int x, int y, const wch *s, int n) { return out_text(h, x, y, 0, NULL, s, n, NULL); }

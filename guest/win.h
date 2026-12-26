@@ -59,4 +59,5 @@ int memcmp(const void *a, const void *b, u32 n) {
   for (; n--; p++, q++) if (*p != *q) return *p < *q ? -1 : 1;
   return 0;
 }
+#include "ansi.h"
 #endif

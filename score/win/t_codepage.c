@@ -32,6 +32,7 @@ int main(void) {
   bytes("보통", 1252, 0, L"caf\xe9 \x20ac", -1, 40, 0, 1); bytes("모자람", 1252, 0, L"Hello", -1, 3, 0, 1); bytes("없는 글자", 1252, 0, L"a\xac00z", -1, 40, 0, 1); bytes("다른 글자", 1252, 0, L"a\xac00z", -1, 40, "#", 1); bytes("닮은 글자", 1252, 0, L"\x141\xff21", -1, 40, 0, 1);
   bytes("안 닮게", 1252, 0x400, L"\x141\xff21", -1, 40, 0, 1); bytes("짝 글자", 1252, 0, L"\xd83d\xde00!", -1, 40, 0, 1); bytes("UTF-8", 65001, 0, L"\xac00\xd83d\xde00!", -1, 40, 0, 0); bytes("UTF-8 모자람", 65001, 0, L"\xac00\xb098\xb2e4", -1, 7, 0, 0); bytes("UTF-8 외짝", 65001, 0, L"\xd83dx", -1, 40, 0, 0);
   bytes("UTF-8 외짝 거절", 65001, 0x80, L"\xd83dx", -1, 40, 0, 0); bytes("UTF-8 물음", 65001, 0, L"a", -1, 40, 0, 1); bytes("949", 949, 0, L"\xac00\xb098z\x20ac", -1, 40, 0, 1); bytes("949 모자람", 949, 0, L"\xac00\xb098z", -1, 3, 0, 1); bytes("빈 길이", 0, 0, L"a", 0, 40, 0, 0); bytes("음수", 0, 0, L"a", 1, -3, 0, 0);
+  { char q[40] = "same"; SetLastError(0); int a = MultiByteToWideChar(65001, 0, q, -1, (WCHAR *)q, 0), b = MultiByteToWideChar(65001, 0, q, -1, (WCHAR *)q, 9); printf("같은 자리 %d %d %lu\n", a, b, GetLastError()); }
   for (int i = 0x7e; i < 0x84; i++) printf("%d%d ", IsDBCSLeadByteEx(949, i), IsDBCSLeadByteEx(1252, i)); puts("");
   // A 함수도 같은 규칙으로 바꾼다
   char p[300]; HANDLE f = CreateFileW(L"caf\xe9 \x2019 \x20ac.txt", GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); CloseHandle(f); WIN32_FIND_DATAA d; f = FindFirstFileA("caf*", &d); if (f != INVALID_HANDLE_VALUE) { hex(d.cFileName, strlen(d.cFileName)); printf(" %d\n", DeleteFileA(d.cFileName)); FindClose(f); }

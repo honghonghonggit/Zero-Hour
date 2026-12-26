@@ -21,6 +21,7 @@ for c in $W; do
     e=$T/${c%.c*}-$o.exe
     case $c in *.cpp) CC="i686-w64-mingw32-g++ -static";; *) CC=i686-w64-mingw32-gcc;; esac
     $CC -$o -w "$c" -o "$e" -lusp10 -lgdi32 -lole32 -loleaut32 -luuid -lgdiplus -lshlwapi -lwinmm -lcrypt32 -lbcrypt -lws2_32 -lwininet -lwinhttp -liphlpapi -lpsapi -lrpcrt4 -lsetupapi -ldsound -finput-charset=UTF-8 -Wa,-I$T || exit 1
+    rm -rf ${WINEPREFIX:-/tmp/zh-wine}/drive_c/zh_inf # t_inf가 C: 맨 위에 만드는 폴더
     D=$T/${c%.c*}-$o; mkdir $D # 앞 시험이 남긴 파일에 영향받지 않게 새 폴더에서
     SOUND=; [ ${c%.c} = t_dsound ] && SOUND=PULSE_SERVER=unix:$PA/sock
     (cd $D && wn "$e" >$T/w.txt 2>/dev/null; echo "종료 $?" >>$T/w.txt)

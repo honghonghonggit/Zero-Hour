@@ -1127,7 +1127,7 @@ fn str_copy<const W: bool>(x: &mut Ctx, d: u32, s: u32, cap: u32) -> R {
 /// MFC와 ATL은 끝의 널 한 칸을 일부러 빼고 불러 놓고 오류를 무시하므로, 담지 않으면 모든 글이 빈 글이 된다.
 fn to_wide(x: &mut Ctx) -> R {
     let (cp, flags, s, n, d, cap) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
-    if s == 0 || n == 0 || d == 0 && cap != 0 || cap as i32 <= -1 || s == d {
+    if s == 0 || n == 0 || d == 0 && cap != 0 || cap as i32 <= -1 {
         return Ok(x.err(87));
     }
     let Some(cp) = text::page(cp) else { return Ok(x.err(87)) };
@@ -1149,7 +1149,7 @@ fn to_wide(x: &mut Ctx) -> R {
 fn to_bytes(x: &mut Ctx) -> R {
     let (cp, flags, s, n, d, cap) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
     let (or, used) = (x.a(6)?, x.a(7)?);
-    if s == 0 || n == 0 || d == 0 && cap != 0 || cap as i32 <= -1 || s == d {
+    if s == 0 || n == 0 || d == 0 && cap != 0 || cap as i32 <= -1 {
         return Ok(x.err(87));
     }
     let Some(cp) = text::page(cp) else { return Ok(x.err(87)) };
@@ -1323,7 +1323,7 @@ fn zh_drop(x: &mut Ctx) -> R {
     Ok(x.err(1114)) // ERROR_DLL_INIT_FAILED
 }
 fn expected(dll: &str, name: &str) -> bool {
-    const PROBED: [&str; 14] = ["kernel32", "kernelbase", "ntdll", "user32", "gdi32", "advapi32", "shell32", "shcore", "dwmapi", "uxtheme", "msvcrt", "ucrtbase", "powrprof", "version"];
+    const PROBED: [&str; 15] = ["comctl32", "kernel32", "kernelbase", "ntdll", "user32", "gdi32", "advapi32", "shell32", "shcore", "dwmapi", "uxtheme", "msvcrt", "ucrtbase", "powrprof", "version"];
     !PROBED.contains(&dll.trim_end_matches(".dll")) && known::Lost::new(dll, name).args.is_some()
 }
 fn proc_address(x: &mut Ctx) -> R {

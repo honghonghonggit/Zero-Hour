@@ -52,11 +52,11 @@ static wch *widen(const char *s, int n) {
   if (!s) return NULL;
   if (n < 0) n = lena(s) + 1;
   wch *w = HeapAlloc(NULL, 0, 2 * n + 2);
-  for (int i = 0; i < n; i++) w[i] = (u8)s[i];
+  for (int i = 0; i < n; i++) w[i] = from_ansi(s[i]);
   w[n] = 0;
   return w;
 }
-static void narrow(char *d, const wch *s, u32 n) { for (u32 i = 0; i < n; i++) d[i] = s[i] < 256 ? s[i] : '?'; }
+static void narrow(char *d, const wch *s, u32 n) { for (u32 i = 0; i < n; i++) d[i] = to_ansi(s[i]); }
 
 // ---- DLL 불러오기. 본체가 메모리에 올려 주면 시작 함수는 여기서 부른다 ----
 

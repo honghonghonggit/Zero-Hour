@@ -315,6 +315,7 @@ X int sprintf(char *b, const char *m, ...);
 X int atoi(const char *s);
 X void abort(void) __attribute__((noreturn));
 #include "print.h"
+#include "ansi.h"
 #include "crt_io.h"
 
 // ---- printf 가족 ----
@@ -922,7 +923,7 @@ static void args(int expand) {
   __wargv = expand ? glob(raw_v, &n, raw_g) : raw_v;
   __argc = n;
   __argv = calloc(n + 1, 4);
-  for (int i = 0; i < n; i++) { u32 k = wcslen(__wargv[i]); __argv[i] = malloc(k + 1); for (u32 j = 0; j <= k; j++) __argv[i][j] = __wargv[i][j] < 256 ? __wargv[i][j] : '?'; }
+  for (int i = 0; i < n; i++) { u32 k = wcslen(__wargv[i]); __argv[i] = malloc(k + 1); for (u32 j = 0; j <= k; j++) __argv[i][j] = to_ansi(__wargv[i][j]); }
 }
 X int __getmainargs(int *c, char ***v, char ***e, int g, int *si) { args(g); *c = __argc; *v = __argv; *e = _environ; if (si) new_mode = *si; return 0; }
 X int __wgetmainargs(int *c, wch ***v, wch ***e, int g, int *si) { args(g); *c = __argc; *v = __wargv; *e = _wenviron; if (si) new_mode = *si; return 0; }
