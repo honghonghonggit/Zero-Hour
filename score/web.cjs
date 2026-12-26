@@ -8,7 +8,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   const b = await chromium.launch();
   const open = async (w, h) => {
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
-    p.on('pageerror', (e) => ok('오류 없음: ' + e.message, false));
+    p.on('pageerror', (e) => { ok('오류 없음: ' + e.stack, false); process.exit(1); }); // 기다려 봐야 소용없다
     await p.goto('http://localhost:4173/');
     await p.waitForSelector('.card');
     return p;
@@ -94,7 +94,62 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok(`가운데에서 막으면 그때 멀쩡하던 ${safe}개를 지킴`, safe > 0 && safe < 11 && (await p.textContent('#panel h2')) === `${safe}개를 지켰어요`);
     await shot(p, '8-middle');
   };
-  await Promise.all([locker(), backup(), phone(), windowed()]);
+  // 가짜 인터넷으로 파일을 보내는 견본: 파일은 멀쩡한데 내용이 나갔다.
+  const courier = async () => {
+    const p = await open(1440, 900), clean = await pixels(p);
+    await run(p, 5);
+    await p.waitForSelector('.sum .main');
+    ok('파일은 멀쩡해도 내용이 나간 것을 앎', /내용이 밖으로 나갔어요/.test(await p.textContent('.sum h2')) && (await pixels(p)) === clean);
+    await shot(p, '9-courier');
+    await p.click('.sum .main');
+    await p.waitForSelector('.drop-to');
+    ok('어디로 갔는지 보여 줌', /example/.test(await p.textContent('.drop-to')) && (await p.locator('.said.hot').count()) > 0);
+    await shot(p, '10-net');
+    await p.locator('.said.hot').first().click();
+    await still(p);
+    ok('보낸 것이 어느 파일이었는지 앎', /보낸 순간이에요/.test(await p.textContent('#panel h2')) && (await p.locator('.chain li').count()) >= 2);
+    await shot(p, '11-parcel');
+  };
+  // 프로그램을 여럿 켜서 나눠 잠그는 견본
+  const relay = async () => {
+    const p = await open(1440, 900);
+    await p.click('.card:nth-child(6)'); // 끝에 알림창 대신 메모장이 떠 있다
+    await p.waitForSelector('.sum .more', { timeout: 60000 });
+    await shot(p, '12-relay');
+    ok('켜진 프로그램을 셈', /프로그램 \d+개가 이어서 켜졌어요/.test(await p.textContent('.more')));
+    await p.locator('.more button', { hasText: '이어서 켜졌어요' }).click();
+    ok('수상한 명령을 짚음', (await p.locator('.proc.bad').count()) > 0 && (await p.locator('.proc').count()) > 2);
+    await shot(p, '13-tree');
+    await p.click('.link');
+    await p.click('.sum .main');
+    await still(p);
+    ok('열쇠를 건넨 프로그램과 잠근 프로그램을 가름', /에게 건네졌어요/.test(await p.textContent('.chain')));
+    await shot(p, '14-handed');
+  };
+  // 윈도우 암호 함수로 잠그는 견본과, 그 보고서
+  const winlock = async () => {
+    const p = await open(1440, 900);
+    await run(p, 7);
+    await p.waitForSelector('.sum .main');
+    const [file] = await Promise.all([p.waitForEvent('download'), p.click('text=분석 보고서 저장')]);
+    const at = (out || require('os').tmpdir()) + '/report.html';
+    await file.saveAs(at);
+    await p.click('.sum .main');
+    await still(p);
+    const text = await p.textContent('.chain');
+    ok('윈도우 암호의 이름과 열쇠를 앎', /AES-256/.test(text) && /RSA-1024/.test(text));
+    await shot(p, '15-winlock');
+    const r = await b.newPage({ viewport: { width: 900, height: 1200 } }), asked = [];
+    r.on('request', (q) => asked.push(q.url()));
+    r.on('pageerror', (e) => ok('보고서 오류 없음: ' + e.message, false));
+    await r.goto('file://' + at);
+    const body = await r.textContent('body'), key = /열쇠([0-9a-f ]{40,})/.exec(await r.textContent('dl:nth-of-type(1) ~ dl, h2 + dl'))?.[1];
+    ok('보고서에 판정, 열쇠, 파일 표가 모두 있음', /해로운 행동이 있었습니다/.test(body) && !!key && (await r.locator('.shots').count()) === 8 && /AES-256/.test(body));
+    ok('보고서는 파일 하나로 열림', asked.length === 1 + (await r.locator('img').count()) || asked.every((u) => /^(file|data):/.test(u)));
+    ok('보고서에 실행되는 것이 없음', (await r.locator('script, iframe, [onclick], [onerror]').count()) === 0);
+    if (out) { await r.screenshot({ path: `${out}/16-report.png`, fullPage: true }); await r.pdf({ path: `${out}/report.pdf` }); }
+  };
+  await Promise.all([locker(), backup(), phone(), windowed(), courier(), relay(), winlock()]);
   await b.close();
   process.exit(bad ? 1 : 0);
 })();

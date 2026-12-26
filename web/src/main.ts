@@ -2,31 +2,26 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/700.css';
 import './style.css';
-import { Core, get, type End, type Ev, type Report, type State } from './core';
+import { Core, get, type End, type Ev, type Proc, type Report, type State } from './core';
 import { Clock, hhmmss, sec } from './clock';
 import { base, belongings, drawBmp, H, HOME, type Item, MARK, nice, W } from './files';
 import { BUTTONS, josa, key, KINDS, op, verdict } from './words';
 import { Windows } from './windows';
+import { button, el, type Kid } from './dom';
+import { explain, procName, tree } from './procs';
+import { count as tally, drops, leaked, load, port, saying, sends, told } from './sent';
+import { keep, print } from './report';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-type Kid = Node | string | null | false;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  for (const k of kids) if (k) e.append(k);
-  return e;
-}
-function button(text: string, cls: string, go: () => void) {
-  const b = el('button', cls, text);
-  b.addEventListener('click', go);
-  return b;
-}
 
 const SAMPLES = [
   { file: 'window.exe', name: '사진 정리 도우미.exe', text: '창이 떠요. 단추는 직접 눌러 보세요', brisk: true },
   { file: 'locker.exe', name: '사진 자동 정리.exe', text: '켜기만 하면 사진을 정리해 준다는 프로그램' },
   { file: 'clock.exe', name: '사진 자동 정리 2.exe', text: '위와 닮았지만 속이 조금 다른 프로그램' },
   { file: 'backup.exe', name: '사진 백업.exe', text: '사진과 문서를 다른 폴더에 복사해 준다는 프로그램' },
+  { file: 'courier.exe', name: '오늘의 날씨.exe', text: '날씨를 알려 준다는 프로그램' },
+  { file: 'relay.exe', name: '사진 영상 만들기.exe', text: '다른 프로그램을 여럿 켜서 일을 시켜요' },
+  { file: 'winlock.exe', name: '문서 정리 도우미.exe', text: '윈도우에 든 암호 기능을 쓰는 프로그램' },
 ];
 const SPEED = 0.5, FAST = 8;
 /** 이만큼(ms) 아무 일도 없으면 할 일을 마친 것으로 보고 정리해 준다. */
@@ -35,7 +30,7 @@ const QUIET = 2500;
 /** 파일 하나와 그것을 보여 주는 화면 조각. 이름이 바뀌어도 번호(id)로 같은 파일임을 안다. */
 type Tile = { item: Item; id: number; ver: number; box: HTMLElement; name: HTMLElement; canvas: HTMLCanvasElement | null; body: HTMLElement | null };
 /** 이어진 읽기와 쓰기를 한 줄로 묶은 일지 */
-type Row = { ms: number; last: number; file: number; kind: string; path: string; detail: string; count: number; wrote: number; first: number; box: HTMLElement | null };
+type Row = { proc: number; ms: number; last: number; file: number; kind: string; path: string; detail: string; count: number; wrote: number; first: number; box: HTMLElement | null };
 
 let items: Item[] = [];
 let core: Core | null = null;
@@ -44,6 +39,7 @@ let st: State | null = null;
 /** 가짜 PC가 살아온 한 갈래의 시간. "그때 막았다면"을 하면 하나가 더 생긴다. */
 type World = {
   clock: Clock; rows: Row[];
+  crew: Proc[]; // 지금까지 켜진 프로그램
   events: Ev[]; // 잠든 것은 뺀 일지
   count: number; // 잠든 것까지 합친 수
   reports: Map<number, Report>;
@@ -55,15 +51,15 @@ type World = {
   fork: number | null; // 갈라져 나온 시각
   safe: Set<number> | null; // 끝까지 멀쩡했던 파일
 };
-const world = (): World => ({ clock: new Clock(), events: [], count: 0, rows: [], reports: new Map(), ending: null, idle: null, front: 0, ran: 0, seen: 0, fork: null, safe: null });
+const world = (): World => ({ clock: new Clock(), crew: [], events: [], count: 0, rows: [], reports: new Map(), ending: null, idle: null, front: 0, ran: 0, seen: 0, fork: null, safe: null });
 let here = world();
 let there: World | null = null; // 다른 쪽 세상
 let now = 0; // 지금 보고 있는 시각(ms)
 let playing = false, speed = SPEED, last = 0, gliding = 0;
 let brisk = false; // 창을 쓰는 프로그램처럼 할 일이 있을 때는 힘껏, 없을 때는 제 속도로 돌린다
 let rested = 0; // 멈춰 선 진짜 시각
-let exeName = '';
-let view: 'pick' | 'log' | 'case' | 'what' = 'pick';
+let exeName = '', exeData = new Uint8Array();
+let view: 'pick' | 'log' | 'case' | 'what' | 'net' | 'tree' = 'pick';
 const guest = new Windows($('guest'), touch);
 let focus: { id: number; bad: boolean } | null = null;
 
@@ -105,7 +101,7 @@ async function start(exe: Uint8Array, name: string, quick = false) {
   here = world(); there = null; now = 0; focus = null; brisk = quick; speed = brisk ? 1 : SPEED;
   const c = await Core.open();
   const r = c.boot(exe, `${HOME}Desktop\\${name}`, [...items.map((i): [string, Uint8Array] => [i.path, i.data]), MARK], guest.fit());
-  exeName = name;
+  exeName = name; exeData = exe as Uint8Array<ArrayBuffer>;
   if (!r.ok) {
     $('panel').replaceChildren(el('h2', '', '이 파일은 켤 수 없어요'), el('p', 'lead', r.why ?? ''), button('다른 파일 고르기', 'main', pick));
     return;
@@ -172,6 +168,9 @@ function advance() {
   else if (brisk || here.front < now) now = here.front;
 }
 function take() {
+  // 사건의 주인 이름을 적으려면 켜진 프로그램부터 알아야 한다. 되감아도 줄지 않게 맨 앞의 것을 간직한다.
+  st = core!.state();
+  here.crew = st.procs;
   for (const e of core!.events(here.count)) {
     here.count++;
     here.clock.add(e);
@@ -180,7 +179,6 @@ function take() {
     note(e);
     if (e.kind !== '시계') here.seen = here.clock.toMs(e.n);
   }
-  st = core!.state();
   here.idle = st.end?.kind === 'idle' ? st.end.until : null;
   here.ending = here.idle === null ? st.end : null;
   here.front = here.clock.toMs(st.frontier);
@@ -272,7 +270,7 @@ function show() {
     else t.body!.textContent = new TextDecoder().decode(b).replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '·').replace(/\n+/g, ' ');
   }
   const known = new Set(tiles.map((t) => t.id));
-  const fresh = st.files.filter((f) => !known.has(f.id) && f.path !== MARK[0] && !f.path.endsWith('\\' + exeName));
+  const fresh = st.files.filter((f) => !known.has(f.id) && f.path !== MARK[0] && !f.path.startsWith('C:\\Windows\\') && !f.path.endsWith('\\' + exeName));
   const k = fresh.map((f) => f.id + ':' + f.ver).join();
   if (k !== freshKey) {
     freshKey = k;
@@ -289,7 +287,7 @@ function show() {
   if ($('console').textContent !== st.out) $('console').textContent = st.out;
   $('screen').classList.toggle('taken', !!st.wallpaper);
   guest.draw(core);
-  const d = $('dialog'), w = atEnd && here.ending?.kind === 'wait' ? here.ending : null;
+  const d = $('dialog'), w = atEnd ? st.dialog : null;
   if (d.hidden === !!w) {
     d.hidden = !w;
     if (w) {
@@ -307,27 +305,28 @@ function show() {
 // ---- 오른쪽: 일지 ----
 
 function note(e: Ev) {
-  if (e.kind === '없는 기능') return; // 가짜 윈도우의 사정이지 프로그램이 한 일이 아니다
+  if (e.kind === '없는 기능' || (e.kind === '받음' && !e.len)) return; // 가짜 윈도우의 사정이지 프로그램이 한 일이 아니다
   const io = ['읽기', '쓰기', '시계'].includes(e.kind);
   // 복사처럼 두 파일을 번갈아 다루는 때도 묶이게 바로 앞 두 줄까지 본다.
-  const r = io ? here.rows.slice(-2).find((r) => r.file === e.file && r.count && (r.kind === '시계') === (e.kind === '시계')) : undefined;
+  const r = io ? here.rows.slice(-2).find((r) => r.file === e.file && r.proc === e.proc && r.count && (r.kind === '시계') === (e.kind === '시계')) : undefined;
   if (r) {
     r.count++; r.last = e.ms;
     if (e.kind === '쓰기') { r.wrote++; r.kind = r.kind === '읽기' ? '고쳐 쓰기' : r.kind; }
     if (view === 'log' && r.box) paint(r);
     return;
   }
-  const n: Row = { ms: here.clock.toMs(e.n), last: e.ms, file: e.file, kind: e.kind, path: e.path, detail: e.detail, count: +io, wrote: +(e.kind === '쓰기'), first: e.i, box: null };
+  const n: Row = { proc: e.proc, ms: here.clock.toMs(e.n), last: e.ms, file: e.file, kind: e.kind, path: e.path, detail: e.detail, count: +io, wrote: +(e.kind === '쓰기'), first: e.i, box: null };
   here.rows.push(n);
   if (view === 'log') append(n);
 }
 function paint(r: Row) {
   const times = r.wrote || r.count, many = times > 1 ? `${times}번` : '';
-  const what = r.kind === '고쳐 쓰기' ? '읽고 그 위에 덮어썼어요' : r.kind === '막음' ? r.detail.replace(/막음$/, '막았어요') : KINDS[r.kind] ?? r.kind;
-  const who = r.kind === '알림창' || r.kind === '창' ? r.path || '제목 없는 창' : r.kind === '예외' ? '프로그램 안의 오류' : r.kind === '시계' ? '컴퓨터 시계' : r.kind === '뒤지기' ? base(r.path.replace(/\\[^\\]*$/, '')) + ' 폴더' : r.path ? nice(r.path) : r.kind === '난수' ? '난수 ' + r.detail : r.detail;
-  r.box!.className = 'row ' + (r.kind === '고쳐 쓰기' ? 'hot' : ['난수', '시계'].includes(r.kind) ? 'born' : ['레지스트리', '배경화면', '지우기', '이름 바꾸기'].includes(r.kind) ? 'warm' : r.kind === '막음' ? 'safe' : '');
-  r.box!.replaceChildren(el('time', '', sec(r.ms)), el('b', '', who), el('span', '', what, many && el('em', '', many)));
+  const what = r.kind === '암호' ? `윈도우의 암호 기능으로 ${r.detail === '풀기' ? '풀었어요' : '잠갔어요'}` : r.kind === '보냄' ? `${r.detail}${/바이트/.test(r.detail) ? '를' : ''} 보냈어요`.replace(')를', ')') : r.kind === '인터넷' ? r.detail : r.kind === '고쳐 쓰기' ? '읽고 그 위에 덮어썼어요' : r.kind === '막음' ? r.detail.replace(/막음$/, '막았어요') : KINDS[r.kind] ?? r.kind;
+  const who = r.kind === '알림창' || r.kind === '창' ? r.path || '제목 없는 창' : NET.includes(r.kind) || r.kind === '암호' || r.kind === '열쇠' ? r.path : r.kind === '예외' ? '프로그램 안의 오류' : r.kind === '시계' ? '컴퓨터 시계' : r.kind === '뒤지기' ? base(r.path.replace(/\\[^\\]*$/, '')) + ' 폴더' : r.path ? nice(r.path) : r.kind === '난수' ? '난수 ' + r.detail : r.detail;
+  r.box!.className = 'row ' + (r.kind === '고쳐 쓰기' ? 'hot' : ['난수', '시계', '열쇠', '암호'].includes(r.kind) ? 'born' : r.kind === '보냄' ? 'out' : ['켜기', '끼어들기', '끄기'].includes(r.kind) ? 'run' : ['레지스트리', '배경화면', '지우기', '이름 바꾸기'].includes(r.kind) ? 'warm' : r.kind === '막음' ? 'safe' : '');
+  r.box!.replaceChildren(el('time', '', sec(r.ms)), el('b', '', who, here.crew.length > 1 && el('i', '', procName(here.crew, r.proc))), el('span', '', what, many && el('em', '', many)));
 }
+const NET = ['인터넷', '연결', '보냄', '받음', '문 열기', '주소 찾기'];
 function append(r: Row) {
   const list = document.querySelector('#panel .log');
   if (!list) return;
@@ -369,26 +368,29 @@ function head(again = false) {
     return;
   }
   // 조사는 하나에 1초 가까이 걸릴 수 있어서 화면을 그리는 틈틈이 하나씩 한다.
-  const all = touched(), left = all.find(({ e }) => !here.reports.has(e.i));
+  const all = touched(), out = sends(here.events), todo = [...all.map(({ e }) => e), ...out], left = todo.find((e) => !here.reports.has(e.i));
   if (left) {
     const c = core, w = here;
     setTimeout(() => {
       if (core !== c || here !== w || view !== 'log') return;
-      report(left.e.i);
+      report(left.i);
       head(true);
     }, 30);
   }
   const hurt = all.filter(({ e }) => here.reports.has(e.i) && verdict(here.reports.get(e.i)!).bad);
+  const net = drops(here.events, here.reports), gone = leaked(net);
   const kids: Kid[] = [], lost = tiles.filter((t) => !st!.files.some((f) => f.id === t.id));
   if (end.kind === 'missing') kids.push(el('h2', '', '여기까지만 켤 수 있어요'), el('p', 'lead', `${end.text}. 가짜 윈도우에 아직 없는 기능이라 멈췄어요. 여기까지의 시간은 되감아 볼 수 있어요.`));
   else if (end.kind === 'crash') kids.push(el('h2', '', '프로그램이 스스로 고장 났어요'), el('p', 'lead', end.text));
   if (left && end.kind !== 'missing' && end.kind !== 'crash') {
-    kids.push(el('h2', 'bad', `파일 ${all.length}개의 내용이 바뀌었어요`), el('p', 'lead', `누가 무엇을 했는지 하나씩 살펴보는 중이에요 (${all.filter(({ e }) => here.reports.has(e.i)).length}/${all.length})`));
+    kids.push(el('h2', 'bad', all.length ? `파일 ${all.length}개의 내용이 바뀌었어요` : '밖으로 무언가를 보냈어요'), el('p', 'lead', `누가 무엇을 했는지 하나씩 살펴보는 중이에요 (${todo.filter((e) => here.reports.has(e.i)).length}/${todo.length})`));
   } else if (hurt.length) {
     const p = hurt.filter((h) => h.t.item.photo).length, d = hurt.length - p;
     kids.push(el('h2', 'bad', `${josa([p && `사진 ${p}장`, d && `문서 ${d}개`].filter(Boolean).join('과 '), '이', '가')} 망가졌어요`),
       el('p', 'lead', '시간을 되감아 누가, 언제, 무엇으로 망쳤는지 찾아볼게요. 가짜 PC에서 망가진 파일을 눌러도 돼요.'),
       button('되감아서 범인 찾기', 'main', () => inspect(hurt.reduce((a, b) => (a.e.n < b.e.n ? a : b)).t.id)));
+  } else if (gone.length) {
+    kids.push(el('h2', 'bad', `${tally(gone)}의 내용이 밖으로 나갔어요`), el('p', 'lead', '파일은 멀쩡해 보이지만, 그 내용을 몰래 어딘가로 보냈어요. 가짜 인터넷이라 진짜로 나간 것은 없어요.'), button('어디로 무엇을 보냈는지 보기', 'main', outside));
   } else if (lost.length) {
     kids.push(el('h2', 'bad', `원래 있던 파일 ${lost.length}개가 지워졌어요`), el('p', 'lead', '내용을 바꾸지는 않고 통째로 없앴어요. 시간 막대를 앞으로 끌면 지워지기 전으로 돌아가요.'));
   } else if (end.kind === 'idle' && !here.events.some((e) => e.kind === '쓰기')) {
@@ -397,9 +399,33 @@ function head(again = false) {
     const made = here.events.some((e) => e.kind === '쓰기');
     kids.push(el('h2', 'ok', '망가진 파일이 없어요'), el('p', 'lead', made ? '파일을 쓰기는 했지만 원래 있던 사진과 문서는 그대로예요. 새로 생긴 파일을 누르면 어디서 온 내용인지 알려 드려요.' : here.events.length ? '원래 있던 사진과 문서는 그대로예요.' : '파일이나 설정을 건드린 적이 한 번도 없어요.'));
   }
+  if (!left) {
+    const more = el('div', 'more');
+    if (net.length && !(gone.length && !hurt.length)) more.append(button('', '', outside));
+    if (more.lastElementChild) more.lastElementChild.append(el('b', gone.length ? 'bad' : '', gone.length ? `${tally(gone)}의 내용도 밖으로 나갔어요` : '인터넷에 말을 걸었어요'), el('span', '', gone.length ? '어디로 무엇을 보냈는지 보기' : '파일 내용을 보낸 적은 없어요. 무슨 말을 했는지 보기'));
+    if (here.crew.length > 1) {
+      const b = button('', '', family);
+      b.append(el('b', '', `프로그램 ${here.crew.length}개가 이어서 켜졌어요`), el('span', '', '누가 누구를 켰고 무엇을 시켰는지 보기'));
+      more.append(b);
+    }
+    if (more.childElementCount) kids.push(more);
+    if (here.fork === null && here.events.length) kids.push(el('div', 'jumps', button('분석 보고서 저장', 'jump', () => keep(facts())), button('인쇄', 'jump', () => print(facts()))));
+  }
   if (here.fork !== null && there) kids.push(button('원래 일어난 일과 비교하기', 'link', compare));
   s.replaceChildren(...kids.filter((k): k is Node => !!k));
 }
+/** 보고서에 실을 것. 화면이 아는 것만 넘기고, 말을 다듬는 일은 report.ts가 한다. */
+function facts() {
+  const at = (n: number) => here.clock.toMs(n);
+  core!.seek(st!.frontier);
+  const last = core!.state();
+  const now = new Map(tiles.map((t) => { const f = last.files.find((f) => f.id === t.id); return [t.id, f ? core!.file(f.path) : null] as const; }));
+  const f = { name: exeName, exe: exeData, end: here.ending ?? { kind: 'idle' as const, until: null }, ms: here.front, at, items: tiles.map((t) => ({ item: t.item, after: now.get(t.id) ?? null, hit: touched().find((x) => x.t === t)?.e ?? null })),
+    events: here.events, rows: here.rows, reports: here.reports, state: last, wrapped };
+  show();
+  return f;
+}
+export type Facts = ReturnType<typeof facts>;
 function finish() {
   if (view === 'log') {
     head();
@@ -460,22 +486,29 @@ function around(m: NonNullable<Report['mix']>): [number, number] {
 function jump(text: string, ms: number) {
   return button(text, 'jump', () => glide(ms));
 }
+/** 같은 파일에 뒤이어 쓴 것 가운데, 열쇠를 공개 열쇠로 다시 잠가 붙인 것이 있는가 */
+function wrapped(e: Ev) {
+  const x = here.events.find((x) => x.kind === '쓰기' && x.file === e.file && x.i > e.i && x.len <= 1024);
+  const c = x && report(x.i).cipher;
+  return c?.rsa ? c : null;
+}
 function story(e: Ev, r: Report, t: Tile | undefined, at: number, mid: number) {
   view = 'case';
   const v = verdict(r), kids: Kid[] = [back(), el('h2', v.bad ? 'bad' : 'ok', v.title), el('p', 'lead', v.text)];
-  const keys = r.sources.filter((s) => s.kind === 'random' || s.kind === 'clock' || s.kind === 'baked');
+  const keys = r.sources.filter((s) => ['random', 'clock', 'baked', 'net'].includes(s.kind));
   const from = r.sources.find((s) => s.kind === 'file');
   if (r.mix && v.bad) {
-    const k = keys[0], words = k && key(k), m = r.mix;
+    const c = r.cipher, k = (c?.from.filter((s) => s.kind !== 'other' && s.kind !== 'file') ?? keys)[0] ?? keys[0], words = k && key(k), m = r.mix, all = here.crew, wrap = c && wrapped(e);
     kids.push(el('ol', 'chain',
-      k && el('li', 'key', el('header', '', el('time', '', sec(here.clock.toMs(k.n))), el('b', '', words!.title)), strip(k.value, 'k'), el('p', '', words!.text), jump('열쇠가 태어난 순간으로', here.clock.toMs(k.n))),
-      el('li', 'mix', el('header', '', el('time', '', sec(here.clock.toMs(m.n))), el('b', '', '열쇠와 내용을 섞은 곳')),
+      k && el('li', 'key', el('header', '', el('time', '', sec(here.clock.toMs(k.n))), el('b', '', words!.title)), strip(c?.key || k.value, 'k'), el('p', '', words!.text), k.proc !== m.proc && all[k.proc] && all[m.proc] && el('p', '', `이 열쇠는 ‘${procName(all, k.proc)}’에서 태어나 ‘${procName(all, m.proc)}’에게 건네졌어요. 잠근 쪽은 ‘${procName(all, m.proc)}’이에요.`), jump('열쇠가 태어난 순간으로', here.clock.toMs(k.n))),
+      el('li', 'mix', el('header', '', el('time', '', sec(here.clock.toMs(m.n))), el('b', '', c ? `${c.name} 방식으로 잠근 곳` : '열쇠와 내용을 섞은 곳')),
         el('div', 'code', ...m.around.slice(...around(m)).map(([a, x]) => el('code', a === m.eip ? 'hit' : '', el('span', '', a.toString(16).padStart(8, '0')), x))),
-        el('p', '', `${josa(op(m.text), '이에요', '예요')}. 프로그램 속 ${m.func.toString(16).padStart(8, '0')} 번지에서 시작하는 함수 안에 있어요.`), jump('섞는 순간으로', here.clock.toMs(m.n))),
+        el('p', '', `${c ? `윈도우의 ${c.api} 함수에 잠가 달라고 부탁하는 명령이에요` : josa(op(m.text), '이에요', '예요')}. 프로그램 속 ${m.func.toString(16).padStart(8, '0')} 번지에서 시작하는 함수 안에 있어요.`), jump('섞는 순간으로', here.clock.toMs(m.n))),
       el('li', 'hurt', el('header', '', el('time', '', sec(at)), el('b', '', '원본 위에 덮어쓰기')),
         el('div', 'pair', el('span', '', '원래'), strip(r.before, 'o'), el('span', '', '바뀐 뒤'), strip(r.after, 'x')),
         el('p', '', readable(r.before) ? `“${readable(r.before)}…”로 시작하던 글이 알아볼 수 없는 값이 됐어요.` : '칸 하나가 1바이트예요. 열쇠와 섞여서 원래 값을 알아볼 수 없어요.'),
-        el('div', 'jumps', jump('망가지기 직전', at - 0.02), jump('망가지는 중', mid)))));
+        el('div', 'jumps', jump('망가지기 직전', at - 0.02), jump('망가지는 중', mid))),
+      wrap && el('li', 'key', el('header', '', el('time', '', sec(here.clock.toMs(wrap.n))), el('b', '', '열쇠까지 한 번 더 잠금')), el('p', '', `쓴 열쇠를 ${wrap.name} 공개 열쇠로 다시 잠가서 파일 뒤에 붙였어요. 원래는 짝이 되는 개인 열쇠를 가진 사람만 열쇠를 되찾을 수 있어요. 여기서는 되감아서 잠그기 전의 열쇠를 꺼냈어요.`))));
     if (here.fork === null) kids.push(button('바로 이 순간에 막았다면?', 'main calm', () => block(at)));
   } else {
     if (from) kids.push(el('div', 'plain', el('header', '', el('time', '', sec(here.clock.toMs(from.n))), el('b', '', `${nice(from.path)}에서 읽음`)), strip(from.value || r.after, 'o')));
@@ -489,6 +522,75 @@ function story(e: Ev, r: Report, t: Tile | undefined, at: number, mid: number) {
   }
   $('panel').replaceChildren(...kids.filter((k): k is Node => !!k));
   $('panel').scrollTop = 0;
+}
+
+// ---- 밖으로 나간 것 ----
+
+const picture = (path: string) => {
+  const i = items.find((i) => i.path === path), c = el('i', '', i?.photo ? thumb(i) : el('i', 'page'));
+  c.title = nice(path);
+  return c;
+};
+function outside() {
+  view = 'net'; focus = null;
+  const all = drops(here.events, here.reports), files = leaked(all), known = sends(here.events).length, total = here.events.filter((e) => e.kind === '보냄').length;
+  $('panel').replaceChildren(
+    button('← 전체 기록', 'link', () => { log(); show(); }),
+    el('h2', files.length ? 'bad' : '', files.length ? `${tally(files)}의 내용이 밖으로 나갔어요` : '파일 내용은 나가지 않았어요'),
+    el('p', 'lead', '받은 곳은 모두 가짜 PC 속의 가짜 서버예요. 진짜 인터넷으로는 한 글자도 나가지 않았어요.'),
+    ...all.map((d) => el('div', 'drop-to', el('header', '', el('i', 'server'), el('b', '', d.to.split(':')[0]), el('span', '', port(d.to))),
+      d.files.length ? el('div', 'cells', ...d.files.map(picture)) : null,
+      ...told(d).map(({ e, load: l }) => {
+        const b = button('', 'said' + (l?.files.length ? ' hot' : ''), () => (here.reports.has(e.i) ? parcel(e) : glide(here.clock.toMs(e.n))));
+        b.append(el('time', '', sec(here.clock.toMs(e.n))), el('span', '', saying(e, l)));
+        return b;
+      }),
+      !d.list.length && el('p', '', '잇기만 하고 아무 말도 하지 않았어요.'))),
+    total > known ? el('p', 'note', `보낸 것이 ${total}번이라 앞의 ${known}번만 내용을 살펴봤어요.`) : '',
+    el('p', 'note', '프로그램이 https처럼 잠가서 보내 달라고 한 것도, 윈도우에 넘기기 직전의 모습으로 보여 드려요. 보낸 것마다 앞의 4,096바이트까지 어디서 왔는지 거슬러 갔어요.'),
+  );
+  $('panel').scrollTop = 0;
+  show();
+}
+/** 보낸 것 하나의 내력 */
+function parcel(e: Ev) {
+  stopAll();
+  const r = report(e.i), l = load(r), at = here.clock.toMs(e.n), from = r.sources.find((s) => s.kind === 'file' && l.files.includes(s.path));
+  const k = r.verdict === 'Locked' || r.verdict === 'Scrambled' ? (r.cipher?.from ?? r.sources).find((s) => ['random', 'clock', 'baked', 'net'].includes(s.kind)) : null;
+  $('panel').replaceChildren(
+    button('← 밖으로 나간 것', 'link', outside),
+    el('h2', l.files.length ? 'bad' : '', l.files.length ? `${josa(l.files.map(nice).join(', '), '을', '를')} 보낸 순간이에요` : '이때 한 말이에요'),
+    el('p', 'lead', `${saying(e, l)}.`.replace('요..', '요.')),
+    el('ol', 'chain',
+      from && el('li', '', el('header', '', el('time', '', sec(here.clock.toMs(from.n))), el('b', '', `${nice(from.path)}에서 읽음`)), strip(from.value, 'o'), readable(from.value) && el('p', '', `“${readable(from.value)}…”`), jump('읽는 순간으로', here.clock.toMs(from.n))),
+      k && el('li', 'key', el('header', '', el('time', '', sec(here.clock.toMs(k.n))), el('b', '', key(k).title)), strip(r.cipher?.key || k.value, 'k'), jump('열쇠가 태어난 순간으로', here.clock.toMs(k.n))),
+      el('li', l.files.length ? 'hurt' : '', el('header', '', el('time', '', sec(at)), el('b', '', `${e.path.split(':')[0]}에 보냄`)), strip(r.after, l.files.length && r.verdict !== 'Copied' ? 'x' : 'o'), readable(r.after) && el('p', '', `“${readable(r.after)}…”`), el('p', '', `${port(e.path)}으로 ${e.len.toLocaleString()}바이트가 나갔어요.`), jump('보내는 순간으로', at))),
+  );
+  $('panel').scrollTop = 0;
+  glide(at + 0.01);
+}
+
+// ---- 이어서 켜진 프로그램 ----
+
+function family() {
+  view = 'tree'; focus = null;
+  const all = here.crew, warn = all.filter((_, i) => explain(all, i).bad).length;
+  $('panel').replaceChildren(
+    button('← 전체 기록', 'link', () => { log(); show(); }),
+    el('h2', warn ? 'bad' : '', `프로그램 ${all.length}개가 이어서 켜졌어요`),
+    el('p', 'lead', warn ? `그 가운데 ${warn}개는 수상한 일을 시키려고 켰어요. 가짜 PC에서는 이런 명령이 시늉만 하고 끝나요.` : '한 프로그램이 다른 프로그램을 켜서 일을 나눠 맡긴 모습이에요.'),
+    el('div', 'tree', ...tree(all).map(({ i, deep }) => {
+      const p = all[i], x = explain(all, i), mine = here.events.filter((e) => e.proc === i), n = (k: string) => new Set(mine.filter((e) => e.kind === k).map((e) => e.path)).size;
+      const did = [n('쓰기') && `파일 ${n('쓰기')}개에 씀`, n('보냄') && `${n('보냄')}곳에 보냄`, n('지우기') && `${n('지우기')}개 지움`].filter(Boolean).join(' · ');
+      const b = button('', 'proc' + (x.bad ? ' bad' : ''), () => glide(here.clock.toMs(p.born) + 0.01));
+      b.style.setProperty('--deep', String(deep));
+      b.append(el('time', '', sec(here.clock.toMs(p.born))), el('b', '', procName(all, i)), ...(x.text ? [el('span', '', x.text)] : []), ...(p.up >= 0 ? [el('code', '', p.cmd)] : []), ...(did ? [el('em', '', did)] : []));
+      return b;
+    })),
+    el('p', 'note', '하나를 누르면 그 프로그램이 켜진 순간으로 가요.'),
+  );
+  $('panel').scrollTop = 0;
+  show();
 }
 
 // ---- 그때 막았다면 ----
@@ -582,8 +684,8 @@ function compare() {
 
 // ---- 아래: 시간 막대 ----
 
-const COLORS: Record<string, string> = { '쓰기': '#e5432d', '난수': '#d99a1c', '시계': '#d99a1c', '레지스트리': '#7b5ea7', '배경화면': '#7b5ea7', '알림창': '#7b5ea7', '이름 바꾸기': '#a34a3a', '창': '#3c5fa8', '막음': '#1f7a80', '읽기': '#1f7a80' };
-const PINS: Record<string, string> = { '난수': '열쇠 재료', '시계': '시계 확인', '레지스트리': '설정 변경', '배경화면': '배경화면', '창': '창이 뜸' };
+const COLORS: Record<string, string> = { '쓰기': '#e5432d', '난수': '#d99a1c', '시계': '#d99a1c', '레지스트리': '#7b5ea7', '배경화면': '#7b5ea7', '알림창': '#7b5ea7', '이름 바꾸기': '#a34a3a', '창': '#3c5fa8', '켜기': '#3c5fa8', '보냄': '#c2560c', '암호': '#d99a1c', '열쇠': '#d99a1c', '막음': '#1f7a80', '읽기': '#1f7a80' };
+const PINS: Record<string, string> = { '난수': '열쇠 재료', '시계': '시계 확인', '레지스트리': '설정 변경', '배경화면': '배경화면', '창': '창이 뜸', '보냄': '밖으로 보냄', '켜기': '다른 프로그램 켬' };
 let filmKey = '';
 const span = () => (here.ending && !playing ? here.front : Math.max(here.front * 1.04, 9000)) || 9000;
 
@@ -600,7 +702,7 @@ function draw() {
   ($('play') as HTMLButtonElement).disabled = !core;
   $('fast').hidden = !core || !!here.ending || resting();
   $('guard').hidden = !core || playing || here.fork !== null || now >= here.front - 1 || !here.events.some((e) => e.kind === '쓰기' || e.kind === '지우기');
-  const k = `${here.events.length}:${Math.round(all)}:${$('track').clientWidth}:${focus?.id}:${here.fork}`;
+  const k = `${here.events.length}:${Math.round(all)}:${$('track').clientWidth}:${focus?.id}:${here.fork}:${here.reports.size}`;
   if (k === filmKey) return;
   filmKey = k;
   // 파일마다 쓰인 구간을 사진 조각으로 놓는다.
@@ -612,6 +714,17 @@ function draw() {
     const f = button('', 'clip' + (focus?.id === t.id ? ' sel' : ''), () => inspect(t.id));
     f.style.left = pos(a); f.style.width = `max(6px, ${((b - a) / all) * 100}%)`;
     f.setAttribute('aria-label', t.item.label);
+    f.append(t.item.photo ? thumb(t.item) : el('i', 'page'));
+    film.push(f);
+  }
+  // 파일은 멀쩡한데 내용이 나갔으면, 나간 순간에 그 조각을 놓는다.
+  const net = drops(here.events, here.reports);
+  for (const t of tiles.filter((t) => !here.events.some((e) => e.kind === '쓰기' && e.file === t.id))) {
+    const x = net.flatMap((d) => d.list).find((x) => x.load?.files.includes(t.item.path));
+    if (!x) continue;
+    const f = button('', 'clip', () => parcel(x.e));
+    f.style.left = pos(here.clock.toMs(x.e.n)); f.style.width = '34px';
+    f.setAttribute('aria-label', `${t.item.label}, 밖으로 나감`);
     f.append(t.item.photo ? thumb(t.item) : el('i', 'page'));
     film.push(f);
   }
@@ -690,7 +803,7 @@ $('fast').addEventListener('click', () => { if (!core) return; stopAll(); speed 
 $('again').addEventListener('click', pick);
 /** 알림창의 단추를 누른다. */
 function reply(id: number) {
-  if (!core || here.ending?.kind !== 'wait') return;
+  if (!core || !st?.dialog) return;
   core.answer(id);
   here.ending = null;
   now = here.front;

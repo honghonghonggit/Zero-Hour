@@ -80,7 +80,7 @@ pub unsafe extern "C" fn boot(p: *mut u8, n: usize) -> *const u8 {
     let files = (0..count).map(|_| (String::from_utf8(part()).unwrap(), part())).collect();
     let size = part();
     let side = |i: usize| u32::from_le_bytes(size[i..i + 4].try_into().unwrap());
-    let r = Machine::new(&exe, Setup { exe_path, files, screen: Some((side(0), side(4))), ..Default::default() });
+    let r = Machine::new(&exe, Setup { exe_path, files, screen: Some((side(0), side(4))), net: true, ..Default::default() });
     APP.with_borrow_mut(|a| {
         a.out = match &r {
             Ok(_) => b"{\"ok\":true}".to_vec(),
@@ -189,7 +189,8 @@ pub extern "C" fn state() -> *const u8 {
             Some(Stop::Missing(w)) => format!("{{\"kind\":\"missing\",\"text\":{}}}", q(w)),
             Some(s) => unreachable!("{s:?}"),
         };
-        let _ = write!(s, "\"end\":{end},\"wallpaper\":{},\"out\":{},", k.wallpaper.as_ref().map_or("null".into(), |w| q(w)), q(&String::from_utf8_lossy(&k.out)));
+        let dialog = k.dialog.as_ref().map_or("null".into(), |(_, d)| format!("{{\"title\":{},\"text\":{},\"style\":{}}}", q(&d.title), q(&d.text), d.style));
+        let _ = write!(s, "\"end\":{end},\"dialog\":{dialog},\"wallpaper\":{},\"out\":{},", k.wallpaper.as_ref().map_or("null".into(), |w| q(w)), q(&String::from_utf8_lossy(&k.out)));
         let files: Vec<String> = k
             .fs
             .values()
@@ -205,7 +206,15 @@ pub extern "C" fn state() -> *const u8 {
             .map(|(_, r)| r)
             .map(|r| format!("{{\"path\":{},\"value\":{}}}", q(&r.0), q(&if matches!(r.1, 1 | 2 | 7) { advapi::text(&r.2) } else { hex(&r.2) })))
             .collect();
-        let _ = write!(s, "\"files\":[{}],\"reg\":[{}]}}", files.join(","), reg.join(","));
+        let procs: Vec<String> = k
+            .procs
+            .iter()
+            .map(|p| {
+                let up = k.procs.iter().position(|q| q.pid == p.parent).map_or(-1, |i| i as i64);
+                format!("{{\"path\":{},\"cmd\":{},\"up\":{up},\"born\":{},\"died\":{},\"exit\":{}}}", q(&p.path), q(&p.cmdline), p.born, p.died, p.exit.map_or("null".into(), |c| (c as i32).to_string()))
+            })
+            .collect();
+        let _ = write!(s, "\"files\":[{}],\"reg\":[{}],\"procs\":[{}]}}", files.join(","), reg.join(","), procs.join(","));
         s.into_bytes()
     })
 }
@@ -220,8 +229,8 @@ pub extern "C" fn events(from: usize) -> *const u8 {
             .skip(from)
             .map(|(i, e)| {
                 format!(
-                    "{{\"i\":{i},\"n\":{},\"ms\":{},\"kind\":{},\"path\":{},\"detail\":{},\"len\":{},\"off\":{},\"file\":{}}}",
-                    e.n, e.ms, q(e.kind), q(&e.path), q(&e.detail), e.len, e.off, e.file
+                    "{{\"i\":{i},\"n\":{},\"ms\":{},\"kind\":{},\"path\":{},\"detail\":{},\"len\":{},\"off\":{},\"file\":{},\"proc\":{}}}",
+                    e.n, e.ms, q(e.kind), q(&e.path), q(&e.detail), e.len, e.off, e.file, e.proc
                 )
             })
             .collect();
@@ -236,7 +245,41 @@ pub unsafe extern "C" fn file(p: *mut u8, n: usize) -> *const u8 {
     reply(|m| m.k.file(&path).map_or(vec![], |f| f.data.to_vec()))
 }
 
-/// i번째 사건(파일 쓰기)의 범인을 찾는다.
+/// 출처 하나하나로 가서, 태어난 직후의 실제 값을 꺼낸다.
+fn sources(m: &mut Machine, v: &[slice::Source]) -> String {
+    let mut out = vec![];
+    for s in v {
+        let kind = match &s.origin {
+            _ if s.baked => "baked",
+            Origin::File { .. } => "file",
+            Origin::Random => "random",
+            Origin::Clock => "clock",
+            Origin::Net(_) => "net",
+            _ => "other",
+        };
+        m.seek(s.n + 1);
+        let value = match kind {
+            "other" => String::new(),
+            _ if s.addrs.is_empty() => format!("{:08x}", m.cpu.r[0]),
+            _ => {
+                let mut a = s.addrs.clone();
+                a.sort_unstable();
+                hex(&a.iter().take(64).filter_map(|a| m.peek(*a)).collect::<Vec<_>>())
+            }
+        };
+        let (path, off) = match &s.origin {
+            Origin::File { path, off } => (path.as_str(), *off),
+            Origin::Net(host) => (host.as_str(), 0),
+            _ => ("", 0),
+        };
+        out.push(format!(
+            "{{\"kind\":\"{kind}\",\"n\":{},\"ms\":{},\"proc\":{},\"api\":{},\"bytes\":{},\"value\":\"{value}\",\"path\":{},\"off\":{off}}}",
+            s.n, m.k.ms(m.n), m.k.proc, q(&s.api), s.addrs.len(), q(path)
+        ));
+    }
+    out.join(",")
+}
+/// i번째 사건(파일 쓰기나 보내기)에 실린 내용이 어디서 왔는지 찾는다.
 #[no_mangle]
 pub extern "C" fn investigate(i: usize) -> *const u8 {
     reply(|m| {
@@ -247,43 +290,23 @@ pub extern "C" fn investigate(i: usize) -> *const u8 {
         let after = m.mem.read_bytes(e.buf, e.len.min(64)).unwrap_or_default();
         let before = m.k.file(&e.path).map_or(vec![], |f| f.data.iter().skip(e.off as usize).take(after.len()).copied().collect());
         let entropy = m.mem.read_bytes(e.buf, e.len).map_or(0.0, |b| bits(&b));
-        let mut src = vec![];
-        for s in &r.sources {
-            // 태어난 직후로 가서 실제 값을 꺼낸다.
-            let mut value = String::new();
-            let kind = match &s.origin {
-                _ if s.baked => "baked",
-                Origin::File { .. } => "file",
-                Origin::Random => "random",
-                Origin::Clock => "clock",
-                Origin::Net(_) => "net",
-                _ => "other",
-            };
-            if kind != "other" {
-                m.seek(s.n + 1);
-                if s.addrs.is_empty() {
-                    value = format!("{:08x}", m.cpu.r[0]);
-                } else {
-                    let mut a = s.addrs.clone();
-                    a.sort_unstable();
-                    value = hex(&a.iter().take(64).filter_map(|a| m.peek(*a)).collect::<Vec<_>>());
-                }
-            }
-            let (path, off) = if let Origin::File { path, off } = &s.origin { (path.as_str(), *off) } else { ("", 0) };
-            src.push(format!(
-                "{{\"kind\":\"{kind}\",\"n\":{},\"ms\":{},\"api\":{},\"bytes\":{},\"value\":\"{value}\",\"path\":{},\"off\":{off}}}",
-                s.n, m.k.ms(m.n), q(&s.api), s.addrs.len(), q(path)
-            ));
-        }
+        let src = sources(m, &r.sources);
+        let cipher = r.cipher.as_ref().map_or("null".into(), |c| {
+            let from = sources(m, &c.from);
+            format!(
+                "{{\"n\":{},\"name\":{},\"open\":{},\"rsa\":{},\"api\":{},\"key\":\"{}\",\"from\":[{from}]}}",
+                c.n, q(&c.name), c.open, c.rsa, q(&c.api), hex(&c.key[..c.key.len().min(64)])
+            )
+        });
         let mix = r.mix.as_ref().map_or("null".into(), |x| {
             m.seek(x.n);
             let a: Vec<String> = x.around.iter().map(|(p, t)| format!("[{p},{}]", q(t))).collect();
-            format!("{{\"n\":{},\"ms\":{},\"eip\":{},\"func\":{},\"text\":{},\"count\":{},\"around\":[{}]}}", x.n, m.k.ms(x.n), x.eip, x.func, q(&x.text), x.count, a.join(","))
+            format!("{{\"n\":{},\"ms\":{},\"eip\":{},\"func\":{},\"text\":{},\"count\":{},\"proc\":{},\"around\":[{}]}}", x.n, m.k.ms(x.n), x.eip, x.func, q(&x.text), x.count, x.proc, a.join(","))
         });
         m.seek(here);
         format!(
-            "{{\"event\":{i},\"n\":{},\"ms\":{},\"path\":{},\"off\":{},\"len\":{},\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"entropy\":{entropy:.2},\"before\":\"{}\",\"after\":\"{}\",\"walked\":{},\"skipped\":{},\"mix\":{mix},\"sources\":[{}]}}",
-            e.n, e.ms, q(&e.path), e.off, e.len, r.verdict, r.mixed, r.indirect, hex(&before), hex(&after), r.walked, r.skipped, src.join(",")
+            "{{\"event\":{i},\"n\":{},\"ms\":{},\"path\":{},\"off\":{},\"len\":{},\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"entropy\":{entropy:.2},\"before\":\"{}\",\"after\":\"{}\",\"walked\":{},\"skipped\":{},\"mix\":{mix},\"cipher\":{cipher},\"sources\":[{src}]}}",
+            e.n, e.ms, q(&e.path), e.off, e.len, r.verdict, r.mixed, r.indirect, hex(&before), hex(&after), r.walked, r.skipped
         )
         .into_bytes()
     })

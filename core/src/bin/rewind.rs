@@ -56,11 +56,23 @@ fn main() {
     let t = Instant::now();
     m.seek(total);
     let fwd = t.elapsed().as_secs_f64() * 1e3;
+    // 화면처럼 조금 가고 뒤를 돌아보기를 3,000번 되풀이해도 저장점이 넘치지 않고 같은 끝에 닿는가
+    let mut z = start();
+    for i in 0..3000 {
+        z.run(1 + total / 3000);
+        if !z.unattended() && z.end.is_some() {
+            break;
+        }
+        z.seek(z.frontier - (i * 977) % (z.frontier / 2 + 1));
+    }
+    check::finish(&mut z);
+    z.seek(total);
+    let back = z.hash() == { m.seek(total); m.hash() } && z.n == total;
     ms.sort_by(f64::total_cmp);
     let pct = |q: f64| ms[((ms.len() - 1) as f64 * q) as usize];
     println!(
-        "{{\"명령\":{total},\"끝\":\"{}\",\"처음 실행 초\":{run:.2},\"시점\":{count},\"같음\":{same},\"되감기 중앙 ms\":{:.1},\"되감기 99% ms\":{:.1},\"되감기 최대 ms\":{:.1},\"맨 처음으로 ms\":{zero:.1},\"맨 끝으로 ms\":{fwd:.1},\"저장점\":{},\"메모리 MB\":{}}}",
+        "{{\"명령\":{total},\"끝\":\"{}\",\"처음 실행 초\":{run:.2},\"시점\":{count},\"같음\":{same},\"되감기 중앙 ms\":{:.1},\"되감기 99% ms\":{:.1},\"되감기 최대 ms\":{:.1},\"맨 처음으로 ms\":{zero:.1},\"맨 끝으로 ms\":{fwd:.1},\"저장점\":{},\"메모리 MB\":{},\"오가며 같음\":{back}}}",
         end.replace('"', "'"), pct(0.5), pct(0.99), pct(1.0), m.snap_count(), m.mem.used_bytes() >> 20
     );
-    std::process::exit((same != count) as i32);
+    std::process::exit((same != count || !back) as i32);
 }

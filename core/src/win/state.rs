@@ -213,6 +213,8 @@ pub struct Kernel {
     // 사람과 주고받는 것
     /// 떠 있는 알림창과 그것을 띄운 스레드
     pub dialog: Option<(u32, Dialog)>,
+    /// 알림창이 뜬 시각(ms)
+    pub asked: u64,
     pub answer: Option<u32>,
     /// 아직 프로그램이 가져가지 않은 마우스와 글쇠
     pub queue: Vec<Input>,
@@ -345,6 +347,7 @@ impl Kernel {
             dispatch: 0,
             starter: 0,
             dialog: None,
+            asked: 0,
             answer: None,
             queue: vec![],
             desk: 0,

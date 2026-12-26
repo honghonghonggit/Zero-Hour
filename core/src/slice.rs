@@ -4,7 +4,7 @@
 //! 2. 앞으로: 찾은 출처에 표를 붙이고 다시 돌려, 원래 파일과 비밀 값이 처음 섞이는 명령을 찾는다.
 //! 값이 곧장 이어지지 않으면 "주소를 고르는 데 쓴 값"까지 넣어 한 번 더 한다(RC4처럼 표를 쓰는 암호).
 use crate::cpu::{decode, disasm, Kind, Trace, API_BASE, ESP, LOCS, LOC_FLAGS};
-use crate::machine::Machine;
+use crate::machine::{Machine, Wrote};
 use crate::mem::{loc, Loc, FILES};
 use crate::win::crypt::Work;
 use crate::win::{self, Origin, Out};
@@ -172,31 +172,38 @@ impl Live {
     }
 }
 
-/// 기록은 하지 않고, 좇는 바이트에 무언가 쓰는지만 본다. 쪽은 바뀌었어도 정작 그 바이트는 그대로인 구간이 많다.
-struct Watch<'a> {
-    live: &'a Live,
-    /// 좇는 바이트가 있는 쪽. 명령마다 표를 뒤지지 않게 비트로 먼저 거른다. 공간이 달라도 같은 칸을 쓰니 걸리면 다시 확인한다.
-    pages: Vec<u64>,
+/// 어느 바이트에 쓰였는지만 적는다. 쪽은 바뀌었어도 정작 좇는 바이트는 그대로인 구간이 많다.
+/// 한 번 적은 것은 가짜 PC가 간직하므로, 파일을 여럿 조사해도 같은 구간을 다시 돌리지 않는다.
+struct Writes {
+    pages: Wrote,
+    index: HashMap<u64, u32>,
+    /// 최근에 쓴 쪽. 쓸 때마다 표를 뒤지지 않게 한다.
+    recent: [(u64, u32); 256],
     space: u32,
-    hit: bool,
 }
-impl<'a> Watch<'a> {
-    fn new(live: &'a Live) -> Self {
-        let mut pages = vec![0u64; 1 << 14];
-        for p in live.mem.keys().filter(|p| live.watching(**p)) {
-            pages[(p >> 6) as usize & 0x3fff] |= 1 << (p & 63);
+impl Writes {
+    fn new() -> Self {
+        Writes { pages: vec![], index: HashMap::new(), recent: [(u64::MAX, 0); 256], space: 0 }
+    }
+    fn page(&mut self, p: u64) -> &mut [u64; 64] {
+        let r = &mut self.recent[p as usize & 255];
+        if r.0 != p {
+            let new = self.pages.len() as u32;
+            *r = (p, *self.index.entry(p).or_insert(new));
+            if r.1 == new {
+                self.pages.push((p, Box::new([0; 64])));
+            }
         }
-        Watch { live, pages, space: 0, hit: false }
+        &mut self.pages[self.recent[p as usize & 255].1 as usize].1
     }
     fn write(&mut self, space: u32, a: u32, n: u32) {
-        let on = |a: u32| self.pages[(a >> 18) as usize] >> (a >> 12 & 63) & 1 == 1;
-        let live = |l: Loc| self.live.mem.get(&(l >> 12)).is_some_and(|p| p[(l as usize & 4095) / 64] >> (l & 63) & 1 == 1);
-        if (0..n).any(|i| on(a.wrapping_add(i)) && live(loc(space, a.wrapping_add(i)))) {
-            self.hit = true;
+        for i in 0..n {
+            let l = loc(space, a.wrapping_add(i));
+            self.page(l >> 12)[(l as usize & 4095) / 64] |= 1 << (l & 63);
         }
     }
 }
-impl Trace for Watch<'_> {
+impl Trace for Writes {
     const ON: bool = true;
     fn begin(&mut self, space: u32) {
         self.space = space;
@@ -207,13 +214,25 @@ impl Trace for Watch<'_> {
     fn insn(&mut self, _: u32, _: Kind) {}
     fn reg(&mut self, _: bool, _: u32, _: u32) {}
     fn mem(&mut self, def: bool, addr: u32, size: u32) {
-        if def && !self.hit {
+        if def {
             self.write(self.space, addr, size);
         }
     }
     fn api(&mut self, _: u32, outs: Vec<Out>, _: Origin) {
         outs.iter().for_each(|o| self.write((o.addr >> 32) as u32, o.addr as u32, o.len));
     }
+}
+/// 구간 e에서 좇는 바이트에 무언가 쓰였는가
+fn hit(m: &mut Machine, e: usize, live: &Live) -> bool {
+    if m.epoch_pages(e).is_some_and(|mut p| !p.any(|p| live.watching(p))) {
+        return false;
+    }
+    if m.wrote(e).is_none() {
+        let mut w = Writes::new();
+        m.retrace(e, m.epoch_end(e), &mut w);
+        m.keep(e, w.pages);
+    }
+    m.wrote(e).unwrap().iter().any(|(p, b)| live.mem.get(p).is_some_and(|l| l.iter().zip(b.iter()).any(|(x, y)| x & y != 0)))
 }
 
 /// 값이 태어난 곳 하나
@@ -318,6 +337,7 @@ const BAKED: u8 = 4;
 /// 끝나면 가짜 PC는 조사하기 전의 시점으로 돌아와 있다.
 pub fn investigate(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     let back = m.n;
+    m.settle();
     let (mut r, passes) = attempt(m, n, buf, len, false);
     if !passes.is_empty() {
         r = ciphered(m, n, buf, len.min(4096));
@@ -523,12 +543,7 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
         }
         // 뒤를 밟는 쪽이 하나도 안 바뀐 구간은 다시 볼 필요가 없다.
         if e < first && live.regs == 0 {
-            let still = m.epoch_pages(e).is_some_and(|mut p| !p.any(|p| live.watching(p)));
-            if still || {
-                let mut w = Watch::new(&live);
-                m.retrace(e, m.epoch_end(e), &mut w);
-                !w.hit
-            } {
+            if !hit(m, e, &live) {
                 out.skipped += 1;
                 continue;
             }

@@ -1,4 +1,4 @@
-// 견본 5: 직접 만든 암호 대신 윈도우에 들어 있는 암호 함수로 잠근다. 실제 랜섬웨어 대부분이 쓰는 방식이다.
+// 견본 5: 직접 만든 암호 대신 윈도우에 들어 있는 암호 함수로 잠근다. 실제 랜섬웨어에서도 흔한 방식이다.
 // 가짜 PC 밖에서는 움직이지 않는다(guard.h). 여기 암호는 장난감이 아니므로, 열쇠를 언제나 바탕 화면의 열쇠.txt에 그대로 남겨 되돌릴 수 있게 한다.
 //   -DAPI=0 옛 함수(Crypt…) · 1 새 함수(BCrypt…)   -DALG=0 AES-256 · 1 3DES · 2 RC4(새 함수면 AES-256 GCM)
 //   -DKEY=0 난수 · 1 시계 · 2 박힌 암호말   -DWRAP 열쇠를 공개 열쇠로 다시 잠가 파일 뒤에 붙인다   -DUNDO 잠근 뒤 스스로 모두 푼다
@@ -15,7 +15,7 @@
 #define KEY 0
 #endif
 typedef unsigned char u8;
-#define BIG 65536
+#define BIG 200000
 static u8 g_buf[BIG + 600], g_key[32];
 char g_pass[] = "zero-hour practice password", g_salt[] = "salt";
 static const DWORD KEY_LEN = ALG == 1 ? 24 : ALG == 2 && API == 0 ? 16 : 32;

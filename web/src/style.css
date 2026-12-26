@@ -94,13 +94,13 @@ h2 + .lead { margin-top: -4px; }
 .cells .lost > * { opacity: .28; filter: grayscale(1); }
 .cells .lost::after { content: ''; position: absolute; width: 16px; height: 16px; background: linear-gradient(45deg, #0000 42%, #fff 42% 58%, #0000 58%), linear-gradient(-45deg, #0000 42%, #fff 42% 58%, #0000 58%); }
 .link { color: var(--ok); font-weight: 600; font-size: 14px; align-self: flex-start; }
-.cards { display: grid; gap: 9px; }
-.card { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.cards { display: grid; gap: 6px; }
+.card { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .card:hover { border-color: var(--ink); }
-.card .exe { grid-row: span 2; width: 40px; height: 40px; border-radius: 9px; background: linear-gradient(#1f7a80 0 11px, #e3efee 11px); border: 1px solid #1f7a80; align-self: center; }
+.card .exe { grid-row: span 2; width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(#1f7a80 0 11px, #e3efee 11px); border: 1px solid #1f7a80; align-self: center; }
 .card b { font-size: 15.5px; }
 .card span { font-size: 13.5px; color: var(--soft); line-height: 1.45; }
-.drop { display: grid; gap: 4px; border: 1.5px dashed #b9ae9d; border-radius: 12px; padding: 14px; cursor: pointer; }
+.drop { display: grid; gap: 4px; border: 1.5px dashed #b9ae9d; border-radius: 12px; padding: 11px 14px; cursor: pointer; }
 .drop b { font-size: 15px; }
 .drop span { font-size: 13.5px; line-height: 1.5; color: var(--soft); }
 .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -142,6 +142,37 @@ time { font: 12.5px var(--mono); color: var(--soft); }
 .code .hit { background: #ff6a4d; color: #210d08; font-weight: 700; }
 .code .hit span { color: #6d1c0c; }
 .same { font-weight: 650; font-size: 14.5px; }
+
+.row.out b { color: #b04a06; }
+.row.run b { color: #3c5fa8; }
+.row b i { font: 600 11.5px 'Pretendard Variable', sans-serif; color: var(--soft); background: #efe8da; border-radius: 5px; padding: 1px 6px; margin-left: 7px; white-space: nowrap; }
+.more { display: grid; gap: 8px; margin-top: 14px; }
+.more button { display: grid; gap: 2px; border: 1px solid var(--line); border-radius: 11px; padding: 11px 14px; background: #fff; }
+.more button:hover, .proc:hover { border-color: var(--ink); }
+.more b { font-size: 15px; }
+.more .bad { color: var(--bad); }
+.more span { font-size: 13.5px; color: var(--soft); }
+.sum .jumps { margin-top: 12px; }
+/* 밖으로 나간 것, 이어서 켜진 프로그램 */
+.drop-to { display: grid; gap: 9px; border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; background: #fff; }
+.drop-to header { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 11px; align-items: center; }
+.drop-to header b { font-size: 15.5px; overflow-wrap: anywhere; }
+.drop-to header span { grid-column: 2; font-size: 13px; color: var(--soft); }
+.drop-to p { font-size: 14px; color: var(--soft); }
+.server { grid-row: span 2; width: 30px; height: 34px; border-radius: 5px; background: radial-gradient(circle at 23px 8px, #ff6a4d 2px, #0000 2.5px), radial-gradient(circle at 23px 26px, #ff6a4d 2px, #0000 2.5px), linear-gradient(var(--bezel) 0 15px, #fff 15px 19px, var(--bezel) 19px); }
+.said { display: grid; grid-template-columns: 54px 1fr; gap: 8px; font-size: 14px; line-height: 1.45; padding: 7px 0 0; border-top: 1px solid #ece5d8; }
+.said time { padding-top: 2px; }
+.said span { color: var(--soft); }
+.said.hot span { color: var(--bad); font-weight: 650; }
+.said:hover span { text-decoration: underline; }
+.tree { display: grid; gap: 8px; }
+.proc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; margin-left: calc(var(--deep) * 20px); border: 1px solid var(--line); border-left: 4px solid #3c5fa8; border-radius: 10px; padding: 11px 13px; background: #fff; }
+.proc.bad { border-left-color: var(--bad); }
+.proc b { order: -1; font-size: 15px; overflow-wrap: anywhere; }
+.proc.bad b { color: var(--bad); }
+.proc > :is(span, code, em) { grid-column: 1 / -1; font-size: 13.5px; line-height: 1.5; color: #4a443c; }
+.proc code { font: 12px/1.5 var(--mono); color: var(--soft); background: #f6f1e6; border-radius: 6px; padding: 5px 8px; word-break: break-all; }
+.proc em { font-style: normal; font-weight: 650; }
 
 /* 시간 막대 */
 #tape { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 26px 14px 16px; }

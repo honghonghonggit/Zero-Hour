@@ -60,6 +60,7 @@ export const MARK: [string, Uint8Array] = [`${HOME}FAKE-PC.txt`, new TextEncoder
 
 export const base = (p: string) => p.slice(p.lastIndexOf('\\') + 1);
 export function nice(p: string): string {
+  if (p.endsWith('\\*')) return nice(p.slice(0, -2)) + ' 폴더';
   const b = base(p), k = b.split('.')[0];
   const name = NAMES[k] ? NAMES[k] + ' 사진' : b.replace(/\.locked$/, '');
   // 이름이 같은 복사본을 원본과 헷갈리지 않게 한다.

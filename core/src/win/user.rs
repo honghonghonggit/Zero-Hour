@@ -95,7 +95,7 @@ fn message_box<const W: bool>(x: &mut Ctx) -> R {
             Ok(v)
         }
         (None, _) => {
-            x.k.dialog = Some((me, d));
+            (x.k.dialog, x.k.asked) = (Some((me, d)), x.ms());
             x.block(vec![sched::INPUT], INVALID)
         }
         _ => x.block(vec![sched::INPUT], INVALID),

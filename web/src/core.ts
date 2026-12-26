@@ -1,25 +1,30 @@
 // WebAssembly 본체와 이야기하는 얇은 껍데기
 
-export type Ev = { i: number; n: number; ms: number; kind: string; path: string; detail: string; len: number; off: number; file: number };
+export type Ev = { i: number; n: number; ms: number; kind: string; path: string; detail: string; len: number; off: number; file: number; proc: number };
 export type FileInfo = { path: string; size: number; ver: number; id: number };
 export type End =
   | { kind: 'wait'; title: string; text: string; style: number }
   | { kind: 'idle'; until: number | null }
   | { kind: 'exit'; code: number }
   | { kind: 'crash' | 'missing'; text: string };
+/** up은 켠 쪽의 번호(없으면 -1), born과 died는 명령 번호 */
+export type Proc = { path: string; cmd: string; up: number; born: number; died: number; exit: number | null };
 export type State = {
   n: number; frontier: number; ms: number; events: number; end: End | null;
-  wallpaper: string | null; out: string; files: FileInfo[]; reg: { path: string; value: string }[];
+  wallpaper: string | null; out: string; files: FileInfo[]; reg: { path: string; value: string }[]; procs: Proc[];
+  dialog: { title: string; text: string; style: number } | null;
 };
 export type Win = { id: number; x: number; y: number; w: number; h: number; front: boolean; title: string; print: number };
 export type Windows = { cursor: number; list: Win[] };
-export type Source = { kind: 'file' | 'random' | 'clock' | 'baked' | 'other'; n: number; ms: number; api: string; bytes: number; value: string; path: string; off: number };
+export type Source = { kind: 'file' | 'random' | 'clock' | 'baked' | 'net' | 'other'; n: number; ms: number; proc: number; api: string; bytes: number; value: string; path: string; off: number };
 export type Report = {
   event: number; n: number; ms: number; path: string; off: number; len: number;
   verdict: 'Locked' | 'Scrambled' | 'Changed' | 'Copied' | 'New';
   mixed: number; indirect: boolean; entropy: number; before: string; after: string; walked: number; skipped: number;
-  mix: { n: number; ms: number; eip: number; func: number; text: string; count: number; around: [number, string][] } | null;
+  mix: { n: number; ms: number; eip: number; func: number; text: string; count: number; proc: number; around: [number, string][] } | null;
   sources: Source[];
+  /** 윈도우의 암호 함수를 거쳤다면 그 이야기 */
+  cipher: { n: number; name: string; open: boolean; rsa: boolean; api: string; key: string; from: Source[] } | null;
 };
 
 type Exports = {

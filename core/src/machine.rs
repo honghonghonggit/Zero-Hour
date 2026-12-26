@@ -15,6 +15,9 @@ struct Snap {
     k: Kernel,
 }
 
+/// 쓰인 쪽과, 그 안에서 쓰인 바이트를 한 비트씩
+pub type Wrote = Vec<(u64, Box<[u64; 64]>)>;
+
 #[derive(Clone)]
 pub struct Machine {
     pub cpu: Cpu,
@@ -40,6 +43,8 @@ pub struct Machine {
     /// logs[i]는 저장점 i와 i+1 사이에 바뀐 쪽
     logs: Vec<Log>,
     at: usize,
+    /// 구간마다 쓰인 바이트. 구간의 처음과 끝을 함께 적어, 저장점이 솎이면 저절로 못 쓰게 된다.
+    wrote: BTreeMap<u64, (u64, Wrote)>,
     /// 저장점 간격
     pub every: u64,
     /// 되감기 기록까지 합쳐 이만큼만 쓴다. 브라우저의 한계는 4GB다.
@@ -47,6 +52,9 @@ pub struct Machine {
     /// 갈라져 나온 세상에서 원래 세상의 사람이 하던 대로 따라 할 일: 가짜 시각과 입력
     later: std::collections::VecDeque<(u64, Input)>,
 }
+
+/// 알림창이 떠 있는 동안 다른 스레드를 돌려 주는 시간(ms)
+const READING: u64 = 60_000;
 
 #[derive(Default)]
 pub struct Setup {
@@ -131,6 +139,7 @@ impl Machine {
             snaps,
             logs: vec![],
             at: 0,
+            wrote: BTreeMap::new(),
             every: 500_000,
             room: 768 << 20,
         })
@@ -157,10 +166,14 @@ impl Machine {
                         let last = self.k.me().exit;
                         return Some(Stop::Exit(self.k.procs[0].exit.unwrap_or(last)));
                     }
-                    if let Some((_, d)) = &self.k.dialog {
-                        return Some(Stop::Wait(d.clone()));
-                    }
                     let e = self.k.earliest();
+                    if let Some((_, d)) = &self.k.dialog {
+                        // 사람이 알림창을 읽는 동안에도 다른 스레드와 프로그램의 시간은 흐른다. 되풀이되는 시계에 끝없이 끌려가지 않게 정해진 때까지만 기다린다.
+                        let Some(e) = e.filter(|e| *e < self.k.asked + READING) else { return Some(Stop::Wait(d.clone())) };
+                        self.nap(e.saturating_sub(self.k.ms(self.n)).max(1));
+                        self.n += 1;
+                        continue;
+                    }
                     if self.k.threads.iter().any(|t| t.state == TState::Wait && (t.keys.contains(&win::sched::INPUT) || t.keys.iter().any(|k| k & win::net::NET != 0 && k >> 44 == 0))) {
                         return Some(Stop::Idle(e));
                     }
@@ -417,7 +430,8 @@ impl Machine {
 
     /// 알림창의 단추를 누른다. 몇 번째 명령에서 눌렀는지도 함께 남는다.
     pub fn answer(&mut self, v: u32) {
-        if matches!(self.end, Some(Stop::Wait(_))) {
+        self.seek(self.frontier);
+        if self.k.dialog.is_some() {
             self.input(Input::Answer(v));
         }
     }
@@ -476,6 +490,8 @@ impl Machine {
         for l in m.logs.drain(i..) {
             m.mem.drop_log(l);
         }
+        m.wrote.split_off(&m.n); // 갈라진 뒤는 다른 역사다
+        m.wrote.retain(|_, w| w.0 <= m.n);
         (m.frontier, m.end) = (m.n, None);
         m.input(Input::Guard);
         m
@@ -491,40 +507,41 @@ impl Machine {
         self.logs.push(self.mem.take_log());
         self.snaps.push(Snap { n: self.n, cpu: self.cpu.clone(), k: self.k.clone() });
         self.at = self.snaps.len() - 1;
+        // 화면이 조금 가고 뒤를 돌아보기를 되풀이하면 촘촘한 저장점이 쌓인다. 앞뒤 간격이 넉넉해지는 만큼만 남긴다.
+        let l = self.snaps.len();
+        if l > 2 && self.snaps[l - 1].n - self.snaps[l - 3].n <= self.every {
+            self.merge(l - 2);
+        }
         while self.snaps.len() > 1024 || self.mem.used_bytes() > self.room && self.snaps.len() > 8 {
-            self.thin();
+            // 너무 많아지면 하나 걸러 하나씩 지우고 간격을 두 배로 늘린다.
+            for i in (1..self.snaps.len() - 1).rev().filter(|i| i % 2 == 1) {
+                self.merge(i);
+            }
+            self.every *= 2;
         }
     }
-
-    /// 저장점이 너무 많아지면 하나 걸러 하나씩 지우고 간격을 두 배로 늘린다.
-    fn thin(&mut self) {
-        let snaps = std::mem::take(&mut self.snaps);
-        let mut logs = std::mem::take(&mut self.logs).into_iter();
-        let last = snaps.len() - 1;
-        for (i, s) in snaps.into_iter().enumerate() {
-            if i % 2 == 0 || i == last {
-                self.snaps.push(s);
-                if i < last {
-                    self.logs.push(logs.next().unwrap());
-                }
-            } else if i < last {
-                // 같은 쪽이 두 기록에 다 있으면 더 옛것이 진짜 원본이다.
-                let a = self.logs.last_mut().unwrap();
-                let have: std::collections::HashSet<u64> = mem::log_pages(a).collect();
-                let (dup, new): (Log, Log) = logs.next().unwrap().into_iter().partition(|r| have.contains(&r.page()));
-                a.extend(new);
-                self.mem.drop_log(dup);
-            }
+    /// 맨 앞에 서 있으면 돌아올 자리를 남긴다. 저장점의 순서가 바뀔 수 있으니 순서를 세기 전에 부른다.
+    pub fn settle(&mut self) {
+        if self.n == self.frontier && self.n > self.snaps.last().unwrap().n {
+            self.snapshot();
         }
+    }
+    /// 저장점 i를 지우고 그 앞뒤 구간을 하나로 잇는다. 맨 끝에 서 있을 때만 부른다.
+    fn merge(&mut self, i: usize) {
+        self.snaps.remove(i);
+        let next = self.logs.remove(i);
+        let a = &mut self.logs[i - 1];
+        // 같은 쪽이 두 기록에 다 있으면 더 옛것이 진짜 원본이다.
+        let have: std::collections::HashSet<u64> = mem::log_pages(a).collect();
+        let (dup, new): (Log, Log) = next.into_iter().partition(|r| have.contains(&r.page()));
+        a.extend(new);
+        self.mem.drop_log(dup);
         self.at = self.snaps.len() - 1;
-        self.every *= 2;
     }
 
     /// 저장점 i로 간다.
     fn goto(&mut self, i: usize) {
-        if self.n == self.frontier && self.n > self.snaps.last().unwrap().n {
-            self.snapshot(); // 돌아올 자리를 남긴다
-        }
+        debug_assert!(self.n < self.frontier || self.n == self.snaps.last().unwrap().n, "돌아올 자리가 없다");
         let mut scratch = self.mem.take_log();
         self.mem.swap(&mut scratch);
         self.mem.drop_log(scratch);
@@ -556,9 +573,9 @@ impl Machine {
         if n == self.n {
             return;
         }
+        self.settle();
         let i = self.snap_before(n);
         if i != self.at || n < self.n {
-            // goto가 저장점을 하나 늘릴 수 있지만 i 앞쪽은 그대로다.
             self.goto(i);
         }
         let s = self.exec(n, &mut Off);
@@ -582,6 +599,17 @@ impl Machine {
         self.goto(i);
         t.begin(self.mem.space());
         self.exec(n, t);
+    }
+    /// 구간 i에서 쓰인 바이트를 적어 둔 것이 있으면
+    pub fn wrote(&self, i: usize) -> Option<&Wrote> {
+        self.wrote.get(&self.epoch_start(i)).filter(|w| w.0 == self.epoch_end(i)).map(|w| &w.1)
+    }
+    pub fn keep(&mut self, i: usize, w: Wrote) {
+        // 다른 프로그램이 한없이 도는 경우에도 이 기록이 메모리를 다 먹지 않게 한다(쪽마다 512바이트).
+        if self.wrote.values().map(|w| w.1.len()).sum::<usize>() > 1 << 17 {
+            self.wrote.clear();
+        }
+        self.wrote.insert(self.epoch_start(i), (self.epoch_end(i), w));
     }
     pub fn epoch_end(&self, i: usize) -> u64 {
         self.snaps.get(i + 1).map_or(self.frontier, |s| s.n)
