@@ -648,7 +648,16 @@ impl Machine {
         }
         self.cpu.mm.iter().for_each(|v| f(*v));
         f(self.cpu.mxcsr as u64);
-        for b in format!("{:?}", self.k).bytes() {
+        // 파일의 내용은 글자로 풀지 않고 그대로 섞는다. 가짜 윈도우의 프로그램들까지 풀면 지문 하나에 수십 ms가 든다.
+        let mut k = self.k.clone();
+        for x in Rc::make_mut(&mut k.fs).values_mut() {
+            let b = std::mem::take(&mut x.data);
+            f(b.len() as u64);
+            for c in b.chunks(8) {
+                f(c.iter().fold(0, |v, c| v << 8 | *c as u64));
+            }
+        }
+        for b in format!("{k:?}").bytes() {
             f(b as u64);
         }
         h

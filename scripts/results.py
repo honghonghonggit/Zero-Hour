@@ -37,9 +37,11 @@ o += [f"화면에 그리는 그림 파일({', '.join(p['형식'])})은 Pillow로
 o += ["## 4. 되감기", "", "앞으로만 간 가짜 PC에서 적어 둔 상태 전체의 지문과, 무작위 순서로 되감아 도착한 상태의 지문을 비교했다.", ""]
 table(["견본", "저장 간격", "실행한 명령", "되감은 시점", "완전히 같음", "되감기 중앙값", "가장 오래 걸린 것"],
       [[r["견본"], f"{r['간격']:,}", f"{r['명령']:,}", r["시점"], r["같음"], f"{r['되감기 중앙 ms']}ms", f"{r['되감기 최대 ms']}ms"] for r in c["rewind"]])
+back = sum(r["오가며 같음"] for r in c["rewind"])
+o += [f"화면처럼 조금 가고 뒤를 돌아보기를 최대 3,000번 되풀이한 뒤에도 같은 끝에 닿는지 봤다. 견본 {len(c['rewind'])}가지 가운데 {back}가지가 같았다.", ""]
 o += ["화면에 들어가는 WebAssembly 본체로도 따로 확인했다(Node.js, 파일 내용과 화면에 보이는 상태 비교).", ""]
 table(["견본", "실행한 명령", "되감은 시점", "완전히 같음", "되감기 중앙값", "범인 찾기 가장 오래 걸린 것"],
-      [[r["name"], f"{r['instructions']:,}", r["points"], r["same"], f"{r['rewind_median_ms']}ms", f"{r['investigate_max_ms']}ms"] for r in c["wasm"]])
+      [[r["name"], f"{r['instructions']:,}", r["points"], r["same"], f"{r['rewind_median_ms']}ms", f"{r['investigate_max_ms']}ms" if r["verdicts"] else "파일에 쓰지 않음"] for r in c["wasm"]])
 o += ["## 5. 그때 막았다면", "", "실행을 고르게 나눈 순간마다 세상을 갈라 그때부터 원래 있던 파일을 지키게 하고 끝까지 돌렸다. 세 가지를 본다. 막은 뒤로 원래 파일이 하나도 더 바뀌지 않았는가, 갈라져 나온 세상이 같은 입력으로 처음부터 따로 살아 본 것과 1비트까지 같은가, 원래 세상은 그대로인가.", ""]
 table(["견본", "막아 본 순간", "더 바뀌지 않음", "따로 산 것과 같음", "원래 세상 그대로", "막지 않으면 망가지는 파일", "지킨 파일(일찍 막을 때 → 늦게 막을 때)"],
       [[r["견본"], r["moments"], r["kept"], r["exact"], r["untouched"], r["lost"], f"{r['saved'][0] + r['lost'] - r['files']} → {r['saved'][-1] + r['lost'] - r['files']}"] for r in c["whatif"]])
