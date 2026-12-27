@@ -9,6 +9,7 @@ int K LockFileEx(u32, u32, u32, u32, u32, void *);
 int K UnlockFileEx(u32, u32, u32, u32, void *);
 
 u32 API NtSetInformationFile(u32 h, Io *io, u32 *p, u32 n, u32 kind) {
+  typedef struct { u8 over; uptr root; u32 len; wch name[1]; } New; // FILE_RENAME_INFORMATION
   u32 e = 0; i64 to; u32 b[160];
   switch (kind) {
     case 4: e = SetFileInformationByHandle(h, 0, p, n) ? 0 : lost(); break; // 시각과 속성
@@ -17,7 +18,7 @@ u32 API NtSetInformationFile(u32 h, Io *io, u32 *p, u32 n, u32 kind) {
     case 19: e = SetFileInformationByHandle(h, 5, p, 8) ? 0 : fail(); break;
     case 20: e = SetFileInformationByHandle(h, 6, p, 8) ? 0 : fail(); break; // 길이
     case 10: { // 이름 바꾸기. 폴더 없이 이름만 주면 있던 폴더 안에서 바꾼다
-      const wch *s = (wch *)(p + 3); u32 k = p[2] / 2, at = 0, root = p[1], c; wch ty[32], full[600], *t = (wch *)(b + 3);
+      New *q = (New *)p, *v = (New *)b; const wch *s = q->name; u32 k = q->len / 2, at = 0, root = q->root, c; wch ty[32], full[600], *t = v->name;
       for (u32 i = 0; i < k; i++) if (s[i] == '\\') at = 1;
       if (!at || root) {
         if (!ZhHandle(root ? root : h, ty, full, &c)) return BAD_HANDLE;
@@ -26,8 +27,8 @@ u32 API NtSetInformationFile(u32 h, Io *io, u32 *p, u32 n, u32 kind) {
         at = i - 21;
       } else { at = 0; if (k > 4 && s[1] == '?' && s[2] == '?') s += 4, k -= 4; }
       if (at + k > 300) return 0xC0000033;
-      memcpy(t + at, s, 2 * k); b[0] = *(u8 *)p; b[1] = 0; b[2] = 2 * (at + k);
-      e = SetFileInformationByHandle(h, 3, b, 12 + b[2]) ? 0 : lost(); break;
+      memcpy(t + at, s, 2 * k); *(u32 *)b = q->over; v->root = 0; v->len = 2 * (at + k);
+      e = SetFileInformationByHandle(h, 3, b, __builtin_offsetof(New, name) + v->len) ? 0 : lost(); break;
     }
     case 16: break; // 쓰는 방식. 언제나 끝내고 돌아간다
     default: e = 0xC0000003;
@@ -50,10 +51,10 @@ u32 API NtQueryFullAttributesFile(const Attr *a, u32 *o) {
   o[8] = d[8] + 4095 & ~4095; o[9] = d[7]; o[10] = d[8]; o[11] = d[7]; o[12] = d[0]; o[13] = 0;
   return 0;
 }
-u32 API NtLockFile(u32 h, u32 ev, void *apc, void *arg, Io *io, const i64 *at, const i64 *n, u32 key, u8 now, u8 alone) { u32 o[5] = {0, 0, *at, *at >> 32}; int ok = LockFileEx(h, now | alone << 1, 0, *n, *n >> 32, o); io->info = 0; return io->status = ok ? 0 : 0xC0000055; }
-u32 API NtUnlockFile(u32 h, Io *io, const i64 *at, const i64 *n, u32 key) { u32 o[5] = {0, 0, *at, *at >> 32}; int ok = UnlockFileEx(h, 0, *n, *n >> 32, o); io->info = 0; return io->status = ok ? 0 : 0xC000007E; }
-u32 API NtCreateNamedPipeFile(u32 *h, u32 acc, const Attr *a, Io *io, u32 share, u32 how, u32 opt, u32 ty, u32 mode, u32 wait, u32 most, u32 in, u32 out, const i64 *t) { io->info = 0; return io->status = 0xC0000022; }
-u32 API NtCreateMailslotFile(u32 *h, u32 acc, const Attr *a, Io *io, u32 opt, u32 quota, u32 most, const i64 *t) { io->info = 0; return io->status = 0xC0000022; }
+u32 API NtLockFile(u32 h, u32 ev, void *apc, void *arg, Io *io, const i64 *at, const i64 *n, u32 key, u8 now, u8 alone) { Over o = {0, 0, *at, *at >> 32}; int ok = LockFileEx(h, now | alone << 1, 0, *n, *n >> 32, &o); io->info = 0; return io->status = ok ? 0 : 0xC0000055; }
+u32 API NtUnlockFile(u32 h, Io *io, const i64 *at, const i64 *n, u32 key) { Over o = {0, 0, *at, *at >> 32}; int ok = UnlockFileEx(h, 0, *n, *n >> 32, &o); io->info = 0; return io->status = ok ? 0 : 0xC000007E; }
+u32 API NtCreateNamedPipeFile(uptr *h, u32 acc, const Attr *a, Io *io, u32 share, u32 how, u32 opt, u32 ty, u32 mode, u32 wait, u32 most, u32 in, u32 out, const i64 *t) { io->info = 0; return io->status = 0xC0000022; }
+u32 API NtCreateMailslotFile(uptr *h, u32 acc, const Attr *a, Io *io, u32 opt, u32 quota, u32 most, const i64 *t) { io->info = 0; return io->status = 0xC0000022; }
 u32 API NtNotifyChangeDirectoryFile(u32 h, u32 ev, void *apc, void *arg, Io *io, void *b, u32 n, u32 what, u8 deep) { return 0x103; } // 바뀔 때까지 기다리는 중
 
 // ---- 폴더 훑기. 손잡이마다 어디까지 보았는지 기억한다 ----

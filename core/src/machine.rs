@@ -1,5 +1,5 @@
 //! 가짜 PC 한 대. 앞으로 돌리고, 아무 시점으로나 되감는다.
-use crate::cpu::{decode::Op, exec::Run, *};
+use crate::cpu::{self, decode::Op, *};
 use crate::mem::{self, Loc, Log, Mem};
 use crate::pe::Image;
 use crate::win::process::{self, Birth};
@@ -86,6 +86,8 @@ pub struct Setup {
     /// 프로그램에 넘길 말과 키보드 대신 넣어 줄 내용
     pub args: String,
     pub stdin: Vec<u8>,
+    /// 덧붙일 환경 변수
+    pub env: Vec<(String, String)>,
     /// 비워 두면 실행 파일이 있는 폴더
     pub cwd: String,
     /// 가짜 인터넷을 이어 줄 것인가. 끄면 인터넷이 없는 컴퓨터다
@@ -124,6 +126,10 @@ impl Machine {
             k.slice = s.slice;
         }
         let cwd = if s.cwd.is_empty() { win::parent(&s.exe_path).into() } else { s.cwd };
+        let typed = !s.args.is_empty();
+        let mut env = process::environment(img.long);
+        env.extend(s.env);
+        env.sort_by_key(|e| e.0.to_lowercase());
         let cmdline = if s.args.is_empty() { format!("\"{}\"", s.exe_path) } else { format!("{} {}", s.exe_path, s.args) };
         k.stdin = Rc::new(s.stdin);
         k.born = k.next_file;
@@ -135,7 +141,11 @@ impl Machine {
         }
         k.next_open = 3;
 
-        process::birth(&mut m, &mut k, Birth { exe, path: s.exe_path, cmdline, cwd, env: process::environment(), handles: Default::default(), std: None, asleep: false, start: (0, 0), n: 0 })?;
+        process::birth(&mut m, &mut k, Birth { exe, path: s.exe_path, cmdline, cwd, env, handles: Default::default(), std: None, asleep: false, start: (0, 0), n: 0 })?;
+        // 붙일 말이 있는 것은 명령 프롬프트에서 켠 것이다. 부모가 탐색기면 "더블 클릭하지 말라"며 멈추는 프로그램이 있다
+        if typed {
+            k.procs[0].parent = process::PROMPT;
+        }
         let cpu = k.threads[0].cpu.clone();
         k.teb = k.threads[0].teb;
         m.take_log(); // 여기가 0번 시각이다
@@ -244,7 +254,7 @@ impl Machine {
     }
     /// 오류로 죽은 프로그램을 치운다.
     fn bury(&mut self) {
-        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n: self.n, outs: vec![], ret_from: Origin::Other, events: vec![] };
+        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n: self.n, outs: vec![], ret_from: Origin::Other, events: vec![], wide: None };
         let _ = process::exit(&mut x, 0xc000_0005);
         let events = x.events;
         self.log_events(events);
@@ -255,7 +265,7 @@ impl Machine {
             if T::ON {
                 t.tick(self.n);
             }
-            let i = match self.cache.get(self.cpu.eip, &mut self.mem) {
+            let i = match self.cache.get(self.cpu.eip, &mut self.mem, self.cpu.long) {
                 Ok(i) => i,
                 Err(Trap::Look) => {
                     self.look();
@@ -298,12 +308,12 @@ impl Machine {
                     if T::ON {
                         t.api(u32::MAX, vec![], Origin::Clock);
                     }
-                    self.cpu.r[EAX] = v as u32;
-                    self.cpu.r[EDX] = (v >> 32) as u32;
+                    self.cpu.r[EAX] = v as u32 as u64;
+                    self.cpu.r[EDX] = v >> 32;
                     self.cpu.eip = self.cpu.eip.wrapping_add(i.len as u32);
                 }
                 op => {
-                    if let Err(e) = (Run { c: &mut self.cpu, m: &mut self.mem, t }).step(i) {
+                    if let Err(e) = cpu::step(&mut self.cpu, &mut self.mem, t, i) {
                         if let Some(s) = self.trap(e) {
                             return Some(s);
                         }
@@ -362,7 +372,7 @@ impl Machine {
     }
     /// 할 일이 없는 시간을 건너뛴다. 시간 막대가 알 수 있게 사건으로 남긴다.
     fn nap(&mut self, ms: u64) {
-        let from = self.mem.read(self.cpu.r[ESP], 4).unwrap_or(0);
+        let from = self.cpu.ret(&self.mem).unwrap_or(0);
         let e = Event { n: self.n, ms: self.k.ms(self.n), kind: "잠", proc: self.k.proc as u32, path: String::new(), detail: String::new(), from, buf: 0, len: ms as u32, off: 0, file: 0 };
         self.log_events(vec![e]);
         self.k.slept += ms;
@@ -408,7 +418,7 @@ impl Machine {
         let text = seh::why(code, &[info.first().copied().unwrap_or(0), info.get(1).copied().unwrap_or(0)], e);
         let ev = Event { n: self.n, ms: self.k.ms(self.n), kind: "예외", proc: self.k.proc as u32, path: text, detail: String::new(), from: e, buf: 0, len: 0, off: 0, file: 0 };
         self.log_events(vec![ev]);
-        seh::dispatch(&mut self.cpu, &mut self.mem, &self.k, &seh::record(code, e, &info)).err()
+        seh::dispatch(&mut self.cpu, &mut self.mem, &self.k, &seh::record(&self.k, code, e, &info)).err()
     }
 
     fn call<T: Trace>(&mut self, id: u32, t: &mut T) -> Result<(), Stop> {
@@ -417,7 +427,7 @@ impl Machine {
         };
         if self.k.packed {
             let exe = &self.k.modules[0];
-            let own = self.mem.read(self.cpu.r[ESP], 4)?.wrapping_sub(exe.base) < exe.size;
+            let own = self.cpu.ret(&self.mem)?.wrapping_sub(exe.base) < exe.size;
             if own && !["Load", "GetProc", "GetModule", "Virtual", "Heap", "Global", "Local"].iter().any(|s| api.name.starts_with(s)) {
                 self.k.packed = false; // 원래 프로그램이 움직이기 시작했다
             }
@@ -425,14 +435,14 @@ impl Machine {
         let n = self.n;
         if self.log {
             let a: Vec<String> = (0..api.args.min(8) as u32).map(|i| {
-                let v = self.mem.read(self.cpu.r[ESP] + 4 + 4 * i, 4).unwrap_or(0);
+                let v = self.cpu.arg(&self.mem, i).unwrap_or(0);
                 let step = if v > 0x10000 && self.mem.read(v + 1, 1) == Ok(0) { 2 } else { 1 };
                 let t: String = (0..60).map_while(|j| self.mem.read(v.wrapping_add(j * step), 1).ok().filter(|c| (0x20..0x7f).contains(c))).map(|c| c as u8 as char).collect();
                 if v > 0x10000 && t.len() > 2 { format!("{v:x}\"{t}\"") } else { format!("{v:x}") }
             }).collect();
-            eprintln!("{n} [{}] {}({}) ← {:x}", self.k.cur, api.name, a.join(","), self.mem.read(self.cpu.r[ESP], 4).unwrap_or(0));
+            eprintln!("{n} [{}] {}({}) ← {:x}", self.k.cur, api.name, a.join(","), self.cpu.ret(&self.mem).unwrap_or(0));
         }
-        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n, outs: vec![], ret_from: Origin::Other, events: vec![] };
+        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n, outs: vec![], ret_from: Origin::Other, events: vec![], wide: None };
         let v = match (api.f)(&mut x) {
             Ok(v) => v,
             Err(s) => {
@@ -441,10 +451,12 @@ impl Machine {
                 return Err(s);
             }
         };
-        let (outs, from, events) = (x.outs, x.ret_from, x.events);
-        self.cpu.eip = self.mem.read(self.cpu.r[ESP], 4)?;
-        self.cpu.r[ESP] = self.cpu.r[ESP].wrapping_add(4 + 4 * api.args as u32);
-        self.cpu.r[EAX] = v;
+        let (outs, from, events, wide) = (x.outs, x.ret_from, x.events, x.wide);
+        self.cpu.back(&self.mem, api.args as u32)?;
+        self.cpu.answer(v);
+        if let Some(w) = wide {
+            self.cpu.r[EAX] = w;
+        }
         let me = self.k.me();
         (me.deadline, me.phase, me.woken) = (None, 0, false);
         self.log_events(events);
@@ -458,16 +470,15 @@ impl Machine {
     fn refuse<T: Trace>(&mut self, i: u32, t: &mut T) -> Result<(), Stop> {
         let Some(f) = self.k.missing.get(i as usize).cloned() else { return Err(Stop::Missing("알 수 없는 함수".into())) };
         let Some(args) = f.args else { return Err(Stop::Missing(f.text())) };
-        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n: self.n, outs: vec![], ret_from: Origin::Other, events: vec![] };
+        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n: self.n, outs: vec![], ret_from: Origin::Other, events: vec![], wide: None };
         if !x.k.refused.contains(&i) {
             x.event("못함", &f.text(), "실패라고 답함".into());
             Rc::make_mut(&mut x.k.refused).insert(i);
         }
         let v = win::known::refusal(&mut x, &f);
         let events = x.events;
-        self.cpu.eip = self.mem.read(self.cpu.r[ESP], 4)?;
-        self.cpu.r[ESP] = self.cpu.r[ESP].wrapping_add(4 + 4 * args as u32);
-        self.cpu.r[EAX] = v;
+        self.cpu.back(&self.mem, args as u32)?;
+        self.cpu.answer(v);
         self.log_events(events);
         if T::ON {
             t.api(win::REFUSED, vec![], Origin::Other);
@@ -704,8 +715,8 @@ impl Machine {
                 f(u64::from_le_bytes(c.try_into().unwrap()));
             }
         });
-        for r in self.cpu.r.iter().chain([&self.cpu.eip, &self.cpu.fl]) {
-            f(*r as u64);
+        for r in self.cpu.r.into_iter().chain([self.cpu.eip as u64, self.cpu.fl as u64]) {
+            f(r);
         }
         self.cpu.fpu.feed(&mut |v| f(v as u64));
         for v in self.cpu.x {

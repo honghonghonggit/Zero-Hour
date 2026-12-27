@@ -1,5 +1,5 @@
 // 셸로 열기: 프로그램은 켜고, 글은 메모장으로, 인터넷 주소는 기록만 한다.
-int K CreateProcessW(const wch *, wch *, void *, void *, int, u32, void *, const wch *, u32 *, u32 *);
+int K CreateProcessW(const wch *, wch *, void *, void *, int, u32, void *, const wch *, void *, Made *);
 u32 K SearchPathW(const wch *, const wch *, const wch *, u32, wch *, wch **);
 u32 K GetEnvironmentVariableW(const wch *, wch *, u32);
 u32 K ExpandEnvironmentStringsW(const wch *, wch *, u32);
@@ -23,8 +23,8 @@ static int locate_file(const wch *f, const wch *dir, wch *o) {
 }
 static const wch *const RUNS[] = {L".exe", L".com", L".scr", L".pif", L".bat", L".cmd", NULL}, *const TEXTS[] = {L".txt", L".log", L".ini", L".inf", L".md", L".csv", L".xml", L".json", NULL};
 /** 32보다 크면 성공. 켠 프로그램의 손잡이는 *proc에 */
-static u32 open_it(const wch *verb, const wch *file, const wch *args, const wch *dir, int show, u32 *proc) {
-  wch f[600], path[600]; u32 si[17] = {68}, pi[4]; if (proc) *proc = 0;
+static u32 open_it(const wch *verb, const wch *file, const wch *args, const wch *dir, int show, uptr *proc) {
+  wch f[600], path[600]; u32 si[PICK(17, 26)] = {sizeof si}; Made pi; if (proc) *proc = 0;
   put_text(f, file ? file : L"", 600); int n = lenw(f);
   if (n > 1 && f[0] == '"' && f[n - 1] == '"') { f[n - 1] = 0; for (int i = 0; i < n; i++) f[i] = f[i + 1]; }
   if (!*f) return 2;
@@ -38,12 +38,12 @@ static u32 open_it(const wch *verb, const wch *file, const wch *args, const wch 
   int k = lenw(path) + (args ? lenw(args) : 0) + 24; wch *line = alloc(2 * k), *p = line;
   if (note) { put_text(p, L"notepad.exe ", 13); p += 12; put_text(p, path, 600); }
   else { *p++ = '"'; put_text(p, path, 600); p += lenw(path); *p++ = '"'; *p = 0; if (args && *args) { *p++ = ' '; put_text(p, args, lenw(args) + 1); } }
-  si[11] = 1; si[12] = show;
+  si[PICK(11, 15)] = 1; si[PICK(12, 16)] = show;
   if (verb && !lstrcmpiW(verb, L"runas")) ZhElevate();
-  int ok = CreateProcessW(note ? L"C:\\Windows\\System32\\notepad.exe" : path, line, NULL, NULL, 0, 0, NULL, dir && *dir && attr_of(dir) != ~0u ? dir : NULL, si, pi);
+  int ok = CreateProcessW(note ? L"C:\\Windows\\System32\\notepad.exe" : path, line, NULL, NULL, 0, 0, NULL, dir && *dir && attr_of(dir) != ~0u ? dir : NULL, si, &pi);
   release(line);
   if (!ok) { u32 e = GetLastError(); return e == 2 || e == 3 || e == 5 ? e : e == 193 ? 11 : 8; }
-  CloseHandle(pi[1]); if (proc) *proc = pi[0]; else CloseHandle(pi[0]);
+  CloseHandle(pi.thread); if (proc) *proc = pi.proc; else CloseHandle(pi.proc);
   return 42;
 }
 u32 API ShellExecuteW(u32 h, const wch *verb, const wch *file, const wch *args, const wch *dir, int show) { return open_it(verb, file, args, dir, show, NULL); }
@@ -51,9 +51,9 @@ u32 API ShellExecuteA(u32 h, const char *verb, const char *file, const char *arg
   wch *v = verb ? wide(verb) : NULL, *f = file ? wide(file) : NULL, *a = args ? wide(args) : NULL, *d = dir ? wide(dir) : NULL;
   u32 r = open_it(v, f, a, d, show, NULL); release(v); release(f); release(a); release(d); return r;
 }
-// SHELLEXECUTEINFO: 1 fMask, 3 동사, 4 파일, 5 인자, 6 폴더, 7 보이기, 8 결과, 14 프로그램 손잡이
-int API ShellExecuteExW(u32 *s) { u32 h, keep = s[1] & 0x40; s[8] = open_it((wch *)s[3], (wch *)s[4], (wch *)s[5], (wch *)s[6], s[7], &h); if (keep) s[14] = h; else if (h) CloseHandle(h); return s[8] > 32; }
-int API ShellExecuteExA(u32 *s) { u32 t[15]; memcpy(t, s, 60); for (int i = 3; i < 7; i++) t[i] = s[i] ? (u32)wide((char *)s[i]) : 0; int r = ShellExecuteExW(t); s[8] = t[8]; if (s[1] & 0x40) s[14] = t[14]; for (int i = 3; i < 7; i++) release((void *)t[i]); return r; }
-int API ShellExecuteEx(u32 *s) { return ShellExecuteExA(s); }
+typedef struct { u32 size, mask; uptr wnd; const void *text[4]; int show; uptr done; void *list, *cls; uptr key; u32 hot; uptr icon, proc; } Exec; // SHELLEXECUTEINFO. text: 동사, 파일, 인자, 폴더
+int API ShellExecuteExW(Exec *s) { uptr h; s->done = open_it(s->text[0], s->text[1], s->text[2], s->text[3], s->show, &h); if (s->mask & 0x40) s->proc = h; else if (h) CloseHandle(h); return s->done > 32; }
+int API ShellExecuteExA(Exec *s) { Exec t = *s; for (int i = 0; i < 4; i++) t.text[i] = s->text[i] ? wide(s->text[i]) : NULL; int r = ShellExecuteExW(&t); s->done = t.done; if (s->mask & 0x40) s->proc = t.proc; for (int i = 0; i < 4; i++) release((void *)t.text[i]); return r; }
+int API ShellExecuteEx(Exec *s) { return ShellExecuteExA(s); }
 u32 API FindExecutableW(const wch *file, const wch *dir, wch *out) { wch p[600]; if (!locate_file(file, dir, p)) return 2; if (one_of(p, RUNS)) put_text(out, p, 260); else if (one_of(p, TEXTS)) put_text(out, L"C:\\Windows\\System32\\notepad.exe", 260); else return 31; return 42; }
 u32 API FindExecutableA(const char *file, const char *dir, char *out) { wch o[600], *f = wide(file), *d = dir ? wide(dir) : NULL; u32 r = FindExecutableW(f, d, o); if (r > 32) { char *t = narrow(o); int i = 0; do out[i] = t[i]; while (t[i++]); release(t); } release(f); release(d); return r; }

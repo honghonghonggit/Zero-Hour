@@ -10,8 +10,8 @@ int K DeleteFileW(const wch *);
 int K MoveFileExW(const wch *, const wch *, u32);
 int K WritePrivateProfileStringW(const wch *, const wch *, const wch *, const wch *);
 // from advapi32.dll
-u32 K RegOpenKeyExW(u32, const wch *, u32, u32, u32 *);
-u32 K RegCreateKeyExW(u32, const wch *, u32, void *, u32, u32, void *, u32 *, u32 *);
+u32 K RegOpenKeyExW(u32, const wch *, u32, u32, uptr *);
+u32 K RegCreateKeyExW(u32, const wch *, u32, void *, u32, u32, void *, uptr *, u32 *);
 u32 K RegQueryValueExW(u32, const wch *, u32 *, u32 *, void *, u32 *);
 u32 K RegSetValueExW(u32, const wch *, u32, u32, const void *, u32);
 u32 K RegDeleteValueW(u32, const wch *);
@@ -36,7 +36,7 @@ void API MyFree(void *p) { release(p); }
 /** 장치 종류의 레지스트리 자리. 종류를 안 주면 종류들이 모여 있는 곳 */
 u32 API SetupDiOpenClassRegKeyExW(const u8 *g, u32 access, u32 flags, const wch *machine, void *x) {
   static const char hex[] = "0123456789ABCDEF";
-  wch b[200]; u32 h, e;
+  wch b[200]; uptr h; u32 e;
   put_text(b, flags & 2 ? L"System\\CurrentControlSet\\Control\\DeviceClasses" : L"System\\CurrentControlSet\\Control\\Class", 200);
   if (g) {
     static const u8 ORDER[] = {3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15};
@@ -44,7 +44,7 @@ u32 API SetupDiOpenClassRegKeyExW(const u8 *g, u32 access, u32 flags, const wch 
     for (int i = 0; i < 16; i++) { if (i == 4 || i == 6 || i == 8 || i == 10) *p++ = '-'; *p++ = hex[g[ORDER[i]] >> 4]; *p++ = hex[g[ORDER[i]] & 15]; }
     *p++ = '}'; *p = 0;
   }
-  if ((e = RegOpenKeyExW(0x80000002, b, 0, access, &h))) { SetLastError(g ? 0xE0000206 : e); return ~0u; }
+  if ((e = RegOpenKeyExW(0x80000002, b, 0, access, &h))) { SetLastError(g ? 0xE0000206 : e); return NOPE; }
   return h;
 }
 u32 API SetupDiOpenClassRegKeyExA(const u8 *g, u32 access, u32 flags, const char *machine, void *x) { return SetupDiOpenClassRegKeyExW(g, access, flags, NULL, x); }

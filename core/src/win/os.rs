@@ -46,7 +46,7 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     GetSystemWindowsDirectoryW 2 |x| x.out_s::<true>(x.a(0)?, x.a(1)?, "C:\\Windows");
     GetSystemWindowsDirectoryA 2 |x| x.out_s::<false>(x.a(0)?, x.a(1)?, "C:\\Windows");
     // 통로와 손잡이
-    CreatePipe 4 |x| { x.k.next_obj += 1; let id = x.k.next_obj; Rc::make_mut(&mut x.k.pipes).insert(id, Pipe::default()); let (r, w) = (x.k.open(Handle::Pipe(id, false)), x.k.open(Handle::Pipe(id, true))); let s = x.a(2)?; x.pass(r, s)?; x.pass(w, s)?; x.put32(x.a(0)?, r)?; x.put32(x.a(1)?, w)?; Ok(TRUE) };
+    CreatePipe 4 |x| { x.k.next_obj += 1; let id = x.k.next_obj; Rc::make_mut(&mut x.k.pipes).insert(id, Pipe::default()); let (r, w) = (x.k.open(Handle::Pipe(id, false)), x.k.open(Handle::Pipe(id, true))); let s = x.a(2)?; x.pass(r, s)?; x.pass(w, s)?; x.put_ptr(x.a(0)?, r)?; x.put_ptr(x.a(1)?, w)?; Ok(TRUE) };
     PeekNamedPipe 6 peek_pipe;
     DuplicateHandle 7 process::duplicate;
     GetHandleInformation 2 |x| { let Some(h) = x.k.handles.get(&x.a(0)?).copied() else { return Ok(x.err(6)) }; x.put32(x.a(1)?, h.pass as u32)?; Ok(TRUE) };
@@ -75,7 +75,7 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     GetProcessPriorityBoost 2 |x| { x.put32(x.a(1)?, 0)?; Ok(TRUE) };
     SetProcessPriorityBoost 2 |_| Ok(TRUE);
     SetThreadPriorityBoost 2 |_| Ok(TRUE);
-    GetProcessAffinityMask 3 |x| { x.put32(x.a(1)?, 1)?; x.put32(x.a(2)?, 1)?; Ok(TRUE) };
+    GetProcessAffinityMask 3 |x| { x.put_ptr(x.a(1)?, 1)?; x.put_ptr(x.a(2)?, 1)?; Ok(TRUE) };
     SetProcessAffinityMask 2 |_| Ok(TRUE);
     SetProcessWorkingSetSize 3 |_| Ok(TRUE);
     GetProcessIoCounters 2 |x| { x.put(x.a(1)?, &[0; 48], Origin::Other)?; Ok(TRUE) };
@@ -92,7 +92,7 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     GetModuleHandleExW 3 module_ex::<true>;
     GetProductInfo 5 |x| { x.put32(x.a(4)?, 1)?; Ok(TRUE) };
     // 메모리
-    GlobalMemoryStatus 1 |x| { let v = [32, 25, 0x4000_0000, 0x3000_0000, 0x7fff_f000, 0x6000_0000, 0x7ffe_0000, 0x7000_0000]; for (i, v) in v.into_iter().enumerate() { x.put32(x.a(0)? + 4 * i as u32, v)?; } Ok(0) };
+    GlobalMemoryStatus 1 |x| { let v = [8 + 6 * x.k.cell(), 25, 0x4000_0000, 0x3000_0000, 0x7fff_f000, 0x6000_0000, 0x7ffe_0000, 0x7000_0000]; x.lay(x.a(0)?, "ddpppppp", &v)?; Ok(0) };
     GlobalMemoryStatusEx 1 |x| { let a = x.a(0)?; let v = [25, 0x4000_0000, 0, 0x3000_0000, 0, 0x7fff_f000, 0, 0x6000_0000, 0, 0x7ffe_0000, 0, 0x7000_0000, 0, 0, 0]; for (i, v) in v.into_iter().enumerate() { x.put32(a + 4 + 4 * i as u32, v)?; } Ok(TRUE) };
     GlobalReAlloc 3 |x| if x.a(2)? & 0x80 != 0 { x.a(0) } else { realloc(x, x.a(0)?, x.a(1)?, x.a(2)? & 0x40 != 0) };
     LocalReAlloc 3 |x| if x.a(2)? & 0x80 != 0 { x.a(0) } else { realloc(x, x.a(0)?, x.a(1)?, x.a(2)? & 0x40 != 0) };
@@ -240,8 +240,9 @@ fn set_file_info(x: &mut Ctx) -> R {
         }
         // 이름 바꾸기: 덮어써도 되나, 기준 폴더, 이름 길이, 이름
         3 => {
-            let (over, n) = (x.m.read(p, 1)? != 0, x.m.read(p + 8, 4)?);
-            let b: Vec<u16> = x.m.read_bytes(p + 12, n)?.chunks(2).map(|c| c[0] as u16 | (c[1] as u16) << 8).collect();
+            let len = p + x.k.pick((8, 16));
+            let (over, n) = (x.m.read(p, 1)? != 0, x.m.read(len, 4)?);
+            let b: Vec<u16> = x.m.read_bytes(len + 4, n)?.chunks(2).map(|c| c[0] as u16 | (c[1] as u16) << 8).collect();
             let name = String::from_utf16_lossy(&b);
             let to = x.k.full(name.trim_start_matches("\\??\\").trim_start_matches("\\\\?\\"));
             super::kernel::rename_open(x, h, &f.path, &to, over)
@@ -553,7 +554,7 @@ fn set_env<const W: bool>(x: &mut Ctx) -> R {
             e.push((k, v));
             e.sort_by_key(|e| e.0.to_lowercase());
         }
-        _ => return Ok(x.err(203)),
+        _ => {} // 없는 것을 지우는 것도 성공이다
     }
     (x.k.env_a, x.k.env_w) = (0, 0); // 다음에 물을 때 새로 적는다
     Ok(TRUE)
@@ -584,7 +585,7 @@ fn module_ex<const W: bool>(x: &mut Ctx) -> R {
         let n = x.s::<W>(a)?;
         find_module(x, &n)
     };
-    x.put32(out, base.unwrap_or(0))?;
+    x.put_ptr(out, base.unwrap_or(0))?;
     if base.is_none() {
         x.err(126);
     }
@@ -620,7 +621,7 @@ pub fn system_information(x: &mut Ctx) -> R {
     let mut b: Vec<u8> = vec![];
     let words = |b: &mut Vec<u8>, v: &[u32]| v.iter().for_each(|v| b.extend(v.to_le_bytes()));
     match class {
-        0 => words(&mut b, &[0, 156_250, 4096, 0x20000, 1, 0x1ffff, 0x10000, 0x10000, 0x7ffe_ffff, 1, 1]),
+        0 => b = x.k.laid("dddddddpppb", &[0, 156_250, 4096, 0x20000, 1, 0x1ffff, 0x10000, 0x10000, 0x7ffe_ffff, 1, 1]),
         2 => {
             b = vec![0; 312];
             for (at, v) in [(44, 0x18000u32), (48, 0x9000), (52, 0x4c000), (56, 0xa000), (112, 0x900), (116, 0x500)] {
@@ -635,7 +636,9 @@ pub fn system_information(x: &mut Ctx) -> R {
         }
         5 => {
             let v = process::list(x);
-            let sizes: Vec<u32> = v.iter().map(|p| (184 + 64 * p.3 + 2 * p.2.len() as u32 + 2 + 7) & !7).collect();
+            // 프로그램 하나의 칸과 스레드 하나의 칸
+            let (one, each) = x.k.pick2((184, 64), (256, 80));
+            let sizes: Vec<u32> = v.iter().map(|p| (one + each * p.3 + 2 * p.2.len() as u32 + 2 + 7) & !7).collect();
             if sizes.iter().sum::<u32>() > cap {
                 if got != 0 {
                     x.put32(got, sizes.iter().sum())?;
@@ -645,14 +648,14 @@ pub fn system_information(x: &mut Ctx) -> R {
             for (i, p) in v.iter().enumerate() {
                 let start = b.len();
                 let name: Vec<u8> = p.2.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
-                let name_at = to + start as u32 + 184 + 64 * p.3;
+                let name_at = to + start as u32 + one + each * p.3;
                 words(&mut b, &[if i + 1 < v.len() { sizes[i] } else { 0 }, p.3, 0, 0, 0, 0, 0, 0, 0, 0]);
                 b.extend((if p.0 == x.k.pid() { time } else { 0 }).to_le_bytes());
                 b.extend((if p.0 == 0 { time / 2 } else { 0 }).to_le_bytes());
-                words(&mut b, &[name.len() as u32 * 0x10001 + 0x20000, if p.0 == 0 { 0 } else { name_at }, p.4, p.0, p.1, 40, 0, 0]);
                 let m = p.5 << 10;
-                words(&mut b, &[2 * m, 2 * m, m >> 12, m, m, 0, 0, 0, 0, m, m, m]);
-                b.resize(start + 184 + 64 * p.3 as usize, 0);
+                // 이름, 우선순위, 번호와 부모, 손잡이 수, 메모리를 얼마나 쓰는지
+                b.extend(x.k.laid("dpdppddpppdppppppppp", &[name.len() as u32 * 0x10001 + 0x20000, if p.0 == 0 { 0 } else { name_at }, p.4, p.0, p.1, 40, 0, 0, 2 * m, 2 * m, m >> 12, m, m, 0, 0, 0, 0, m, m, m]));
+                b.resize(start + (one + each * p.3) as usize, 0);
                 b.extend(name);
                 b.resize(start + sizes[i] as usize, 0);
             }
@@ -666,13 +669,14 @@ pub fn system_information(x: &mut Ctx) -> R {
         // 커널에 올라와 있는 것들. 주소와 크기는 지어낸 것이다
         11 => {
             let list = [("ntoskrnl.exe", 0x8280_0000u32, 0x41_2000u32), ("hal.dll", 0x82c1_2000, 0x3_7000), ("kdcom.dll", 0x8bc0_0000, 0x8000), ("ntfs.sys", 0x8be0_0000, 0x12_f000), ("tcpip.sys", 0x8c20_0000, 0x14_9000), ("win32k.sys", 0x9640_0000, 0x24_b000)];
-            words(&mut b, &[list.len() as u32]);
+            b = x.k.cell_bytes(list.len() as u32);
             for (i, (n, at, size)) in list.iter().enumerate() {
                 let (dir, skip) = if n.ends_with("sys") && *n != "win32k.sys" { ("\\SystemRoot\\system32\\drivers\\", 29) } else { ("\\SystemRoot\\system32\\", 21) };
                 let start = b.len();
-                words(&mut b, &[0, 0, *at, *size, 0x0800_4000, (i as u32) * 0x10001, 1 | skip << 16]);
+                b.extend(x.k.laid("pppdddd", &[0, 0, *at, *size, 0x0800_4000, (i as u32) * 0x10001, 1 | skip << 16]));
+                let head = b.len() - start;
                 b.extend(format!("{dir}{n}").bytes());
-                b.resize(start + 284, 0);
+                b.resize(start + head + 256, 0);
             }
         }
         0x15 => b = vec![0; 36],

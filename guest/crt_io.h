@@ -8,7 +8,7 @@ typedef struct { char *ptr; int cnt; char *base; int flag, file, charbuf, bufsiz
 #define F_EOF 16
 #define F_ERR 32
 #define F_RW 128
-typedef struct { void *h; u8 flag, pipech; u8 pad[2]; int init; u32 cs[6]; } Fd; // 36바이트
+typedef struct { void *h; u8 flag, pipech; u8 pad[2]; int init; Crit cs; } Fd; // 36바이트(64비트는 56)
 #define D_OPEN 1
 #define D_EOF 2
 #define D_PIPE 8
@@ -370,12 +370,33 @@ X int fgetpos(FILE *f, i64 *p) { *p = _ftelli64(f); return *p < 0 ? -1 : 0; }
 X int fsetpos(FILE *f, const i64 *p) { return _fseeki64(f, *p, 0); }
 X int _getw(FILE *f) { int v; return fread(&v, 4, 1, f) ? v : -1; }
 X int _putw(int v, FILE *f) { return fwrite(&v, 4, 1, f) ? v : -1; }
-// 넓은 글자. 글자 방식이면 한 바이트로 줄여 쓴다.
-X u16 fputwc(u16 c, FILE *f) { if (!(FD(f->file).flag & D_TEXT)) return fwrite(&c, 2, 1, f) ? c : 0xffff; return PUT(c < 256 ? c : '?', f) < 0 ? 0xffff : c; }
+// 넓은 글자. 글자 방식이면 지금 언어의 바이트로 바꿔 쓰고 읽는다.
+static int mb_one(wch *, const char *, u32);
+static u32 mb_len(u8);
+static wch half_out, half_in;
+static u16 put_as_lang(u16 c, FILE *f) {
+  char b[5]; int n = 0; wch high = half_out; half_out = 0;
+  if (c >> 10 == 0x36) { half_out = c; return c; } // 이모지처럼 두 칸짜리 글자는 뒤 칸을 기다린다
+  if (high) n = wc_one(b, high, c); else n = wc_one(b, c, 0);
+  if (n < 0) *b = '?', n = 1;
+  for (int i = 0; i < n; i++) if (PUT(b[i], f) < 0) return 0xffff;
+  return c;
+}
+X u16 fputwc(u16 c, FILE *f) { if (!(FD(f->file).flag & D_TEXT)) return fwrite(&c, 2, 1, f) ? c : 0xffff; return put_as_lang(c, f); }
 X u16 putwc(u16 c, FILE *f) { return fputwc(c, f); }
 X u16 putwchar(u16 c) { return fputwc(c, _iob + 1); }
 X u16 _fputwchar(u16 c) { return fputwc(c, _iob + 1); }
-X u16 fgetwc(FILE *f) { if (!(FD(f->file).flag & D_TEXT)) { u16 c; return fread(&c, 2, 1, f) ? c : 0xffff; } int c = GET(f); return c < 0 ? 0xffff : c; }
+static u16 get_as_lang(FILE *f) {
+  char b[4]; wch w[2]; int c;
+  if (half_in) { w[0] = half_in; half_in = 0; return *w; }
+  if ((c = GET(f)) < 0) return 0xffff;
+  *b = c; u32 n = 1, k = mb_len(c);
+  while (n < k && (c = GET(f)) >= 0) b[n++] = c;
+  if (mb_one(w, b, n) < 0) { *_errno() = 42; return 0xffff; }
+  half_in = w[1];
+  return *w;
+}
+X u16 fgetwc(FILE *f) { if (!(FD(f->file).flag & D_TEXT)) { u16 c; return fread(&c, 2, 1, f) ? c : 0xffff; } return get_as_lang(f); }
 X u16 getwc(FILE *f) { return fgetwc(f); }
 X u16 getwchar(void) { return fgetwc(_iob); }
 X u16 ungetwc(u16 c, FILE *f) { if (!(FD(f->file).flag & D_TEXT)) { if (ungetc(c >> 8, f) < 0) return 0xffff; } return ungetc(c & 255, f) < 0 ? 0xffff : c; }
@@ -459,17 +480,17 @@ static i64 unix_time(u64 t) { return t ? (i64)(t / 10000000) - 11644473600ll : 0
 #define FIND(D, T, NAME, ST, SZ, first, next, FF, FN2, cpy)                                                  \
   typedef struct { u32 attr; ST ct, at, wt; SZ size; T name[260]; } NAME;                                   \
   static void fill_##NAME(D *d, NAME *o) { o->attr = d->attr == 0x80 ? 0 : d->attr; o->ct = unix_time(d->ct); o->at = unix_time(d->at); o->wt = unix_time(d->wt); o->size = (u64)d->hi << 32 | d->lo; cpy(o->name, d->name); } \
-  X int first(const T *p, NAME *o) { D d; void *h = FF(p, &d); if (h == (void *)-1) return fail(); fill_##NAME(&d, o); return (int)h; } \
-  X int next(int h, NAME *o) { D d; if (!FN2((void *)h, &d)) return fail(); fill_##NAME(&d, o); return 0; }
-FIND(FindA, char, Fa, int, u32, _findfirst, _findnext, FindFirstFileA, FindNextFileA, strcpy)
-FIND(FindA, char, Fai64, int, i64, _findfirsti64, _findnexti64, FindFirstFileA, FindNextFileA, strcpy)
+  X iptr first(const T *p, NAME *o) { D d; void *h = FF(p, &d); if (h == (void *)-1) return fail(); fill_##NAME(&d, o); return (iptr)h; } \
+  X int next(iptr h, NAME *o) { D d; if (!FN2((void *)h, &d)) return fail(); fill_##NAME(&d, o); return 0; }
+FIND(FindA, char, Fa, Time, u32, _findfirst, _findnext, FindFirstFileA, FindNextFileA, strcpy)
+FIND(FindA, char, Fai64, Time, i64, _findfirsti64, _findnexti64, FindFirstFileA, FindNextFileA, strcpy)
 FIND(FindA, char, Fa64, i64, i64, _findfirst64, _findnext64, FindFirstFileA, FindNextFileA, strcpy)
 FIND(FindA, char, Fa6432, i64, u32, _findfirst64i32, _findnext64i32, FindFirstFileA, FindNextFileA, strcpy)
-FIND(FindW, wch, Fw, int, u32, _wfindfirst, _wfindnext, FindFirstFileW, FindNextFileW, wcscpy)
-FIND(FindW, wch, Fwi64, int, i64, _wfindfirsti64, _wfindnexti64, FindFirstFileW, FindNextFileW, wcscpy)
+FIND(FindW, wch, Fw, Time, u32, _wfindfirst, _wfindnext, FindFirstFileW, FindNextFileW, wcscpy)
+FIND(FindW, wch, Fwi64, Time, i64, _wfindfirsti64, _wfindnexti64, FindFirstFileW, FindNextFileW, wcscpy)
 FIND(FindW, wch, Fw64, i64, i64, _wfindfirst64, _wfindnext64, FindFirstFileW, FindNextFileW, wcscpy)
 FIND(FindW, wch, Fw6432, i64, u32, _wfindfirst64i32, _wfindnext64i32, FindFirstFileW, FindNextFileW, wcscpy)
-X int _findclose(int h) { return FindClose((void *)h) ? 0 : fail(); }
+X int _findclose(iptr h) { return FindClose((void *)h) ? 0 : fail(); }
 
 typedef struct { u16 mode; i16 nlink; u32 dev; i64 size, at, mt, ct; } St;
 static int exec_name(const char *p) { u32 n = strlen(p); return n > 4 && (!_stricmp(p + n - 4, ".exe") || !_stricmp(p + n - 4, ".com") || !_stricmp(p + n - 4, ".bat") || !_stricmp(p + n - 4, ".cmd")); }
@@ -506,8 +527,8 @@ static int stat_fd(int fd, St *s) {
   X int ps(const char *p, T_##ps *o) { St s; return cp_##ps(stat_path(p, &s), &s, o); }                       \
   X int fs(int fd, T_##ps *o) { St s; return cp_##ps(stat_fd(fd, &s), &s, o); }                               \
   X int ws(const wch *p, T_##ps *o) { St s; char b[600]; _snprintf(b, 600, "%S", p); return cp_##ps(stat_path(b, &s), &s, o); }
-STATS(u32, int, _fstat, _stat, _wstat)
-STATS(i64, int, _fstati64, _stati64, _wstati64)
+STATS(u32, Time, _fstat, _stat, _wstat)
+STATS(i64, Time, _fstati64, _stati64, _wstati64)
 STATS(i64, i64, _fstat64, _stat64, _wstat64)
 STATS(u32, int, _fstat32, _stat32, _wstat32)
 STATS(i64, int, _fstat32i64, _stat32i64, _wstat32i64)
@@ -519,10 +540,10 @@ static int touch(void *h, const i64 *t) {
   int ok = SetFileTime(h, NULL, &a, &m);
   return ok ? 0 : fail();
 }
-X int _utime(const char *p, const int *t) { i64 v[2]; if (t) v[0] = t[0], v[1] = t[1]; void *h = CreateFileA(p, 0x40000000, 3, NULL, 3, 0x02000000, NULL); int r = touch(h, t ? v : NULL); if (h != (void *)-1) CloseHandle(h); return r; }
-X int _utime32(const char *p, const int *t) { return _utime(p, t); }
+X int _utime(const char *p, const Time *t) { i64 v[2]; if (t) v[0] = t[0], v[1] = t[1]; void *h = CreateFileA(p, 0x40000000, 3, NULL, 3, 0x02000000, NULL); int r = touch(h, t ? v : NULL); if (h != (void *)-1) CloseHandle(h); return r; }
+X int _utime32(const char *p, const int *t) { Time v[2]; if (t) v[0] = t[0], v[1] = t[1]; return _utime(p, t ? v : NULL); }
 X int _utime64(const char *p, const i64 *t) { void *h = CreateFileA(p, 0x40000000, 3, NULL, 3, 0x02000000, NULL); int r = touch(h, t); if (h != (void *)-1) CloseHandle(h); return r; }
-X int _futime(int fd, const int *t) { i64 v[2]; if (t) v[0] = t[0], v[1] = t[1]; return touch(_get_osfhandle(fd), t ? v : NULL); }
+X int _futime(int fd, const Time *t) { i64 v[2]; if (t) v[0] = t[0], v[1] = t[1]; return touch(_get_osfhandle(fd), t ? v : NULL); }
 X int _futime64(int fd, const i64 *t) { return touch(_get_osfhandle(fd), t); }
 
 // 콘솔은 없다. 늘 눌린 글쇠가 없다고 답한다.

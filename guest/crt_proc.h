@@ -9,15 +9,15 @@ u32 K SearchPathW(const wch *, const wch *, const wch *, u32, wch *, wch **);
 static wch *w_of(const char *s) { int n = strlen(s) + 1; wch *w = malloc(2 * n); while (n--) w[n] = (u8)s[n]; return w; }
 // 켜고 나서 how에 따라: 0 기다린다, 1과 3 놓아둔다, 2 내가 물러난다, 4 콘솔과 떼어 놓는다
 static int launch(int how, const wch *app, wch *line, void *env, void **std) {
-  u32 si[17] = {68}; void *pi[4]; u32 code = 0;
-  if (std) { si[11] = 0x100; for (int i = 0; i < 3; i++) si[14 + i] = (u32)std[i]; }
+  struct { u32 size; void *skip[3]; u32 pos[7], flags; u16 show, n; void *room, *std[3]; } si = {sizeof si}; Made pi; u32 code = 0;
+  if (std) { si.flags = 0x100; for (int i = 0; i < 3; i++) si.std[i] = std[i]; }
   fflush(NULL);
-  if (!CreateProcessW(app, line, NULL, NULL, 1, (env ? 0x400 : 0) | (how == 4 ? 8 : 0), env, NULL, si, pi)) return fail();
-  CloseHandle(pi[1]);
+  if (!CreateProcessW(app, line, NULL, NULL, 1, (env ? 0x400 : 0) | (how == 4 ? 8 : 0), env, NULL, &si, &pi)) return fail();
+  CloseHandle((void *)pi.thread);
   if (how == 2) _exit(0);
-  if (how == 1 || how == 3) return (int)pi[0];
-  if (how == 4) { CloseHandle(pi[0]); return 0; }
-  WaitForSingleObject(pi[0], ~0u); GetExitCodeProcess(pi[0], &code); CloseHandle(pi[0]);
+  if (how == 1 || how == 3) return pi.proc;
+  if (how == 4) { CloseHandle((void *)pi.proc); return 0; }
+  WaitForSingleObject((void *)pi.proc, ~0u); GetExitCodeProcess((void *)pi.proc, &code); CloseHandle((void *)pi.proc);
   return code;
 }
 static wch *shell(wch *room) { if (!GetEnvironmentVariableW(L"ComSpec", room, 260)) wcscpy(room, L"C:\\Windows\\System32\\cmd.exe"); return room; }
@@ -28,9 +28,9 @@ X int system(const char *c) { wch *w; if (!c) return 1; w = w_of(c); int r = _ws
 // _popen: 통로 한쪽을 파일처럼 열어 주고, _pclose가 끝나기를 기다린다
 static struct { FILE *f; void *h; } piped[32];
 X FILE *_wpopen(const wch *c, const wch *m) {
-  void *r, *w, *std[3] = {GetStdHandle(-10), GetStdHandle(-11), GetStdHandle(-12)}; u32 sa[3] = {12, 0, 1}; wch sh[260]; int out = *m == 'w', k = 0;
+  void *r, *w, *std[3] = {GetStdHandle(-10), GetStdHandle(-11), GetStdHandle(-12)}; struct { u32 size; void *sd; int inherit; } sa = {sizeof sa, NULL, 1}; wch sh[260]; int out = *m == 'w', k = 0;
   while (k < 32 && piped[k].f) k++;
-  if (k == 32 || !CreatePipe(&r, &w, sa, 0)) return NULL;
+  if (k == 32 || !CreatePipe(&r, &w, &sa, 0)) return NULL;
   void *mine = out ? w : r, *his = out ? r : w;
   SetHandleInformation(mine, 1, 0); std[out ? 0 : 1] = his;
   wch *l = through(c); int h = launch(1, shell(sh), l, NULL, std); free(l); CloseHandle(his);

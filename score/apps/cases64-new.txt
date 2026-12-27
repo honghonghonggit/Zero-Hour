@@ -1,0 +1,43 @@
+# 처음 보는 64비트 프로그램. cases64.txt를 고쳐 가며 맞춘 뒤에 새로 모아 한 번에 잰 것이다. 형식은 같다.
+hyperfine/hyperfine.exe | --version |
+starship/starship.exe | print-config character |
+delta/delta.exe | --no-gitconfig --color-only | s1.txt
+gron/gron.exe | a.json |
+broot/broot.exe | --version |
+shfmt/shfmt.exe | --version |
+uncrustify/uncrustify.exe | -q -c - -f a.c --set indent_with_tabs=0 --set indent_columns=8 |
+oxipng/oxipng.exe | -q -o 2 --strip all --out o.png a.png |
+tree-sitter/tree-sitter.exe | --version |
+stylua/stylua.exe | - | a.lua
+jql/jql.exe | "\"name\"" a.json |
+htmlq/htmlq.exe | --text body | in.txt
+xq/xq.exe | --help |
+grex/grex.exe | -d abc123 def456 |
+ouch/ouch.exe | list p.zip |
+cue/cue.exe | eval a.json |
+opa/opa.exe | eval -i a.json "input.list[0] + 41" |
+numbat/numbat.exe | --no-config --no-init -e "3 km + 200 m -> m" |
+luajit/luajit.exe | a.lua |
+luajit/luajit.exe | -e "local t={} for i=1,200000 do t[i%7]=(t[i%7] or 0)+i end print(t[3], string.format('%.3f', math.sin(1)))" |
+zpaq/zpaq.exe | add o.zpaq in.txt -m1 -to x -until 20260101000000 |
+tetgen/tetgen.exe | -h |
+triangle/triangle.exe | -h |
+qhull/qconvex.exe | s | pairs.txt
+qhull/rbox.exe | 8 D3 t1 |
+qhull/qdelaunay.exe | - |
+glslang/glslang.exe | --version |
+spirv/spirv-as.exe | --help |
+wabt/wat2wasm.exe | --version |
+wabt/wasm-objdump.exe | -h hi.exe |
+thrift/thrift.exe | -version |
+esbuild/esbuild.exe | --minify --loader=js | a.lua
+esbuild/esbuild.exe | --loader=json --format=cjs | a.json
+bsdtar/bsdtar.exe | -tvf p.tar |
+bsdtar/bsdtar.exe | -cf o.tar --format=ustar --mtime 2020-01-01 in.txt |
+geosop/geosop.exe | -a "POLYGON((0 0,10 0,10 10,0 10,0 0))" -b "POINT(3 4)" distance |
+geosop/geosop.exe | -a "LINESTRING(0 0,5 5,9 1)" buffer 1 |
+mkcert/mkcert.exe | -help |
+sndfile-info/sndfile-info.exe | in.txt |
+msgfilter/msgcat.exe | --help |
+giftext/giftext.exe | a.png |
+xzdec/xzdec.exe | --version |

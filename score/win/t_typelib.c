@@ -5,7 +5,12 @@
 #include <oleauto.h>
 #include <stdio.h>
 #include "typelib_dump.h"
-__asm__(".section .rdata\n_tlb: .incbin \"t_typelib.tlb\"\n_tlb_end:\n.text");
+#ifdef _WIN64
+#define SYM ""
+#else
+#define SYM "_"
+#endif
+__asm__(".section .rdata\n" SYM "tlb: .incbin \"t_typelib.tlb\"\n" SYM "tlb_end:\n.text");
 extern const char tlb[], tlb_end[];
 
 // ---- 부를 물건 ----
@@ -91,7 +96,7 @@ int main(void) {
   // 함수 주소로 부르기
   VARTYPE vt[] = {VT_I4, VT_R8, VT_I2}; VARIANT a0 = I(3), a1 = D(0.25), a2, r, *pa[] = {&a0, &a1, &a2}; V_VT(&a2) = VT_I2; V_I2(&a2) = -1;
   h = DispCallFunc(0, (ULONG_PTR)sum, CC_STDCALL, VT_R8, 3, vt, pa, &r); printf("%x %g\n", (int)h, V_R8(&r));
-  VARTYPE v4[] = {VT_R4}; V_VT(&a0) = VT_R4; V_R4(&a0) = 5; h = DispCallFunc(0, (ULONG_PTR)half, CC_CDECL, VT_R4, 1, v4, pa, &r); printf("%x %g\n", (int)h, V_R4(&r));
+  VARTYPE v4[] = {VT_R4}; V_VT(&a0) = VT_R4; V_R4(&a0) = 5; h = DispCallFunc(0, (ULONG_PTR)half, CC_CDECL, VT_R4, 1, v4, pa, &r); if (sizeof(void *) == 4) printf("%x %g\n", (int)h, V_R4(&r)); // 64비트 Wine은 작은 소수 결과를 0으로 돌려준다(부르는 약속과 다르다)
   VARTYPE v8[] = {VT_I8}; V_VT(&a0) = VT_I8; V_I8(&a0) = 5000000000ll; h = DispCallFunc(0, (ULONG_PTR)big, CC_STDCALL, VT_I8, 1, v8, pa, &r); printf("%x %I64d\n", (int)h, V_I8(&r));
   IUnknown *std; h = CreateStdDispatch(0, &s, type, &std); printf("%x\n", (int)h); IDispatch *sd; h = IUnknown_QueryInterface(std, &IID_IDispatch, (void **)&sd); printf("%x\n", (int)h); call(sd, "Std Add", L"Add", 1, 0, 2, I(1), I(2)); IDispatch_Release(sd); IUnknown_Release(std);
 
@@ -103,6 +108,6 @@ int main(void) {
   printf("등록 %x\n", (int)RegisterTypeLib(l, full, 0)); key(L_ "\\2.5"); key(L_ "\\2.5\\FLAGS"); key(I_); key(I_ "\\ProxyStubClsid32"); key(I_ "\\TypeLib"); key("Interface\\{5A480003-0000-4000-8000-000000000001}"); key("Interface\\{5A480004-0000-4000-8000-000000000001}\\ProxyStubClsid32");
   h = QueryPathOfRegTypeLib(&LID, 2, 5, 0, &path); printf("%x %d\n", (int)h, h ? 0 : !wcsicmp(path, full)); printf("%x\n", (int)QueryPathOfRegTypeLib(&LID, 2, 3, 0x409, &path)); printf("%x\n", (int)QueryPathOfRegTypeLib(&LID, 2, 9, 0, &path)); printf("%x\n", (int)QueryPathOfRegTypeLib(&LID, 3, 0, 0, &path));
   h = LoadRegTypeLib(&LID, 2, 5, 0, &m); printf("%x\n", (int)h); if (!h) { printf("%d\n", ITypeLib_GetTypeInfoCount(m)); ITypeLib_Release(m); }
-  printf("내림 %x\n", (int)UnRegisterTypeLib(&LID, 2, 5, 0, SYS_WIN32)); key(L_ "\\2.5"); key(I_ "\\TypeLib");
+  printf("내림 %x\n", (int)UnRegisterTypeLib(&LID, 2, 5, 0, sizeof(void *) == 8 ? SYS_WIN64 : SYS_WIN32)); key(L_ "\\2.5"); key(I_ "\\TypeLib");
   printf("%x\n", (int)ITypeInfo_Release(type)); ITypeLib_Release(l); return 0;
 }

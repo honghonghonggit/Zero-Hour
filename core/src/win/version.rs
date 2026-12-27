@@ -19,7 +19,7 @@ fn info<const W: bool>(x: &mut Ctx, p: u32) -> Result<Vec<u8>, Stop> {
     let own = x.k.modules.iter().find(|m| m.path.eq_ignore_ascii_case(&p) || m.path.eq_ignore_ascii_case(&near)).map(|m| m.name.clone());
     let b = match x.k.file(&p) {
         Some(f) => f.data.to_vec(),
-        None => own.and_then(|n| pe::builtin(&n)).map(|b| b.1.to_vec()).unwrap_or_default(),
+        None => own.and_then(|n| pe::builtin(&n, x.k.long)).map(|b| b.1.to_vec()).unwrap_or_default(),
     };
     Ok(pe::Image::parse(&b).ok().and_then(|i| i.resource(16)).map(<[u8]>::to_vec).unwrap_or_default())
 }
@@ -93,7 +93,7 @@ fn query<const W: bool>(x: &mut Ctx) -> R {
         len = b.len() as u32;
         x.put(p, &b, Origin::Copy(x.m.at(at.value)))?;
     }
-    x.put32(out, p)?;
+    x.put_ptr(out, p)?;
     if n != 0 {
         x.put32(n, len)?;
     }

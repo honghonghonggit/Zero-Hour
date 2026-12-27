@@ -11,18 +11,18 @@ int K DeleteFileW(const wch *);
 int K MoveFileW(const wch *, const wch *);
 u32 K GetTempPathW(u32, wch *);
 
-typedef struct Hdr { u8 *data; u32 size, recorded, user, flags, loops; struct Hdr *next; u32 own; } Hdr;
+typedef struct Hdr { u8 *data; u32 size, recorded; uptr user; u32 flags, loops; struct Hdr *next; uptr own; } Hdr;
 typedef struct { u16 tag, ch; u32 rate, bytes; u16 align, bits; } Fmt;
 enum { DONE = 1, READY = 2, LOOP = 4, LOOP_END = 8, QUEUED = 16 };
 enum { OK = 0, BAD_DEVICE = 2, BAD_HANDLE = 5, NOMEM = 7, BAD_PARAM = 11, BAD_FORMAT = 32, STILL_PLAYING = 33, UNPREPARED = 34 };
 typedef struct Out {
-  u32 magic, rate, align, cb, arg, how, wake, thread, volume;
+  u32 magic, rate, align, how; uptr cb, arg; u32 wake, thread, volume;
   u32 since;            // 이때부터 재생해 왔다(밀리초)
   u32 base, end;        // 그때까지 재생한 양과, 맨 앞 버퍼가 끝나는 자리(바이트)
   u32 total;            // 되감은(Reset) 뒤로 다 재생한 양
   int paused, quit; u32 left;
   Hdr *head, *tail, *loop;
-  u32 lock[6];
+  Crit lock[1];
 } Out;
 #define OUT 0x3154554f
 
@@ -31,7 +31,7 @@ static u32 say(Out *o, u32 msg, u32 p) {
   switch (o->how) {
     case 0x10000: if (!post) post = (void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "PostMessageA"); if (post) post(o->cb, msg, (u32)o, p); break;
     case 0x20000: if (!post_thread) post_thread = (void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "PostThreadMessageA"); if (post_thread) post_thread(o->cb, msg, (u32)o, p); break;
-    case 0x30000: ((void (STD *)(u32, u32, u32, u32, u32))o->cb)((u32)o, msg, o->arg, p, 0); break;
+    case 0x30000: ((void (STD *)(u32, u32, uptr, uptr, uptr))o->cb)((u32)o, msg, o->arg, p, 0); break;
     case 0x50000: SetEvent(o->cb); break;
   }
   return OK;
@@ -75,7 +75,7 @@ static u32 caps(u8 *c, u32 n, int w) {
 }
 u32 API waveOutGetDevCapsW(u32 id, void *c, u32 n) { return id && id != ~0u && !out_of((Out *)id) ? BAD_DEVICE : !c ? BAD_PARAM : caps(c, n, 1); }
 u32 API waveOutGetDevCapsA(u32 id, void *c, u32 n) { return id && id != ~0u && !out_of((Out *)id) ? BAD_DEVICE : !c ? BAD_PARAM : caps(c, n, 0); }
-u32 API waveOutOpen(Out **out, u32 id, const Fmt *f, u32 cb, u32 arg, u32 flags) {
+u32 API waveOutOpen(Out **out, u32 id, const Fmt *f, uptr cb, uptr arg, u32 flags) {
   if (id && id != ~0u) return BAD_DEVICE;
   if (!f) return BAD_PARAM;
   int plain = f->tag == 1 && (f->bits == 8 || f->bits == 16 || f->bits == 24 || f->bits == 32) || f->tag == 3 && f->bits == 32 || f->tag == 0xfffe;
@@ -149,7 +149,7 @@ u32 API waveInGetErrorTextA(u32 e, char *b, u32 n) { return waveOutGetErrorTextA
 
 // ---- mmio: 조각(chunk)으로 된 소리 파일을 읽고 쓴다 ----
 
-typedef struct { u32 flags, fcc, proc, error, task; int size; u8 *buf, *next, *end_read, *end_write; int buf_at, at; u32 info[3], z1, z2, h; } Io; // 앞부분은 MMIOINFO와 같다
+typedef struct __attribute__((packed)) { u32 flags, fcc; void *proc; u32 error; uptr task; int size; u8 *buf, *next, *end_read, *end_write; int buf_at, at; u32 info[3], z1, z2; uptr h; } Io; // MMIOINFO와 같다. 이 머리글의 구조체는 64비트에서도 빈칸 없이 붙는다
 typedef struct { u32 id, size, type, at, flags; } Chunk;
 typedef struct { Io i; u32 file; int fsize, room, grows; u8 *mem; } Mm; // 파일을 통째로 메모리에 올려 두고, 쓴 것은 닫거나 비울 때 파일로 보낸다
 enum { E_MEM = 258, E_OPEN = 259, E_CLOSE, E_READ, E_WRITE, E_SEEK, E_CHUNK = 265, E_NOBUF = 266 };
@@ -225,9 +225,9 @@ u32 API mmioCreateChunk(Mm *m, Chunk *c, u32 f) {
 // ---- 악기 장치(MIDI)와 조이스틱은 꽂혀 있지 않다 ----
 
 #define NONE(name, code, ...) u32 API name(__VA_ARGS__) { return code; }
-NONE(midiInGetNumDevs, 0, void) NONE(midiInGetDevCapsA, 2, u32 i, void *c, u32 n) NONE(midiInGetDevCapsW, 2, u32 i, void *c, u32 n) NONE(midiInOpen, 2, u32 *h, u32 i, u32 a, u32 b, u32 f)
+NONE(midiInGetNumDevs, 0, void) NONE(midiInGetDevCapsA, 2, u32 i, void *c, u32 n) NONE(midiInGetDevCapsW, 2, u32 i, void *c, u32 n) NONE(midiInOpen, 2, uptr *h, u32 i, u32 a, u32 b, u32 f)
 NONE(midiInClose, 5, u32 h) NONE(midiInStart, 5, u32 h) NONE(midiInStop, 5, u32 h) NONE(midiInReset, 5, u32 h) NONE(midiInAddBuffer, 5, u32 h, void *b, u32 n) NONE(midiInPrepareHeader, 5, u32 h, void *b, u32 n) NONE(midiInUnprepareHeader, 5, u32 h, void *b, u32 n)
 NONE(midiOutClose, 5, u32 h) NONE(midiOutReset, 5, u32 h) NONE(midiOutShortMsg, 5, u32 h, u32 m) NONE(midiOutLongMsg, 5, u32 h, void *b, u32 n) NONE(midiOutPrepareHeader, 5, u32 h, void *b, u32 n) NONE(midiOutUnprepareHeader, 5, u32 h, void *b, u32 n) NONE(midiOutGetVolume, 5, u32 h, u32 *v)
-NONE(midiStreamClose, 5, u32 h) NONE(midiStreamOut, 5, u32 h, void *b, u32 n) NONE(midiStreamPause, 5, u32 h) NONE(midiStreamRestart, 5, u32 h) NONE(midiStreamStop, 5, u32 h) NONE(midiStreamProperty, 5, u32 h, void *b, u32 f) NONE(midiStreamPosition, 5, u32 h, void *t, u32 n) NONE(midiStreamOpen, 2, u32 *h, u32 *id, u32 n, u32 cb, u32 arg, u32 f)
+NONE(midiStreamClose, 5, u32 h) NONE(midiStreamOut, 5, u32 h, void *b, u32 n) NONE(midiStreamPause, 5, u32 h) NONE(midiStreamRestart, 5, u32 h) NONE(midiStreamStop, 5, u32 h) NONE(midiStreamProperty, 5, u32 h, void *b, u32 f) NONE(midiStreamPosition, 5, u32 h, void *t, u32 n) NONE(midiStreamOpen, 2, uptr *h, u32 *id, u32 n, u32 cb, u32 arg, u32 f)
 NONE(joySetCapture, 167, u32 w, u32 id, u32 ms, int c) NONE(joyReleaseCapture, 0, u32 id) NONE(joyGetThreshold, 167, u32 id, u32 *v) NONE(joySetThreshold, 167, u32 id, u32 v) NONE(joyConfigChanged, 0, u32 f)
 NONE(auxGetNumDevs, 0, void) NONE(auxGetDevCapsA, 2, u32 i, void *c, u32 n) NONE(auxGetDevCapsW, 2, u32 i, void *c, u32 n) NONE(auxGetVolume, 2, u32 i, u32 *v) NONE(auxSetVolume, 2, u32 i, u32 v)

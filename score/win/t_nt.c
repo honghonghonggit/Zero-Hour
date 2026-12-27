@@ -3,12 +3,12 @@
 #include <stdio.h>
 typedef struct { USHORT len, cap; void *p; } Str;
 typedef struct { ULONG size; HANDLE root; Str *name; ULONG attr; void *sd, *qos; } Attr;
-typedef struct { LONG st; ULONG info; } Io;
+typedef struct { LONG st; ULONG_PTR info; } Io;
 typedef struct { HANDLE pid, tid; } Cid;
 static HMODULE nt;
 #define F(ret, name, ...) ret (WINAPI *name)(__VA_ARGS__) = (void *)GetProcAddress(nt, #name)
 static Str S[8]; static Attr T[8]; static int turn;
-static Attr *N(const WCHAR *s, HANDLE root) { int i = turn++ & 7; S[i].len = 2 * lstrlenW(s); S[i].cap = S[i].len + 2; S[i].p = (void *)s; T[i] = (Attr){24, root, &S[i], 0x40}; return &T[i]; }
+static Attr *N(const WCHAR *s, HANDLE root) { int i = turn++ & 7; S[i].len = 2 * lstrlenW(s); S[i].cap = S[i].len + 2; S[i].p = (void *)s; T[i] = (Attr){sizeof(Attr), root, &S[i], 0x40}; return &T[i]; }
 static Str *V(const WCHAR *s) { return N(s, 0)->name; }
 #define SELF ((HANDLE)-1)
 static LONG (WINAPI *NtClose)(HANDLE);
@@ -35,7 +35,7 @@ static void sections(void) {
   WCHAR me[300]; GetModuleFileNameW(0, me, 300); HANDLE f = CreateFileW(me, GENERIC_READ | GENERIC_EXECUTE, 1, 0, 3, 0, 0);
   r = NtCreateSection(&h, SECTION_ALL_ACCESS, 0, 0, PAGE_EXECUTE_READ, SEC_IMAGE, f); a = 0; n = 0; printf("image %lx", r); r = NtMapViewOfSection(h, SELF, (void **)&a, 0, 0, 0, &n, 2, 0, PAGE_READONLY);
   IMAGE_NT_HEADERS *nh = (void *)(a + ((IMAGE_DOS_HEADER *)a)->e_lfanew); printf(" %lx %.2s %d", r, a, n == nh->OptionalHeader.SizeOfImage); // 두 번째 사본도 구역이 제자리에
-  char *me2 = (char *)GetModuleHandleW(0); IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(nh); printf(" %.5s %d\n", s->Name, !memcmp(me2 + s[1].VirtualAddress, a + s[1].VirtualAddress, 4));
+  char *me2 = (char *)GetModuleHandleW(0); IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(nh); printf(" %.5s %d\n", s->Name, !memcmp(me2 + s[1].VirtualAddress + 16, a + s[1].VirtualAddress + 16, 4));
   printf("unmap %lx\n", NtUnmapViewOfSection(SELF, a)); NtClose(h); CloseHandle(f);
 }
 static volatile LONG hits; static HANDLE ev;
@@ -45,7 +45,7 @@ static void WINAPI apc(void *a, void *b, void *c) { InterlockedAdd(&hits, (int)a
 static void threads(void) {
   F(LONG, NtCreateThreadEx, HANDLE *, ULONG, Attr *, HANDLE, void *, void *, ULONG, SIZE_T, SIZE_T, SIZE_T, void *); F(LONG, NtResumeThread, HANDLE, ULONG *); F(LONG, NtSuspendThread, HANDLE, ULONG *); F(LONG, NtWaitForSingleObject, HANDLE, BOOLEAN, LARGE_INTEGER *); F(LONG, NtQueueApcThread, HANDLE, void *, void *, void *, void *); F(LONG, NtOpenThread, HANDLE *, ULONG, Attr *, Cid *); F(LONG, NtOpenProcess, HANDLE *, ULONG, Attr *, Cid *);
   F(LONG, NtQueryInformationThread, HANDLE, int, void *, ULONG, ULONG *); F(LONG, NtWaitForMultipleObjects, ULONG, HANDLE *, int, BOOLEAN, LARGE_INTEGER *); F(LONG, NtGetContextThread, HANDLE, CONTEXT *); F(LONG, NtDuplicateObject, HANDLE, HANDLE, HANDLE, HANDLE *, ULONG, ULONG, ULONG); F(LONG, NtQueryObject, HANDLE, int, void *, ULONG, ULONG *); F(LONG, NtYieldExecution);
-  HANDLE h, k, p; ULONG was, g; struct { LONG exit; void *teb; Cid id; ULONG aff; LONG pr, base; } bi; Attr a = {24}; Cid me = {(HANDLE)GetCurrentProcessId(), 0}, no = {(HANDLE)0xfffff0, 0};
+  HANDLE h, k, p; ULONG was, g; struct { LONG exit; void *teb; Cid id; ULONG_PTR aff; LONG pr, base; } bi; Attr a = {sizeof a}; Cid me = {(HANDLE)GetCurrentProcessId(), 0}, no = {(HANDLE)0xfffff0, 0};
   long r = NtCreateThreadEx(&h, THREAD_ALL_ACCESS, 0, SELF, work, (void *)3, 1, 0, 0, 0, 0); printf("thread %lx %ld", r, hits); r = NtQueryInformationThread(h, 0, &bi, sizeof bi, &g); printf(" info %lx %lx %lu %d %d", r, bi.exit, g, bi.id.tid == (HANDLE)GetThreadId(h), bi.id.pid == me.pid);
   r = NtSuspendThread(h, &was); printf(" sus %lx %lu", r, was); NtResumeThread(h, &was); printf(" %lu", was); r = NtResumeThread(h, &was); printf(" res %lx %lu", r, was); printf(" wait %lx %ld", NtWaitForSingleObject(h, 0, 0), hits); NtQueryInformationThread(h, 0, &bi, sizeof bi, &g); printf(" exit %ld\n", bi.exit);
   NtClose(h);
@@ -71,11 +71,11 @@ static void registry(void) {
 static void files(void) {
   F(LONG, NtCreateFile, HANDLE *, ULONG, Attr *, Io *, LARGE_INTEGER *, ULONG, ULONG, ULONG, ULONG, void *, ULONG); F(LONG, NtWriteFile, HANDLE, HANDLE, void *, void *, Io *, const void *, ULONG, LARGE_INTEGER *, ULONG *); F(LONG, NtSetInformationFile, HANDLE, Io *, void *, ULONG, int); F(LONG, NtQueryDirectoryFile, HANDLE, HANDLE, void *, void *, Io *, void *, ULONG, int, BOOLEAN, Str *, BOOLEAN); F(LONG, NtQueryAttributesFile, Attr *, void *); F(LONG, NtQueryFullAttributesFile, Attr *, void *); F(LONG, NtQueryInformationFile, HANDLE, Io *, void *, ULONG, int);
   F(BOOLEAN, RtlDosPathNameToNtPathName_U, const WCHAR *, Str *, WCHAR **, void *);
-  CreateDirectoryA("ntdir", 0); Str full; RtlDosPathNameToNtPathName_U(L"ntdir", &full, 0, 0); Attr a = {24, 0, &full, 0x40}; Io io; HANDLE d, f;
+  CreateDirectoryA("ntdir", 0); Str full; RtlDosPathNameToNtPathName_U(L"ntdir", &full, 0, 0); Attr a = {sizeof(Attr), 0, &full, 0x40}; Io io; HANDLE d, f;
   long r = NtCreateFile(&d, FILE_LIST_DIRECTORY | SYNCHRONIZE, &a, &io, 0, 0, 7, 1, 0x21, 0, 0); printf("dir %lx %lu", r, io.info);
   r = NtCreateFile(&f, GENERIC_WRITE | GENERIC_READ | DELETE | SYNCHRONIZE, N(L"one.txt", d), &io, 0, 0x80, 7, 2, 0x60, 0, 0); printf(" new %lx %lu", r, io.info); HANDLE x; r = NtCreateFile(&x, GENERIC_READ | SYNCHRONIZE, N(L"one.txt", d), &io, 0, 0x80, 7, 2, 0x60, 0, 0); printf(" twice %lx", r); r = NtCreateFile(&x, GENERIC_READ | SYNCHRONIZE, N(L"nope", d), &io, 0, 0x80, 7, 1, 0x60, 0, 0); printf(" nope %lx\n", r);
   r = NtWriteFile(f, 0, 0, 0, &io, "0123456789", 10, 0, 0); printf("write %lx %lu", r, io.info); LARGE_INTEGER at = {.QuadPart = 4}; r = NtSetInformationFile(f, &io, &at, 8, 14); r |= NtSetInformationFile(f, &io, &at, 8, 20); printf(" cut %lx %lu\n", r, GetFileSize(f, 0));
-  ULONG q[20]; Str fs; RtlDosPathNameToNtPathName_U(L"ntdir\\one.txt", &fs, 0, 0); Attr fq = {24, 0, &fs, 0x40}; r = NtQueryFullAttributesFile(&fq, q); printf("full %lx %lu %lx", r, q[10], q[12] & ~0x2000); r = NtQueryAttributesFile(N(L"zip", d), q); printf(" %lx\n", r);
+  ULONG q[20]; Str fs; RtlDosPathNameToNtPathName_U(L"ntdir\\one.txt", &fs, 0, 0); Attr fq = {sizeof(Attr), 0, &fs, 0x40}; r = NtQueryFullAttributesFile(&fq, q); printf("full %lx %lu %lx", r, q[10], q[12] & ~0x2000); r = NtQueryAttributesFile(N(L"zip", d), q); printf(" %lx\n", r);
   CloseHandle(CreateFileA("ntdir\\two.log", GENERIC_WRITE, 0, 0, 2, 0, 0)); CreateDirectoryA("ntdir\\sub", 0);
   BYTE b[2000]; int c = 0; for (int again = 1;; again = 0) { r = NtQueryDirectoryFile(d, 0, 0, 0, &io, b, sizeof b, 3, 1, V(L"*"), again); if (r) break; WCHAR n[100] = {0}; memcpy(n, b + 94, *(ULONG *)(b + 60)); if (n[0] != '.') printf("[%ls %lu %d] ", n, *(ULONG *)(b + 40), *(ULONG *)(b + 56) >> 4 & 1), c++; } printf("%lx %d\n", r, c);
   r = NtQueryDirectoryFile(d, 0, 0, 0, &io, b, sizeof b, 1, 0, V(L"*.txt"), 1); printf("mask %lx %lu %.7ls", r, io.info, (WCHAR *)(b + 64)); r = NtQueryDirectoryFile(d, 0, 0, 0, &io, b, sizeof b, 1, 0, 0, 0); printf(" %lx\n", r);

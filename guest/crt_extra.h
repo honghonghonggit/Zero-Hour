@@ -30,7 +30,7 @@ int K GetUserDefaultLocaleName(wch *, int);
 X int __unguarded_readlc_active = 0, __setlc_active = 0, __lc_clike = 1;
 X int *___unguarded_readlc_active_add_func(void) { return &__unguarded_readlc_active; }
 X int ___setlc_active_func(void) { return 0; }
-X int ___mb_cur_max_l_func(void *l) { return 1; }
+X int ___mb_cur_max_l_func(void *l) { return __mb_cur_max; }
 static struct { void *info, *mb; } one_locale;
 X void *_wcreate_locale(int k, const wch *n) { return &one_locale; }
 X void *__create_locale(int k, const char *n) { return &one_locale; }
@@ -145,19 +145,19 @@ X void *_lsearch_s(const void *k, void *b, u32 *n, u32 w, CmpS f, void *x) { voi
 X int wmemmove_s(wch *d, u32 cap, const wch *s, u32 n) { if (!n) return 0; if (!d || !s) return WRONG; if (n > cap) return TOO_SMALL; memmove(d, s, 2 * n); return 0; }
 
 // ---- 메모리 ----
-X void *_aligned_offset_malloc(u32 n, u32 a, u32 off) { char *p = malloc(n + a + 4); if (!p) return p; u32 q = (((u32)p + 4 + off + a - 1) & -a) - off; if (q < (u32)p + 4) q += a; ((void **)q)[-1] = p; return (void *)q; }
+X void *_aligned_offset_malloc(u32 n, u32 a, u32 off) { char *p = malloc(n + a + sizeof p); if (!p) return p; u32 q = (((u32)p + sizeof p + off + a - 1) & -a) - off; if (q < (u32)p + sizeof p) q += a; ((void **)q)[-1] = p; return (void *)q; }
 X void *_aligned_offset_realloc(void *p, u32 n, u32 a, u32 off) { void *q = n ? _aligned_offset_malloc(n, a, off) : NULL; if (p && q) { u32 have = _msize(((void **)p)[-1]) - ((u8 *)p - ((u8 **)p)[-1]); memcpy(q, p, have < n ? have : n); } if (p && (q || !n)) _aligned_free(p); return q; }
 X void *_aligned_offset_recalloc(void *p, u32 c, u32 s, u32 a, u32 off) { u32 n = c * s, have = p ? _msize(((void **)p)[-1]) - ((u8 *)p - ((u8 **)p)[-1]) : 0; char *q = _aligned_offset_realloc(p, n, a, off); if (q && n > have) memset(q + have, 0, n - have); return q; }
 X void *_aligned_recalloc(void *p, u32 c, u32 s, u32 a) { return _aligned_offset_recalloc(p, c, s, a, 0); }
-X void *_malloc_base(u32 n) { return malloc(n); }
-X void *_calloc_base(u32 a, u32 b) { return calloc(a, b); }
-X void *_realloc_base(void *p, u32 n) { return realloc(p, n); }
+X void *_malloc_base(uptr n) { return malloc(n); }
+X void *_calloc_base(uptr a, uptr b) { return calloc(a, b); }
+X void *_realloc_base(void *p, uptr n) { return realloc(p, n); }
 X void _free_base(void *p) { free(p); }
-X void _freea(void *p) { if (p && ((u32 *)p)[-2] == 0xdddd) free((u32 *)p - 2); } // 힙에서 얻은 것에만 표가 붙어 있다
+X void _freea(void *p) { u32 *h = (u32 *)p - PICK(2, 4); if (p && *h == 0xdddd) free(h); } // 힙에서 얻은 것에만 표가 붙어 있다
 X void _freea_s(void *p) { _freea(p); }
 X int _heapset(u32 c) { return -2; }
 X int _heapwalk(void *e) { return -5; } // 더 볼 것이 없다
-X int _heapused(u32 *a, u32 *b) { return 0; }
+X int _heapused(uptr *a, uptr *b) { return 0; }
 X u32 _set_malloc_crt_max_wait(u32 v) { return 0; }
 X u32 _get_sbh_threshold(void) { return 0; }
 X int _set_sbh_threshold(u32 v) { return 0; }
@@ -187,7 +187,7 @@ X int _swprintf_c(wch *b, u32 cap, const wch *m, ...) { VA(_vswprintf_c(b, cap, 
 X int _vswprintf(wch *b, const wch *m, va_list a) { return vs(b, 0x7fffffff, m, 1, a, 0); }
 X int vsnprintf(char *b, u32 cap, const char *m, va_list a) { int n = vs(b, cap, m, 0, a, 1); if (b && cap && (u32)n >= cap) b[cap - 1] = 0; return n; }
 /** "%2$s %1$d"의 인자를 적힌 차례대로 늘어놓고 번호를 지운 서식을 만든다. 번호가 없으면 0 */
-static int in_order(const void *m, int wide, u32 *a, wch *f, u32 *v) {
+static int in_order(const void *m, int wide, uptr *a, wch *f, uptr *v) {
 #define FC(i) (wide ? ((const wch *)m)[i] : ((const u8 *)m)[i])
   u32 at[20] = {0}, big[20] = {0}; int found = 0, n = 0, k = 0;
   for (int pass = 0; pass < 2; pass++) {
@@ -207,7 +207,7 @@ static int in_order(const void *m, int wide, u32 *a, wch *f, u32 *v) {
       if (!c) return 0;
       f[n++] = c; c = p_low(c);
       if (c == 'f' || c == 'e' || c == 'g') wide64 = 1;
-      if (!pass) big[no] = wide64; else if (k < 40) { v[k++] = a[at[no]]; if (wide64) v[k++] = a[at[no] + 1]; }
+      if (!pass) big[no] = wide64 && sizeof *a == 4; else if (k < 40) { v[k++] = a[at[no]]; if (big[no]) v[k++] = a[at[no] + 1]; }
     }
     if (!pass) for (int i = 1, o = 0; i < 20; i++) { at[i] = o; o += 1 + big[i]; }
   }
@@ -215,8 +215,8 @@ static int in_order(const void *m, int wide, u32 *a, wch *f, u32 *v) {
 }
 /** 넓은 서식으로 바꿔 부르므로 %s의 뜻이 뒤집히지 않게 %S로 고쳐 준다 */
 static int vs_p(void *b, u32 cap, const void *m, int wide, va_list a) {
-  wch f[1100]; u32 v[48];
-  if (!in_order(m, wide, (u32 *)a, f, v)) return vs(b, cap, m, wide, a, 0);
+  wch f[1100]; uptr v[48];
+  if (!in_order(m, wide, (uptr *)a, f, v)) return vs(b, cap, m, wide, a, 0);
   if (wide) return vs(b, cap, f, 1, (va_list)v, 0);
   char g[1100]; int i = 0; do g[i] = f[i]; while (f[i++]);
   return vs(b, cap, g, 0, (va_list)v, 0);
@@ -306,9 +306,9 @@ X int _ungetwch(int c) { return _ungetch(c); }
 static int key(void) { if (back_c != -1) { int c = back_c; back_c = -1; return c; } return _getch(); }
 X int _getwch(void) { return key() & 0xffff; }
 X int _getwche(void) { return key() & 0xffff; }
-X int _cgets_s(char *b, u32 cap, u32 *got) { u32 n = 0; int c; while (n + 1 < cap && (c = key()) != -1 && c != '\r' && c != '\n') b[n++] = c; if (cap) b[n] = 0; if (got) *got = n; return 0; }
+X int _cgets_s(char *b, u32 cap, uptr *got) { u32 n = 0; int c; while (n + 1 < cap && (c = key()) != -1 && c != '\r' && c != '\n') b[n++] = c; if (cap) b[n] = 0; if (got) *got = n; return 0; }
 X char *_cgets(char *b) { u32 n; _cgets_s(b + 2, (u8)*b, &n); b[1] = n; return b + 2; }
-X int _cgetws_s(wch *b, u32 cap, u32 *got) { u32 n = 0; int c; while (n + 1 < cap && (c = key()) != -1 && c != '\r' && c != '\n') b[n++] = c; if (cap) b[n] = 0; if (got) *got = n; return 0; }
+X int _cgetws_s(wch *b, u32 cap, uptr *got) { u32 n = 0; int c; while (n + 1 < cap && (c = key()) != -1 && c != '\r' && c != '\n') b[n++] = c; if (cap) b[n] = 0; if (got) *got = n; return 0; }
 X int _fputchar(int c) { return fputc(c, _iob + 1); }
 X int _fgetwchar(void) { return fgetwc(_iob); }
 X wch *_getws(wch *b) { int n = 0, c; while ((c = fgetwc(_iob)) != 0xffff && c != '\n') b[n++] = c; if (c == 0xffff && !n) return NULL; b[n] = 0; return b; }
@@ -327,10 +327,10 @@ X wch *_wtempnam(const wch *dir, const wch *pre) { char d[300], p[100]; if (dir)
 X int _mktemp_s(char *t, u32 n) { return _mktemp(t) ? 0 : WRONG; }
 X wch *_wmktemp(wch *t) { char b[400]; u32 n = WideCharToMultiByte(0, 0, t, -1, b, 400, NULL, NULL); if (!_mktemp(b)) return NULL; for (u32 i = 0; i < 7 && i < n; i++) t[n - 1 - i] = b[n - 1 - i]; return t; }
 X int _wmktemp_s(wch *t, u32 n) { return _wmktemp(t) ? 0 : WRONG; }
-X int _wutime(const wch *p, const int *t) { i64 v[2]; if (t) v[0] = t[0], v[1] = t[1]; void *h = CreateFileW(p, 0x40000000, 3, NULL, 3, 0x02000000, NULL); int r = touch(h, t ? v : NULL); if (h != (void *)-1) CloseHandle(h); return r; }
-X int _wutime32(const wch *p, const int *t) { return _wutime(p, t); }
+X int _wutime(const wch *p, const Time *t) { i64 v[2]; if (t) v[0] = t[0], v[1] = t[1]; void *h = CreateFileW(p, 0x40000000, 3, NULL, 3, 0x02000000, NULL); int r = touch(h, t ? v : NULL); if (h != (void *)-1) CloseHandle(h); return r; }
+X int _wutime32(const wch *p, const int *t) { Time v[2]; if (t) v[0] = t[0], v[1] = t[1]; return _wutime(p, t ? v : NULL); }
 X int _wutime64(const wch *p, const i64 *t) { void *h = CreateFileW(p, 0x40000000, 3, NULL, 3, 0x02000000, NULL); int r = touch(h, t); if (h != (void *)-1) CloseHandle(h); return r; }
-X int _futime32(int fd, const int *t) { return _futime(fd, t); }
+X int _futime32(int fd, const int *t) { Time v[2]; if (t) v[0] = t[0], v[1] = t[1]; return _futime(fd, t ? v : NULL); }
 X wch *_wgetdcwd(int d, wch *b, int n) { if (!d || d == _getdrive()) return _wgetcwd(b, n); char t[300]; if (!_getdcwd(d, t, 300)) return NULL; u32 k = strlen(t) + 1; if (!b) b = malloc(2 * (k > n ? k : n)); else if (k > n) { *_errno() = 34; return NULL; } for (u32 i = 0; i < k; i++) b[i] = (u8)t[i]; return b; }
 X u32 _getdiskfree(u32 d, u32 *o) { char r[4] = "A:\\"; r[0] += d - 1; u32 sec, by, fr, tot; if (!GetDiskFreeSpaceA(d ? r : NULL, &sec, &by, &fr, &tot)) return GetLastError(); o[0] = tot; o[1] = fr; o[2] = sec; o[3] = by; return 0; }
 #define SEARCH(T, env, s, s_s, find, get, set, len) \
@@ -349,12 +349,12 @@ static wch *wide_of(const char *s) { static wch b[2][64]; static int k; wch *w =
 X int asctime_s(char *b, u32 n, const Tm *t) { if (!b || n < 26 || !t) return WRONG; strcpy(b, asctime(t)); return 0; }
 X wch *_wasctime(const Tm *t) { return wide_of(asctime(t)); }
 X int _wasctime_s(wch *b, u32 n, const Tm *t) { if (!b || n < 26 || !t) return WRONG; wcscpy(b, wide_of(asctime(t))); return 0; }
-X int _ctime32_s(char *b, u32 n, const int *t) { if (!b || n < 26 || !t || *t < 0) return WRONG; strcpy(b, ctime(t)); return 0; }
+X int _ctime32_s(char *b, u32 n, const int *t) { if (!b || n < 26 || !t || *t < 0) return WRONG; strcpy(b, _ctime32(t)); return 0; }
 X int _ctime64_s(char *b, u32 n, const i64 *t) { char *s; if (!b || n < 26 || !t || !(s = _ctime64(t))) return WRONG; strcpy(b, s); return 0; }
-X wch *_wctime(const int *t) { char *s = ctime(t); return s ? wide_of(s) : NULL; }
-X wch *_wctime32(const int *t) { return _wctime(t); }
+X wch *_wctime(const Time *t) { char *s = ctime(t); return s ? wide_of(s) : NULL; }
+X wch *_wctime32(const int *t) { Time v = *t; return _wctime(&v); }
 X wch *_wctime64(const i64 *t) { char *s = _ctime64(t); return s ? wide_of(s) : NULL; }
-X int _wctime32_s(wch *b, u32 n, const int *t) { if (!b || n < 26 || !t || *t < 0) return WRONG; wcscpy(b, _wctime(t)); return 0; }
+X int _wctime32_s(wch *b, u32 n, const int *t) { if (!b || n < 26 || !t || *t < 0) return WRONG; wcscpy(b, _wctime32(t)); return 0; }
 X int _wctime64_s(wch *b, u32 n, const i64 *t) { wch *s; if (!b || n < 26 || !t || !(s = _wctime64(t))) return WRONG; wcscpy(b, s); return 0; }
 X int _strdate_s(char *b, u32 n) { if (!b || !n) return WRONG; if (n < 9) { *b = 0; return TOO_SMALL; } _strdate(b); return 0; }
 X int _strtime_s(char *b, u32 n) { if (!b || !n) return WRONG; if (n < 9) { *b = 0; return TOO_SMALL; } _strtime(b); return 0; }
@@ -362,18 +362,17 @@ X wch *_wstrdate(wch *b) { char t[12]; return wcscpy(b, wide_of(_strdate(t))); }
 X wch *_wstrtime(wch *b) { char t[12]; return wcscpy(b, wide_of(_strtime(t))); }
 X int _wstrdate_s(wch *b, u32 n) { if (!b || !n) return WRONG; if (n < 9) { *b = 0; return TOO_SMALL; } _wstrdate(b); return 0; }
 X int _wstrtime_s(wch *b, u32 n) { if (!b || !n) return WRONG; if (n < 9) { *b = 0; return TOO_SMALL; } _wstrtime(b); return 0; }
-X void _ftime32(void *o) { _ftime(o); }
-X int _ftime32_s(void *o) { if (!o) return WRONG; _ftime(o); return 0; }
+X int _ftime32_s(void *o) { if (!o) return WRONG; _ftime32(o); return 0; }
 X int _ftime64_s(void *o) { if (!o) return WRONG; _ftime64(o); return 0; }
 X int _timespec64_get(struct { i64 s; int ns; } *o, int base) { u64 t; if (!o || base != 1) return 0; GetSystemTimeAsFileTime(&t); o->s = t / 10000000 - 11644473600ull; o->ns = t % 10000000 * 100; return 1; }
 X int _timespec32_get(struct { int s, ns; } *o, int base) { u64 t; if (!o || base != 1) return 0; GetSystemTimeAsFileTime(&t); o->s = t / 10000000 - 11644473600ull; o->ns = t % 10000000 * 100; return 1; }
-X void _getsystime(Tm *o) { int t = time(NULL); *o = *localtime(&t); }
+X void _getsystime(Tm *o) { Time t = time(NULL); *o = *localtime(&t); }
 X u32 _setsystime(Tm *t, u32 ms) { return 0; }
 X int *__p__dstbias(void) { return &_dstbias; }
 X int *__dstbias(void) { return &_dstbias; }
 X int _get_dstbias(int *o) { *o = _dstbias; return 0; }
 X char **__tzname(void) { return _tzname; }
-X int _get_tzname(u32 *n, char *b, u32 cap, int i) { u32 k = strlen(_tzname[i & 1]) + 1; *n = k; if (!b) return 0; return strcpy_s(b, cap, _tzname[i & 1]); }
+X int _get_tzname(uptr *n, char *b, u32 cap, int i) { u32 k = strlen(_tzname[i & 1]) + 1; *n = k; if (!b) return 0; return strcpy_s(b, cap, _tzname[i & 1]); }
 
 // ---- 오류 글 ----
 X int _strerror_s(char *b, u32 n, const char *s) { if (!b || !n) return WRONG; char *t = _strerror(s); u32 i = 0; for (; t[i] && i + 1 < n; i++) b[i] = t[i]; b[i] = 0; return 0; }
@@ -402,21 +401,20 @@ X int _atoldbl(void *o, char *s) { L v = strtod(s, NULL); memcpy(o, &v, 10); ret
 X int _ecvt_s(char *b, u32 cap, double v, int n, int *pt, int *neg) { char *s = _ecvt(v, n, pt, neg); return strcpy_s(b, cap, s); }
 X int _fcvt_s(char *b, u32 cap, double v, int n, int *pt, int *neg) { char *s = _fcvt(v, n, pt, neg); return strcpy_s(b, cap, s); }
 X int _gcvt_s(char *b, u32 cap, double v, int n) { char t[100]; _gcvt(v, n > 60 ? 60 : n, t); return strcpy_s(b, cap, t); }
-X int mbsrtowcs_s(u32 *r, wch *d, u32 cap, const char **s, u32 n, void *st) { int e = mbstowcs_s(r, d, cap, *s, n); if (!e && d) *s = NULL; return e; }
-X int wcsrtombs_s(u32 *r, char *d, u32 cap, const wch **s, u32 n, void *st) { int e = wcstombs_s(r, d, cap, *s, n); if (!e && d) *s = NULL; return e; }
-X int wcrtomb_s(u32 *r, char *d, u32 cap, wch c, void *st) { if (r) *r = 1; if (!d) return 0; if (!cap) return TOO_SMALL; *d = c < 256 ? c : '?'; return 0; }
+X int mbsrtowcs_s(uptr *r, wch *d, u32 cap, const char **s, u32 n, void *st) { int e = mbstowcs_s(r, d, cap, *s, n); if (!e && d) *s = NULL; return e; }
+X int wcsrtombs_s(uptr *r, char *d, u32 cap, const wch **s, u32 n, void *st) { int e = wcstombs_s(r, d, cap, *s, n); if (!e && d) *s = NULL; return e; }
 /** UTF-8에서 한 글자. 두 칸짜리 글자의 뒤 반쪽은 st에 남겨 둔다 */
-static u32 utf8(u32 *c, const u8 *s, u32 n) {
+static int utf8(u32 *c, const u8 *s, u32 n) {
   if (!n) return -2; u32 k = *s < 0x80 ? 1 : *s >> 5 == 6 ? 2 : *s >> 4 == 14 ? 3 : *s >> 3 == 30 ? 4 : 0; if (!k) { *_errno() = 42; return -1; }
   *c = k == 1 ? *s : *s & 0x7f >> k; for (u32 i = 1; i < k; i++) { if (i >= n) return -2; if (s[i] >> 6 != 2) { *_errno() = 42; return -1; } *c = *c << 6 | s[i] & 63; } return *c ? k : 0;
 }
-X u32 mbrtoc32(u32 *o, const char *s, u32 n, u32 *st) { u32 c = 0; if (!s) return 0; u32 k = utf8(&c, (u8 *)s, n); if (k < 5 && o) *o = c; return k; }
-X u32 mbrtoc16(wch *o, const char *s, u32 n, u32 *st) { static u32 own; if (!st) st = &own; if (*st) { if (o) *o = *st; *st = 0; return -3; } u32 c = 0; if (!s) return 0; u32 k = utf8(&c, (u8 *)s, n); if (k > 4) return k; if (c > 0xffff) { *st = 0xdc00 | c & 0x3ff; c = 0xd800 + (c - 0x10000 >> 10); } if (o) *o = c; return k; }
+X iptr mbrtoc32(u32 *o, const char *s, u32 n, u32 *st) { u32 c = 0; if (!s) return 0; int k = utf8(&c, (u8 *)s, n); if (k >= 0 && o) *o = c; return k; }
+X iptr mbrtoc16(wch *o, const char *s, u32 n, u32 *st) { static u32 own; if (!st) st = &own; if (*st) { if (o) *o = *st; *st = 0; return -3; } u32 c = 0; if (!s) return 0; int k = utf8(&c, (u8 *)s, n); if (k < 0) return k; if (c > 0xffff) { *st = 0xdc00 | c & 0x3ff; c = 0xd800 + (c - 0x10000 >> 10); } if (o) *o = c; return k; }
 X u32 c32rtomb(char *d, u32 c, void *st) { if (!d) return 1; if (c < 0x80) { d[0] = c; return 1; } int n = c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; for (int i = n - 1; i; i--) d[i] = 0x80 | c & 63, c >>= 6; d[0] = (0xf00 >> n & 0xf0) | (n == 2 ? 0xc0 : n == 3 ? 0xe0 : 0xf0) | c; return n; }
 X u32 c16rtomb(char *d, wch c, u32 *st) { static u32 own; if (!st) st = &own; if (c >> 10 == 0x36) { *st = c; return 0; } if (c >> 10 == 0x37) { u32 v = 0x10000 + ((*st & 0x3ff) << 10) + (c & 0x3ff); *st = 0; return c32rtomb(d, v, NULL); } return c32rtomb(d, c, NULL); }
 
 // ---- 실수 상태 ----
-X int fegetround(void) { wch c; __asm__ volatile("fnstcw %0" : "=m"(c)); return c >> 2 & 0x300; }
+X int fegetround(void) { wch c; __asm__ volatile("fnstcw %0" : "=m"(c)); return sizeof(uptr) == 8 ? _controlfp(0, 0) & 0x300 : c >> 2 & 0x300; }
 X int fesetround(int r) { if (r & ~0x300) return 1; _controlfp(r, 0x300); return 0; }
 X int fegetenv(u32 *e) { e[0] = _controlfp(0, 0); e[1] = _statusfp(); return 0; }
 X int fesetenv(const u32 *e) { _controlfp(e[0], ~0u); return 0; }
@@ -442,8 +440,8 @@ X u32 _get_output_format(void) { return 0; }
 X u32 _set_output_format(u32 f) { return 0; } // 1이면 지수를 두 자리로 쓴다. 아직 따르지 않는다
 
 // ---- 프로그램과 스레드 ----
-X int *__threadid(void) { char *teb; __asm__("movl %%fs:0x18,%0" : "=r"(teb)); return (int *)(teb + 0x24); }
-X u32 __threadhandle(void) { return ~1u; }
+X int *__threadid(void) { return (int *)(uptr)(fs_get(PICK(0x18, 0x30)) + TID); }
+X iptr __threadhandle(void) { return -2; }
 X void *_getptd(void) { return ptd(); }
 X int _initptd(void *p, void *l) { return 0; }
 X u32 __get_flsindex(void) { return slot; }
@@ -478,6 +476,7 @@ X void *_CRT_RTC_INIT(void *a, void **b, int c, int d, int e) { return NULL; }
 X void *_CRT_RTC_INITW(void *a, void **b, int c, int d, int e) { return NULL; }
 X void _vacopy(va_list *d, va_list s) { *d = s; }
 X int _is_exception_typeof(const TypeInfo *t, void *p) { return 0; }
+#ifndef _WIN64
 /** 시험판(디버그)이 스택이 어긋났는지 보는 자리: ZF가 꺼져 있으면 어긋난 것 */
 __asm__(".globl __chkesp\n__chkesp:\n jne 1f\n ret\n1: int3\n ret\n"
   ".globl __inp\n__inp:\n mov $0xff,%eax\n ret\n .globl __outp\n__outp:\n mov 8(%esp),%eax\n ret\n"
@@ -491,6 +490,7 @@ __asm__(".globl __chkesp\n__chkesp:\n jne 1f\n ret\n1: int3\n ret\n"
   ".section .drectve\n .ascii \" -export:_chkesp -export:_inp -export:_inpw=_inp -export:_inpd=_inp -export:_outp -export:_outpw=_outp -export:_outpd=_outp"
   " -export:_adj_fdiv_m32 -export:_adj_fdiv_m64 -export:_adj_fdiv_m16i -export:_adj_fdiv_m32i -export:_adj_fdivr_m32 -export:_adj_fdivr_m64 -export:_adj_fdivr_m16i -export:_adj_fdivr_m32i"
   " -export:_adj_fpatan -export:_adj_fprem -export:_adj_fprem1 -export:_adj_fptan -export:_safe_fdiv -export:_safe_fdivr -export:_safe_fprem -export:_safe_fprem1\"\n .text\n");
+#endif
 
 // ---- C++ 이름 풀기. type_info::name()이 쓴다 ----
 
@@ -561,12 +561,12 @@ X void __ExceptionPtrSwap(Eptr *a, Eptr *b) { Eptr t = *a; *a = *b; *b = t; }
 X u8 __ExceptionPtrToBool(const Eptr *e) { return e->h != NULL; }
 X u8 __ExceptionPtrCompare(const Eptr *a, const Eptr *b) { return a->h == b->h; }
 static void hold(Eptr *e, const void *obj, Throw *t) {
-  CatchType *c = t->types->t[0];
+  uptr base = image(t); CatchType *c = REF(CatchType, base, REF(CatchTypes, base, t->types)->t[0]);
   Held *h = calloc(1, sizeof *h + c->size); h->ref = 1;
-  h->r.code = CXX; h->r.flags = 1; h->r.n = 3; h->r.info[0] = 0x19930520; h->r.info[1] = (u32)h->obj; h->r.info[2] = (u32)t;
-  if (c->copy && !(c->props & 1)) this_call(c->copy, h->obj, (void *)obj, c->props & 4); else memmove(h->obj, obj, c->size);
+  h->r.code = CXX; h->r.flags = 1; h->r.n = PICK(3, 4); h->r.info[0] = 0x19930520; h->r.info[1] = (uptr)h->obj; h->r.info[2] = (uptr)t; if (base) h->r.info[3] = base;
+  if (c->copy && !(c->props & 1)) this_call(REF(void, base, c->copy), h->obj, (void *)obj, c->props & 4); else memmove(h->obj, obj, c->size);
   e->h = h;
 }
 X void __ExceptionPtrCurrentException(Eptr *e) { Rec *r = ptd()->exc; e->h = NULL; if (r && r->code == CXX && r->info[2]) hold(e, (void *)r->info[1], (Throw *)r->info[2]); }
 X void __ExceptionPtrCopyException(Eptr *e, const void *obj, const void *t) { e->h = NULL; hold(e, obj, (Throw *)t); }
-X void __ExceptionPtrRethrow(const Eptr *e) { if (!e->h) terminate(); RaiseException(CXX, 1, 3, e->h->r.info); }
+X void __ExceptionPtrRethrow(const Eptr *e) { if (!e->h) terminate(); RaiseException(CXX, 1, e->h->r.n, e->h->r.info); }

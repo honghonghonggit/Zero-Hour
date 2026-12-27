@@ -15,7 +15,7 @@ u32 K CreateEventW(void *, int, int, const wch *);
 int K SetEvent(u32);
 int K ResetEvent(u32);
 int K CloseHandle(u32);
-u32 K WaitForMultipleObjectsEx(u32, const u32 *, int, u32, int);
+u32 K WaitForMultipleObjectsEx(u32, const uptr *, int, u32, int);
 u32 K CreateThread(void *, u32, void *, void *, u32, u32 *);
 u32 K GetModuleHandleW(const wch *);
 u32 K GetProcAddress(u32, const char *);
@@ -47,19 +47,20 @@ int API WSAStartup(u16 v, u8 *p) {
   if (!(u8)v) return 10092;
   memset(p, 0, 400);
   *(u16 *)p = (u8)v > 2 || (u8)v == 2 && v >> 8 > 2 ? 0x202 : v; *(u16 *)(p + 2) = 0x202;
-  memcpy(p + 4, "WinSock 2.0", 12); memcpy(p + 4 + 257, "Running", 8);
-  if ((u8)v == 1) *(u16 *)(p + 390) = 32767, *(u16 *)(p + 392) = 65467;
+  u8 *say = p + PICK(4, 16), *room = p + PICK(390, 4); // 64비트에서는 글자가 수들 뒤에 온다
+  memcpy(say, "WinSock 2.0", 12); memcpy(say + 257, "Running", 8);
+  if ((u8)v == 1) *(u16 *)room = 32767, *(u16 *)(room + 2) = 65467;
   begun++; return 0;
 }
 int API WSACleanup(void) { if (early()) return -1; begun--; return 0; }
-u32 API socket(int af, int type, int pr) { return early() ? -1 : ZhSocket(af, type); }
+iptr API socket(int af, int type, int pr) { return early() ? -1 : (int)ZhSocket(af, type); }
 u32 API WSAGetLastError(void) { return GetLastError(); }
 void API WSASetLastError(u32 e) { SetLastError(e); }
 u32 API htons(u32 v) { return SWAP(v); }
 u32 API ntohs(u32 v) { return SWAP(v); }
 u32 API htonl(u32 v) { return __builtin_bswap32(v); }
 u32 API ntohl(u32 v) { return __builtin_bswap32(v); }
-int API __WSAFDIsSet(u32 s, const u32 *set) { for (u32 i = 0; i < *set; i++) if (set[1 + i] == s) return 1; return 0; }
+int API __WSAFDIsSet(u32 s, const struct { u32 n; uptr s[1]; } *set) { for (u32 i = 0; i < set->n; i++) if (set->s[i] == s) return 1; return 0; }
 
 // ---- 주소를 글자로, 글자를 주소로 ----
 /** 1.2.3.4뿐 아니라 1.2, 0x7f.1, 016843009 같은 옛 표기도 읽는다. 읽은 칸 수를 돌려준다(0 = 주소가 아니다) */
@@ -83,7 +84,12 @@ static char *num(char *p, u32 v) { char t[12]; int n = 0; do t[n++] = '0' + v % 
 static char *spell(char *p, u32 ip) { for (int i = 0; i < 4; i++) { p = num(p, ip >> 8 * i & 255); if (i < 3) *p++ = '.'; } *p = 0; return p; }
 
 /** 스레드마다 하나씩 두는 답 자리 */
-typedef struct { char dots[16]; struct { char *name, **alias; short type, n; char **list; } host; char *none[1], *list[2]; u32 ip; char name[260]; struct { char *name, **alias; u16 port; char *proto; } serv; struct { char *name, **alias; short n; } proto; } Desk;
+#ifdef _WIN64
+typedef struct { char *name, **alias, *proto; u16 port; } Serv; // 64비트에서만 차례가 다르다
+#else
+typedef struct { char *name, **alias; u16 port; char *proto; } Serv;
+#endif
+typedef struct { char dots[16]; struct { char *name, **alias; short type, n; char **list; } host; char *none[1], *list[2]; u32 ip; char name[260]; Serv serv; struct { char *name, **alias; short n; } proto; } Desk;
 static u32 slot;
 static Desk *desk(void) { Desk *d = TlsGetValue(slot); if (!d) TlsSetValue(slot, d = grab(sizeof *d)); return d; }
 u32 API inet_addr(const char *s) { u32 ip; if (!s) return -1; if (*s == ' ' && !s[1]) return 0; return parse(s, &ip) ? ip : (u32)-1; }
@@ -133,7 +139,7 @@ static void *proto(int i) { Desk *d = desk(); d->none[0] = NULL; d->proto.name =
 void *API getprotobyname(const char *s) { for (int i = 0; i < 4; i++) if (same(s, PROTO[i].name)) return proto(i); SetLastError(11004); return NULL; }
 void *API getprotobynumber(int n) { for (int i = 0; i < 4; i++) if (PROTO[i].n == n) return proto(i); SetLastError(11004); return NULL; }
 
-typedef struct Info { int flags, family, type, proto; u32 n; void *name; Addr *addr; struct Info *next; } Info;
+typedef struct Info { int flags, family, type, proto; uptr n; void *name; Addr *addr; struct Info *next; } Info;
 /** getaddrinfo의 답은 한 덩어리로 만든다. 놓을 때도 덩어리째 놓는다 */
 static int info(const char *s, const char *port, const Info *want, Info **out, int wide) {
   u32 ip = 0, p = 0; Info w = {0}; *out = NULL; if (early()) return 10093;
@@ -166,16 +172,16 @@ int API getnameinfo(const Addr *a, int n, char *h, u32 hn, char *s, u32 sn, int 
 int API GetNameInfoW(const Addr *a, int n, wch *h, u32 hn, wch *s, u32 sn, int fl) { char x[32], y[32]; int r = names(a, n, x, y, fl); if (r) return r; if (h && hn) { if (hn <= len(x)) return SetLastError(122), 122; MultiByteToWideChar(0, 0, x, -1, h, hn); } if (s && sn) { if (sn <= len(y)) return SetLastError(122), 122; MultiByteToWideChar(0, 0, y, -1, s, sn); } return 0; }
 
 // ---- 다른 이름의 같은 일 ----
-u32 API WSASocketW(int af, int type, int pr, void *i, u32 g, u32 f) { return socket(af, type, pr); }
-u32 API WSASocketA(int af, int type, int pr, void *i, u32 g, u32 f) { return socket(af, type, pr); }
-u32 API WSAAccept(u32 s, void *a, int *n, void *pick, u32 arg) { return accept(s, a, n); }
+iptr API WSASocketW(int af, int type, int pr, void *i, u32 g, u32 f) { return socket(af, type, pr); }
+iptr API WSASocketA(int af, int type, int pr, void *i, u32 g, u32 f) { return socket(af, type, pr); }
+iptr API WSAAccept(u32 s, void *a, int *n, void *pick, u32 arg) { return (int)accept(s, a, n); }
 int API WSAConnect(u32 s, const void *a, int n, void *x, void *y, void *q, void *g) { return connect(s, a, n); }
 u32 API WSACreateEvent(void) { return CreateEventW(NULL, 1, 0, NULL); }
 int API WSACloseEvent(u32 e) { return CloseHandle(e); }
 int API WSASetEvent(u32 e) { return SetEvent(e); }
 int API WSAResetEvent(u32 e) { return ResetEvent(e); }
 /** 말 없는 서버가 끊는 때처럼 시간이 지나야 생기는 일이 있어서, 그때마다 깨어 다시 본다 */
-u32 API WSAWaitForMultipleEvents(u32 n, const u32 *e, int all, u32 ms, int alert) {
+u32 API WSAWaitForMultipleEvents(u32 n, const uptr *e, int all, u32 ms, int alert) {
   u32 from = GetTickCount();
   for (;;) {
     u32 used = GetTickCount() - from, left = ms == -1 ? -1 : used < ms ? ms - used : 0, next = ZhNetWait(), t = next < left ? next : left;
@@ -189,7 +195,7 @@ int API WSAIsBlocking(void) { return 0; }
 // ---- 소식을 창 메시지로 받기 ----
 // 진짜는 윈도우가 메시지를 보낸다. 여기서는 심부름 스레드 하나가 모든 소켓의 소식을 기다렸다 보낸다.
 typedef struct Post { struct Post *next; u32 s, wnd, msg, mask; } Post;
-static Post *posts; static u32 bell, lock[8];
+static Post *posts; static uptr bell; static Crit lock[1];
 static int (STD *send_to)(u32, u32, u32, u32);
 static int (STD *exists)(u32);
 static int courier_ready(void) {
@@ -227,7 +233,7 @@ static u32 later(u32 wnd, u32 msg, void *h, u8 *to, int cap) {
   static u32 task = 0x100; struct { char *name, **alias; short type, n; char **list; } *a = h, *b = (void *)to;
   if (!courier_ready()) { SetLastError(10022); return 0; }
   u32 err = GetLastError(), n = 0;
-  if (h) { n = 16 + 4 + 8 + 4 + len(a->name) + 1; if ((int)n > cap) err = 10055; else { err = 0; char **l = (char **)(to + 16); l[0] = NULL; l[1] = (char *)(l + 3); l[2] = NULL; *(u32 *)l[1] = *(u32 *)a->list[0]; b->name = (char *)(l + 4); memcpy(b->name, a->name, len(a->name) + 1); b->alias = l; b->type = 2; b->n = 4; b->list = l + 1; } }
+  if (h) { n = sizeof *b + 4 * sizeof(char *) + len(a->name) + 1; if ((int)n > cap) err = 10055; else { err = 0; char **l = (char **)(b + 1); l[0] = NULL; l[1] = (char *)(l + 3); l[2] = NULL; *(u32 *)l[1] = *(u32 *)a->list[0]; b->name = (char *)(l + 4); memcpy(b->name, a->name, len(a->name) + 1); b->alias = l; b->type = 2; b->n = 4; b->list = l + 1; } }
   send_to(wnd, msg, ++task, n | err << 16); return task;
 }
 u32 API WSAAsyncGetHostByName(u32 wnd, u32 msg, const char *s, u8 *to, int cap) { return later(wnd, msg, gethostbyname(s), to, cap); }

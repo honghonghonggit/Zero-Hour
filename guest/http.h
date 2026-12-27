@@ -44,7 +44,7 @@ static void putn(Text *t, u32 v) { char b[12]; int n = 12; do b[--n] = '0' + v %
 typedef struct {
   u32 kind, up; char *agent, *host, *user, *pass, *verb, *path, *heads, *url; u16 port; u8 secure, service, chunk;
   u32 sock; int sent, got; Text head, body; u32 at; // 답의 머리글과 본문, 어디까지 읽어 갔는가
-  void *back; u32 ctx, mask, async; } Web;
+  void *back; uptr ctx; u32 mask, async; } Web;
 static Web *webs[1024];
 static Web *web(u32 h, u32 kind) { u32 i = (h - 0xcc0000) / 4 - 1; Web *w = h > 0xcc0000 && !(h & 3) && i < 1024 ? webs[i] : NULL; return w && (!kind || w->kind == kind) ? w : NULL; }
 static u32 hand(Web w) { for (u32 i = 0; i < 1024; i++) if (!webs[i]) { *(webs[i] = alloc(sizeof w)) = w; return 0xcc0004 + 4 * i; } return fail(8); }

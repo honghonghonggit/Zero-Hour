@@ -1,0 +1,254 @@
+[
+ {
+  "app": "hyperfine/hyperfine.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "starship/starship.exe",
+  "args": "print-config character",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "delta/delta.exe",
+  "args": "--no-gitconfig --color-only",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "gron/gron.exe",
+  "args": "a.json",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "broot/broot.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "shfmt/shfmt.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "uncrustify/uncrustify.exe",
+  "args": "-q -c - -f a.c --set indent_with_tabs=0 --set indent_columns=8",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "oxipng/oxipng.exe",
+  "args": "-q -o 2 --strip all --out o.png a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "tree-sitter/tree-sitter.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "stylua/stylua.exe",
+  "args": "-",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "jql/jql.exe",
+  "args": "\"\\\"name\\\"\" a.json",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "htmlq/htmlq.exe",
+  "args": "--text body",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xq/xq.exe",
+  "args": "--help",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "grex/grex.exe",
+  "args": "-d abc123 def456",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "ouch/ouch.exe",
+  "args": "list p.zip",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "cue/cue.exe",
+  "args": "eval a.json",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "opa/opa.exe",
+  "args": "eval -i a.json \"input.list[0] + 41\"",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "numbat/numbat.exe",
+  "args": "--no-config --no-init -e \"3 km + 200 m -> m\"",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "luajit/luajit.exe",
+  "args": "a.lua",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "luajit/luajit.exe",
+  "args": "-e \"local t={} for i=1,200000 do t[i%7]=(t[i%7] or 0)+i end print(t[3], string.format('%.3f', math.sin(1)))\"",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "zpaq/zpaq.exe",
+  "args": "add o.zpaq in.txt -m1 -to x -until 20260101000000",
+  "ok": false,
+  "why": "[Some(Exit(0))] 명령 2810280 · 0.02초 · 초당 12178만 · 메모리 10MB · 저장점 6"
+ },
+ {
+  "app": "tetgen/tetgen.exe",
+  "args": "-h",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "triangle/triangle.exe",
+  "args": "-h",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "qhull/qconvex.exe",
+  "args": "s",
+  "ok": false,
+  "why": "[Some(Exit(1))] 명령 63721 · 0.00초 · 초당 8095만 · 메모리 1MB · 저장점 1"
+ },
+ {
+  "app": "qhull/rbox.exe",
+  "args": "8 D3 t1",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "qhull/qdelaunay.exe",
+  "args": "-",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "glslang/glslang.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "spirv/spirv-as.exe",
+  "args": "--help",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "wabt/wat2wasm.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "wabt/wasm-objdump.exe",
+  "args": "-h hi.exe",
+  "ok": false,
+  "why": "[Some(Exit(1))] 명령 93943 · 0.00초 · 초당 5959만 · 메모리 2MB · 저장점 1"
+ },
+ {
+  "app": "thrift/thrift.exe",
+  "args": "-version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "esbuild/esbuild.exe",
+  "args": "--minify --loader=js",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "esbuild/esbuild.exe",
+  "args": "--loader=json --format=cjs",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "bsdtar/bsdtar.exe",
+  "args": "-tvf p.tar",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "bsdtar/bsdtar.exe",
+  "args": "-cf o.tar --format=ustar --mtime 2020-01-01 in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "geosop/geosop.exe",
+  "args": "-a \"POLYGON((0 0,10 0,10 10,0 10,0 0))\" -b \"POINT(3 4)\" distance",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "geosop/geosop.exe",
+  "args": "-a \"LINESTRING(0 0,5 5,9 1)\" buffer 1",
+  "ok": false,
+  "why": "[Some(Exit(0))] 명령 984938 · 0.02초 · 초당 6434만 · 메모리 5MB · 저장점 2"
+ },
+ {
+  "app": "mkcert/mkcert.exe",
+  "args": "-help",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "sndfile-info/sndfile-info.exe",
+  "args": "in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "msgfilter/msgcat.exe",
+  "args": "--help",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "giftext/giftext.exe",
+  "args": "a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xzdec/xzdec.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ }
+]

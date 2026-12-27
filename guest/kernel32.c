@@ -5,7 +5,7 @@
 void *K HeapAlloc(void *, u32, u32);
 void *K HeapReAlloc(void *, u32, void *, u32);
 int K HeapFree(void *, u32, void *);
-u32 K HeapSize(void *, u32, void *);
+uptr K HeapSize(void *, u32, void *);
 u32 K ZhLoad(const void *, int, u32, u32 *);
 int K ZhFind(u32, u32 *);
 int K ZhDrop(u32);
@@ -22,9 +22,9 @@ void *K ZhFilter(void *);
 void *K RtlAddVectoredExceptionHandler(u32, void *);
 u32 K RtlRemoveVectoredExceptionHandler(void *);
 u32 K ZhSleepEx(u32);
-u32 K ZhWaitEx(u32, const u32 *, int, u32);
-int K ZhTakeApc(u32 *);
-int K ZhQueueApc(u32, void *, u32, u32, u32);
+u32 K ZhWaitEx(u32, const uptr *, int, u32);
+int K ZhTakeApc(uptr *);
+int K ZhQueueApc(uptr, void *, uptr, uptr, uptr);
 u32 K WaitForSingleObject(void *, u32);
 void *K CreateThread(void *, u32, void *, void *, u32, u32 *);
 void *K CreateEventW(void *, int, int, const wch *);
@@ -76,11 +76,15 @@ void *API LoadLibraryA(const char *n) { return load(n, 0, 0); }
 void *API LoadLibraryW(const wch *n) { return load(n, 1, 0); }
 void *API LoadLibraryExA(const char *n, void *h, u32 f) { return load(n, 0, f); }
 void *API LoadLibraryExW(const wch *n, void *h, u32 f) { return load(n, 1, f); }
+/** 끝내기 전에 DLL들에게 알린다. 제 버퍼에 남은 출력을 이때 내보내는 DLL이 있다 */
+void K ZhExit(u32) __attribute__((noreturn));
+u32 K ZhLeave(u32 *);
+void API ExitProcess(u32 code) { u32 f, base; while ((f = ZhLeave(&base))) ((int (STD *)(u32, u32, void *))f)(base, 0, (void *)1); ZhExit(code); }
 void API FreeLibraryAndExitThread(void *m, u32 c) { ExitThread(c); }
 
 // ---- 예외 ----
 
-void API RaiseException(u32 code, u32 flags, u32 n, const u32 *args) {
+void API RaiseException(u32 code, u32 flags, u32 n, const uptr *args) {
   Rec r = {code, flags & 1, NULL, RaiseException, n > 15 ? 15 : n};
   if (args) for (u32 i = 0; i < r.n; i++) r.info[i] = args[i]; else r.n = 0;
   ZhRaise(&r);
@@ -94,20 +98,20 @@ int API UnhandledExceptionFilter(Ptrs *p) { ZhCrash(p->rec); return 1; }
 
 // ---- 맡긴 일(APC)과 타이머 큐 ----
 
-static void run_apc(void) { u32 a[4]; while (ZhTakeApc(a)) ((void (STD *)(u32, u32, u32))a[0])(a[1], a[2], a[3]); }
+static void run_apc(void) { uptr a[4]; while (ZhTakeApc(a)) ((void (STD *)(uptr, uptr, uptr))a[0])(a[1], a[2], a[3]); }
 u32 API SleepEx(u32 t, int alert) { if (!alert) { Sleep(t); return 0; } u32 r = ZhSleepEx(t); if (r == 0xC0) run_apc(); return r; }
-u32 API WaitForMultipleObjectsEx(u32 n, const u32 *h, int all, u32 t, int alert) {
-  extern u32 K WaitForMultipleObjects(u32, const u32 *, int, u32);
+u32 API WaitForMultipleObjectsEx(u32 n, const uptr *h, int all, u32 t, int alert) {
+  extern u32 K WaitForMultipleObjects(u32, const uptr *, int, u32);
   if (!alert) return WaitForMultipleObjects(n, h, all, t);
   u32 r = ZhWaitEx(n, h, all, t);
   if (r == 0xC0) run_apc();
   return r;
 }
-u32 API WaitForSingleObjectEx(u32 h, u32 t, int alert) { return WaitForMultipleObjectsEx(1, &h, 0, t, alert); }
-u32 API SignalObjectAndWait(void *s, u32 h, u32 t, int alert) { SetEvent(s); return WaitForSingleObjectEx(h, t, alert); }
-static void STD user_apc(u32 f, u32 v, u32 z) { ((void (STD *)(u32))f)(v); }
-u32 API QueueUserAPC(void *f, u32 h, u32 v) { return ZhQueueApc(h, user_apc, (u32)f, v, 0); }
-static void STD call_apc(u32 f, u32 a, u32 b) { ((void (*)(u32, u32))f)(a, b); }
+u32 API WaitForSingleObjectEx(uptr h, u32 t, int alert) { return WaitForMultipleObjectsEx(1, &h, 0, t, alert); }
+u32 API SignalObjectAndWait(void *s, uptr h, u32 t, int alert) { SetEvent(s); return WaitForSingleObjectEx(h, t, alert); }
+static void STD user_apc(uptr f, uptr v, uptr z) { ((void (STD *)(uptr))f)(v); }
+u32 API QueueUserAPC(void *f, uptr h, uptr v) { return ZhQueueApc(h, user_apc, (uptr)f, v, 0); }
+static void STD call_apc(uptr f, uptr a, uptr b) { ((void (*)(uptr, uptr))f)(a, b); }
 
 typedef struct Timer { struct Timer *next; void (STD *f)(void *, int); void *arg; u32 due, every; int dead; } Timer;
 typedef struct { Timer *list; void *wake, *thread; } Queue;
@@ -172,21 +176,33 @@ int API InitOnceExecuteOnce(void *once, int (STD *f)(void *, void *, void **), v
 // ---- 한 줄 목록(SList). 한 명령처럼 다뤄야 하지만, 함수가 짧고 차례가 바뀌는 곳을 cmpxchg8b로 막는다 ----
 
 typedef struct Entry { struct Entry *next; } Entry;
+#ifdef _WIN64 // 머리가 16바이트다: 개수와 번호 한 칸, 첫 자리 한 칸. 한꺼번에 바꾸려고 cmpxchg16b를 쓴다
+typedef union __attribute__((aligned(16))) { u64 q[2]; struct { u16 depth, seq; u32 more; Entry *first; }; } SList;
+static int swap(SList *h, const SList *a, const SList *b) {
+  u64 lo = a->q[0], hi = a->q[1]; u8 ok;
+  __asm__ volatile("lock cmpxchg16b %0\n sete %1" : "+m"(*h), "=q"(ok), "+a"(lo), "+d"(hi) : "b"(b->q[0]), "c"(b->q[1]) : "cc");
+  return ok;
+}
+static SList look(SList *h) { SList a; a.q[0] = h->q[0]; a.q[1] = h->q[1]; return a; }
+#else
 typedef union { u64 v; struct { Entry *first; u16 depth, seq; }; } SList;
-void API InitializeSListHead(SList *h) { h->v = 0; }
+static int swap(SList *h, const SList *a, const SList *b) { return __sync_bool_compare_and_swap(&h->v, a->v, b->v); }
+static SList look(SList *h) { SList a; a.v = h->v; return a; }
+#endif
+void API InitializeSListHead(SList *h) { memset(h, 0, sizeof *h); }
 Entry *API InterlockedPushEntrySList(SList *h, Entry *e) {
-  SList a, b;
-  do { a.v = h->v; e->next = a.first; b.first = e; b.depth = a.depth + 1; b.seq = a.seq + 1; } while (!__sync_bool_compare_and_swap(&h->v, a.v, b.v));
+  SList a, b = {0};
+  do { a = look(h); e->next = a.first; b.first = e; b.depth = a.depth + 1; b.seq = a.seq + 1; } while (!swap(h, &a, &b));
   return a.first;
 }
 Entry *API InterlockedPopEntrySList(SList *h) {
-  SList a, b;
-  do { a.v = h->v; if (!a.first) return NULL; b.first = a.first->next; b.depth = a.depth - 1; b.seq = a.seq + 1; } while (!__sync_bool_compare_and_swap(&h->v, a.v, b.v));
+  SList a, b = {0};
+  do { a = look(h); if (!a.first) return NULL; b.first = a.first->next; b.depth = a.depth - 1; b.seq = a.seq + 1; } while (!swap(h, &a, &b));
   return a.first;
 }
 Entry *API InterlockedFlushSList(SList *h) {
-  SList a, b;
-  do { a.v = h->v; b.v = 0; } while (!__sync_bool_compare_and_swap(&h->v, a.v, b.v));
+  SList a, b = {0};
+  do { a = look(h); } while (!swap(h, &a, &b));
   return a.first;
 }
 u16 API QueryDepthSList(SList *h) { return h->depth; }
@@ -197,8 +213,8 @@ i64 API InterlockedCompareExchange64(i64 *p, i64 n, i64 c) { return __sync_val_c
 typedef struct { u32 a, t; u16 v, w, named, ids; struct { u32 name, off; } e[]; } Dir;
 static Dir *res_root(u32 base) {
   if (base >> 24 == 0x7b || *(u16 *)base != 0x5A4D) return NULL; // 0x7b……은 본체가 대신하는 DLL이라 파일이 없다
-  u32 pe = base + *(u32 *)(base + 60), rva = *(u32 *)(pe + 24 + 96 + 16);
-  return rva && *(u32 *)(pe + 24 + 92) > 2 ? (Dir *)(base + rva) : NULL;
+  u32 pe = base + *(u32 *)(base + 60), rva = *(u32 *)(pe + 24 + PICK(96, 112) + 16);
+  return rva && *(u32 *)(pe + 24 + PICK(92, 108)) > 2 ? (Dir *)(base + rva) : NULL;
 }
 static int same_name(const wch *a, const wch *s) {
   u32 n = *s++;
@@ -244,7 +260,7 @@ u32 API SizeofResource(void *m, u32 *r) { return r ? r[1] : 0; }
 void *API LoadResource(void *m, u32 *r) { if (!m) m = GetModuleHandleW(NULL); return r ? (void *)(((u32)m & ~3) + r[0]) : NULL; }
 void *API LockResource(void *p) { return p; }
 int API FreeResource(void *p) { return 0; }
-int API EnumResourceNamesW(void *m, const wch *type, int (STD *f)(void *, const wch *, wch *, u32), u32 arg) {
+int API EnumResourceNamesW(void *m, const wch *type, int (STD *f)(void *, const wch *, wch *, uptr), uptr arg) {
   if (!m) m = GetModuleHandleW(NULL);
   Dir *r = res_root((u32)m & ~3);
   u32 o = r ? res_find(r, r, type) : 0;
@@ -278,7 +294,7 @@ static void add(Buf *b, wch c) {
   b->b[b->n++] = c;
 }
 int API ZhPrintf(wch *out, u32 cap, const void *fmt, int wide, va_list ap);
-static wch *format(const wch *src, u32 flags, u32 *args, int wide, u32 *len) {
+static wch *format(const wch *src, u32 flags, uptr *args, int wide, u32 *len) {
   Buf b = {0};
   for (u32 i = 0; src[i]; i++) {
     wch c = src[i];
@@ -294,7 +310,7 @@ static wch *format(const wch *src, u32 flags, u32 *args, int wide, u32 *len) {
       if (src[i + 1] == '!') { i += 2; while (src[i] && src[i] != '!' && n < 30) f[n++] = src[i++]; } else f[n++] = 's';
       f[n] = 0;
       wch t[1024];
-      u32 *a = args ? (flags & 0x2000 ? args : *(u32 **)args) + k - 1 : NULL;
+      uptr *a = args ? (flags & 0x2000 ? args : *(uptr **)args) + k - 1 : NULL;
       // %s의 폭은 부른 함수(A 또는 W)를 따른다
       if (!wide && f[n - 1] == 's') f[n - 1] = 'S';
       int m = a ? ZhPrintf(t, 1024, f, 1, (va_list)a) : 0;
@@ -310,7 +326,7 @@ static wch *format(const wch *src, u32 flags, u32 *args, int wide, u32 *len) {
   *len = b.n - 1;
   return b.b;
 }
-static u32 message(u32 flags, const void *src, u32 id, void *out, u32 cap, u32 *args, int wide) {
+static u32 message(u32 flags, const void *src, u32 id, void *out, u32 cap, uptr *args, int wide) {
   const wch *s = NULL;
   wch *own = NULL;
   if (flags & 0x100) *(void **)out = NULL; // 실패해도 받을 자리는 비워 둔다. 결과만 보고 판단하는 프로그램(파이썬)이 있다
@@ -348,8 +364,8 @@ static u32 message(u32 flags, const void *src, u32 id, void *out, u32 cap, u32 *
   release(t);
   return n;
 }
-u32 API FormatMessageW(u32 f, const void *src, u32 id, u32 lang, wch *out, u32 cap, u32 *args) { return message(f, src, id, out, cap, args, 1); }
-u32 API FormatMessageA(u32 f, const void *src, u32 id, u32 lang, char *out, u32 cap, u32 *args) { return message(f, src, id, out, cap, args, 0); }
+u32 API FormatMessageW(u32 f, const void *src, u32 id, u32 lang, wch *out, u32 cap, uptr *args) { return message(f, src, id, out, cap, args, 1); }
+u32 API FormatMessageA(u32 f, const void *src, u32 id, u32 lang, char *out, u32 cap, uptr *args) { return message(f, src, id, out, cap, args, 0); }
 
 // ---- 글자 종류와 대소문자 ----
 
@@ -695,14 +711,14 @@ int API MulDiv(int a, int b, int c) {
   return p > 0x7fffffff || p < -0x7fffffffll ? -1 : p;
 }
 // 메모리를 만져도 되는지 물어보는 옛 함수들. 본체에 쪽의 권한을 묻는다.
-int K VirtualQuery(const void *, u32 *, u32);
+uptr K VirtualQuery(const void *, Region *, u32);
 static int bad(const void *p, u32 n, u32 ok) {
   if (!n) return 0;
   if (!p) return 1;
   for (u32 a = (u32)p, e = a + n - 1;;) {
-    u32 m[7];
-    if (!VirtualQuery((void *)a, m, 28) || m[4] != 0x1000 || !(m[5] & ok)) return 1;
-    a = m[0] + m[3];
+    Region m;
+    if (!VirtualQuery((void *)a, &m, sizeof m) || m.state != 0x1000 || !(m.prot & ok)) return 1;
+    a = (u32)m.at + m.size;
     if (a > e || !a) return 0;
   }
 }
@@ -781,15 +797,15 @@ u32 API GetTempFileNameA(const char *dir, const char *pre, u32 uniq, char *out) 
   if (r) narrow(out, b, lenw(b) + 1);
   return r;
 }
-int K CreateProcessA(const char *, char *, void *, void *, int, u32, void *, const char *, u32 *, void **);
+int K CreateProcessA(const char *, char *, void *, void *, int, u32, void *, const char *, u32 *, Made *);
 /** 옛날식으로 켜기. 32 이상이면 성공 */
 u32 API WinExec(const char *line, u32 show) {
-  u32 si[17] = {68}; void *pi[4]; si[11] = 1; si[12] = show;
+  u32 si[26] = {PICK(68, 104)}; Made pi; si[PICK(11, 15)] = 1; si[PICK(12, 16)] = show;
   u32 n = 0; while (line[n]) n++;
   char *c = alloc(n + 1); for (u32 i = 0; i <= n; i++) c[i] = line[i];
-  int ok = CreateProcessA(NULL, c, NULL, NULL, 0, 0, NULL, NULL, si, pi); u32 e = GetLastError(); release(c);
+  int ok = CreateProcessA(NULL, c, NULL, NULL, 0, 0, NULL, NULL, si, &pi); u32 e = GetLastError(); release(c);
   if (!ok) return e == 2 || e == 3 ? e : e == 193 ? 11 : 0;
-  CloseHandle(pi[0]); CloseHandle(pi[1]); return 33;
+  CloseHandle((void *)pi.thread); CloseHandle((void *)pi.proc); return 33;
 }
 u32 K GetFullPathNameW(const wch *, u32, wch *, wch **);
 u32 API SearchPathW(const wch *path, const wch *file, const wch *ext, u32 cap, wch *out, wch **last) {
@@ -995,7 +1011,14 @@ int API WriteProfileStringW(const wch *s, const wch *k, const wch *v) { return W
 int API WriteProfileStringA(const char *s, const char *k, const char *v) { return WritePrivateProfileStringA(s, k, v, NULL); }
 
 /** 진짜처럼 ntdll의 것으로 그대로 넘긴다. 쌓인 값을 건드리지 않고 뛰어야 해서 어셈블리로 쓴다. */
+#ifdef _WIN64
+// 예외 표를 읽는 함수들은 ntdll에 있지만 프로그램은 kernel32에서 찾는다. 이름만 이쪽에도 내놓는다
+#define PASS(n) " .ascii \" -export:" #n "=ntdll." #n "\"\n"
+__asm__(".section .drectve\n" PASS(RtlUnwind) PASS(RtlUnwindEx) PASS(RtlLookupFunctionEntry) PASS(RtlVirtualUnwind) PASS(RtlRestoreContext) PASS(RtlAddFunctionTable) PASS(RtlDeleteFunctionTable)
+  PASS(RtlInstallFunctionTableCallback) PASS(RtlPcToFileHeader) PASS(RtlRaiseException) PASS(RtlCaptureContext) PASS(RtlCaptureStackBackTrace) PASS(__chkstk) PASS(__C_specific_handler) " .text\n");
+#else
 __asm__(".globl _KUnwind\n_KUnwind:\n jmp *__imp__RtlUnwind@16\n .section .drectve\n .ascii \" -export:RtlUnwind=KUnwind\"\n .text\n");
+#endif
 
 int API DllMain(void *h, u32 why, void *r) { return 1; }
 
@@ -1010,4 +1033,5 @@ int API ZhPrintf(wch *out, u32 cap, const void *fmt, int wide, va_list ap) {
 #include "krn_more.h"
 #include "krn_pool.h"
 #include "krn_sys.h"
+#include "krn_ten.h"
 #include "krn_path.h"

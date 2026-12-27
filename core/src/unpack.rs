@@ -134,7 +134,7 @@ fn lines(m: &Mem, eip: u32, most: usize) -> Vec<(u32, String)> {
     let mut a = eip;
     let mut v = vec![];
     while v.len() < most {
-        let Ok(i) = decode::decode(m, a) else { break };
+        let Ok(i) = decode::decode(m, a, false) else { break };
         let t = disasm::text(&i);
         let last = t.starts_with("jmp") || t.starts_with("ret");
         v.push((a, t));

@@ -42,19 +42,19 @@ void API FreeLibraryWhenCallbackReturns(void *p, void *m) {}
 // ---- 완료 포트: 손으로 넣은 소식(Post)을 여러 스레드가 나눠 꺼내는 줄 ----
 // 손잡이는 소식의 수를 세는 세마포어다. 파일을 묶는 것은 받아 주지 않는다. 받아 놓고 소식을 안 보내면 프로그램이 영영 기다린다.
 
-typedef struct Note { struct Note *next; void *port; u32 n, key; void *over; } Note;
+typedef struct Note { struct Note *next; void *port; u32 n; uptr key; void *over; } Note;
 static Note *notes;
-void *API CreateIoCompletionPort(void *file, void *port, u32 key, u32 threads) {
+void *API CreateIoCompletionPort(void *file, void *port, uptr key, u32 threads) {
   if (file != (void *)-1) { SetLastError(50); return NULL; }
   return CreateSemaphoreW(NULL, 0, 0x7fffffff, NULL);
 }
-int API PostQueuedCompletionStatus(void *port, u32 n, u32 key, void *over) {
+int API PostQueuedCompletionStatus(void *port, u32 n, uptr key, void *over) {
   Note *t = alloc(sizeof *t), **q = &notes; t->port = port; t->n = n; t->key = key; t->over = over;
   while (*q) q = &(*q)->next;
   *q = t;
   return ReleaseSemaphore(port, 1, NULL);
 }
-int API GetQueuedCompletionStatus(void *port, u32 *n, u32 *key, void **over, u32 ms) {
+int API GetQueuedCompletionStatus(void *port, u32 *n, uptr *key, void **over, u32 ms) {
   u32 r = WaitForSingleObject(port, ms);
   *over = NULL;
   if (r) { if (r == 0x102) SetLastError(0x102); return 0; }

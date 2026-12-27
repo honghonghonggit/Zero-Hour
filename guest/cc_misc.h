@@ -33,7 +33,7 @@ Dpa *API DPA_Clone(Dpa *s, Dpa *d) { if (!d) d = DPA_Create(s->step); DPA_Grow(d
 void API DPA_EnumCallback(Dpa *d, void *f, void *p) { for (int i = 0; d && i < d->n; i++) if (!((int(STD *)(void *, void *))f)(d->v[i], p)) return; }
 void API DPA_DestroyCallback(Dpa *d, void *f, void *p) { DPA_EnumCallback(d, f, p); DPA_Destroy(d); }
 static void dpa_sort(void **v, void **t, int n, void *cb, u32 p) { if (n < 2) return; int m = n / 2, i = 0, j = m, k = 0; dpa_sort(v, t, m, cb, p); dpa_sort(v + m, t, n - m, cb, p); while (i < m && j < n) t[k++] = ((int(STD *)(void *, void *, u32))cb)(v[i], v[j], p) <= 0 ? v[i++] : v[j++]; while (i < m) t[k++] = v[i++]; while (j < n) t[k++] = v[j++]; memcpy(v, t, 4 * n); }
-int API DPA_Sort(Dpa *d, void *cb, u32 p) { if (!d) return 0; void **t = alloc(4 * d->n + 4); dpa_sort(d->v, t, d->n, cb, p); release(t); return 1; }
+int API DPA_Sort(Dpa *d, void *cb, u32 p) { if (!d) return 0; void **t = alloc(sizeof *t * (d->n + 1)); dpa_sort(d->v, t, d->n, cb, p); release(t); return 1; }
 int API DPA_Search(Dpa *d, void *q, int from, void *cb, u32 p, u32 f) { if (!d) return -1; int (STD *c)(void *, void *, u32) = cb; if (f & 1) { int lo = 0, hi = d->n; while (lo < hi) { int m = (lo + hi) / 2; if (c(q, d->v[m], p) > 0) lo = m + 1; else hi = m; } if (lo < d->n && !c(q, d->v[lo], p)) return lo; return f & 6 ? lo : -1; } for (int i = MAX(0, from); i < d->n; i++) if (!c(q, d->v[i], p)) return i; return -1; }
 Dsa *API DSA_Create(int size, int g) { Dsa *d = alloc(sizeof *d); d->size = size; d->step = g; return d; }
 int API DSA_Destroy(Dsa *d) { if (d) { release(d->v); release(d); } return 1; }

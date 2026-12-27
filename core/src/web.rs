@@ -83,7 +83,7 @@ pub unsafe extern "C" fn boot(p: *mut u8, n: usize) -> *const u8 {
     let r = Machine::new(&exe, Setup { exe_path, files, screen: Some((side(0), side(4))), net: true, ..Default::default() });
     APP.with_borrow_mut(|a| {
         a.out = match &r {
-            Ok(_) => b"{\"ok\":true}".to_vec(),
+            Ok(m) => format!("{{\"ok\":true,\"long\":{}}}", m.k.long).into_bytes(),
             Err(e) => format!("{{\"ok\":false,\"why\":{}}}", q(e)).into_bytes(),
         };
         (a.m, a.other, a.alt) = (r.ok(), None, false);

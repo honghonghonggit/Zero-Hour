@@ -16,6 +16,7 @@ pub mod process;
 pub mod psapi;
 pub mod sched;
 pub mod seh;
+pub mod shape;
 pub mod state;
 pub mod user;
 pub mod watch;
@@ -128,6 +129,8 @@ pub struct Ctx<'a> {
     pub outs: Vec<Out>,
     pub ret_from: Origin,
     pub events: Vec<Event>,
+    /// 돌려주는 값이 32비트에 들어가지 않을 때(64비트 프로그램)
+    pub wide: Option<u64>,
 }
 
 pub type R = Result<u32, Stop>;
@@ -215,6 +218,8 @@ pub fn dll_name(s: &str) -> String {
         "kernel32.dll".into()
     } else if s.starts_with("api-ms-win-crt") || s == "ucrtbase.dll" {
         "ucrtbase.dll".into()
+    } else if s == "combase.dll" {
+        "ole32.dll".into()
     } else {
         s
     }
@@ -222,16 +227,16 @@ pub fn dll_name(s: &str) -> String {
 
 impl Ctx<'_> {
     pub fn a(&self, i: u32) -> Result<u32, Stop> {
-        Ok(self.m.read(self.c.r[ESP].wrapping_add(4 + 4 * i), 4)?)
+        Ok(self.c.arg(self.m, i)?)
     }
     pub fn ret_addr(&self) -> u32 {
-        self.m.read(self.c.r[ESP], 4).unwrap_or(0)
+        self.c.ret(self.m).unwrap_or(0)
     }
     pub fn ms(&self) -> u64 {
         self.k.ms(self.n)
     }
     pub fn err(&mut self, code: u32) -> u32 {
-        let _ = self.m.write(self.k.teb + 0x34, code, 4);
+        let _ = self.m.write(self.k.teb + self.k.pick(shape::at::LAST_ERROR), code, 4);
         FALSE
     }
     /// 지키는 중인 원래 파일이면 참. 막은 일을 기록하고, 프로그램에는 "거절됨"(오류 5)이라고 답하면 된다.
@@ -279,7 +284,7 @@ impl Ctx<'_> {
     }
     /// 켜는 프로그램에 물려줄 손잡이인지 SECURITY_ATTRIBUTES에서 읽어 적는다.
     pub fn pass(&mut self, h: u32, attr: u32) -> Result<(), Stop> {
-        if attr != 0 && self.m.read(attr + 8, 4)? != 0 {
+        if attr != 0 && self.look(attr, "dpd")?[2] != 0 {
             if let Some(h) = std::rc::Rc::make_mut(&mut self.k.handles).get_mut(&h) {
                 h.pass = true;
             }

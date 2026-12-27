@@ -171,7 +171,7 @@ static void show_name(const u16 *full, u32 how, wch *o) {
   else if (l[4] == '\\' && l[3] == ':' && !(how & 0x8000)) { put_text(o, L"Local Disk (C:)", 30); o[12] = l[2]; }
   else put_text(o, l + 2, 260);
 }
-static u32 STD dir_name(Dir *d, const u16 *p, u32 how, u32 *ret) { wch b[300]; u16 *q = il_join(d->at, p); show_name(q, how, b); release(q); ret[0] = 0; ret[1] = (u32)copy_of(b); return 0; }
+static u32 STD dir_name(Dir *d, const u16 *p, u32 how, u32 *ret) { wch b[300]; u16 *q = il_join(d->at, p); show_name(q, how, b); release(q); ret[0] = 0; *(void **)((u8 *)ret + sizeof(void *)) = copy_of(b); return 0; }
 static u32 STD dir_rename(Dir *d, u32 h, const u16 *p, const wch *to, u32 how, u16 **o) {
   wch a[300], b[300]; u16 *q = il_join(d->at, p); int ok = il_path(q, a); release(q); if (!ok || !il_path(d->at, b)) return FAILED_;
   u32 n = lenw(b); if (b[n - 1] != '\\') b[n++] = '\\'; put_text(b + n, to, 299 - n);
@@ -195,7 +195,7 @@ typedef struct { void **vt; u32 refs; int wide_, idx; wch path[300]; } Pull;
 static u32 STD pull_query(Pull *p, const u32 *g, void **o) { if (*g && *g != 0x214fa && *g != 0x214eb) { *o = NULL; return NO_FACE; } *o = p; p->refs++; return 0; }
 static u32 STD pull_drop(Pull *p) { u32 n = --p->refs; if (!n) release(p); return n; }
 static u32 STD pull_where(Pull *p, u32 f, void *o, u32 n, int *i, u32 *out) { const wch *s = p->path[0] ? p->path : L"C:\\Windows\\System32\\shell32.dll"; if (p->wide_) put_text(o, s, n); else WideCharToMultiByte(0, 0, s, -1, o, n, NULL, NULL); *i = p->path[0] ? 0 : p->idx; *out = 0; return 0; }
-static u32 STD pull_icons(Pull *p, const void *f, int i, u32 *big, u32 *small, u32 size);
+static u32 STD pull_icons(Pull *p, const void *f, int i, uptr *big, uptr *small, u32 size);
 static void *PULL[] = {pull_query, com_add, pull_drop, pull_where, pull_icons};
 static u32 STD dir_ui(Dir *d, u32 h, u32 n, const u16 **v, const u32 *g, u32 *r, void **o) {
   *o = NULL;
@@ -219,11 +219,11 @@ static u32 STD dir_details(Dir *d, const u16 *p, u32 i, u32 *o) { // [맞춤][�
   static const wch *H[] = {L"Name", L"Size", L"Type", L"Date Modified"}; wch b[300] = {0}, w[300]; Found f;
   if (i > 3) return BAD_ARG;
   o[0] = i == 1; o[1] = i ? 15 : 25; o[2] = 0;
-  if (!p) { o[3] = (u32)copy_of(H[i]); return 0; }
+  if (!p) { *(void **)((u8 *)o + PICK(12, 16)) = copy_of(H[i]); return 0; }
   u16 *q = il_join(d->at, p);
   if (i == 0) show_name(q, 1, b); else if (i == 2) type_name(q, b);
   else if (il_path(q, w) && w[3]) { u32 h = FindFirstFileW(w, &f); if (h != ~0u) { FindClose(h); if (i == 3) time_text(f.t2, b); else if (!(f.attr & 16)) size_text(f.hi, f.lo, b); } }
-  release(q); o[3] = (u32)copy_of(b); return 0;
+  release(q); *(void **)((u8 *)o + PICK(12, 16)) = copy_of(b); return 0;
 }
 static u32 STD dir_scid(Dir *d, u32 i, void *o) { return NOT_IMPL; }
 static void *DIR_[] = {dir_query, com_add, dir_drop, dir_parse, dir_enum, dir_bind, dir_storage, dir_cmp, dir_view, dir_attrs, dir_ui, dir_name, dir_rename, dir_no1, dir_no1, dir_col, dir_colstate, dir_no3, dir_details, dir_scid};
@@ -294,7 +294,7 @@ static u32 image_list(int small) {
   for (int i = 0; i < 40; i++) { u32 h = own_icon(i, s); if (!h) h = own_icon(I_DOC, s); add(l, -1, h); DestroyIcon(h); }
   return have[small] = l;
 }
-typedef struct { int want, seen, size, n; u32 *big, *small; } Take;
+typedef struct { int want, seen, size, n; uptr *big, *small; } Take;
 static u32 one_icon(u32 m, const wch *name, int size) {
   void *r = FindResourceW(m, name, (wch *)14); if (!r) return 0;
   void *d = LockResource(LoadResource(m, r)); int id = LookupIconIdFromDirectoryEx(d, 1, size, size, 0);
@@ -308,8 +308,8 @@ static int STD take_one(u32 m, const wch *type, const wch *name, Take *t) {
   return 1;
 }
 /** 파일 안의 아이콘. i가 음수면 번호로 찾는다. 몇 개나 들었는지, 또는 꺼낸 수를 답한다 */
-static int extract(const wch *p, int i, u32 *big, u32 *small, int n, int size) {
-  if (big) memset(big, 0, 4 * n); if (small) memset(small, 0, 4 * n);
+static int extract(const wch *p, int i, uptr *big, uptr *small, int n, int size) {
+  if (big) memset(big, 0, sizeof *big * n); if (small) memset(small, 0, sizeof *small * n);
   u32 m = same(p, L"C:\\Windows\\System32\\shell32.dll") || same(p, L"shell32.dll") ? self() : LoadLibraryExW(p, 0, 2);
   if (!m) {
     u32 h = ends(p, L".ico") && n ? LoadImageW(0, p, 1, size, size, 0x10) : 0;
@@ -322,21 +322,21 @@ static int extract(const wch *p, int i, u32 *big, u32 *small, int n, int size) {
   if (m != self()) FreeLibrary(m);
   return got;
 }
-u32 API ExtractIconExW(const wch *p, int i, u32 *big, u32 *small, u32 n) { return i == -1 || (!big && !small) ? extract(p, 0, NULL, NULL, 0, 32) : extract(p, i, big, small, n, 32); }
-u32 API ExtractIconExA(const char *p, int i, u32 *big, u32 *small, u32 n) { wch *w = wide(p); u32 r = ExtractIconExW(w, i, big, small, n); release(w); return r; }
-u32 API ExtractIconW(u32 inst, const wch *p, int i) { u32 h = 0; if (i == -1) return extract(p, 0, NULL, NULL, 0, 32); extract(p, i, &h, NULL, 1, 32); return h ? h : attr_of(p) == ~0u ? 0 : 1; }
+u32 API ExtractIconExW(const wch *p, int i, uptr *big, uptr *small, u32 n) { return i == -1 || (!big && !small) ? extract(p, 0, NULL, NULL, 0, 32) : extract(p, i, big, small, n, 32); }
+u32 API ExtractIconExA(const char *p, int i, uptr *big, uptr *small, u32 n) { wch *w = wide(p); u32 r = ExtractIconExW(w, i, big, small, n); release(w); return r; }
+u32 API ExtractIconW(u32 inst, const wch *p, int i) { uptr h = 0; if (i == -1) return extract(p, 0, NULL, NULL, 0, 32); extract(p, i, &h, NULL, 1, 32); return h ? h : attr_of(p) == ~0u ? 0 : 1; }
 u32 API ExtractIconA(u32 inst, const char *p, int i) { wch *w = wide(p); u32 r = ExtractIconW(inst, w, i); release(w); return r; }
-u32 API SHDefExtractIconW(const wch *p, int i, u32 f, u32 *big, u32 *small, u32 size) { int b = LO(size), s = size >> 16; int got = extract(p, i, big, NULL, 1, b ? b : 32); if (small) extract(p, i, small, NULL, 1, s ? s : 16); return got ? 0 : 1; }
-static u32 file_icon(const wch *p, int i, int size) { u32 h = 0; if (i == I_APP) extract(p, 0, &h, NULL, 1, size); return h ? h : own_icon(i, size); }
-u32 API ExtractAssociatedIconW(u32 inst, wch *p, u16 *i) { u32 h = 0; extract(p, *i, &h, NULL, 1, 32); if (!h) { u32 a = attr_of(p); h = own_icon(icon_for(p, a == ~0u ? 0 : a, 0), 32); } return h; }
+u32 API SHDefExtractIconW(const wch *p, int i, u32 f, uptr *big, uptr *small, u32 size) { int b = LO(size), s = size >> 16; int got = extract(p, i, big, NULL, 1, b ? b : 32); if (small) extract(p, i, small, NULL, 1, s ? s : 16); return got ? 0 : 1; }
+static u32 file_icon(const wch *p, int i, int size) { uptr h = 0; if (i == I_APP) extract(p, 0, &h, NULL, 1, size); return h ? h : own_icon(i, size); }
+u32 API ExtractAssociatedIconW(u32 inst, wch *p, u16 *i) { uptr h = 0; extract(p, *i, &h, NULL, 1, 32); if (!h) { u32 a = attr_of(p); h = own_icon(icon_for(p, a == ~0u ? 0 : a, 0), 32); } return h; }
 u32 API ExtractAssociatedIconA(u32 inst, char *p, u16 *i) { wch *w = wide(p); u32 h = ExtractAssociatedIconW(inst, w, i); release(w); return h; }
 u32 API DuplicateIcon(u32 inst, u32 h) { return CopyIcon(h); }
-static u32 STD pull_icons(Pull *p, const void *f, int i, u32 *big, u32 *small, u32 size) { int b = LO(size) ? LO(size) : 32, s = size >> 16 ? size >> 16 : 16; if (big) *big = p->path[0] ? file_icon(p->path, I_APP, b) : own_icon(p->idx, b); if (small) *small = p->path[0] ? file_icon(p->path, I_APP, s) : own_icon(p->idx, s); return 0; }
-int API Shell_GetImageLists(u32 *big, u32 *small) { if (big) *big = image_list(0); if (small) *small = image_list(1); return 1; }
-u32 API SHGetImageList(int size, const void *g, u32 *o) { *o = image_list(size == 1); return *o ? 0 : FAILED_; }
+static u32 STD pull_icons(Pull *p, const void *f, int i, uptr *big, uptr *small, u32 size) { int b = LO(size) ? LO(size) : 32, s = size >> 16 ? size >> 16 : 16; if (big) *big = p->path[0] ? file_icon(p->path, I_APP, b) : own_icon(p->idx, b); if (small) *small = p->path[0] ? file_icon(p->path, I_APP, s) : own_icon(p->idx, s); return 0; }
+int API Shell_GetImageLists(uptr *big, uptr *small) { if (big) *big = image_list(0); if (small) *small = image_list(1); return 1; }
+u32 API SHGetImageList(int size, const void *g, uptr *o) { *o = image_list(size == 1); return *o ? 0 : FAILED_; }
 int API SHMapPIDLToSystemImageListIndex(Dir *d, const u16 *p, int *open) { u16 *q = d ? il_join(d->at, p) : il_dup(p); int i = icon_index(q, 0); if (open) *open = icon_index(q, 1); release(q); return i; }
 
-typedef struct { u32 icon; int index; u32 attr; wch name[260], type[80]; } InfoW;
+typedef struct { uptr icon; int index; u32 attr; wch name[260], type[80]; } InfoW;
 u32 API SHGetFileInfoW(const wch *p, u32 a, InfoW *o, u32 n, u32 f) {
   wch path[300]; u16 *id = NULL;
   if (f & 8) id = il_dup((const u16 *)p); else { put_text(path, p, 300); if (!(f & 0x10)) { GetFullPathNameW(p, 300, path, NULL); a = attr_of(path); } if (a != ~0u) id = il_from(path); }
@@ -360,16 +360,16 @@ u32 API SHGetFileInfo(const char *p, u32 a, char *o, u32 n, u32 f) { return SHGe
 u32 API SHGetFileInfoA(const char *p, u32 a, char *o, u32 n, u32 f) { // [아이콘][번호][속성][이름 260][종류 80]
   InfoW w = {0}; wch *s = f & 8 ? (wch *)p : wide(p); u32 r = SHGetFileInfoW(s, a, &w, sizeof w, f);
   if (!(f & 8)) release(s);
-  if (o && r) { if (f & 0x4100) memcpy(o, &w, 8); if (f & 0x800) *(u32 *)(o + 8) = w.attr; if (f & 0x1200) WideCharToMultiByte(0, 0, w.name, -1, o + 12, 260, NULL, NULL); if (f & 0x400) WideCharToMultiByte(0, 0, w.type, -1, o + 272, 80, NULL, NULL); }
+  if (o && r) { char *name = (char *)((InfoW *)o)->name; if (f & 0x4100) memcpy(o, &w, sizeof w.icon + 4); if (f & 0x800) ((InfoW *)o)->attr = w.attr; if (f & 0x1200) WideCharToMultiByte(0, 0, w.name, -1, name, 260, NULL, NULL); if (f & 0x400) WideCharToMultiByte(0, 0, w.type, -1, name + 260, 80, NULL, NULL); }
   return r;
 }
 
 // ---- 폴더 고르기 ----
 
-typedef struct { u32 owner; const u16 *root; void *show; const void *title; u32 flags; int (STD *tell)(u32, u32, u32, u32); u32 arg; int image; } Browse;
+typedef struct { uptr owner; const u16 *root; void *show; const void *title; u32 flags; int (STD *tell)(u32, u32, u32, uptr); uptr arg; int image; } Browse;
 typedef struct { const Browse *b; const wch *title; u16 *got; u32 tree; } Pick;
-typedef struct { u32 mask, item, state, smask; wch *text; int cap, image, sel, kids; u32 param; } TvItem;
-typedef struct { u32 parent, after; TvItem i; int more; } TvNew;
+typedef struct { u32 mask; uptr item; u32 state, smask; wch *text; int cap, image, sel, kids; iptr param; } TvItem;
+typedef struct { uptr parent, after; TvItem i; int more; } TvNew;
 static u32 tv_put(Pick *k, u32 up, u16 *at) {
   wch t[300], p[320]; show_name(at, 0, t); int kids = 1; Found f;
   if (il_path(at, p) && *at && il_last(at)[1] == K_NAME) { kids = 0; u32 n = lenw(p); put_text(p + n, p[n - 1] == '\\' ? L"*" : L"\\*", 4); u32 h = FindFirstFileW(p, &f); if (h != ~0u) { do kids |= f.attr & 16 && f.name[0] != '.'; while (FindNextFileW(h, &f)); FindClose(h); } }

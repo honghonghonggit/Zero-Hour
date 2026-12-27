@@ -25,7 +25,7 @@ int K MultiByteToWideChar(u32, u32, const char *, int, wch *, int);
 int K WideCharToMultiByte(u32, u32, const wch *, int, char *, int, void *, void *);
 u16 K GlobalAddAtomW(const wch *);
 u32 K GlobalGetAtomNameW(u16, wch *, int);
-u32 K WaitForMultipleObjects(u32, const u32 *, int, u32);
+u32 K WaitForMultipleObjects(u32, const uptr *, int, u32);
 void *K GlobalAlloc(u32, u32);
 void *K GlobalLock(void *);
 int K GlobalUnlock(void *);

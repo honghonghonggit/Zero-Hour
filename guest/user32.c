@@ -71,7 +71,7 @@ static Class *classes;
 static Queue *queues;
 static Timer *timers;
 static Hook *hooks;
-static u32 lock[8];
+static Crit lock[1];
 static Pt mouse = {512, 384};
 static u8 keys[256];  // 0x80: 눌림, 1: 켜짐
 static u32 last_front, last_focus; // 다른 프로그램에 자리를 내줄 때의 앞 창과 초점

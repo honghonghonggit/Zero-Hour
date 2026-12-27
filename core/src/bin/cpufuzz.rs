@@ -1,15 +1,23 @@
 //! 무작위 명령을 만들어 진짜 CPU의 답과 비교한다.
 //! cpufuzz gen <개수> <씨앗> cases.bin → score/cpu/native → cpufuzz check cases.bin answers.bin
+//! 맨 뒤에 64를 붙이면 64비트 명령으로 한다. 이때 실수 계산기(x87)는 빼는데, 32비트와 같은 코드이기 때문이다.
 use std::collections::BTreeMap;
-use zero_hour::cpu::{decode::*, exec::Run, *};
+use zero_hour::cpu::{decode::*, *};
 use zero_hour::mem::*;
 
 const DATA: u32 = 0x1000_0000;
 const CODE: u32 = 0x2000_0000;
-const CASE: usize = 4 + 60 + 32 + 4 + 256 + VEC;
-const ANS: usize = 8 + 32 + 4 + 256 + VEC;
-/// XMM 여덟 개와 MMX 여덟 개
-const VEC: usize = 128 + 64;
+/// 문제 하나의 모양: 길이, 코드, 레지스터 열여섯, 플래그, 메모리, 벡터. native.c와 같아야 한다.
+const REGS: usize = 64;
+const FLAGS: usize = REGS + 128;
+const WIN: usize = FLAGS + 8;
+const VECS: usize = WIN + 256;
+const CASE: usize = VECS + VEC;
+/// 답은 코드 자리에 오류 번호와 갈래가 있을 뿐 나머지는 같다.
+const BACK: usize = REGS - 8;
+const ANS: usize = CASE - BACK;
+/// XMM 열여섯 개와 MMX 여덟 개
+const VEC: usize = 256 + 64;
 
 struct Rng(u64);
 impl Rng {
@@ -31,11 +39,19 @@ impl Rng {
             _ => self.n(),
         }
     }
+    fn wide(&mut self) -> u64 {
+        match self.below(4) {
+            0 => self.val() as i32 as i64 as u64,
+            1 => self.val() as u64,
+            2 => 1u64.checked_shl(self.below(66)).unwrap_or(0).wrapping_sub(self.below(2) as u64),
+            _ => (self.n() as u64) << 32 | self.n() as u64,
+        }
+    }
 }
 
 struct Case {
     code: Vec<u8>,
-    r: [u32; 8],
+    r: [u64; 16],
     fl: u32,
     win: Vec<u8>,
     vec: Vec<u8>,
@@ -60,7 +76,7 @@ fn real(g: &mut Rng) -> f64 {
     }
 }
 fn vectors(g: &mut Rng) -> Vec<u8> {
-    let mut v: Vec<u8> = (0..12).flat_map(|_| lane(g)).collect();
+    let mut v: Vec<u8> = (0..20).flat_map(|_| lane(g)).collect();
     if g.below(3) == 0 {
         v[8..16].fill(0); // 미는 횟수로 쓰일 만한 작은 수
         v[1..8].fill(0);
@@ -80,12 +96,29 @@ fn sse_op(g: &mut Rng) -> Vec<u8> {
     }
 }
 
+/// SSSE3, SSE4와 popcnt, crc32
+fn sse4_op(g: &mut Rng) -> Vec<u8> {
+    match g.below(16) {
+        0 => return if g.below(3) == 0 { vec![0x66, 0xf3, 0x0f, 0xb8] } else { vec![0xf3, 0x0f, 0xb8] },
+        1 => return if g.below(3) == 0 { vec![0x66, 0xf2, 0x0f, 0x38, 0xf1] } else { vec![0xf2, 0x0f, 0x38, 0xf0 + g.below(2) as u8] },
+        _ => {}
+    }
+    loop {
+        let (table, pre, o) = (1 + g.below(2), g.below(2), g.below(0x70));
+        if zero_hour::cpu::sse4::known(table << 12 | pre << 8 | o) {
+            let mut v = if pre == 1 { vec![0x66] } else { vec![] };
+            v.extend([0x0f, 0x36 + 2 * table as u8, o as u8]);
+            return v;
+        }
+    }
+}
+
 /// 한 바이트 명령과 0F 명령 가운데 여기서 시험할 것
 fn opcode(g: &mut Rng) -> Vec<u8> {
     let one: Vec<u8> = (0..=0xffu32)
         .filter(|o| match o {
             0x00..=0x3f => o & 7 < 6 || matches!(o, 0x27 | 0x2f | 0x37 | 0x3f),
-            0x40..=0x5f | 0x60 | 0x61 | 0x68..=0x7f | 0x80..=0x8b | 0x8d | 0x8f..=0x99 | 0x9c..=0xb9 | 0xba..=0xc1 => true,
+            0x40..=0x5f | 0x60 | 0x61 | 0x63 | 0x68..=0x7f | 0x80..=0x8b | 0x8d | 0x8f..=0x99 | 0x9c..=0xb9 | 0xba..=0xc1 => true,
             0xc6..=0xc7 | 0xc9 | 0xd0..=0xd7 | 0xe0..=0xe3 | 0xf5..=0xf9 | 0xfc..=0xff => true,
             _ => false,
         })
@@ -117,6 +150,13 @@ fn opcode(g: &mut Rng) -> Vec<u8> {
         }
     }
     v
+}
+
+/// 실수 문제에서 쓰는 레지스터 값
+fn plain() -> [u64; 16] {
+    let mut r = [0; 16];
+    r[..8].copy_from_slice(&[1, 2, 3, 4, DATA as u64 + 0x8e0, 5, 6, 7]);
+    r
 }
 
 /// 열 바이트 실수 두 개로 한 번 셈하고 열 바이트로 내려놓는다. 자릿수와 반올림 방향도 무작위다.
@@ -182,7 +222,7 @@ fn f80_case(g: &mut Rng) -> Case {
     }
     let cw = 0x37fu16 & !0x300 | [0x200, 0x300, 0x200, 0][g.below(4) as usize] | if calc { [0, 0, 0x400, 0x800, 0xc00][g.below(5) as usize] } else { 0 };
     win[0x90..0x92].copy_from_slice(&cw.to_le_bytes());
-    Case { code: c, r: [1, 2, 3, 4, DATA + 0x8e0, 5, 6, 7], fl: g.n() & ARITH, win, vec: vectors(g) }
+    Case { code: c, r: plain(), fl: g.n() & ARITH, win, vec: vectors(g) }
 }
 /// 사인이나 로그는 진짜 CPU도 마지막 자리가 하나쯤 어긋난다고 밝혀 두었다. 그만큼은 같은 것으로 친다.
 fn close(a: &[u8], b: &[u8]) -> bool {
@@ -232,17 +272,30 @@ fn fpu_case(g: &mut Rng) -> Case {
         let v = if v.is_finite() && v.abs() < 1e100 && v.abs() > 1e-100 { v } else { 2.5 };
         win[at..at + 8].copy_from_slice(&v.to_le_bytes());
     }
-    Case { code: c, r: [1, 2, 3, 4, DATA + 0x8e0, 5, 6, 7], fl: g.n() & ARITH, win, vec: vectors(g) }
+    Case { code: c, r: plain(), fl: g.n() & ARITH, win, vec: vectors(g) }
 }
 
-fn gen(g: &mut Rng) -> Option<Case> {
-    if g.below(8) == 0 {
+fn gen(g: &mut Rng, m: &mut Mem, long: bool) -> Option<Case> {
+    if !long && g.below(8) == 0 {
         return Some(fpu_case(g));
     }
-    let mut code = if g.below(3) == 0 { sse_op(g) } else { opcode(g) };
-    let op = code.len() - 1;
+    let mut code = if g.below(4) == 0 { sse4_op(g) } else if g.below(3) == 0 { sse_op(g) } else { opcode(g) };
+    let mut op = code.len() - 1;
+    if long && code[op] >> 4 == 4 && !matches!(code[op.saturating_sub(1)], 0x0f | 0x38 | 0x3a) {
+        return None; // 64비트에서는 명령이 아니라 앞머리다. 뒤에 아무 명령이나 붙어 버린다.
+    }
+    if long && g.below(4) > 0 {
+        let at = code.iter().position(|b| !matches!(b, 0x66 | 0xf2 | 0xf3))?;
+        code.insert(at, 0x40 + g.below(16) as u8);
+        op += 1;
+    }
+    if long && g.below(16) == 0 {
+        code.insert(0, 0x67);
+        op += 1;
+    }
     if code[op] >> 4 == 7 && code[op.saturating_sub(1)] != 0x0f || code[op] >> 2 == 0x38 {
-        if code[0] == 0x66 {
+        // 앞머리가 붙은 갈래는 CPU마다 다르게 읽는다
+        if code[..op].iter().any(|b| matches!(b, 0x66 | 0x67)) {
             return None;
         }
         code.push(5);
@@ -251,59 +304,69 @@ fn gen(g: &mut Rng) -> Option<Case> {
             code.push(g.n() as u8);
         }
     }
-    let mut r = [0u32; 8];
-    for x in &mut r {
-        *x = g.val();
+    let mut r = [0u64; 16];
+    for x in r.iter_mut().take(if long { 16 } else { 8 }) {
+        *x = if long { g.wide() } else { g.val() as u64 };
     }
-    r[4] = DATA + 0x8b0;
-    let mut m = Mem::new();
-    m.map(CODE, 4096, R | W | X);
+    r[4] = DATA as u64 + 0x8b0;
     m.write_bytes(CODE, &code).unwrap();
-    let i = decode::decode(&m, CODE).ok()?;
+    let i = decode::decode(m, CODE, long).ok()?;
     if matches!(i.op, Op::CallInd | Op::JmpInd) {
         return None;
     }
     code.truncate(i.len as usize);
-    let want = DATA + 0x820 + if i.op == Op::Sse && g.below(8) > 0 { g.below(5) * 16 } else { g.below(0x60) };
+    let want = DATA + 0x820 + if matches!(i.op, Op::Sse | Op::Sse4) && g.below(8) > 0 { g.below(5) * 16 } else if i.op == Op::Cmpxchg8b { g.below(5) * 16 + (g.below(9) == 0) as u32 * 8 } else { g.below(0x60) };
+    let want = want as u64;
+    let mask = if long && !i.half { u64::MAX } else { u32::MAX as u64 };
     if matches!(i.op, Op::Movs | Op::Cmps | Op::Stos | Op::Lods | Op::Scas) {
-        r[6] = DATA + 0x820 + g.below(0x20);
-        r[7] = DATA + 0x860 + g.below(0x20);
-        r[1] = g.below(6);
+        r[6] = (DATA + 0x820 + g.below(0x20)) as u64;
+        r[7] = (DATA + 0x860 + g.below(0x20)) as u64;
+        r[1] = g.below(6) as u64;
     } else if i.op == Op::Xlat {
-        r[3] = DATA + 0x800;
-        r[0] &= 0xffff_ff7f;
+        r[3] = DATA as u64 + 0x800;
+        r[0] &= !0x80;
     } else if i.op == Op::Leave {
         r[5] = want;
     } else if i.op == Op::Lea {
+        if i.rip && i.disp >> 31 == 1 {
+            return None; // 0보다 앞을 가리키는 주소. 우리는 위쪽을 붙이지 않는다
+        }
     } else if i.a == Arg::Mem || i.b == Arg::Mem {
-        if i.base == NOREG && i.index == NOREG {
+        if i.rip {
+            let next = CODE + i.len as u32;
+            let k = code.windows(4).position(|w| w == i.disp.wrapping_sub(next).to_le_bytes())?;
+            code[k..k + 4].copy_from_slice(&(want as u32).wrapping_sub(next).to_le_bytes());
+        } else if i.base == NOREG && i.index == NOREG {
             // 주소가 통째로 박힌 꼴: 명령 바이트를 고친다.
             let k = code.windows(4).position(|w| w == i.disp.to_le_bytes())?;
-            code[k..k + 4].copy_from_slice(&want.to_le_bytes());
+            code[k..k + 4].copy_from_slice(&(want as u32).to_le_bytes());
         } else {
-            let e = |r: &[u32; 8]| {
-                let mut a = i.disp;
+            let e = |r: &[u64; 16]| {
+                let mut a = i.disp as i32 as i64 as u64;
                 if i.base != NOREG {
                     a = a.wrapping_add(r[i.base as usize]);
                 }
                 if i.index != NOREG {
                     a = a.wrapping_add(r[i.index as usize] << i.scale);
                 }
-                a
+                a & mask
             };
             if i.index != NOREG {
-                r[i.index as usize] &= 0xff;
+                r[i.index as usize] &= !mask | 0xff;
             }
             let k = if i.base != NOREG { i.base } else { i.index };
             if k == 4 {
                 // esp가 바탕이면 다른 쪽을 맞춘다.
                 let k = code.windows(4).position(|w| w == i.disp.to_le_bytes())?;
-                let d = i.disp.wrapping_add(want.wrapping_sub(e(&r)));
+                let d = i.disp.wrapping_add(want.wrapping_sub(e(&r)) as u32);
                 code[k..k + 4].copy_from_slice(&d.to_le_bytes());
             } else {
                 let d = want.wrapping_sub(e(&r));
                 r[k as usize] = r[k as usize].wrapping_add(if i.base != NOREG { d } else { d >> i.scale });
-                if !(DATA + 0x810..DATA + 0x890).contains(&e(&r)) {
+                if !long {
+                    r[k as usize] &= u32::MAX as u64;
+                }
+                if !(DATA as u64 + 0x810..DATA as u64 + 0x890).contains(&e(&r)) {
                     return None;
                 }
             }
@@ -312,15 +375,16 @@ fn gen(g: &mut Rng) -> Option<Case> {
                 if i.rb == i.base || i.rb == i.index {
                     return None;
                 }
-                r[i.rb as usize] = g.below(128).wrapping_sub(64);
+                let n = g.below(128) as i64 - 64;
+                r[i.rb as usize] = if long { n as u64 } else { n as u32 as u64 };
             }
         }
     }
-    if i.op == Op::Cmpxchg && g.below(2) == 0 && i.a == Arg::Reg && i.ra != 4 {
+    if i.op == Op::Cmpxchg && g.below(2) == 0 && i.a == Arg::Reg && i.ra != 4 && i.ra < HIGH {
         r[0] = r[i.ra as usize];
     }
     if matches!(i.op, Op::Div | Op::Idiv) && g.below(4) > 0 {
-        r[2] = if i.op == Op::Div { g.below(4) } else { ((r[0] as i32) >> 31) as u32 };
+        r[2] = if i.op == Op::Div { g.below(4) as u64 } else if i.size == 8 { (r[0] as i64 >> 63) as u64 } else { (r[0] as i32 >> 31) as u32 as u64 };
     }
     // esp를 엉뚱한 곳으로 옮기는 명령은 뒤처리가 안 되므로 뺀다(진짜 CPU 쪽 사정).
     let fl = g.n() & (ARITH | if g.below(4) == 0 { DF } else { 0 });
@@ -330,7 +394,7 @@ fn gen(g: &mut Rng) -> Option<Case> {
         win[0xb0..0xb4].copy_from_slice(&(g.n() & (ARITH | DF) | 2).to_le_bytes());
     }
     let vec = vectors(g);
-    if i.op == Op::Sse && g.below(2) == 0 {
+    if matches!(i.op, Op::Sse | Op::Sse4) && g.below(2) == 0 {
         let b: Vec<u8> = (0..8).flat_map(|_| lane(g)).collect();
         win[0x20..0xa0].copy_from_slice(&b);
     }
@@ -339,7 +403,8 @@ fn gen(g: &mut Rng) -> Option<Case> {
 
 /// 인텔 설명서가 "정해져 있지 않다"고 한 플래그는 비교에서 뺀다.
 fn undefined(i: &Insn, cl: u32) -> u32 {
-    let n = if i.b == Arg::Imm { i.imm } else { cl } & 31;
+    let cut = if i.size == 8 { 63 } else { 31 };
+    let n = if i.b == Arg::Imm { i.imm } else { cl } & cut;
     let bits = i.size as u32 * 8;
     match i.op {
         Op::Mul | Op::Imul | Op::Imul2 => SF | ZF | AF | PF,
@@ -353,7 +418,7 @@ fn undefined(i: &Insn, cl: u32) -> u32 {
         },
         Op::Rol | Op::Ror | Op::Rcl | Op::Rcr if n != 1 => OF,
         Op::Shld | Op::Shrd => {
-            let n = if i.ext == 256 { cl } else { i.ext } & 31;
+            let n = if i.ext == 256 { cl } else { i.ext } & cut;
             match n {
                 0 => 0,
                 1 => AF,
@@ -372,17 +437,20 @@ fn undefined(i: &Insn, cl: u32) -> u32 {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    let long = a.last().unwrap() == "64";
     if a[1] == "gen" {
         let (n, mut g) = (a[2].parse::<usize>().unwrap(), Rng(a[3].parse::<u64>().unwrap() * 0x9E37_79B9 + 1));
         let mut out = vec![];
+        let mut m = Mem::new();
+        m.map(CODE, 4096, R | W | X);
         let mut k = 0;
         while k < n {
-            let Some(c) = gen(&mut g) else { continue };
+            let Some(c) = gen(&mut g, &mut m, long) else { continue };
             out.extend((c.code.len() as u32).to_le_bytes());
             let mut b = c.code.clone();
             b.resize(60, 0x90);
             out.extend(b);
-            for x in c.r.iter().chain([&c.fl]) {
+            for x in c.r.iter().chain([&(c.fl as u64)]) {
                 out.extend(x.to_le_bytes());
             }
             out.extend(c.win);
@@ -394,6 +462,8 @@ fn main() {
     }
     let (cs, ans) = (std::fs::read(&a[2]).unwrap(), std::fs::read(&a[3]).unwrap());
     let u = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+    let q = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+    let regs = if long { 16 } else { 8 };
     let mut m = Mem::new();
     m.map(CODE, 4096, R | W | X);
     m.map(DATA, 4096, R | W);
@@ -404,18 +474,21 @@ fn main() {
         m.write_bytes(CODE, &[0x90; 80]).unwrap();
         m.write_bytes(CODE, &c[4..4 + len as usize]).unwrap();
         m.write_bytes(DATA, &[0; 4096]).unwrap();
-        m.write_bytes(DATA + 0x800, &c[100..356]).unwrap();
+        m.write_bytes(DATA + 0x800, &c[WIN..VECS]).unwrap();
         let mut p = Cpu::new();
-        for k in 0..8 {
-            p.r[k] = u(c, 64 + 4 * k);
+        p.long = long;
+        for k in 0..regs {
+            p.r[k] = q(c, REGS + 8 * k);
         }
-        p.fl = u(c, 96) | 0x202;
+        p.fl = u(c, FLAGS) | 0x202;
         p.eip = CODE;
-        for k in 0..8 {
-            p.x[k].copy_from_slice(&c[356 + 16 * k..372 + 16 * k]);
-            p.mm[k] = u64::from_le_bytes(c[484 + 8 * k..492 + 8 * k].try_into().unwrap());
+        for k in 0..regs {
+            p.x[k].copy_from_slice(&c[VECS + 16 * k..VECS + 16 + 16 * k]);
         }
-        let first = decode::decode(&m, CODE).unwrap();
+        for k in 0..8 {
+            p.mm[k] = q(c, VECS + 256 + 8 * k);
+        }
+        let first = decode::decode(&m, CODE, long).unwrap();
         let mut fault = 0;
         let mut skip = 0;
         let mut host = false;
@@ -423,12 +496,12 @@ fn main() {
             if p.eip >= CODE + len {
                 break;
             }
-            let i = decode::decode(&m, p.eip).unwrap();
-            skip = undefined(&i, p.r[1]);
-            if let Err(t) = (Run { c: &mut p, m: &mut m, t: &mut Off }).step(&i) {
+            let i = decode::decode(&m, p.eip, long).unwrap();
+            skip = undefined(&i, p.r32(1));
+            if let Err(t) = zero_hour::cpu::step(&mut p, &mut m, &mut Off, &i) {
                 // 비교용 32비트 프로세스는 이 높은 자리에 자기 스택과 라이브러리를 둔다. 자리가 매번 바뀌어
                 // 드물게 진짜로 읽히므로 비교할 수 없다.
-                host = matches!(&t, Trap::Mem(f) if f.addr >= 0xf000_0000);
+                host = !long && matches!(&t, Trap::Mem(f) if f.addr >= 0xf000_0000);
                 fault = match t {
                     Trap::Divide => 8,
                     Trap::Unknown => 4,
@@ -438,7 +511,7 @@ fn main() {
             }
         }
         // 16비트 shld/shrd에서 횟수가 16을 넘으면 결과 자체가 정해져 있지 않다.
-        let n = if first.ext == 256 { u(c, 68) } else { first.ext } & 31;
+        let n = if first.ext == 256 { u(c, REGS + 8) } else { first.ext } & 31;
         if matches!(first.op, Op::Shld | Op::Shrd) && first.size == 2 && n > 16 {
             continue;
         }
@@ -449,7 +522,7 @@ fn main() {
             if c[5] == 0x2d { format!("F80 {:02x}{:02x}", c[4 + F80_OP], c[5 + F80_OP]) } else { "Fpu".to_string() }
         } else {
             match first.op {
-                Op::Sse => format!("Sse{:03x}", first.ext),
+                Op::Sse | Op::Sse4 => format!("Sse{:03x}", first.ext),
                 o => format!("{o:?}{}", first.size * 8),
             }
         };
@@ -457,18 +530,19 @@ fn main() {
         let good = if u(w, 0) != 0 || fault != 0 {
             u(w, 0) == fault
         } else {
-            let regs = (0..8).all(|k| p.r[k] == u(w, 8 + 4 * k));
-            let fl = (p.fl ^ u(w, 40)) & (ARITH | DF) & !skip == 0;
+            let same = (0..16).all(|k| p.r[k] == q(w, 8 + 8 * k));
+            let fl = (p.fl ^ u(w, FLAGS - BACK)) & (ARITH | DF) & !skip == 0;
             let mut ours = m.read_bytes(DATA + 0x800, 256).unwrap();
             let rough = c[4] == 0xd9 && c[5] == 0x2d && c[4 + F80_OP] == 0xd9 && matches!(c[5 + F80_OP], 0xf0..=0xf3 | 0xf9 | 0xfb | 0xfe | 0xff);
-            if rough && close(&ours[0x40..0x4a], &w[44 + 0x40..44 + 0x4a]) {
-                ours[0x40..0x4a].copy_from_slice(&w[44 + 0x40..44 + 0x4a]);
+            if rough && close(&ours[0x40..0x4a], &w[WIN - BACK + 0x40..WIN - BACK + 0x4a]) {
+                ours[0x40..0x4a].copy_from_slice(&w[WIN - BACK + 0x40..WIN - BACK + 0x4a]);
             }
-            let mem = ours == w[44..300];
+            let mem = ours == w[WIN - BACK..VECS - BACK];
             let taken = p.eip == CODE + len + 5;
-            let xmm = (0..8).all(|k| p.x[k] == w[300 + 16 * k..316 + 16 * k]);
-            let mmx = first.op == Op::Fpu || (0..8).all(|k| p.mm[k].to_le_bytes() == w[428 + 8 * k..436 + 8 * k]);
-            regs && fl && mem && xmm && mmx && taken == (u(w, 4) == 1)
+            let v = VECS - BACK;
+            let xmm = (0..regs).all(|k| p.x[k] == w[v + 16 * k..v + 16 + 16 * k]);
+            let mmx = first.op == Op::Fpu || (0..8).all(|k| p.mm[k].to_le_bytes() == w[v + 256 + 8 * k..v + 264 + 8 * k]);
+            same && fl && mem && xmm && mmx && taken == (u(w, 4) == 1)
         };
         if good {
             e.0 += 1;
@@ -476,21 +550,21 @@ fn main() {
             e.1 += 1;
             shown += 1;
             if shown <= 12 {
-                println!("다름: {} {:x?} 횟수(cl)={}", disasm::text(&first), &c[4..4 + len as usize], u(c, 68) & 255);
-                if first.op == Op::Sse {
-                    for k in [first.ra as usize & 7, first.rb as usize & 7] {
-                        println!("  xmm{k} 전 {:02x?}\n     우리 {:02x?}\n     진짜 {:02x?}", &c[356 + 16 * k..372 + 16 * k], p.x[k], &w[300 + 16 * k..316 + 16 * k]);
+                println!("다름: {} {:x?} 횟수(cl)={}", disasm::text(&first), &c[4..4 + len as usize], u(c, REGS + 8) & 255);
+                if matches!(first.op, Op::Sse | Op::Sse4) {
+                    for k in [first.ra as usize & 15, first.rb as usize & 15] {
+                        println!("  xmm{k} 전 {:02x?}\n     우리 {:02x?}\n     진짜 {:02x?}", &c[VECS + 16 * k..VECS + 16 + 16 * k], p.x[k], &w[VECS - BACK + 16 * k..VECS - BACK + 16 + 16 * k]);
                     }
                 }
                 if c[5] == 0x2d {
-                    println!("  넣은 값 {:02x?} {:02x?}", &c[132..142], &c[148..158]);
+                    println!("  넣은 값 {:02x?} {:02x?}", &c[WIN + 0x20..WIN + 0x2a], &c[WIN + 0x30..WIN + 0x3a]);
                 }
-                println!("  시작 {:x?} fl={:x}", (0..8).map(|k| u(c, 64 + 4 * k)).collect::<Vec<_>>(), u(c, 96));
+                println!("  시작 {:x?} fl={:x}", (0..regs).map(|k| q(c, REGS + 8 * k)).collect::<Vec<_>>(), u(c, FLAGS));
                 println!("  우리 {:x?} fl={:x} 오류={fault} eip+{}", p.r, p.fl, p.eip - CODE);
-                println!("  진짜 {:x?} fl={:x} 오류={} 뜀={}", (0..8).map(|k| u(w, 8 + 4 * k)).collect::<Vec<_>>(), u(w, 40), u(w, 0), u(w, 4));
+                println!("  진짜 {:x?} fl={:x} 오류={} 뜀={}", (0..regs).map(|k| q(w, 8 + 8 * k)).collect::<Vec<_>>(), u(w, FLAGS - BACK), u(w, 0), u(w, 4));
                 let g = m.read_bytes(DATA + 0x800, 256).unwrap();
-                for k in (0..256).filter(|k| g[*k] != w[44 + k]).take(8) {
-                    print!("  [{k:x}] {:02x}/{:02x}", g[k], w[44 + k]);
+                for k in (0..256).filter(|k| g[*k] != w[WIN - BACK + k]).take(8) {
+                    print!("  [{k:x}] {:02x}/{:02x}", g[k], w[WIN - BACK + k]);
                 }
                 println!();
             }

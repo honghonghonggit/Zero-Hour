@@ -20,13 +20,14 @@ X void _tzset(void) {
 }
 X i64 _time64(i64 *p) { u64 t; GetSystemTimeAsFileTime(&t); i64 v = t / 10000000 - 11644473600ull; if (p) *p = v; return v; }
 X int _time32(int *p) { int v = _time64(NULL); if (p) *p = v; return v; }
-X int time(int *p) { return _time32(p); }
+X Time time(Time *p) { Time v = _time64(NULL); if (p) *p = v; return v; }
 X int clock(void) { return GetTickCount() - start_tick; }
 X double _difftime64(i64 a, i64 b) { return (double)(a - b); }
 X double _difftime32(int a, int b) { return (double)a - b; }
-X double difftime(int a, int b) { return (double)a - b; }
-X void _ftime(struct { int t; u16 ms; i16 tz, dst; } *o) { u64 t; GetSystemTimeAsFileTime(&t); o->t = t / 10000000 - 11644473600ull; o->ms = t / 10000 % 1000; o->tz = _timezone / 60; o->dst = 0; }
+X double difftime(Time a, Time b) { return (double)a - b; }
+X void _ftime32(struct { int t; u16 ms; i16 tz, dst; } *o) { u64 t; GetSystemTimeAsFileTime(&t); o->t = t / 10000000 - 11644473600ull; o->ms = t / 10000 % 1000; o->tz = _timezone / 60; o->dst = 0; }
 X void _ftime64(struct { i64 t; u16 ms; i16 tz, dst; } *o) { u64 t; GetSystemTimeAsFileTime(&t); o->t = t / 10000000 - 11644473600ull; o->ms = t / 10000 % 1000; o->tz = _timezone / 60; o->dst = 0; }
+X void _ftime(void *o) { if (sizeof(Time) == 8) _ftime64(o); else _ftime32(o); }
 static i64 day_no(i64 y, int m, int d) { // 1970-01-01이 0
   y -= m <= 2;
   i64 era = (y >= 0 ? y : y - 399) / 400;
@@ -51,10 +52,10 @@ static Tm *split_time(i64 t, Tm *o) {
 #define TM() ((Tm *)ptd()->tm)
 X Tm *_gmtime64(const i64 *t) { return *t < 0 ? NULL : split_time(*t, TM()); }
 X Tm *_localtime64(const i64 *t) { return *t < 0 ? NULL : split_time(*t - _timezone, TM()); }
-X Tm *gmtime(const int *t) { return *t < 0 ? NULL : split_time(*t, TM()); }
-X Tm *localtime(const int *t) { return *t < 0 ? NULL : split_time((i64)*t - _timezone, TM()); }
-X Tm *_gmtime32(const int *t) { return gmtime(t); }
-X Tm *_localtime32(const int *t) { return localtime(t); }
+X Tm *gmtime(const Time *t) { return *t < 0 ? NULL : split_time(*t, TM()); }
+X Tm *localtime(const Time *t) { return *t < 0 ? NULL : split_time((i64)*t - _timezone, TM()); }
+X Tm *_gmtime32(const int *t) { Time v = *t; return gmtime(&v); }
+X Tm *_localtime32(const int *t) { Time v = *t; return localtime(&v); }
 X int _localtime64_s(Tm *o, const i64 *t) { split_time(*t - _timezone, o); return 0; }
 X int _gmtime64_s(Tm *o, const i64 *t) { split_time(*t, o); return 0; }
 X int _localtime32_s(Tm *o, const int *t) { split_time((i64)*t - _timezone, o); return 0; }
@@ -69,19 +70,19 @@ static i64 join_time(Tm *t, int off) {
 }
 X i64 _mktime64(Tm *t) { return join_time(t, _timezone); }
 X int _mktime32(Tm *t) { return join_time(t, _timezone); }
-X int mktime(Tm *t) { return join_time(t, _timezone); }
+X Time mktime(Tm *t) { return join_time(t, _timezone); }
 X i64 _mkgmtime64(Tm *t) { return join_time(t, 0); }
 X int _mkgmtime32(Tm *t) { return join_time(t, 0); }
-X int _mkgmtime(Tm *t) { return join_time(t, 0); }
+X Time _mkgmtime(Tm *t) { return join_time(t, 0); }
 static const char DAYS[] = "SunMonTueWedThuFriSat", MONS[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
 static const char *const DAYL[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
 static const char *const MONL[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
 X char *asctime(const Tm *t) { char *b = ptd()->asc; sprintf(b, "%.3s %.3s %02d %02d:%02d:%02d %d\n", DAYS + 3 * t->wd, MONS + 3 * t->m, t->d, t->h, t->mi, t->s, t->y + 1900); return b; }
-X char *ctime(const int *t) { Tm *m = localtime(t); return m ? asctime(m) : NULL; }
-X char *_ctime32(const int *t) { return ctime(t); }
+X char *ctime(const Time *t) { Tm *m = localtime(t); return m ? asctime(m) : NULL; }
+X char *_ctime32(const int *t) { Time v = *t; return ctime(&v); }
 X char *_ctime64(const i64 *t) { Tm *m = _localtime64(t); return m ? asctime(m) : NULL; }
-X char *_strdate(char *b) { int t = time(NULL); Tm *m = localtime(&t); sprintf(b, "%02d/%02d/%02d", m->m + 1, m->d, m->y % 100); return b; }
-X char *_strtime(char *b) { int t = time(NULL); Tm *m = localtime(&t); sprintf(b, "%02d:%02d:%02d", m->h, m->mi, m->s); return b; }
+X char *_strdate(char *b) { Time t = time(NULL); Tm *m = localtime(&t); sprintf(b, "%02d/%02d/%02d", m->m + 1, m->d, m->y % 100); return b; }
+X char *_strtime(char *b) { Time t = time(NULL); Tm *m = localtime(&t); sprintf(b, "%02d:%02d:%02d", m->h, m->mi, m->s); return b; }
 X u32 strftime(char *o, u32 cap, const char *f, const Tm *t) {
   u32 n = 0; char b[128];
   for (; *f; f++) {

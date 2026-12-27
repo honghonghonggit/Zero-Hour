@@ -2,7 +2,7 @@
 // 가짜 PC에는 윈도우가 갖고 있는 COM 물건이 없다. 프로그램이 스스로 등록한 것만 만들 수 있다.
 #include "com.h"
 // from advapi32.dll
-u32 K RegOpenKeyExW(u32, const wch *, u32, u32, u32 *);
+u32 K RegOpenKeyExW(u32, const wch *, u32, u32, uptr *);
 u32 K RegQueryValueExW(u32, const wch *, u32 *, u32 *, void *, u32 *);
 u32 K RegCloseKey(u32);
 // from kernel32.dll
@@ -36,7 +36,7 @@ static int parse(const wch *s, Guid *g) {
   return s[0] == '}' && !s[1];
 }
 static int reg_text(const wch *a, const wch *b, const wch *c, wch *o) {
-  wch k[300]; int n = 0; u32 h, cap = 520, t;
+  wch k[300]; int n = 0; uptr h; u32 cap = 520, t;
   for (const wch *p[] = {a, b, c}, **q = p; q < p + 3; q++) for (const wch *s = *q; *s && n < 299; s++) k[n++] = *s;
   k[n] = 0;
   if (RegOpenKeyExW(0x80000000, k, 0, 0x20019, &h)) return 0;
@@ -123,7 +123,7 @@ static u32 STD flow_copy(Flow *f, void *to, u64 n, u64 *r, u64 *w) {
 static u32 STD flow_ok(Flow *f, u32 k) { return 0; }
 static u32 STD flow_revert(Flow *f) { return 0; }
 static u32 STD flow_lock(Flow *f, u64 a, u64 n, u32 k) { return BAD_FUNC; }
-static u32 STD flow_stat(Flow *f, u32 *s, u32 k) { memset(s, 0, 72); s[1] = 2; s[2] = f->size; return 0; } // 2 = 흐름
+static u32 STD flow_stat(Flow *f, u32 *s, u32 k) { memset(s, 0, PICK(72, 80)); s[PICK(1, 2)] = 2; s[PICK(2, 4)] = f->size; return 0; } // 2 = 흐름
 static u32 STD flow_clone(Flow *f, Flow **o) { Flow *c = flow(f->mem, f->size, 0); c->at = f->at; *o = c; return 0; }
 static void *FLOW_VT[] = {flow_ask, com_add, flow_drop, flow_read, flow_write, flow_seek, flow_resize, flow_copy, flow_ok, flow_revert, flow_lock, flow_lock, flow_stat, flow_clone};
 u32 API CreateStreamOnHGlobal(void *mem, int own, void **o) { u32 n = mem ? GlobalSize(mem) : 0; *o = flow(mem ? mem : GlobalAlloc(0x42, 64), n, own || !mem); return 0; }
@@ -169,14 +169,14 @@ u32 API CoCreateInstanceEx(const Guid *g, void *outer, u32 where, void *server, 
   return ok == n ? 0 : ok ? 0x00080012 : NO_FACE;
 }
 // 물건을 다른 스레드로 넘기기. 스레드들이 한 주소 공간에 있으니 주소를 흐름에 적어 넘긴다.
-u32 API CoMarshalInterThreadInterfaceInStream(const Guid *g, void *u, void **o) { void *p, *s; u32 e = CALL_(u, 0, g, &p); if (e) return e; CreateStreamOnHGlobal(NULL, 1, &s); CALL_(s, 4, &p, 4, NULL); stream_seek(s, 0, 0); *o = s; return 0; }
-u32 API CoGetInterfaceAndReleaseStream(void *s, const Guid *g, void **o) { void *p = NULL; stream_read(s, &p, 4); com_drop(s); *o = NULL; if (!p) return FAILED_; u32 e = CALL_(p, 0, g, o); com_drop(p); return e; }
+u32 API CoMarshalInterThreadInterfaceInStream(const Guid *g, void *u, void **o) { void *p, *s; u32 e = CALL_(u, 0, g, &p); if (e) return e; CreateStreamOnHGlobal(NULL, 1, &s); CALL_(s, 4, &p, sizeof p, NULL); stream_seek(s, 0, 0); *o = s; return 0; }
+u32 API CoGetInterfaceAndReleaseStream(void *s, const Guid *g, void **o) { void *p = NULL; stream_read(s, &p, sizeof p); com_drop(s); *o = NULL; if (!p) return FAILED_; u32 e = CALL_(p, 0, g, o); com_drop(p); return e; }
 u32 API CoDisconnectObject(void *u, u32 r) { return 0; }
 u32 API CoAllowSetForegroundWindow(void *u, void *r) { return 0; }
 u32 API CoSetProxyBlanket(void *p, u32 a, u32 b, void *c, u32 d, u32 e, void *f, u32 g) { return 0; }
 u32 API CoGetApartmentType(u32 *a, u32 *b) { *a = 3; *b = 0; return 0; }
 u32 API CoGetCurrentProcess(void) { return GetCurrentThreadId(); }
-u32 API CoWaitForMultipleHandles(u32 f, u32 ms, u32 n, const u32 *h, u32 *i) { *i = WaitForMultipleObjects(n, h, f & 1, ms); return *i == 0x102 ? 0x80010115 : 0; }
+u32 API CoWaitForMultipleHandles(u32 f, u32 ms, u32 n, const uptr *h, u32 *i) { *i = WaitForMultipleObjects(n, h, f & 1, ms); return *i == 0x102 ? 0x80010115 : 0; }
 static void *error_info;
 u32 API OleRun(void *u) { return 0; }
 
@@ -192,14 +192,14 @@ u32 API PropVariantClear(Prop *p) {
     case 65: release(p->c.v); break;
     default: if (p->vt & 0x1000) { if ((p->vt & 0xfff) == 30 || (p->vt & 0xfff) == 31) for (u32 i = 0; i < p->c.n; i++) release(((void **)p->c.v)[i]); release(p->c.v); }
   }
-  memset(p, 0, 16);
+  memset(p, 0, sizeof *p);
   return 0;
 }
 u32 API PropVariantCopy(Prop *d, const Prop *s) { *d = *s; if ((s->vt == 31) && s->p) d->p = copy_of(s->p); else if (s->vt == 13 && s->p) CALL_(s->p, 1); return 0; }
 u32 API FreePropVariantArray(u32 n, Prop *p) { while (n--) PropVariantClear(p++); return 0; }
 void *API OleDuplicateData(void *h, u16 f, u32 k) { u32 n = GlobalSize(h); void *d = GlobalAlloc(k ? k : 2, n); if (d) memcpy(GlobalLock(d), GlobalLock(h), n); return d; }
 /** 매체의 종류에 맞게 치운다. 1 메모리, 4 흐름, 8 저장소 */
-void API ReleaseStgMedium(u32 *m) { if (m[2]) com_drop((void *)m[2]); else if (m[0] == 1) GlobalFree((void *)m[1]); else if (m[0] == 4 || m[0] == 8) com_drop((void *)m[1]); else if (m[0] == 2) release((void *)m[1]); m[0] = m[2] = 0; }
+void API ReleaseStgMedium(struct { u32 kind; void *v, *owner; } *m) { if (m->owner) com_drop(m->owner); else if (m->kind == 1) GlobalFree(m->v); else if (m->kind == 4 || m->kind == 8) com_drop(m->v); else if (m->kind == 2) release(m->v); m->kind = 0; m->owner = NULL; }
 void *API OleCreateMenuDescriptor(u32 menu, void *w) { return GlobalAlloc(0x42, 32); }
 u32 API OleSetMenuDescriptor(void *d, u32 a, u32 b, void *f, void *o) { return 0; }
 u32 API OleDestroyMenuDescriptor(void *d) { GlobalFree(d); return 0; }

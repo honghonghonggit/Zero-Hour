@@ -3,7 +3,7 @@
 
 static void *LINK_W[], *LINK_A[], *LINK_F[];
 typedef struct { void **w, **a, **f; u32 refs; wch path[300], about[300], dir[300], args[1024], icon[300], file[300]; int at, show; u16 key; u8 dirty; } Link;
-#define FACE(p, i) ((Link *)((u32 *)(p) - (i))) /* i번째 얼굴에서 본래 자리로 */
+#define FACE(p, i) ((Link *)((void **)(p) - (i))) /* i번째 얼굴에서 본래 자리로 */
 static u32 link_query(Link *l, const u32 *g, void **o) {
   if (!o) return BAD_POINTER;
   *o = *g == 0 || *g == 0x214f9 ? (void *)&l->w : *g == 0x214ee ? (void *)&l->a : *g == 0x10b || *g == 0x10c ? (void *)&l->f : NULL;
@@ -77,7 +77,7 @@ static u32 STD ok2(void *t, u32 a, u32 b) { return 0; }
 static u32 STD ok3(void *t, u32 a, u32 b, u32 c) { return 0; }
 static u32 STD ok4(void *t, u32 a, u32 b, u32 c, u32 d) { return 0; }
 static u32 STD ok5(void *t, u32 a, u32 b, u32 c, u32 d, u32 e) { return 0; }
-static u32 STD ok_get(void *t, u32 *o) { *o = 0; return 0; }
+static u32 STD ok_get(void *t, uptr *o) { *o = 0; return 0; }
 static void *TASKBAR[] = {any_query, com_add, any_drop, ok0, ok1, ok1, ok1, ok1, ok2, ok5, ok2, ok2, ok1, ok2, ok3, ok3, ok3, ok2, ok3, ok2, ok2, ok2};
 static void *DROP_PIC[] = {any_query, com_add, any_drop, ok4, ok0, ok2, ok3, ok1}, *DRAG_PIC[] = {any_query, com_add, any_drop, ok2, ok3};
 static void *COMPLETE[] = {any_query, com_add, any_drop, ok4, ok1, ok1, ok_get};

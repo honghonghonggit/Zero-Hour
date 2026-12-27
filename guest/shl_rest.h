@@ -4,7 +4,7 @@
 // from user32.dll
 int K MessageBoxExW(u32, const wch *, const wch *, u32, u16);
 u32 K RegisterWindowMessageW(const wch *);
-u32 K SendMessageTimeoutW(u32, u32, u32, u32, u32, u32, u32 *);
+u32 K SendMessageTimeoutW(u32, u32, u32, u32, u32, u32, uptr *);
 u32 K GetParent(u32);
 int K IsChild(u32, u32);
 u32 K GetMenuItemID(u32, int);
@@ -105,13 +105,13 @@ int API SHAnsiToAnsi(const char *s, char *d, int n) { int i = 0; for (; i < n - 
 int API SHUnicodeToUnicode(const wch *s, wch *d, int n) { int i = 0; for (; i < n - 1 && s[i]; i++) d[i] = s[i]; d[i] = 0; return s[i] ? 0 : i + 1; }
 wch API SHStripMneumonicW(wch *s) { wch key = *s, *d = s; for (; *s; s++) { if (*s == '&' && s[1]) { s++; if (*s != '&') key = *s; } *d++ = *s; } *d = 0; return key; }
 char API SHStripMneumonicA(char *s) { char key = *s, *d = s; for (; *s; s++) { if (*s == '&' && s[1]) { s++; if (*s != '&') key = *s; } *d++ = *s; } *d = 0; return key; }
-u32 API StrRetToBSTR(u32 *r, const u8 *item, wch **o) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); wch *(STD *mk)(const wch *) = (void *)GetProcAddress(LoadLibraryW(L"oleaut32.dll"), "SysAllocString"); *o = mk ? mk(t) : NULL; return e; }
+u32 API StrRetToBSTR(StrRet *r, const u8 *item, wch **o) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); wch *(STD *mk)(const wch *) = (void *)GetProcAddress(LoadLibraryW(L"oleaut32.dll"), "SysAllocString"); *o = mk ? mk(t) : NULL; return e; }
 int API SHFormatDateTimeW(const void *ft, u32 *f, wch *o, u32 n) { u8 l[8], st[16]; u32 fl = f ? *f : 0x300; FileTimeToLocalFileTime(ft, l); FileTimeToSystemTime(l, st); int k = 0; if (fl & 6) k = GetDateFormatW(0x400, fl & 4 ? 2 : 1, st, NULL, o, n); if (fl & 0x300) { if (k && (u32)k + 1 < n) o[k - 1] = ' ', o[k] = 0; k += GetTimeFormatW(0x400, fl & 0x200 ? 0 : 2, st, NULL, o + k, n - k); } return k; }
 int API SHFormatDateTimeA(const void *ft, u32 *f, char *o, u32 n) { wch t[128]; int k = SHFormatDateTimeW(ft, f, t, 128); put_back(o, t, n); return k; }
 
 // ---- 레지스트리 ----
 u32 API SHDeleteValueA(u32 r, const char *k, const char *v) { WA(k); WA(v); u32 e = SHDeleteValueW(r, wk, wv); FREE1(k); FREE1(v); return e; }
-u32 API SHDeleteOrphanKeyW(u32 r, const wch *k) { u32 h, a = 1, b = 1, e = RegOpenKeyExW(r, k, 0, 0x20019, &h); if (e) return e; SHQueryInfoKeyW(h, &a, NULL, &b, NULL); RegCloseKey(h); return a || b ? 145 : RegDeleteKeyW(r, k); }
+u32 API SHDeleteOrphanKeyW(u32 r, const wch *k) { uptr h; u32 a = 1, b = 1, e = RegOpenKeyExW(r, k, 0, 0x20019, &h); if (e) return e; SHQueryInfoKeyW(h, &a, NULL, &b, NULL); RegCloseKey(h); return a || b ? 145 : RegDeleteKeyW(r, k); }
 u32 API SHDeleteOrphanKeyA(u32 r, const char *k) { WA(k); u32 e = SHDeleteOrphanKeyW(r, wk); FREE1(k); return e; }
 u32 API SHDeleteEmptyKeyA(u32 r, const char *k) { WA(k); u32 e = SHDeleteEmptyKeyW(r, wk); FREE1(k); return e; }
 u32 API SHCopyKeyA(u32 s, const char *k, u32 d, u32 r) { WA(k); u32 e = SHCopyKeyW(s, wk, d, r); FREE1(k); return e; }
@@ -119,7 +119,7 @@ u32 API SHEnumKeyExA(u32 h, u32 i, char *n, u32 *c) { return RegEnumKeyExA(h, i,
 u32 API SHEnumValueA(u32 h, u32 i, char *n, u32 *c, u32 *t, void *d, u32 *k) { return RegEnumValueA(h, i, n, c, NULL, t, d, k); }
 u32 API SHQueryValueExA(u32 h, const char *v, u32 *x, u32 *t, void *d, u32 *n) { return RegQueryValueExA(h, v, x, t, d, n); }
 u32 API SHQueryInfoKeyA(u32 h, u32 *a, u32 *b, u32 *c, u32 *d) { return SHQueryInfoKeyW(h, a, b, c, d); }
-u32 API SHRegDuplicateHKey(u32 h) { u32 r = 0; return RegOpenKeyExW(h, NULL, 0, 0x2000000, &r) ? 0 : r; }
+u32 API SHRegDuplicateHKey(u32 h) { uptr r = 0; return RegOpenKeyExW(h, NULL, 0, 0x2000000, &r) ? 0 : r; }
 u32 API SHRegGetValueA(u32 h, const char *k, const char *v, u32 f, u32 *t, void *d, u32 *n) { return SHGetValueA(h, k, v, t, d, n); }
 u32 API SHRegGetPathW(u32 h, const wch *k, const wch *v, wch *p, u32 f) { u32 t, n = 520; wch b[262] = {0}; u32 e = SHGetValueW(h, k, v, &t, b, &n); if (e) return e; if (t == 2) ExpandEnvironmentStringsW(b, p, 260); else put_text(p, b, 260); return 0; }
 u32 API SHRegGetPathA(u32 h, const char *k, const char *v, char *p, u32 f) { wch t[262]; WA(k); WA(v); u32 e = SHRegGetPathW(h, wk, wv, t, f); if (!e) put_back(p, t, 260); FREE1(k); FREE1(v); return e; }
@@ -127,7 +127,7 @@ u32 API SHRegSetPathW(u32 h, const wch *k, const wch *v, const wch *p, u32 f) { 
 u32 API SHRegSetPathA(u32 h, const char *k, const char *v, const char *p, u32 f) { WA(k); WA(v); WA(p); u32 e = SHRegSetPathW(h, wk, wv, wp, f); FREE1(k); FREE1(v); FREE1(p); return e; }
 u32 API SHRegGetIntW(u32 h, const wch *v, int def) { wch b[64]; u32 t, n = 126; if (RegQueryValueExW(h, v, NULL, &t, b, &n)) return def; if (t == 4) return *(u32 *)b; b[63] = 0; return StrToIntW(b); }
 // 사용자 것을 먼저, 없으면 컴퓨터 것을 보는 열쇠(HUSKEY)
-typedef struct { u32 user, machine; } Both;
+typedef struct { uptr user, machine; } Both;
 u32 API SHRegOpenUSKeyW(const wch *p, u32 sam, Both *rel, Both **o, int hk) { Both *b = alloc(sizeof *b); if (!hk) RegOpenKeyExW(rel ? rel->user : 0x80000001, p, 0, sam, &b->user); u32 e = RegOpenKeyExW(rel ? rel->machine : 0x80000002, p, 0, sam, &b->machine); if (!b->user && !b->machine) { release(b); *o = NULL; return e; } *o = b; return 0; }
 u32 API SHRegCreateUSKeyW(const wch *p, u32 sam, Both *rel, Both **o, u32 f) { Both *b = alloc(sizeof *b); u32 e = 0; if (f & 1) e = RegCreateKeyExW(rel ? rel->user : 0x80000001, p, 0, NULL, 0, sam, NULL, &b->user, NULL); if (f & 4) e = RegCreateKeyExW(rel ? rel->machine : 0x80000002, p, 0, NULL, 0, sam, NULL, &b->machine, NULL); if (e) { release(b); b = NULL; } *o = b; return e; }
 u32 API SHRegCloseUSKey(Both *b) { if (!b) return 87; if (b->user) RegCloseKey(b->user); if (b->machine) RegCloseKey(b->machine); release(b); return 0; }
@@ -167,8 +167,8 @@ out:; u32 k = lenw(v) + 1; if (!o) { *n = k; return 1; } if (k > *n) { *n = k; i
 u32 API AssocQueryStringA(u32 f, int s, const char *a, const char *x, char *o, u32 *n) { wch t[700]; u32 k = 700; WA(a); wch *wx = x ? wide(x) : NULL; u32 e = AssocQueryStringW(f, s, wa, wx, t, &k); FREE1(a); release(wx); if (e) return e; if (!o || k > *n) { int no = !o; *n = k; return no ? 1 : 0x80004003; } put_back(o, t, *n); *n = k; return 0; }
 u32 API AssocQueryStringByKeyW(u32 f, int s, u32 k, const wch *x, wch *o, u32 *n) { return 0x80070483; }
 u32 API AssocQueryStringByKeyA(u32 f, int s, u32 k, const char *x, char *o, u32 *n) { return 0x80070483; }
-u32 API AssocQueryKeyW(u32 f, int k, const wch *a, const wch *x, u32 *o) { return RegOpenKeyExW(0x80000000, a, 0, 0x20019, o) ? 0x80070002 : 0; }
-u32 API AssocQueryKeyA(u32 f, int k, const char *a, const char *x, u32 *o) { WA(a); u32 e = AssocQueryKeyW(f, k, wa, NULL, o); FREE1(a); return e; }
+u32 API AssocQueryKeyW(u32 f, int k, const wch *a, const wch *x, uptr *o) { return RegOpenKeyExW(0x80000000, a, 0, 0x20019, o) ? 0x80070002 : 0; }
+u32 API AssocQueryKeyA(u32 f, int k, const char *a, const char *x, uptr *o) { WA(a); u32 e = AssocQueryKeyW(f, k, wa, NULL, o); FREE1(a); return e; }
 u32 API AssocCreate(u32 a, u32 b, u32 c, u32 d, const Guid *iid, void **o) { *o = NULL; return 0x80040154; }
 u32 API AssocGetPerceivedType(const wch *e, int *t, u32 *f, wch **s) { static const struct { const wch *e; int t; const wch *n; } P[] = {{L".txt", 1, L"text"}, {L".bmp", 2, L"image"}, {L".png", 2, L"image"}, {L".jpg", 2, L"image"}, {L".gif", 2, L"image"}, {L".wav", 3, L"audio"}, {L".mp3", 3, L"audio"}, {L".avi", 4, L"video"}, {L".zip", 5, L"compressed"}, {L".exe", 8, L"application"}, {L".htm", 1, L"text"}}; for (int i = 0; i < (int)countof(P); i++) if (!StrCmpIW(e, P[i].e)) { *t = P[i].t; if (f) *f = 2; if (s) SHStrDupW(P[i].n, s); return 0; } *t = 0; if (f) *f = 0; if (s) *s = NULL; return 0x80070002; }
 
@@ -176,7 +176,7 @@ u32 API AssocGetPerceivedType(const wch *e, int *t, u32 *f, wch **s) { static co
 u32 API IStream_Reset(void *s) { stream_seek(s, 0, 0); return 0; }
 u32 API IStream_Read(void *s, void *d, u32 n) { u32 got = 0, r = CALL_(s, 3, d, n, &got); return r ? r : got == n ? 0 : FAILED_; }
 u32 API IStream_Write(void *s, const void *d, u32 n) { u32 put = 0, r = CALL_(s, 4, d, n, &put); return r ? r : put == n ? 0 : FAILED_; }
-u32 API IStream_Size(void *s, u64 *n) { u8 st[72]; memset(st, 0, 72); u32 r = CALL_(s, 12, st, 1); if (!r) *n = *(u64 *)(st + 8); return r; }
+u32 API IStream_Size(void *s, u64 *n) { u8 st[80]; memset(st, 0, 80); u32 r = CALL_(s, 12, st, 1); if (!r) *n = *(u64 *)(st + PICK(8, 16)); return r; }
 u32 API IStream_Copy(void *a, void *b, u32 n) { u8 *t = alloc(65536); u32 r = 0; while (n && !r) { u32 k = MIN(n, 65536), got = stream_read(a, t, k); if (!got) { r = FAILED_; break; } r = IStream_Write(b, t, got); n -= got; } release(t); return r; }
 u32 API IStream_WriteStr(void *s, const wch *p) { u16 n = lenw(p); u32 r = IStream_Write(s, &n, 2); return r ? r : IStream_Write(s, p, 2 * n); }
 u32 API IStream_ReadStr(void *s, wch **o) { u16 n; *o = NULL; u32 r = IStream_Read(s, &n, 2); if (r) return r; wch *t = alloc(2 * n + 2); if (!(r = IStream_Read(s, t, 2 * n))) r = SHStrDupW(t, o); release(t); return r; }
@@ -185,13 +185,13 @@ static u32 STD fs_qi(Obj *o, const Guid *g, void **out) { if (g->a == 0 || g->a 
 static u32 STD fs_release(FileStream *s) { if (--s->o.refs) return s->o.refs; CloseHandle(s->h); release(s); return 0; }
 static u32 STD fs_read(FileStream *s, void *d, u32 n, u32 *got) { u32 k = 0; int ok = ReadFile(s->h, d, n, &k, NULL); if (got) *got = k; return ok ? k == n ? 0 : 1 : FAILED_; }
 static u32 STD fs_write(FileStream *s, const void *d, u32 n, u32 *put) { u32 k = 0; int ok = WriteFile(s->h, d, n, &k, NULL); if (put) *put = k; return ok ? 0 : 0x80030005; }
-static u32 STD fs_seek(FileStream *s, u32 lo, int hi, u32 from, u64 *at) { u32 r = SetFilePointer(s->h, lo, &hi, from); if (at) *at = (u64)(u32)hi << 32 | r; return 0; }
-static u32 STD fs_size(FileStream *s, u32 lo, int hi) { int z = 0; u32 was = SetFilePointer(s->h, 0, &z, 1); SetFilePointer(s->h, lo, NULL, 0); SetEndOfFile(s->h); SetFilePointer(s->h, was, NULL, 0); return 0; }
-static u32 STD fs_copy(FileStream *s, void *to, u32 lo, u32 hi, u64 *r, u64 *w) { u8 *b = alloc(65536); u64 n = 0; u32 k; while (n < lo && !fs_read(s, b, MIN(lo - (u32)n, 65536), &k) | k) { if (!k) break; IStream_Write(to, b, k); n += k; } release(b); if (r) *r = n; if (w) *w = n; return 0; }
+static u32 STD fs_seek(FileStream *s, i64 to, u32 from, u64 *at) { u32 lo = (u32)to; int hi = to >> 32; u32 r = SetFilePointer(s->h, lo, &hi, from); if (at) *at = (u64)(u32)hi << 32 | r; return 0; }
+static u32 STD fs_size(FileStream *s, u64 lo) { int z = 0; u32 was = SetFilePointer(s->h, 0, &z, 1); SetFilePointer(s->h, lo, NULL, 0); SetEndOfFile(s->h); SetFilePointer(s->h, was, NULL, 0); return 0; }
+static u32 STD fs_copy(FileStream *s, void *to, u64 lo, u64 *r, u64 *w) { u8 *b = alloc(65536); u64 n = 0; u32 k; while (n < lo && !fs_read(s, b, (u32)MIN(lo - n, 65536), &k) | k) { if (!k) break; IStream_Write(to, b, k); n += k; } release(b); if (r) *r = n; if (w) *w = n; return 0; }
 static u32 STD fs_commit(FileStream *s, u32 f) { FlushFileBuffers(s->h); return 0; }
 static u32 STD fs_revert(FileStream *s) { return NOT_IMPL; }
-static u32 STD fs_lock(FileStream *s, u32 a, u32 b, u32 c, u32 d, u32 e) { return NOT_IMPL; }
-static u32 STD fs_stat(FileStream *s, u32 *st, u32 f) { memset(st, 0, 72); st[1] = 2; st[2] = GetFileSize(s->h, NULL); return 0; }
+static u32 STD fs_lock(FileStream *s, u64 a, u64 n, u32 e) { return NOT_IMPL; }
+static u32 STD fs_stat(FileStream *s, u32 *st, u32 f) { memset(st, 0, PICK(72, 80)); st[PICK(1, 2)] = 2; st[PICK(2, 4)] = GetFileSize(s->h, NULL); return 0; }
 static u32 STD fs_clone(FileStream *s, void **o) { *o = NULL; return NOT_IMPL; }
 static void *FS[] = {fs_qi, com_add, fs_release, fs_read, fs_write, fs_seek, fs_size, fs_copy, fs_commit, fs_revert, fs_lock, fs_lock, fs_stat, fs_clone};
 u32 API SHCreateStreamOnFileEx(const wch *p, u32 mode, u32 attr, int make, void *tmpl, void **o) {
@@ -214,7 +214,7 @@ void API IUnknown_Set(void **d, void *s) { if (s) CALL_(s, 1); IUnknown_AtomicRe
 static const Guid SITE = {0xfc4801a3, 0x2ba9, 0x11cf, {0xa2, 0x29, 0, 0xaa, 0, 0x3d, 0x73, 0x52}}, SERVICES_ = {0x6d5140c1, 0x7436, 0x11ce, {0x80, 0x34, 0, 0xaa, 0, 0x60, 0x09, 0xfa}}, OLEWIN = OLE_GUID(0x114);
 u32 API IUnknown_SetSite(void *o, void *site) { void *s; if (!o) return FAILED_; u32 r = CALL_(o, 0, &SITE, &s); if (r) return r; r = CALL_(s, 3, site); com_drop(s); return r; }
 u32 API IUnknown_GetSite(void *o, const Guid *g, void **out) { void *s; *out = NULL; if (!o) return FAILED_; u32 r = CALL_(o, 0, &SITE, &s); if (r) return r; r = CALL_(s, 4, g, out); com_drop(s); return r; }
-u32 API IUnknown_GetWindow(void *o, u32 *h) { void *s; *h = 0; if (!o) return FAILED_; u32 r = CALL_(o, 0, &OLEWIN, &s); if (r) return r; r = CALL_(s, 3, h); com_drop(s); return r; }
+u32 API IUnknown_GetWindow(void *o, uptr *h) { void *s; *h = 0; if (!o) return FAILED_; u32 r = CALL_(o, 0, &OLEWIN, &s); if (r) return r; r = CALL_(s, 3, h); com_drop(s); return r; }
 u32 API IUnknown_QueryService(void *o, const Guid *sid, const Guid *iid, void **out) { void *s; *out = NULL; if (!o) return FAILED_; u32 r = CALL_(o, 0, &SERVICES_, &s); if (r) return r; r = CALL_(s, 3, sid, iid, out); com_drop(s); return r; }
 u32 API ConnectToConnectionPoint(void *a, const Guid *g, int on, void *c, u32 *cookie, void **cp) { return FAILED_; }
 u32 API SHPropertyBag_ReadStrAlloc(void *b, const wch *n, wch **o) { *o = NULL; return FAILED_; }
@@ -230,7 +230,7 @@ static u32 STD thread_go(Go *g) {
   Go me = *g; u32 (STD *init)(void *, u32) = NULL; void (STD *done)(void) = NULL; if (me.com) { u32 m = LoadLibraryW(L"ole32.dll"); init = (void *)GetProcAddress(m, "CoInitializeEx"); done = (void *)GetProcAddress(m, "CoUninitialize"); if (init) init(NULL, 2); }
   if (me.first) me.first(me.arg); if (me.ready) SetEvent(me.ready); release(g); u32 r = me.f ? me.f(me.arg) : 0; if (done) done(); return r;
 }
-int API SHCreateThreadWithHandle(void *f, void *p, u32 fl, void *cb, u32 *h) {
+int API SHCreateThreadWithHandle(void *f, void *p, u32 fl, void *cb, uptr *h) {
   Go *g = alloc(sizeof *g); u32 id, ready = cb ? CreateEventW(NULL, 1, 0, NULL) : 0; *g = (Go){f, p, cb, ready, fl & 8 ? 1 : 0}; u32 t = CreateThread(NULL, 0, thread_go, g, 0, &id); if (h) *h = t;
   if (!t) { release(g); if (fl & 1 && f) { ((u32 (STD *)(void *))f)(p); return 1; } return 0; } if (ready) { WaitForSingleObject(ready, ~0u); CloseHandle(ready); } if (!h) CloseHandle(t); return 1;
 }
@@ -251,7 +251,7 @@ int API SHMessageBoxCheckA(u32 h, const char *t, const char *c, u32 f, int def, 
 /** 글(또는 자원 번호)에 %1, %2를 채워 알림창을 띄운다. 인자 수가 정해지지 않은 함수라 부른 쪽이 스택을 치운다 */
 int __declspec(dllexport) ShellMessageBoxW(u32 inst, u32 h, const wch *t, const wch *c, u32 f, ...) { wch a[1024], b[256], o[2048] = {0}; if (!((u32)t >> 16)) LoadStringW(inst, (u32)t, a, 1024), t = a; if (c && !((u32)c >> 16)) LoadStringW(inst, (u32)c, b, 256), c = b; va_list v; va_start(v, f); FormatMessageW(0x400, t, 0, 0, o, 2048, &v); va_end(v); return MessageBoxExW(h, o, c, f, 0); }
 int __declspec(dllexport) ShellMessageBoxA(u32 inst, u32 h, const char *t, const char *c, u32 f, ...) { wch a[1024], b[256]; if (!((u32)t >> 16)) LoadStringW(inst, (u32)t, a, 1024); else { WA(t); put_text(a, wt, 1024); FREE1(t); } if (!((u32)c >> 16)) { if (!c || !LoadStringW(inst, (u32)c, b, 256)) *b = 0; } else { WA(c); put_text(b, wc, 256); FREE1(c); } return MessageBoxExW(h, a, b, f, 0); }
-u32 API SHSendMessageBroadcastW(u32 m, u32 w, u32 l) { u32 r = 0; SendMessageTimeoutW(0xffff, m, w, l, 2, 2000, &r); return r; }
+u32 API SHSendMessageBroadcastW(u32 m, u32 w, u32 l) { uptr r = 0; SendMessageTimeoutW(0xffff, m, w, l, 2, 2000, &r); return r; }
 u32 API SHSendMessageBroadcastA(u32 m, u32 w, u32 l) { return SHSendMessageBroadcastW(m, w, l); }
 int API SHIsChildOrSelf(u32 p, u32 c) { return !(p == c || IsChild(p, c)); }
 int API GetMenuPosFromID(u32 m, u32 id) { for (int i = GetMenuItemCount(m) - 1; i >= 0; i--) if (GetMenuItemID(m, i) == id) return i; return -1; }

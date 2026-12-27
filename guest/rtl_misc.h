@@ -34,36 +34,37 @@ u8 *API RtlImageNtHeader(u8 *b) { u32 e; return !b || b == (u8 *)-1 || *(u16 *)b
 u32 API RtlImageNtHeaderEx(u32 f, u8 *b, u64 n, u8 **o) { if (!o || !b) return BAD_PARAM; *o = RtlImageNtHeader(b); return *o ? 0 : 0xC000007B; }
 u8 *API RtlImageRvaToSection(const u8 *nt, u32 m, u32 rva) { u8 *s = (u8 *)nt + 24 + *(u16 *)(nt + 20); for (u32 i = 0; i < *(u16 *)(nt + 6); i++, s += 40) { u32 va = *(u32 *)(s + 12), n = *(u32 *)(s + 16); if (rva >= va && rva < va + n) return s; } return NULL; }
 u8 *API RtlImageRvaToVa(const u8 *nt, u8 *b, u32 rva, u8 **last) { u8 *s = RtlImageRvaToSection(nt, 0, rva); if (last && s) *last = s; return s ? b + rva - *(u32 *)(s + 12) + *(u32 *)(s + 20) : NULL; }
-u8 *API RtlImageDirectoryEntryToData(u32 m, u8 mapped, u16 i, u32 *n) {
+u8 *API RtlImageDirectoryEntryToData(uptr m, u8 mapped, u16 i, u32 *n) {
   u8 *b = (u8 *)(m & ~3), *nt = RtlImageNtHeader(b); if (m & 1) mapped = 0; // 주소 끝이 1이면 파일 그대로 읽어 둔 것
-  if (!nt || i >= *(u32 *)(nt + 0x74)) return NULL;
-  u32 a = *(u32 *)(nt + 0x78 + 8 * i); if (!a) return NULL;
-  *n = *(u32 *)(nt + 0x7c + 8 * i);
+  if (!nt) return NULL;
+  u8 *dir = nt + (PE64(nt) ? 0x88 : 0x78); if (i >= *(u32 *)(dir - 4)) return NULL;
+  u32 a = *(u32 *)(dir + 8 * i); if (!a) return NULL;
+  *n = *(u32 *)(dir + 4 + 8 * i);
   return mapped || a < *(u32 *)(nt + 0x54) ? b + a : RtlImageRvaToVa(nt, b, a, NULL);
 }
-u32 API RtlPcToFileHeader(u32 pc, u32 *b) { u32 m[7]; *b = 0; if (VirtualQueryEx(~0u, (void *)pc, m, 28) && m[6] == 0x1000000) *b = m[1]; return *b; }
+uptr API RtlPcToFileHeader(uptr pc, uptr *b) { Region m; *b = 0; if (VirtualQueryEx(~0u, (void *)pc, &m, sizeof m) && m.type == 0x1000000) *b = (uptr)m.base; return *b; }
 void *API RtlFindExportedRoutineByName(u32 m, const char *n) { return (void *)GetProcAddress(m, n); }
 
 // ---- DLL 목록. PEB에 매달린 고리를 그대로 훑는다 ----
 
 typedef struct Near { struct Near *next, *prev; } Near;
-static u32 peb(void) { return fs_get(0x30); }
+static u32 peb(void) { return fs_get(PEB_AT); }
 u32 API RtlGetCurrentPeb(void) { return peb(); }
-static Near *mods(void) { u32 l = *(u32 *)(peb() + 12); return l ? (Near *)(l + 12) : NULL; }
-u32 API LdrFindEntryForAddress(u32 a, void **o) { Near *h = mods(); for (Near *e = h ? h->next : NULL; e && e != h; e = e->next) { u32 b = ((u32 *)e)[6], n = ((u32 *)e)[8]; if (a >= b && a < b + n) { *o = e; return 0; } } return 0xC0000225; }
+static Near *mods(void) { u32 l = *(u32 *)(peb() + PICK(12, 24)); return l ? (Near *)(l + PICK(12, 16)) : NULL; }
+u32 API LdrFindEntryForAddress(uptr at, void **o) { u32 a = at; Near *h = mods(); for (Near *e = h ? h->next : NULL; e && e != h; e = e->next) { u32 b = ((uptr *)e)[6], n = ((uptr *)e)[8]; if (a >= b && a < b + n) { *o = e; return 0; } } return 0xC0000225; }
 u32 API LdrEnumerateLoadedModules(void *r, void (STD *f)(void *, void *, u8 *), void *ctx) { Near *h = mods(); u8 stop = 0; for (Near *e = h ? h->next : NULL; e && e != h && !stop; e = e->next) f(e, ctx, &stop); return 0; }
-u32 API LdrGetDllHandleEx(u32 f, const wch *p, u32 *c, const Str *n, u32 *m) { return LdrGetDllHandle(p, c, n, m); }
-u32 API LdrGetDllHandleByName(const Str *n, const Str *full, u32 *m) { return LdrGetDllHandle(NULL, NULL, full && full->len ? full : n, m); }
+u32 API LdrGetDllHandleEx(u32 f, const wch *p, u32 *c, const Str *n, uptr *m) { return LdrGetDllHandle(p, c, n, m); }
+u32 API LdrGetDllHandleByName(const Str *n, const Str *full, uptr *m) { return LdrGetDllHandle(NULL, NULL, full && full->len ? full : n, m); }
 u32 API LdrAddRefDll(u32 f, u32 m) { return 0; }
-u32 API LdrGetDllFullName(u32 m, Str *o) { void *e; u32 r; if (!m) m = *(u32 *)(peb() + 8); if ((r = LdrFindEntryForAddress(m, &e))) return 0xC0000135; Str *s = (Str *)((u8 *)e + 36); RtlCopyUnicodeString(o, s); return o->cap < s->len + 2 ? TOO_SMALL : 0; }
+u32 API LdrGetDllFullName(u32 m, Str *o) { void *e; u32 r; if (!m) m = *(u32 *)(peb() + PICK(8, 16)); if ((r = LdrFindEntryForAddress(m, &e))) return 0xC0000135; Str *s = (Str *)((uptr *)e + 9); RtlCopyUnicodeString(o, s); return o->cap < s->len + 2 ? TOO_SMALL : 0; }
 u32 API LdrDisableThreadCalloutsForDll(u32 m) { return DisableThreadLibraryCalls(m) ? 0 : 0xC0000135; }
 u32 API LdrGetProcedureAddressEx(u32 m, const Str *n, u32 ord, void **o, u32 f) { return LdrGetProcedureAddress(m, n, ord, o); }
-u32 API LdrLockLoaderLock(u32 f, u32 *how, u32 *cookie) { if (how) *how = 1; if (cookie) *cookie = 1; return 0; }
+u32 API LdrLockLoaderLock(u32 f, u32 *how, uptr *cookie) { if (how) *how = 1; if (cookie) *cookie = 1; return 0; }
 u32 API LdrUnlockLoaderLock(u32 f, u32 cookie) { return 0; }
-u32 API LdrRegisterDllNotification(u32 f, void *g, void *ctx, u32 *cookie) { static u32 n; *cookie = ++n; return 0; }
+u32 API LdrRegisterDllNotification(u32 f, void *g, void *ctx, uptr *cookie) { static u32 n; *cookie = ++n; return 0; }
 u32 API LdrUnregisterDllNotification(u32 cookie) { return 0; }
 u32 API LdrSetDllManifestProber(void *f) { return 0; }
-u32 API LdrFindResource_U(u32 m, const u32 *info, u32 depth, u32 *o) {
+u32 API LdrFindResource_U(u32 m, const uptr *info, u32 depth, uptr *o) {
   u32 r = depth >= 2 ? FindResourceExW(m, (wch *)info[0], (wch *)info[1], depth > 2 ? info[2] : 0) : 0, e = GetLastError();
   *o = r;
   return r ? 0 : e == 1812 ? 0xC0000089 : e == 1813 ? 0xC000008A : 0xC000008B;
@@ -73,36 +74,36 @@ u32 API LdrQueryImageFileExecutionOptions(const Str *k, const wch *v, u32 ty, vo
 
 // ---- 잠금과 기다림 ----
 
-void API RtlInitializeSRWLock(u32 *l) { *l = 0; }
+void API RtlInitializeSRWLock(uptr *l) { *l = 0; }
 void API RtlAcquireSRWLockExclusive(void *l) { AcquireSRWLockExclusive(l); }
 void API RtlAcquireSRWLockShared(void *l) { AcquireSRWLockShared(l); }
 void API RtlReleaseSRWLockExclusive(void *l) { ReleaseSRWLockExclusive(l); }
 void API RtlReleaseSRWLockShared(void *l) { ReleaseSRWLockShared(l); }
 u8 API RtlTryAcquireSRWLockExclusive(void *l) { return TryAcquireSRWLockExclusive(l); }
 u8 API RtlTryAcquireSRWLockShared(void *l) { return TryAcquireSRWLockShared(l); }
-void API RtlInitializeConditionVariable(u32 *c) { *c = 0; }
+void API RtlInitializeConditionVariable(uptr *c) { *c = 0; }
 void API RtlWakeConditionVariable(void *c) { WakeConditionVariable(c); }
 void API RtlWakeAllConditionVariable(void *c) { WakeAllConditionVariable(c); }
 u32 API RtlSleepConditionVariableCS(void *c, void *l, const i64 *t) { return SleepConditionVariableCS(c, l, span(t)) ? 0 : 0x102; }
 u32 API RtlSleepConditionVariableSRW(void *c, void *l, const i64 *t, u32 f) { return SleepConditionVariableSRW(c, l, span(t), f) ? 0 : 0x102; }
-void API RtlRunOnceInitialize(u32 *o) { *o = 0; }
+void API RtlRunOnceInitialize(uptr *o) { *o = 0; }
 u32 API RtlRunOnceExecuteOnce(void *o, void *f, void *arg, void **ctx) { return InitOnceExecuteOnce(o, f, arg, ctx) ? 0 : 0xC0000001; }
 u32 API RtlInitializeCriticalSectionAndSpinCount(void *c, u32 n) { InitializeCriticalSection(c); return 0; }
 u32 API RtlInitializeCriticalSectionEx(void *c, u32 n, u32 f) { InitializeCriticalSection(c); return 0; }
-u32 API RtlSetCriticalSectionSpinCount(u32 *c, u32 n) { u32 o = c[5]; c[5] = n; return o; }
-int API RtlIsCriticalSectionLocked(const u32 *c) { return c[2] != 0; }
-int API RtlIsCriticalSectionLockedByThread(const u32 *c) { return c[3] == fs_get(0x24) && c[2]; }
-static u32 peb_lock[6];
+u32 API RtlSetCriticalSectionSpinCount(Crit *c, u32 n) { u32 o = c->spin; c->spin = n; return o; }
+int API RtlIsCriticalSectionLocked(const Crit *c) { return c->deep != 0; }
+int API RtlIsCriticalSectionLockedByThread(const Crit *c) { return c->owner == fs_get(TID) && c->deep; }
+static Crit peb_lock;
 /** PEB에 그 잠금의 자리를 적어 둔다. 거기서 직접 찾아 쓰는 프로그램이 있다 */
-static void peb_ready(void) { InitializeCriticalSection(peb_lock); *(u32 **)(peb() + 0x1c) = peb_lock; }
-void API RtlAcquirePebLock(void) { EnterCriticalSection(peb_lock); }
-void API RtlReleasePebLock(void) { LeaveCriticalSection(peb_lock); }
+static void peb_ready(void) { InitializeCriticalSection(&peb_lock); *(Crit **)(peb() + PICK(0x1c, 0x38)) = &peb_lock; }
+void API RtlAcquirePebLock(void) { EnterCriticalSection(&peb_lock); }
+void API RtlReleasePebLock(void) { LeaveCriticalSection(&peb_lock); }
 // 읽기 쓰기 잠금의 옛 모양. 첫 칸에 요즘 잠금을 두고, 셋째 칸에 혼자 쓰는 스레드를 적는다
 void API RtlInitializeResource(u32 *r) { memset(r, 0, 56); }
 void API RtlDeleteResource(u32 *r) {}
-u8 API RtlAcquireResourceExclusive(u32 *r, u8 wait) { if (r[2] == fs_get(0x24)) { r[3]++; return 1; } if (wait) AcquireSRWLockExclusive(r); else if (!TryAcquireSRWLockExclusive(r)) return 0; r[2] = fs_get(0x24); r[3] = 1; return 1; }
-u8 API RtlAcquireResourceShared(u32 *r, u8 wait) { if (r[2] == fs_get(0x24)) { r[3]++; return 1; } if (wait) AcquireSRWLockShared(r); else if (!TryAcquireSRWLockShared(r)) return 0; return 1; }
-void API RtlReleaseResource(u32 *r) { if (r[2] == fs_get(0x24)) { if (!--r[3]) { r[2] = 0; ReleaseSRWLockExclusive(r); } } else ReleaseSRWLockShared(r); }
+u8 API RtlAcquireResourceExclusive(u32 *r, u8 wait) { if (r[2] == fs_get(TID)) { r[3]++; return 1; } if (wait) AcquireSRWLockExclusive(r); else if (!TryAcquireSRWLockExclusive(r)) return 0; r[2] = fs_get(TID); r[3] = 1; return 1; }
+u8 API RtlAcquireResourceShared(u32 *r, u8 wait) { if (r[2] == fs_get(TID)) { r[3]++; return 1; } if (wait) AcquireSRWLockShared(r); else if (!TryAcquireSRWLockShared(r)) return 0; return 1; }
+void API RtlReleaseResource(u32 *r) { if (r[2] == fs_get(TID)) { if (!--r[3]) { r[2] = 0; ReleaseSRWLockExclusive(r); } } else ReleaseSRWLockShared(r); }
 
 // ---- 시계 줄, 맡겨 두는 일, 스레드 풀. 모두 kernel32의 것과 같은 물건이다 ----
 
@@ -142,7 +143,7 @@ void API TpSetWait(void *w, void *h, const i64 *t) { SetThreadpoolWait(w, h, t);
 void API TpWaitForWait(void *w, int drop) { WaitForThreadpoolWaitCallbacks(w, drop); }
 void API TpReleaseWait(void *w) { CloseThreadpoolWait(w); }
 static void STD simple_shot(void *in, void **a, void *w) { void (STD *f)(void *, void *) = a[0]; void *arg = a[1]; HeapFree(NULL, 0, a); f(in, arg); }
-u32 API TpSimpleTryPost(void *f, void *arg, void *env) { void **a = HeapAlloc(NULL, 0, 8), *w; if (!a) return NO_MEMORY; a[0] = f; a[1] = arg; w = CreateThreadpoolWork(simple_shot, a, env); if (!w) return NO_MEMORY; SubmitThreadpoolWork(w); return 0; }
+u32 API TpSimpleTryPost(void *f, void *arg, void *env) { void **a = HeapAlloc(NULL, 0, 2 * sizeof *a), *w; if (!a) return NO_MEMORY; a[0] = f; a[1] = arg; w = CreateThreadpoolWork(simple_shot, a, env); if (!w) return NO_MEMORY; SubmitThreadpoolWork(w); return 0; }
 
 // ---- 비트맵: {칸 수, 칸들} ----
 
@@ -184,16 +185,20 @@ u8 API RtlLockHeap(void *h) { return 1; }
 u8 API RtlUnlockHeap(void *h) { return 1; }
 u32 API RtlCompactHeap(void *h, u32 f) { return 0x10000; }
 u32 API RtlWalkHeap(void *h, void *e) { return 0x8000001A; }
-u32 API RtlGetProcessHeaps(u32 n, u32 *o) { if (n) o[0] = *(u32 *)(peb() + 0x18); return 1; }
-u32 API RtlQueryHeapInformation(void *h, u32 k, u32 *o, u32 n, u32 *got) { if (k) return 0xC0000003; if (got) *got = 4; if (n < 4) return TOO_SMALL; *o = 2; return 0; }
+u32 API RtlGetProcessHeaps(u32 n, uptr *o) { if (n) o[0] = *(u32 *)(peb() + PICK(0x18, 0x30)); return 1; }
+u32 API RtlQueryHeapInformation(void *h, u32 k, u32 *o, uptr n, uptr *got) { if (k) return 0xC0000003; if (got) *got = 4; if (n < 4) return TOO_SMALL; *o = 2; return 0; }
 
 // ---- 자리와 환경 ----
 
+#ifdef _WIN64
+u32 API RtlGetCurrentDirectory_U(u32 cap, wch *o) { return 2 * GetCurrentDirectoryW(cap / 2, o); }
+#else
 u32 STD cur_dir(u32 cap, wch *o) { return 2 * GetCurrentDirectoryW(cap / 2, o); }
 // 유닉스에서 옮겨 온 프로그램의 바탕(cygwin1.dll)은 이 함수의 첫 32바이트에서 call 명령을 찾아 숨은 자료의 자리를 짐작한다.
 // 여기에는 그런 자료가 없으므로 call 없이 건너뛰기만 두어 "못 찾았다"로 끝나게 한다. 그러면 보통의 길로 간다.
 __asm__(".globl _RtlGetCurrentDirectory_U@8\n_RtlGetCurrentDirectory_U@8:\n jmp _cur_dir@8\n .fill 40,1,0x90\n"
   ".section .drectve\n .ascii \" -export:RtlGetCurrentDirectory_U@8\"\n .text\n");
+#endif
 u32 API RtlSetCurrentDirectory_U(const Str *s) { wch b[600]; return SetCurrentDirectoryW(plain(s, b, 600)) ? 0 : lost(); }
 u32 API RtlDosSearchPath_U(const wch *p, const wch *n, const wch *ext, u32 cap, wch *o, wch **f) { return 2 * SearchPathW(p, n, ext, cap / 2, o, f); }
 int API RtlDosPathNameToRelativeNtPathName_U(const wch *s, Str *o, wch **f, u32 *r) { if (r) r[0] = r[1] = r[2] = r[3] = 0; return RtlDosPathNameToNtPathName_U(s, o, f, NULL); }
@@ -211,18 +216,18 @@ u32 API RtlIsDosDeviceName_U(const wch *s) { // CON, PRN, AUX, NUL, COM1.., LPT1
 }
 u32 API RtlLocalTimeToSystemTime(const u64 *a, u64 *b) { u64 l; FileTimeToLocalFileTime(a, &l); *b = *a - (l - *a); return 0; }
 void API RtlTimeToElapsedTimeFields(const u64 *t, u16 *o) { u64 v = *t / 10000; memset(o, 0, 16); o[6] = v % 1000; v /= 1000; o[5] = v % 60; v /= 60; o[4] = v % 60; v /= 60; o[3] = v % 24; o[2] = v / 24; }
-void API RtlGetNtVersionNumbers(u32 *a, u32 *b, u32 *c) { u32 p = peb(); if (a) *a = *(u32 *)(p + 0xa4); if (b) *b = *(u32 *)(p + 0xa8); if (c) *c = 0xF0000000 | *(u16 *)(p + 0xac); }
+void API RtlGetNtVersionNumbers(u32 *a, u32 *b, u32 *c) { u32 p = peb(); if (a) *a = *(u32 *)(p + PICK(0xa4, 0x118)); if (b) *b = *(u32 *)(p + PICK(0xa8, 0x11c)); if (c) *c = 0xF0000000 | *(u16 *)(p + PICK(0xac, 0x120)); }
 u32 API RtlVerifyVersionInfo(void *v, u32 m, u64 c) { return VerifyVersionInfoW(v, m, c) ? 0 : 0xC0000059; }
 u32 API RtlGetProductType(u32 *o) { *o = 1; return 1; }
 int API RtlGetProductInfo(u32 a, u32 b, u32 c, u32 d, u32 *o) { *o = 1; return 1; }
 int API RtlIsProcessorFeaturePresent(u32 f) { return f < 64 && *(u8 *)(0x7ffe0274 + f); }
 u32 API RtlGetCurrentProcessorNumber(void) { return 0; }
-u32 API RtlGetNtGlobalFlags(void) { return *(u32 *)(peb() + 0x68); }
-u32 API RtlGetLastWin32Error(void) { return fs_get(0x34); }
-void API RtlSetLastWin32Error(u32 e) { fs_set(0x34, e); }
-void API RtlRestoreLastWin32Error(u32 e) { fs_set(0x34, e); }
-u32 API RtlGetLastNtStatus(void) { return fs_get(0xbf4); }
-void API RtlSetLastWin32ErrorAndNtStatusFromNtStatus(u32 s) { fs_set(0xbf4, s); fs_set(0x34, RtlNtStatusToDosError(s)); }
+u32 API RtlGetNtGlobalFlags(void) { return *(u32 *)(peb() + PICK(0x68, 0xbc)); }
+u32 API RtlGetLastWin32Error(void) { return fs_get(LAST); }
+void API RtlSetLastWin32Error(u32 e) { fs_set(LAST, e); }
+void API RtlRestoreLastWin32Error(u32 e) { fs_set(LAST, e); }
+u32 API RtlGetLastNtStatus(void) { return fs_get(PICK(0xbf4, 0x1250)); }
+void API RtlSetLastWin32ErrorAndNtStatusFromNtStatus(u32 s) { fs_set(PICK(0xbf4, 0x1250), s); fs_set(LAST, RtlNtStatusToDosError(s)); }
 u32 API RtlNtStatusToDosErrorNoTeb(u32 s) { return RtlNtStatusToDosError(s); }
 u32 API RtlGetThreadErrorMode(void) { return 0; }
 u32 API RtlSetThreadErrorMode(u32 m, u32 *o) { if (o) *o = 0; return 0; }
@@ -242,10 +247,10 @@ u32 API RtlUnhandledExceptionFilter(Ptrs *p) { return ZhTopFilter ? ZhTopFilter(
 void *API RtlSetUnhandledExceptionFilter(void *f) { return ZhFilter(f); }
 void *API RtlAddVectoredContinueHandler(u32 first, void *f) { return HeapAlloc(NULL, 8, 8); } // 이어 가기로 한 뒤에 부르는 것. 부를 일이 없다
 u32 API RtlRemoveVectoredContinueHandler(void *h) { return HeapFree(NULL, 0, h); }
-void *API RtlEncodePointer(u32 p) { return (void *)(p ^ 0x5a827999); }
-void *API RtlDecodePointer(u32 p) { return (void *)(p ^ 0x5a827999); }
-void *API RtlEncodeSystemPointer(u32 p) { return RtlEncodePointer(p); }
-void *API RtlDecodeSystemPointer(u32 p) { return RtlDecodePointer(p); }
+void *API RtlEncodePointer(uptr p) { return (void *)(p ^ 0x5a827999); }
+void *API RtlDecodePointer(uptr p) { return (void *)(p ^ 0x5a827999); }
+void *API RtlEncodeSystemPointer(uptr p) { return RtlEncodePointer(p); }
+void *API RtlDecodeSystemPointer(uptr p) { return RtlDecodePointer(p); }
 
 // ---- 신분 번호와 권한 목록 ----
 
@@ -258,12 +263,12 @@ u8 API RtlValidAcl(const u8 *a) { if (!a || a[0] < 2 || a[0] > 4) return 0; u32 
 u32 API RtlGetAce(u8 *a, u32 i, u8 **o) { u32 at = 8; if (i >= *(u16 *)(a + 4)) return BAD_PARAM; while (i--) at += *(u16 *)(a + at + 2); *o = a + at; return 0; }
 u32 API RtlAddAccessAllowedAceEx(u8 *a, u32 v, u32 flags, u32 mask, const u8 *sid) { u32 e = RtlAddAccessAllowedAce(a, v, mask, sid); u8 *p; if (!e && !RtlGetAce(a, *(u16 *)(a + 4) - 1, &p)) p[1] = flags; return e; }
 u8 API RtlValidSecurityDescriptor(const u8 *d) { return d && d[0] == 1; }
-u32 API RtlLengthSecurityDescriptor(const u8 *d) { u32 n = 20, rel = *(u16 *)(d + 2) >> 15; for (int i = 0; i < 4; i++) { u32 v = *(u32 *)(d + 4 + 4 * i); if (!v) continue; const u8 *p = rel ? d + v : (u8 *)v; n += (i < 2 ? RtlLengthSid(p) : *(u16 *)(p + 2)) + 3 & ~3; } return n; }
-u32 API RtlSetOwnerSecurityDescriptor(u8 *d, void *s, u8 def) { *(void **)(d + 4) = s; return 0; }
-u32 API RtlSetGroupSecurityDescriptor(u8 *d, void *s, u8 def) { *(void **)(d + 8) = s; return 0; }
-u32 API RtlSetSaclSecurityDescriptor(u8 *d, u8 has, void *acl, u8 def) { *(u16 *)(d + 2) |= has ? 16 : 0; *(void **)(d + 12) = acl; return 0; }
-u32 API RtlGetDaclSecurityDescriptor(u8 *d, u8 *has, u8 **acl, u8 *def) { u16 c = *(u16 *)(d + 2); u32 v = *(u32 *)(d + 16); *has = c >> 2 & 1; if (*has) { *acl = v && c >> 15 ? d + v : (u8 *)v; *def = c >> 3 & 1; } return 0; }
-u32 API RtlGetOwnerSecurityDescriptor(u8 *d, u8 **o, u8 *def) { u32 v = *(u32 *)(d + 4); *o = v && *(u16 *)(d + 2) >> 15 ? d + v : (u8 *)v; *def = *(u16 *)(d + 2) & 1; return 0; }
+u32 API RtlLengthSecurityDescriptor(const u8 *d) { u32 rel = *(u16 *)(d + 2) >> 15, n = rel ? 20 : SD_SIZE; for (int i = 0; i < 4; i++) { u32 v = *(u32 *)(d + (rel ? 4 + 4 * i : SD(i))); if (!v) continue; const u8 *p = rel ? d + v : (u8 *)v; n += (i < 2 ? RtlLengthSid(p) : *(u16 *)(p + 2)) + 3 & ~3; } return n; }
+u32 API RtlSetOwnerSecurityDescriptor(u8 *d, void *s, u8 def) { *(void **)(d + SD(0)) = s; return 0; }
+u32 API RtlSetGroupSecurityDescriptor(u8 *d, void *s, u8 def) { *(void **)(d + SD(1)) = s; return 0; }
+u32 API RtlSetSaclSecurityDescriptor(u8 *d, u8 has, void *acl, u8 def) { *(u16 *)(d + 2) |= has ? 16 : 0; *(void **)(d + SD(2)) = acl; return 0; }
+u32 API RtlGetDaclSecurityDescriptor(u8 *d, u8 *has, u8 **acl, u8 *def) { u16 c = *(u16 *)(d + 2); u32 v = *(u32 *)(d + (c >> 15 ? 16 : SD(3))); *has = c >> 2 & 1; if (*has) { *acl = v && c >> 15 ? d + v : (u8 *)v; *def = c >> 3 & 1; } return 0; }
+u32 API RtlGetOwnerSecurityDescriptor(u8 *d, u8 **o, u8 *def) { u32 v = *(u32 *)(d + (*(u16 *)(d + 2) >> 15 ? 4 : SD(0))); *o = v && *(u16 *)(d + 2) >> 15 ? d + v : (u8 *)v; *def = *(u16 *)(d + 2) & 1; return 0; }
 u32 API RtlImpersonateSelf(u32 level) { return 0; }
 
 // ---- 기록 남기기(ETW)와 사용 통계. 받아 적는 사람이 없어도 실패는 아니다 ----
@@ -313,7 +318,7 @@ void *API RtlCreateQueryDebugBuffer(u32 n, u8 ev) { return HeapAlloc(NULL, 8, 0x
 u32 API RtlDestroyQueryDebugBuffer(void *b) { HeapFree(NULL, 0, b); return 0; }
 u32 API RtlQueryProcessDebugInformation(u32 pid, u32 what, void *b) { return 0xC0000022; }
 u32 API NtAccessCheck(void *sd, u32 t, u32 want, void *map, void *set, u32 *n, u32 *got, u32 *st) { *got = want & 0x2000000 ? 0x1f01ff : want; *st = 0; return 0; }
-u32 API NtCreateToken(u32 *h, u32 a, void *b, u32 c, void *d, void *e, void *f, void *g, void *i, void *j, void *k, void *l, void *m) { return 0xC0000061; }
+u32 API NtCreateToken(uptr *h, u32 a, void *b, u32 c, void *d, void *e, void *f, void *g, void *i, void *j, void *k, void *l, void *m) { return 0xC0000061; }
 u32 API NtQueryTimer(u32 h, u32 kind, u32 *o, u32 cap, u32 *got) { if (kind || cap < 16) return kind ? 0xC0000003 : 0xC0000004; u32 r = WaitForSingleObjectEx(h, 0, 0); if (r == ~0u) return BAD_HANDLE; o[0] = o[1] = 0; o[2] = !r; if (got) *got = 16; return 0; }
 // 파일에 덧붙이는 이름표(EA)와 사용자별 할당량은 이 디스크에 없다
 u32 API NtQueryEaFile(u32 h, Io *io, void *o, u32 n, u8 one, void *l, u32 ln, u32 *i, u8 again) { io->info = 0; return io->status = 0xC0000052; }

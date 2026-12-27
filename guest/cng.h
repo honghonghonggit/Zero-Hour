@@ -149,7 +149,9 @@ static u32 ccm(Obj *o, u8 *d, u32 n, Auth *a, int dec) {
   for (u32 i = 0; i < n; i += 16) { xor_in(y, d + i, n - i < 16 ? n - i : 16); block(&o->c, y, 0); } if (!dec) ctr(o, d, n, c, a->nn + 1); xor_in(y, s, 16);
   if (!dec) { memcpy(a->tag, y, a->nt); return OK; } int bad = 0; for (u32 i = 0; i < a->nt; i++) bad |= y[i] ^ a->tag[i]; return bad ? BAD_TAG : OK;
 }
-static u32 pad_of(u32 fl, void *info, u32 *how, u32 *alg, const u8 **label, u32 *nl) { *how = fl & 2 ? 1 : fl & 4 ? 4 : 0; *alg = SHA1; *label = NULL; *nl = 0; if (*how == 4) { u32 *i = info; if (!i || !(*alg = hash_by_name((wch *)i[0]))) return BAD_ARG; *label = (u8 *)i[1]; *nl = i[2]; } return OK; }
+typedef struct { const wch *hash; const u8 *label; u32 nl; } Oaep;
+typedef struct { const wch *hash; u32 salt; } Pss; // PKCS1은 앞 칸만 쓴다
+static u32 pad_of(u32 fl, void *info, u32 *how, u32 *alg, const u8 **label, u32 *nl) { *how = fl & 2 ? 1 : fl & 4 ? 4 : 0; *alg = SHA1; *label = NULL; *nl = 0; if (*how == 4) { Oaep *i = info; if (!i || !(*alg = hash_by_name(i->hash))) return BAD_ARG; *label = i->label; *nl = i->nl; } return OK; }
 static u32 crypt(Obj *h, const u8 *in, u32 n, void *info, u8 *iv, u32 niv, u8 *out, u32 cap, u32 *got, u32 fl, int dec) {
   GET(o, h, KEY); u32 zero; if (!got) got = &zero;
   if (o->kind == 3) {
@@ -169,7 +171,7 @@ static u32 crypt(Obj *h, const u8 *in, u32 n, void *info, u8 *iv, u32 niv, u8 *o
 u32 API BCryptEncrypt(Obj *h, const u8 *in, u32 n, void *info, u8 *iv, u32 niv, u8 *out, u32 cap, u32 *got, u32 fl) { return crypt(h, in, n, info, iv, niv, out, cap, got, fl, 0); }
 u32 API BCryptDecrypt(Obj *h, const u8 *in, u32 n, void *info, u8 *iv, u32 niv, u8 *out, u32 cap, u32 *got, u32 fl) { return crypt(h, in, n, info, iv, niv, out, cap, got, fl, 1); }
 u32 API BCryptSignHash(Obj *h, void *info, const u8 *in, u32 n, u8 *out, u32 cap, u32 *got, u32 fl) {
-  GET(o, h, KEY); if (o->kind != 3 || !o->rsa || !o->rsa->priv) return NO_SUPPORT; u32 nb = RSA_BYTES(o->rsa); *got = nb; if (!out) return OK; if (cap < nb) return SMALL; u32 *i = info, alg = i && i[0] ? hash_by_name((wch *)i[0]) : 0; u8 *t = grab(nb);
-  int ok = fl & 8 ? ZcPad(8, alg, in, n, NULL, i[1], t, nb) : ZcPad(2, alg, in, n, NULL, 0, t, nb); if (ok) { u8 *q = grab(nb); rev(q, t, nb); ZcRsaPrivate(o->rsa, q); rev(out, q, nb); drop(q); } drop(t); return ok ? OK : BAD_ARG;
+  GET(o, h, KEY); if (o->kind != 3 || !o->rsa || !o->rsa->priv) return NO_SUPPORT; u32 nb = RSA_BYTES(o->rsa); *got = nb; if (!out) return OK; if (cap < nb) return SMALL; Pss *i = info; u32 alg = i && i->hash ? hash_by_name(i->hash) : 0; u8 *t = grab(nb);
+  int ok = fl & 8 ? ZcPad(8, alg, in, n, NULL, i->salt, t, nb) : ZcPad(2, alg, in, n, NULL, 0, t, nb); if (ok) { u8 *q = grab(nb); rev(q, t, nb); ZcRsaPrivate(o->rsa, q); rev(out, q, nb); drop(q); } drop(t); return ok ? OK : BAD_ARG;
 }
-u32 API BCryptVerifySignature(Obj *h, void *info, const u8 *in, u32 n, const u8 *sig, u32 ns, u32 fl) { GET(o, h, KEY); if (o->kind != 3 || !o->rsa) return NO_SUPPORT; u32 nb = RSA_BYTES(o->rsa), *i = info, alg = i && i[0] ? hash_by_name((wch *)i[0]) : 0; if (ns != nb) return BAD_SIGN; u8 *t = grab(2 * nb); rev(t, sig, nb); ZcRsaPublic(o->rsa, t); rev(t + nb, t, nb); int r = ZcUnpad(fl & 8 ? 8 : 2, alg, in, n, t + nb, nb, t); drop(t); return r < 0 ? BAD_SIGN : OK; }
+u32 API BCryptVerifySignature(Obj *h, void *info, const u8 *in, u32 n, const u8 *sig, u32 ns, u32 fl) { GET(o, h, KEY); if (o->kind != 3 || !o->rsa) return NO_SUPPORT; u32 nb = RSA_BYTES(o->rsa); Pss *i = info; u32 alg = i && i->hash ? hash_by_name(i->hash) : 0; if (ns != nb) return BAD_SIGN; u8 *t = grab(2 * nb); rev(t, sig, nb); ZcRsaPublic(o->rsa, t); rev(t + nb, t, nb); int r = ZcUnpad(fl & 8 ? 8 : 2, alg, in, n, t + nb, nb, t); drop(t); return r < 0 ? BAD_SIGN : OK; }

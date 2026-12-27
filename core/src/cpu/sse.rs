@@ -6,13 +6,16 @@ use super::exec::Run;
 use super::*;
 use crate::mem::Fault;
 
-type V = [u8; 16];
+pub type V = [u8; 16];
 
 /// 여기서 처리하는 0F 명령인가
 pub fn known(pre: u32, o: u32) -> bool {
     match o {
-        0x10 | 0x11 => true,
-        0x12 | 0x13 | 0x16 | 0x17 | 0x14 | 0x15 | 0x28 | 0x29 | 0x2b | 0x2e | 0x2f | 0x50 | 0x54..=0x57 | 0xc6 => pre < 2,
+        0x10 | 0x11 | 0x12 => true,
+        0x16 => pre < 3,
+        0x7c | 0x7d | 0xd0 => pre & 1 == 1, // SSE3
+        0xf0 => pre == 3,
+        0x13 | 0x17 | 0x14 | 0x15 | 0x28 | 0x29 | 0x2b | 0x2e | 0x2f | 0x50 | 0x54..=0x57 | 0xc6 => pre < 2,
         0x2a | 0x2c | 0x2d | 0x51 | 0x58..=0x5a | 0x5c..=0x5f | 0xc2 => true,
         0x52 | 0x53 => pre == 0 || pre == 2,
         0x5b => pre < 3,
@@ -24,7 +27,7 @@ pub fn known(pre: u32, o: u32) -> bool {
         0xc3 => pre == 0,
         0xc4 | 0xc5 => pre < 2,
         0xd6 | 0xe6 => pre > 0,
-        0xd0 | 0xf0 | 0xff => false,
+        0xff => false,
         0xd1..=0xfe => pre < 2,
         _ => false,
     }
@@ -35,33 +38,33 @@ pub fn has_imm(o: u32) -> bool {
 }
 
 #[derive(Clone, Copy)]
-enum L {
+pub enum L {
     Reg(u32),
     Mem(u32),
 }
 /// 추적용 임시 자리 32바이트
-const TMP: u32 = LOC_X + 128;
+const TMP: u32 = LOC_X + 256;
 
-fn u16s(v: &V) -> [u16; 8] {
+pub fn u16s(v: &V) -> [u16; 8] {
     std::array::from_fn(|i| u16::from_le_bytes([v[2 * i], v[2 * i + 1]]))
 }
-fn u32s(v: &V) -> [u32; 4] {
+pub fn u32s(v: &V) -> [u32; 4] {
     std::array::from_fn(|i| u32::from_le_bytes(v[4 * i..4 * i + 4].try_into().unwrap()))
 }
-fn u64s(v: &V) -> [u64; 2] {
+pub fn u64s(v: &V) -> [u64; 2] {
     std::array::from_fn(|i| u64::from_le_bytes(v[8 * i..8 * i + 8].try_into().unwrap()))
 }
-fn p16(v: [u16; 8]) -> V {
+pub fn p16(v: [u16; 8]) -> V {
     let mut o = [0; 16];
     v.iter().enumerate().for_each(|(i, x)| o[2 * i..2 * i + 2].copy_from_slice(&x.to_le_bytes()));
     o
 }
-fn p32(v: [u32; 4]) -> V {
+pub fn p32(v: [u32; 4]) -> V {
     let mut o = [0; 16];
     v.iter().enumerate().for_each(|(i, x)| o[4 * i..4 * i + 4].copy_from_slice(&x.to_le_bytes()));
     o
 }
-fn p64(v: [u64; 2]) -> V {
+pub fn p64(v: [u64; 2]) -> V {
     let mut o = [0; 16];
     v.iter().enumerate().for_each(|(i, x)| o[8 * i..8 * i + 8].copy_from_slice(&x.to_le_bytes()));
     o
@@ -90,7 +93,7 @@ fn nan64(a: f64, b: f64, r: f64) -> u64 {
         r.to_bits()
     }
 }
-fn op32(o: u32, a: u32, b: u32) -> u32 {
+pub fn op32(o: u32, a: u32, b: u32) -> u32 {
     let (x, y) = (f32::from_bits(a), f32::from_bits(b));
     let r = match o {
         0x51 => return nan32(y, y, y.sqrt()),
@@ -106,7 +109,7 @@ fn op32(o: u32, a: u32, b: u32) -> u32 {
     };
     nan32(x, y, r)
 }
-fn op64(o: u32, a: u64, b: u64) -> u64 {
+pub fn op64(o: u32, a: u64, b: u64) -> u64 {
     let (x, y) = (f64::from_bits(a), f64::from_bits(b));
     let r = match o {
         0x51 => return nan64(y, y, y.sqrt()),
@@ -266,14 +269,14 @@ fn places(pre: u32, o: u32, imm: u32, w: usize) -> Option<[u8; 16]> {
     })
 }
 
-impl<T: Trace> Run<'_, T> {
+impl<T: Trace, const B: bool> Run<'_, T, B> {
     /// 추적 기록 한 줄. 재료들과 결과.
     fn tr(&mut self, i: &Insn, k: Kind, uses: &[(L, u32)], def: (L, u32), n: u32) {
         self.t.insn(i.eip, k);
         if i.a == Arg::Mem {
             for r in [i.base, i.index] {
                 if r != super::decode::NOREG && r != ESP as u8 {
-                    self.t.addr(r as u32 * 4, 4);
+                    self.t.addr(r as u32 * 8, Self::CELL);
                 }
             }
         }
@@ -292,7 +295,7 @@ impl<T: Trace> Run<'_, T> {
         }
     }
     /// 전부가 전부에 기대는 명령
-    fn all(&mut self, i: &Insn, uses: &[(L, u32)], defs: &[(L, u32)]) {
+    pub fn all(&mut self, i: &Insn, uses: &[(L, u32)], defs: &[(L, u32)]) {
         self.t.insn(i.eip, Kind::Mix);
         for (d, (l, n)) in uses.iter().map(|u| (false, *u)).chain(defs.iter().map(|u| (true, *u))) {
             for off in (0..n).step_by(8) {
@@ -304,7 +307,7 @@ impl<T: Trace> Run<'_, T> {
             }
         }
     }
-    fn vload(&self, a: u32, n: usize) -> Result<V, Trap> {
+    pub fn vload(&self, a: u32, n: usize) -> Result<V, Trap> {
         let mut v = [0; 16];
         for k in (0..n).step_by(4) {
             let w = self.m.read(a.wrapping_add(k as u32), 4)?;
@@ -326,25 +329,33 @@ impl<T: Trace> Run<'_, T> {
             _ => v.trunc(),
         }
     }
+    fn to_i64(&self, v: f64, cut: bool) -> u64 {
+        let v = if cut { v.trunc() } else { self.rnd(v) };
+        if v >= -9223372036854775808.0 && v < 9223372036854775808.0 { v as i64 as u64 } else { 1 << 63 }
+    }
     fn to_i32(&self, v: f64, cut: bool) -> u32 {
         let v = if cut { v.trunc() } else { self.rnd(v) };
         if v >= -2147483648.0 && v < 2147483648.0 { v as i32 as u32 } else { 0x8000_0000 }
     }
 }
 
-fn aligned(a: u32, write: bool) -> Result<(), Trap> {
+pub fn aligned(a: u32, write: bool) -> Result<(), Trap> {
     // 진짜 CPU는 16의 배수가 아닌 주소를 거부하고, 윈도우는 그것을 -1번지 오류로 알린다.
     if a & 15 != 0 { Err(Trap::Mem(Fault { addr: u32::MAX, write })) } else { Ok(()) }
 }
 
-pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
+pub fn exec<T: Trace, const B: bool>(x: &mut Run<T, B>, i: &Insn) -> Result<(), Trap> {
     let (pre, o) = (i.ext >> 8, i.ext & 255);
     let mem = i.a == Arg::Mem;
-    let (d, s) = (i.rb as usize & 7, i.ra as usize & 7); // d: 가운데 칸의 레지스터, s: 끝 칸
+    let (d, s) = (i.rb as usize & 15, i.ra as usize & 15); // d: 가운데 칸의 레지스터, s: 끝 칸
     let ea = if mem { x.ea(i) } else { 0 };
     let xl = |r: usize| L::Reg(LOC_X + 16 * r as u32);
-    let ml = |r: usize| L::Reg(LOC_FPU + 8 * r as u32);
-    let gl = |r: usize| L::Reg(4 * r as u32);
+    let ml = |r: usize| L::Reg(LOC_FPU + 8 * (r as u32 & 7));
+    let gl = |r: usize| L::Reg(8 * r as u32);
+    // 일반 레지스터와 주고받을 때의 크기. 64비트에서는 여덟 바이트일 수 있다.
+    let word: u32 = if i.size == 8 { 8 } else { 4 };
+    // 일반 레지스터에 쓰면 위쪽 절반까지 바뀐다
+    let cell: u32 = if B { 8 } else { 4 };
 
     // 레지스터 하나를 통째로 바꾸고 윗부분은 0으로 채우는 읽기
     macro_rules! load {
@@ -382,6 +393,53 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
     match o {
         0x10 => load!(scalar, mem),
         0x11 => store!(scalar),
+        // SSE3: 한 레지스터 안의 이웃끼리 계산하거나 한 칸을 두 칸으로 늘린다.
+        0xf0 | 0x7c | 0x7d | 0xd0 | 0x12 | 0x16 if o > 0x16 || pre > 1 => {
+            let n = if o == 0x12 && pre == 3 { 8 } else { 16 };
+            if o == 0xf0 && !mem {
+                return Err(Trap::Unknown);
+            }
+            if mem && n == 16 && o != 0xf0 {
+                aligned(ea, false)?;
+            }
+            let (a, b) = (x.c.x[d], if mem { x.vload(ea, n)? } else { x.c.x[s] });
+            let (p, q) = (u32s(&a), u32s(&b));
+            let r = match (o, pre) {
+                (0xf0, _) => b,
+                (0x12, 3) => p64([u64s(&b)[0]; 2]),
+                (0x12, _) => p32([q[0], q[0], q[2], q[2]]),
+                (0x16, _) => p32([q[1], q[1], q[3], q[3]]),
+                (0xd0, 1) => {
+                    let (p, q) = (u64s(&a), u64s(&b));
+                    p64([op64(0x5c, p[0], q[0]), op64(0x58, p[1], q[1])])
+                }
+                (0xd0, _) => p32(std::array::from_fn(|k| op32(if k % 2 == 0 { 0x5c } else { 0x58 }, p[k], q[k]))),
+                (_, 1) => {
+                    let f = |v: [u64; 2]| op64(if o == 0x7c { 0x58 } else { 0x5c }, v[0], v[1]);
+                    p64([f(u64s(&a)), f(u64s(&b))])
+                }
+                _ => {
+                    let f = |v: [u32; 4], k: usize| op32(if o == 0x7c { 0x58 } else { 0x5c }, v[k], v[k + 1]);
+                    p32([f(p, 0), f(p, 2), f(q, 0), f(q, 2)])
+                }
+            };
+            x.c.x[d] = r;
+            if T::ON {
+                let from = if mem { L::Mem(ea) } else { xl(s) };
+                match o {
+                    0xf0 => x.each(i, Kind::Move, &[from], xl(d), 16, 4),
+                    0xd0 => x.each(i, Kind::Mix, &[xl(d), from], xl(d), 16, 4 << (pre & 1)),
+                    0x12 | 0x16 => {
+                        // 제 레지스터를 덮어쓰며 늘릴 수 있어서 바뀌지 않는 칸은 마지막에 적는다.
+                        for k in if o == 0x12 { [3, 2, 1, 0] } else { [0, 1, 2, 3] } {
+                            let at = if pre == 3 { k % 2 } else { k / 2 * 2 + (o == 0x16) as u32 };
+                            x.tr(i, Kind::Move, &[(from, at * 4)], (xl(d), k * 4), 4);
+                        }
+                    }
+                    _ => x.all(i, &[(xl(d), 16), (from, 16)], &[(xl(d), 16)]),
+                }
+            }
+        }
         0x12 | 0x16 => {
             // 반쪽만 옮긴다. 레지스터끼리면 movhlps/movlhps.
             let (to, from) = match (o, mem) {
@@ -457,9 +515,9 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                 return Err(Trap::Unknown);
             }
             if pre == 2 {
-                x.c.x[d] = p64([x.c.mm[s], 0]);
+                x.c.x[d] = p64([x.c.mm[s & 7], 0]);
             } else {
-                x.c.mm[d] = u64s(&x.c.x[s])[0];
+                x.c.mm[d & 7] = u64s(&x.c.x[s])[0];
             }
             if T::ON {
                 let (u, v) = if pre == 2 { (ml(s), xl(d)) } else { (xl(s), ml(d)) };
@@ -472,43 +530,49 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
         }
         // 일반 레지스터나 메모리와 네 바이트 주고받기
         0x6e => {
-            let v = if mem { x.m.read(ea, 4)? } else { x.c.r[s] };
+            let v = if mem { x.m.load(ea, word)? } else { x.get(s as u8, word) };
             let (to, n) = if pre == 1 { (xl(d), 16) } else { (ml(d), 8) };
             if T::ON {
-                x.tr(i, Kind::Move, &[(if mem { L::Mem(ea) } else { gl(s) }, 0)], (to, 0), 4);
+                x.tr(i, Kind::Move, &[(if mem { L::Mem(ea) } else { gl(s) }, 0)], (to, 0), word);
                 let L::Reg(b) = to else { unreachable!() };
-                x.t.insn(i.eip, Kind::Move);
-                x.t.reg(true, b + 4, n - 4);
+                if n > word {
+                    x.t.insn(i.eip, Kind::Move);
+                    x.t.reg(true, b + word, n - word);
+                }
             }
             if pre == 1 {
-                x.c.x[d] = p32([v, 0, 0, 0]);
+                x.c.x[d] = p64([v, 0]);
             } else {
-                x.c.mm[d] = v as u64;
+                x.c.mm[d & 7] = v;
             }
         }
         0x7e => {
-            let (v, from) = if pre == 1 { (u32s(&x.c.x[d])[0], xl(d)) } else { (x.c.mm[d] as u32, ml(d)) };
+            let (v, from) = if pre == 1 { (u64s(&x.c.x[d])[0], xl(d)) } else { (x.c.mm[d & 7], ml(d)) };
             if mem {
-                x.m.write(ea, v, 4)?;
+                x.m.store(ea, v, word)?;
             } else {
-                x.c.r[s] = v;
+                x.set(s as u8, v, word);
             }
             if T::ON {
-                x.tr(i, Kind::Move, &[(from, 0)], (if mem { L::Mem(ea) } else { gl(s) }, 0), 4);
+                x.tr(i, Kind::Move, &[(from, 0)], (if mem { L::Mem(ea) } else { gl(s) }, 0), word);
+                if !mem && cell > word {
+                    x.t.insn(i.eip, Kind::Move);
+                    x.t.reg(true, 8 * s as u32 + 4, 4);
+                }
             }
         }
         0xc3 => {
             if !mem {
                 return Err(Trap::Unknown);
             }
-            x.m.write(ea, x.c.r[d], 4)?;
+            x.m.store(ea, x.c.r[d], word)?;
             if T::ON {
-                x.tr(i, Kind::Move, &[(gl(d), 0)], (L::Mem(ea), 0), 4);
+                x.tr(i, Kind::Move, &[(gl(d), 0)], (L::Mem(ea), 0), word);
             }
         }
         0x6f => {
-            let v = if mem { x.vload(ea, 8)? } else { p64([x.c.mm[s], 0]) };
-            x.c.mm[d] = u64s(&v)[0];
+            let v = if mem { x.vload(ea, 8)? } else { p64([x.c.mm[s & 7], 0]) };
+            x.c.mm[d & 7] = u64s(&v)[0];
             if T::ON {
                 x.each(i, Kind::Move, &[if mem { L::Mem(ea) } else { ml(s) }], ml(d), 8, 4);
             }
@@ -517,11 +581,11 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
             if o == 0xe7 && !mem {
                 return Err(Trap::Unknown);
             }
-            let v = x.c.mm[d];
+            let v = x.c.mm[d & 7];
             if mem {
                 x.vstore(ea, &v.to_le_bytes())?;
             } else {
-                x.c.mm[s] = v;
+                x.c.mm[s & 7] = v;
             }
             if T::ON {
                 x.each(i, Kind::Move, &[ml(d)], if mem { L::Mem(ea) } else { ml(s) }, 8, 4);
@@ -532,24 +596,24 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
             if mem {
                 return Err(Trap::Unknown);
             }
-            let (v, from, n) = if o == 0xd7 && pre == 0 { (p64([x.c.mm[s], 0]), ml(s), 8) } else { (x.c.x[s], xl(s), 16) };
+            let (v, from, n) = if o == 0xd7 && pre == 0 { (p64([x.c.mm[s & 7], 0]), ml(s), 8) } else { (x.c.x[s], xl(s), 16) };
             let step = if o == 0xd7 { 1 } else if pre == 1 { 8 } else { 4 };
             let r = (0..n / step).fold(0, |a, k| a | (v[k * step + step - 1] as u32 >> 7) << k);
-            x.c.r[d] = r;
+            x.c.r[d] = r as u64;
             if T::ON {
-                x.all(i, &[(from, n as u32)], &[(gl(d), 4)]);
+                x.all(i, &[(from, n as u32)], &[(gl(d), cell)]);
             }
         }
         0xc4 => {
             // pinsrw
-            let w = if mem { x.m.read(ea, 2)? } else { x.c.r[s] } as u16;
+            let w = if mem { x.m.load(ea, 2)? } else { x.c.r[s] } as u16;
             let from = if mem { L::Mem(ea) } else { gl(s) };
             let k = i.imm as usize & if pre == 1 { 7 } else { 3 };
             let to = if pre == 1 {
                 x.c.x[d][2 * k..2 * k + 2].copy_from_slice(&w.to_le_bytes());
                 xl(d)
             } else {
-                x.c.mm[d] = x.c.mm[d] & !(0xffff << (16 * k)) | (w as u64) << (16 * k);
+                x.c.mm[d & 7] = x.c.mm[d & 7] & !(0xffff << (16 * k)) | (w as u64) << (16 * k);
                 ml(d)
             };
             if T::ON {
@@ -561,12 +625,12 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                 return Err(Trap::Unknown);
             }
             let k = i.imm as usize & if pre == 1 { 7 } else { 3 };
-            let (v, from) = if pre == 1 { (u16s(&x.c.x[s])[k], xl(s)) } else { ((x.c.mm[s] >> (16 * k)) as u16, ml(s)) };
-            x.c.r[d] = v as u32;
+            let (v, from) = if pre == 1 { (u16s(&x.c.x[s])[k], xl(s)) } else { ((x.c.mm[s & 7] >> (16 * k)) as u16, ml(s)) };
+            x.c.r[d] = v as u64;
             if T::ON {
                 x.tr(i, Kind::Move, &[(from, 2 * k as u32)], (gl(d), 0), 2);
                 x.t.insn(i.eip, Kind::Move);
-                x.t.reg(true, 4 * d as u32 + 2, 2);
+                x.t.reg(true, 8 * d as u32 + 2, cell - 2);
             }
         }
         0xf7 => {
@@ -574,8 +638,8 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
             if mem {
                 return Err(Trap::Unknown);
             }
-            let at = x.c.r[EDI].wrapping_add(if i.fs { x.c.fs } else { 0 });
-            let (v, m, n, from) = if pre == 1 { (x.c.x[d], x.c.x[s], 16, xl(d)) } else { (p64([x.c.mm[d], 0]), p64([x.c.mm[s], 0]), 8, ml(d)) };
+            let at = x.c.near(x.c.r[EDI]).wrapping_add(if i.fs { x.c.fs } else { 0 });
+            let (v, m, n, from) = if pre == 1 { (x.c.x[d], x.c.x[s], 16, xl(d)) } else { (p64([x.c.mm[d & 7], 0]), p64([x.c.mm[s & 7], 0]), 8, ml(d)) };
             for k in (0..n).filter(|k| m[*k] >> 7 == 1) {
                 x.m.write(at.wrapping_add(k as u32), v[k] as u32, 1)?;
                 if T::ON {
@@ -585,7 +649,8 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
         }
         // ---- 실수 ----
         0x2a if pre >= 2 => {
-            let v = if mem { x.m.read(ea, 4)? } else { x.c.r[s] } as i32;
+            let v = if mem { x.m.load(ea, word)? } else { x.get(s as u8, word) };
+            let v = if word == 8 { v as i64 } else { v as i32 as i64 };
             let n = if pre == 2 { 4 } else { 8 };
             if pre == 2 {
                 x.c.x[d][..4].copy_from_slice(&(v as f32).to_bits().to_le_bytes());
@@ -593,11 +658,11 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                 x.c.x[d][..8].copy_from_slice(&(v as f64).to_bits().to_le_bytes());
             }
             if T::ON {
-                x.all(i, &[(if mem { L::Mem(ea) } else { gl(s) }, 4)], &[(xl(d), n)]);
+                x.all(i, &[(if mem { L::Mem(ea) } else { gl(s) }, word)], &[(xl(d), n)]);
             }
         }
         0x2a => {
-            let v = u32s(&if mem { x.vload(ea, 8)? } else { p64([x.c.mm[s], 0]) });
+            let v = u32s(&if mem { x.vload(ea, 8)? } else { p64([x.c.mm[s & 7], 0]) });
             if pre == 0 {
                 for k in 0..2 {
                     x.c.x[d][4 * k..4 * k + 4].copy_from_slice(&(v[k] as i32 as f32).to_bits().to_le_bytes());
@@ -618,12 +683,12 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
             let g = |k: usize| if pre == 0 || pre == 2 { f32::from_bits(u32s(&v)[k]) as f64 } else { f64::from_bits(u64s(&v)[k]) };
             let from = (if mem { L::Mem(ea) } else { xl(s) }, n as u32);
             if pre >= 2 {
-                x.c.r[d] = x.to_i32(g(0), o == 0x2c);
+                x.c.r[d] = if word == 8 { x.to_i64(g(0), o == 0x2c) } else { x.to_i32(g(0), o == 0x2c) as u64 };
             } else {
-                x.c.mm[d] = x.to_i32(g(0), o == 0x2c) as u64 | (x.to_i32(g(1), o == 0x2c) as u64) << 32;
+                x.c.mm[d & 7] = x.to_i32(g(0), o == 0x2c) as u64 | (x.to_i32(g(1), o == 0x2c) as u64) << 32;
             }
             if T::ON {
-                x.all(i, &[from], &[if pre >= 2 { (gl(d), 4) } else { (ml(d), 8) }]);
+                x.all(i, &[from], &[if pre >= 2 { (gl(d), cell) } else { (ml(d), 8) }]);
             }
         }
         0x2e | 0x2f => {
@@ -723,7 +788,7 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                 return Err(Trap::Unknown);
             }
             let rl = |r: usize| if xmm { xl(r) } else { ml(r) };
-            let reg = |c: &Cpu, r: usize| if xmm { c.x[r] } else { p64([c.mm[r], 0]) };
+            let reg = |c: &Cpu, r: usize| if xmm { c.x[r] } else { p64([c.mm[r & 7], 0]) };
             // 71~73은 끝 칸이 받는 레지스터고 가운데 칸은 명령의 갈래다.
             let to = if imm_shift { s } else { d };
             let a = reg(x.c, to);
@@ -835,7 +900,7 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
             if xmm {
                 x.c.x[to] = r;
             } else {
-                x.c.mm[to] = u64s(&r)[0];
+                x.c.mm[to & 7] = u64s(&r)[0];
             }
         }
     }
@@ -843,39 +908,41 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
 }
 
 /// 0F AE: 상태 저장과 장벽
-pub fn state<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
+pub fn state<T: Trace, const B: bool>(x: &mut Run<T, B>, i: &Insn) -> Result<(), Trap> {
     if i.a != Arg::Mem {
         return Ok(()); // lfence, mfence, sfence
     }
     let a = x.ea(i);
     match i.ext {
-        2 => x.c.mxcsr = x.rm(a, 4)?,
-        3 => x.wm(a, x.c.mxcsr, 4)?,
+        2 => x.c.mxcsr = x.rm(a, 4)? as u32,
+        3 => x.wm(a, x.c.mxcsr as u64, 4)?,
         7 => {}
         0 | 1 => {
             aligned(a, i.ext == 0)?;
+            let regs = if B { 16 } else { 8 };
+            let end = 160 + 16 * regs;
             if i.ext == 0 {
                 let mut b = x.c.fpu.save();
                 b[24..28].copy_from_slice(&x.c.mxcsr.to_le_bytes());
                 b[28..32].copy_from_slice(&0xffffu32.to_le_bytes());
-                for k in 0..8 {
+                for k in 0..regs {
                     b[160 + 16 * k..176 + 16 * k].copy_from_slice(&x.c.x[k]);
                 }
-                x.m.write_bytes(a, &b[..288])?;
+                x.m.write_bytes(a, &b[..end])?;
                 if T::ON {
-                    for k in 0..8 {
+                    for k in 0..regs as u32 {
                         x.each(i, Kind::Move, &[L::Reg(LOC_X + 16 * k)], L::Mem(a + 160 + 16 * k), 16, 4);
                     }
                 }
             } else {
-                let b = x.m.read_bytes(a, 288)?;
+                let b = x.m.read_bytes(a, end as u32)?;
                 x.c.fpu.load(&b);
                 x.c.mxcsr = u32::from_le_bytes(b[24..28].try_into().unwrap());
-                for k in 0..8 {
+                for k in 0..regs {
                     x.c.x[k].copy_from_slice(&b[160 + 16 * k..176 + 16 * k]);
                 }
                 if T::ON {
-                    for k in 0..8 {
+                    for k in 0..regs as u32 {
                         x.each(i, Kind::Move, &[L::Mem(a + 160 + 16 * k)], L::Reg(LOC_X + 16 * k), 16, 4);
                     }
                 }

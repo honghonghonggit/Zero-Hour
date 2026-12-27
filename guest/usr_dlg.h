@@ -173,21 +173,21 @@ int API CheckRadioButton(u32 h, int a, int b, int c) { for (int i = a; i <= b; i
 static int tabs(Wnd *w, Wnd **v, int n) { for (Wnd *c = w->child; c && n < 500; c = c->next) { if (c->ex & E_CONTROL && c->style & S_VIS && !(c->style & S_OFF)) n = tabs(c, v, n); else v[n++] = c; } return n; }
 static int can_tab(Wnd *c) { return (c->style & (S_VIS | S_OFF)) == S_VIS; }
 u32 API GetNextDlgTabItem(u32 h, u32 c, int back) {
-  WND(w, h, 0); Wnd **v = alloc(4 * 501); int n = tabs(w, v, 0), at = -1; u32 r = 0;
+  WND(w, h, 0); Wnd **v = alloc(sizeof *v * 501); int n = tabs(w, v, 0), at = -1; u32 r = 0;
   Wnd *cw = c ? W(c) : NULL;
   while (cw && at < 0) { for (int i = 0; i < n; i++) if (v[i] == cw) at = i; cw = cw->parent; if (!cw || cw == w || cw == desk) break; }
   for (int k = 1; k <= n; k++) { int i = back ? ((at < 0 ? n : at) - k + 2 * n) % n : (at + k) % n; if (v[i]->style & S_TAB && can_tab(v[i])) { r = v[i]->h; break; } }
   release(v); return r ? r : c;
 }
 u32 API GetNextDlgGroupItem(u32 h, u32 c, int back) {
-  WND(w, h, 0); Wnd **v = alloc(4 * 501); int n = tabs(w, v, 0), at = -1; u32 r = c;
+  WND(w, h, 0); Wnd **v = alloc(sizeof *v * 501); int n = tabs(w, v, 0), at = -1; u32 r = c;
   for (int i = 0; i < n; i++) if (v[i]->h == c) at = i;
   if (at >= 0) { int a = at, b = at + 1; while (a > 0 && !(v[a]->style & S_GROUP)) a--; while (b < n && !(v[b]->style & S_GROUP)) b++; int z = b - a; for (int k = 1; k <= z; k++) { int i = a + ((at - a) + (back ? -k : k) + 2 * z) % z; if (can_tab(v[i]) && !(SendMessageW(v[i]->h, 0x87, 0, 0) & 0x100)) { r = v[i]->h; break; } } }
   release(v); return r;
 }
 static int mnem(const wch *t, wch c) { for (; t && *t; t++) if (*t == '&') { if (t[1] == '&') t++; else return low(t[1]) == low(c); } return 0; }
 static int do_mnemonic(Wnd *w, wch c) {
-  Wnd **v = alloc(4 * 501); int n = tabs(w, v, 0), at = -1, hit_ = 0; u32 f = GetFocus();
+  Wnd **v = alloc(sizeof *v * 501); int n = tabs(w, v, 0), at = -1, hit_ = 0; u32 f = GetFocus();
   for (int i = 0; i < n; i++) if (v[i]->h == f) at = i;
   for (int k = 1; k <= n && !hit_; k++) {
     int i = (at + k) % n; Wnd *q = v[i]; if (!can_tab(q)) continue;

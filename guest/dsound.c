@@ -12,7 +12,7 @@ int K IsWindow(u32);
 
 typedef struct { u16 tag, ch; u32 rate, bytes; u16 align, bits, extra; } Fmt;
 typedef struct { u32 size, flags, bytes, zero; Fmt *fmt; Guid how3d; } Desc;
-typedef struct { u32 at, event; } Mark;
+typedef struct { u32 at; uptr event; } Mark;
 typedef struct { u8 *mem; u32 size, refs; } Data; // 복제한 버퍼끼리는 소리 자료를 함께 쓴다
 typedef struct { u32 size; float pos[3], vel[3]; u32 in, out; float cone[3]; int outside; float near, far; u32 mode; } Place;
 typedef struct { u32 size; float pos[3], vel[3], front[3], top[3], distance, rolloff, doppler; } Ear;
@@ -22,7 +22,7 @@ typedef struct { void **vt; struct Buf *own; } Face;
 typedef struct Buf {
   Obj o; Face notify, where, ear; Dev *dev; Data *d; Fmt f; u32 flags, freq; int vol, pan, on, loop;
   u32 since, from;      // 재생을 시작한 시각과 그때의 자리
-  Mark *marks; u32 nmarks; u32 wake; int quit; Place at; u32 lock[6];
+  Mark *marks; u32 nmarks; u32 wake; int quit; Place at; Crit lock[1];
 } Buf;
 enum { CONTROL = 0x8878001e, BAD_CALL = 0x88780032, NEED_LEVEL = 0x88780046, BAD_FMT = 0x88780064, NO_DRIVER = 0x88780078, AGAIN = 0x88780082, NOT_READY = 0x887800aa, TOO_SMALL = 0x887800b4, NO_FX = 0x887800dc, NO_AGGREGATE = 0x80040110 };
 enum { PRIMARY = 1, CTRL3D = 0x10, CTRLFREQ = 0x20, CTRLPAN = 0x40, CTRLVOL = 0x80, CTRLNOTIFY = 0x100, HARDWARE = 4, SOFTWARE = 8 };
@@ -185,7 +185,7 @@ static u32 STD n_set(Face *f, u32 n, const Mark *m) {
   for (u32 i = 0; i < n; i++) if (m[i].at != STOPPED && m[i].at >= b->d->size) return BAD_ARG;
   EnterCriticalSection(b->lock);
   if (b->on) { LeaveCriticalSection(b->lock); return BAD_CALL; } // 재생 중에는 바꾸지 못한다
-  release(b->marks); b->marks = NULL; if (b->nmarks = n) { b->marks = alloc(n * 8); memcpy(b->marks, m, n * 8); }
+  release(b->marks); b->marks = NULL; if (b->nmarks = n) { b->marks = alloc(n * sizeof *m); memcpy(b->marks, m, n * sizeof *m); }
   int first = n && !b->wake; if (first) b->wake = CreateEventW(NULL, 0, 0, NULL);
   LeaveCriticalSection(b->lock);
   if (first) CloseHandle(CreateThread(NULL, 0, watch, b, 0, NULL));
@@ -236,7 +236,7 @@ static u32 STD d_ask(Dev *d, const Guid *g, void **o) {
 static u32 STD d_drop(Dev *d) { if (--d->o.refs) return d->o.refs; return 0; } // 남은 버퍼가 가리킬 수 있어서 자리는 비우지 않는다
 static u32 STD d_buffer(Dev *d, const Desc *q, Buf **o, void *outer) {
   if (!d->ready) return NOT_READY; if (!q || !o) return BAD_ARG; *o = NULL;
-  if (outer) return NO_AGGREGATE; if (q->size != 20 && q->size != 36) return BAD_ARG;
+  if (outer) return NO_AGGREGATE; if (q->size != sizeof(Desc) - sizeof(Guid) && q->size != sizeof(Desc)) return BAD_ARG;
   if (!d->level) return NEED_LEVEL;
   if ((q->flags & (HARDWARE | SOFTWARE)) == (HARDWARE | SOFTWARE)) return BAD_ARG;
   if (q->flags & PRIMARY) {

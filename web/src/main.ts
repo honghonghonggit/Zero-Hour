@@ -75,7 +75,7 @@ function pick() {
   $('again').hidden = true;
   $('exe').hidden = $('dialog').hidden = true;
   desk();
-  const drop = el('label', 'drop', el('b', '', '내 파일 넣어 보기'), el('span', '', '32비트 exe 하나를 끌어다 놓거나 눌러서 고르세요. 파일은 어디로도 보내지 않고 이 브라우저 안에서만 돌아가요.'));
+  const drop = el('label', 'drop', el('b', '', '내 파일 넣어 보기'), el('span', '', 'exe 하나를 끌어다 놓거나 눌러서 고르세요. 32비트와 64비트 모두 돼요. 파일은 어디로도 보내지 않고 이 브라우저 안에서만 돌아가요.'));
   const input = el('input');
   input.type = 'file'; input.accept = '.exe';
   input.addEventListener('change', () => input.files?.[0] && own(input.files[0]));
@@ -115,7 +115,7 @@ async function start(exe: Uint8Array, name: string, quick = false) {
   st = c.state();
   desk();
   $('exe').hidden = false;
-  $('exe').querySelector('span')!.textContent = name;
+  $('exe').querySelector('span')!.textContent = name + (r.long ? ' (64비트)' : '');
   log();
   playing = true;
   loop();

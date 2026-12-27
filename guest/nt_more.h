@@ -21,8 +21,8 @@ int K TerminateThread(u32, u32);
 int K SetEnvironmentVariableW(const wch *, const wch *);
 u32 K CreateThread(void *, u32, void *, void *, u32, u32 *);
 
-typedef struct { u32 size, root; Str *name; u32 attr; void *sd, *qos; } Attr;
-typedef struct { u32 status, info; } Io;
+typedef struct { u32 size; uptr root; Str *name; u32 attr; void *sd, *qos; } Attr;
+typedef struct { u32 status; uptr info; } Io;
 /** 길이로 끝나는 글자를 0으로 끝나는 글자로 옮긴다. "\??\C:\a"처럼 커널이 쓰는 머리말은 뗀다 */
 static wch *plain(const Str *s, wch *b, u32 cap) {
   const wch *p = s->p; u32 n = s->len / 2;
@@ -47,9 +47,9 @@ static wch *file_name(const Attr *a, wch *b, u32 cap) {
 static wch *base_name(const Attr *a, wch *b, u32 cap) { if (!a || !a->name) return NULL; wch *p = plain(a->name, b, cap), *t = p; for (; *p; p++) if (*p == '\\') t = p + 1; return t; }
 static wch *obj_name(const void *a, wch *b) { return base_name(a, b, 300); }
 
-u32 API LdrLoadDll(const wch *path, u32 *flags, const Str *n, u32 *m) { wch b[300]; *m = LoadLibraryExW(plain(n, b, 300), 0, 0); return *m ? 0 : 0xC0000135; }
+u32 API LdrLoadDll(const wch *path, u32 *flags, const Str *n, uptr *m) { wch b[300]; *m = LoadLibraryExW(plain(n, b, 300), 0, 0); return *m ? 0 : 0xC0000135; }
 u32 API LdrUnloadDll(u32 m) { return FreeLibrary(m) ? 0 : 0xC0000135; }
-u32 API LdrGetDllHandle(const wch *path, u32 *flags, const Str *n, u32 *m) { wch b[300]; *m = GetModuleHandleW(plain(n, b, 300)); return *m ? 0 : 0xC0000135; }
+u32 API LdrGetDllHandle(const wch *path, u32 *flags, const Str *n, uptr *m) { wch b[300]; *m = GetModuleHandleW(plain(n, b, 300)); return *m ? 0 : 0xC0000135; }
 
 u32 API NtQuerySystemTime(u64 *t) { GetSystemTimeAsFileTime(t); return 0; }
 u32 API RtlSystemTimeToLocalTime(const u64 *a, u64 *b) { FileTimeToLocalFileTime(a, b); return 0; }
@@ -57,20 +57,20 @@ u32 API RtlSystemTimeToLocalTime(const u64 *a, u64 *b) { FileTimeToLocalFileTime
 void API RtlTimeToTimeFields(const u64 *t, u16 *o) { u16 s[8]; FileTimeToSystemTime(t, s); o[0] = s[0]; o[1] = s[1]; for (int i = 2; i < 7; i++) o[i] = s[i + 1]; o[7] = s[2]; }
 int API RtlTimeFieldsToTime(const u16 *f, u64 *t) { u16 s[8] = {f[0], f[1], 0, f[2], f[3], f[4], f[5], f[6]}; return SystemTimeToFileTime(s, t); }
 
-u32 API NtCreateMutant(u32 *h, u32 acc, const Attr *a, u8 own) { wch b[300]; *h = CreateMutexW(NULL, own, base_name(a, b, 300)); return !*h ? fail() : GetLastError() == 183 ? 0x40000000 : 0; }
+u32 API NtCreateMutant(uptr *h, u32 acc, const Attr *a, u8 own) { wch b[300]; *h = CreateMutexW(NULL, own, base_name(a, b, 300)); return !*h ? fail() : GetLastError() == 183 ? 0x40000000 : 0; }
 u32 API NtReleaseMutant(u32 h, int *was) { if (was) *was = 0; return ReleaseMutex(h) ? 0 : fail(); }
-u32 API NtOpenEvent(u32 *h, u32 acc, const Attr *a) { wch b[300]; *h = OpenEventW(acc, 0, base_name(a, b, 300)); return *h ? 0 : 0xC0000034; }
+u32 API NtOpenEvent(uptr *h, u32 acc, const Attr *a) { wch b[300]; *h = OpenEventW(acc, 0, base_name(a, b, 300)); return *h ? 0 : 0xC0000034; }
 u32 API NtTerminateProcess(u32 h, u32 code) { return TerminateProcess(h ? h : ~0u, code) ? 0 : fail(); }
 u32 API NtTerminateThread(u32 h, u32 code) { if (!h || h == (u32)-2) ExitThread(code); return TerminateThread(h, code) ? 0 : fail(); }
 u32 API NtSetInformationProcess(u32 h, u32 k, void *p, u32 n) { return 0; }
 u32 API RtlAdjustPrivilege(u32 k, u8 on, u8 thread, u8 *was) { if (was) *was = 0; return 0xC0000061; } // 관리자 권한은 없다
 u32 API RtlSetEnvironmentVariable(void **env, const Str *n, const Str *v) { wch a[300], b[1024]; if (env) return BAD_PARAM; return SetEnvironmentVariableW(plain(n, a, 300), v ? plain(v, b, 1024) : NULL) ? 0 : fail(); }
-u32 API RtlCreateUserThread(u32 p, void *sd, u8 wait, u32 z, u32 *top, u32 *low, void *f, void *arg, u32 *h, u32 *id) { u32 i, t; if (p != ~0u) return 0xC0000022; t = CreateThread(NULL, 0, f, arg, wait ? 4 : 0, &i); if (!t) return fail(); if (h) *h = t; else CloseHandle(t); if (id) { id[0] = 0; id[1] = i; } return 0; }
+u32 API RtlCreateUserThread(u32 p, void *sd, u8 wait, uptr z, uptr *top, uptr *low, void *f, void *arg, uptr *h, uptr *id) { u32 i, t; if (p != ~0u) return 0xC0000022; t = CreateThread(NULL, 0, f, arg, wait ? 4 : 0, &i); if (!t) return fail(); if (h) *h = t; else CloseHandle(t); if (id) { id[0] = 0; id[1] = i; } return 0; }
 
 // ---- 파일 ----
 
 static u32 lost(void) { switch (GetLastError()) { case 2: return 0xC0000034; case 3: return 0xC000003A; case 80: case 183: return 0xC0000035; case 32: return 0xC0000043; } return fail(); }
-u32 API NtCreateFile(u32 *h, u32 acc, const Attr *a, Io *io, u64 *size, u32 attr, u32 share, u32 how, u32 opt, void *ea, u32 en) {
+u32 API NtCreateFile(uptr *h, u32 acc, const Attr *a, Io *io, u64 *size, u32 attr, u32 share, u32 how, u32 opt, void *ea, u32 en) {
   static const u8 HOW[] = {2, 3, 1, 4, 5, 2}; // 덮어쓰기, 열기, 새로, 열거나 새로, 비우기, 덮거나 새로
   wch b[600]; if (how > 5 || !a || !a->name) return BAD_PARAM;
   if (!(acc & 0xf0000000)) acc |= (acc & 1 ? 0x80000000 : 0) | (acc & 6 ? 0x40000000 : 0);
@@ -80,7 +80,7 @@ u32 API NtCreateFile(u32 *h, u32 acc, const Attr *a, Io *io, u64 *size, u32 attr
   if (io) { io->status = e; io->info = e ? 0 : how == 2 || (how == 3 && GetLastError() != 183) ? 2 : 1; }
   return e;
 }
-u32 API NtOpenFile(u32 *h, u32 acc, const Attr *a, Io *io, u32 share, u32 opt) { return NtCreateFile(h, acc, a, io, NULL, 0, share, 1, opt, NULL, 0); }
+u32 API NtOpenFile(uptr *h, u32 acc, const Attr *a, Io *io, u32 share, u32 opt) { return NtCreateFile(h, acc, a, io, NULL, 0, share, 1, opt, NULL, 0); }
 u32 API NtDeleteFile(const Attr *a) { wch b[600]; return DeleteFileW(file_name(a, b, 600)) ? 0 : lost(); }
 u32 API NtFlushBuffersFile(u32 h, Io *io) { FlushFileBuffers(h); io->status = io->info = 0; return 0; }
 u32 API NtCancelIoFile(u32 h, Io *io) { io->status = io->info = 0; return 0; }
@@ -106,6 +106,7 @@ u32 API NtQueryVolumeInformationFile(u32 h, Io *io, u32 *o, u32 cap, u32 kind) {
 u32 API NtDisplayString(const Str *s) { return 0xC0000061; } // 부팅 중의 파란 화면에 쓰는 것
 u32 API RtlFindMessage(u32 m, u32 kind, u32 lang, u32 id, void **o) { return 0xC0000109; } // 그 번호의 글이 없다
 
+#ifndef _WIN64
 // ---- 컴파일러가 64비트 셈을 맡기는 함수들 ----
 
 i64 API _allmul(i64 a, i64 b) { return a * b; }
@@ -119,3 +120,4 @@ i64 STD dv_i(i64 a, i64 b, i64 *r) { *r = a % b; return a / b; }
 #define DVRM(name, f) __asm__(".globl _" name "\n_" name ":\n sub $8,%esp\n mov %esp,%eax\n push %eax\n pushl 28(%esp)\n pushl 28(%esp)\n pushl 28(%esp)\n pushl 28(%esp)\n call _" f "@20\n pop %ecx\n pop %ebx\n ret $16\n"); __asm__(".section .drectve\n .ascii \" -export:" name "\"\n .text\n");
 DVRM("_aulldvrm", "dv_u")
 DVRM("_alldvrm", "dv_i")
+#endif

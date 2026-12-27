@@ -151,8 +151,14 @@ pub struct Kernel {
     pub procs: Vec<Proc>,
     /// 지금 도는 프로그램. 아래의 "프로그램마다 따로"인 것들이 이 프로그램의 것이다.
     pub proc: usize,
+    /// 64비트 윈도우가 깔린 PC인가. 첫 프로그램이 64비트면 그렇다.
+    pub x64: bool,
     pub next_file: u32,
     // 프로그램마다 따로인 것(own! 참고)
+    /// 64비트 프로그램인가
+    pub long: bool,
+    /// 4GB 밖에만 놓일 수 있는 실행 파일의 자리: 주소의 위쪽 32비트, 아래 32비트의 시작, 크기(cpu::Cpu::far)
+    pub far: (u32, u32, u32),
     pub handles: Rc<BTreeMap<u32, Held>>,
     pub next_handle: u32,
     pub modules: Rc<Vec<Module>>,
@@ -165,6 +171,10 @@ pub struct Kernel {
     pub packed: bool,
     /// 파일에 없던 코드가 실행된 구역들(unpack.rs). 같은 구역을 두 번 말하지 않으려고 적어 둔다.
     pub loose: Rc<Vec<u32>>,
+    /// 이미 부른 시작 함수들(함수, 모듈). 끝날 때 거꾸로 돌며 다시 부른다
+    pub greeted: Rc<Vec<(u32, u32)>>,
+    /// ExitProcess가 다른 스레드를 모두 끝내고 뒷정리하는 중. 죽은 스레드가 쥔 잠금은 없는 셈 친다
+    pub leaving: bool,
     /// 실행 파일이 관리자 권한을 달라고 적어 두었으면 켠 사람이 "예"를 눌렀다고 본다.
     pub admin: bool,
     /// 가짜 PC에 깔린 윈도우의 판(큰 번호, 작은 번호, 빌드)
@@ -274,6 +284,8 @@ macro_rules! own {
     };
 }
 own! {
+    long: bool,
+    far: (u32, u32, u32),
     handles: Rc<BTreeMap<u32, Held>>,
     next_handle: u32,
     modules: Rc<Vec<Module>>,
@@ -281,6 +293,8 @@ own! {
     refused: Rc<std::collections::BTreeSet<u32>>,
     packed: bool,
     loose: Rc<Vec<u32>>,
+    greeted: Rc<Vec<(u32, u32)>>,
+    leaving: bool,
     admin: bool,
     exe: String,
     cwd: String,
@@ -322,6 +336,9 @@ impl Kernel {
             next_open: 0,
             procs: vec![],
             proc: 0,
+            x64: false,
+            long: false,
+            far: (0, 0, 0),
             handles: Rc::default(),
             next_handle: 0x40,
             next_file: 1,
@@ -330,6 +347,8 @@ impl Kernel {
             refused: Rc::default(),
             packed: false,
             loose: Rc::default(),
+            greeted: Rc::default(),
+            leaving: false,
             os: (6, 1, 7601),
             admin: false,
             raise: false,

@@ -36,7 +36,7 @@ int API PathCchIsRoot(const wch *p) {
   if (PathIsUNCEx(p, &v)) { while (*v && *v != '\\') v++; if (!*v) return 1; for (e = v + 1; *e && *e != '\\';) e++; return e != v + 1 && !*e; }
   return e[-1] == '\\' || lenw(p) > 1 && p[lenw(p) - 1] == '\\';
 }
-u32 API PathCchAddBackslashEx(wch *p, u32 cap, wch **end, u32 *left) {
+u32 API PathCchAddBackslashEx(wch *p, u32 cap, wch **end, uptr *left) {
   if (!p) return BAD_ARG; u32 n = lenw(p), had = n && p[n - 1] == '\\';
   if (n >= cap) return BAD_ARG;
   if (!n) had = 1; // 빈 경로에는 붙이지 않는다
@@ -45,7 +45,7 @@ u32 API PathCchAddBackslashEx(wch *p, u32 cap, wch **end, u32 *left) {
   return had;
 }
 u32 API PathCchAddBackslash(wch *p, u32 cap) { return PathCchAddBackslashEx(p, cap, NULL, NULL); }
-u32 API PathCchRemoveBackslashEx(wch *p, u32 cap, wch **end, u32 *left) {
+u32 API PathCchRemoveBackslashEx(wch *p, u32 cap, wch **end, uptr *left) {
   if (!p || !cap || cap > CCH_MAX) return BAD_ARG; u32 n = lenw(p); if (n >= cap) return BAD_ARG;
   const wch *r = *p ? root_end(p) : NULL; int cut = n && p[n - 1] == '\\' && (PathIsUNCEx(p, NULL) ? n > 2 : !(r && !*r && r[-1] == '\\'));
   if (cut) p[--n] = 0;

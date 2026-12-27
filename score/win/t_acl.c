@@ -2,6 +2,11 @@
 #define WINVER 0x0601
 #define _WIN32_WINNT 0x0601
 #include <windows.h>
+#ifdef _WIN64
+#define WIDE(q) (q).Rsp
+#else
+#define WIDE(q) (q).Ebp
+#endif
 #include <aclapi.h>
 #include <sddl.h>
 #include <stdio.h>
@@ -50,7 +55,7 @@ int main(void) {
   static wchar_t w[64]; char t[64]; printf("나라 %d ", GetGeoInfoA(244, GEO_ISO2, t, 64, 0)); printf("%s ", t); GetGeoInfoW(244, GEO_ISO3, w, 64, 0); printf("%ls\n", w);
   printf("수 %d ", GetNumberFormatA(0x409, 0, "-1234567.891", NULL, t, 64)); printf("%s 돈 %d ", t, GetCurrencyFormatA(0x409, 0, "1234.5", NULL, t, 64)); printf("%s\n", t);
   DCB c = {sizeof c}; b = BuildCommDCBA("COM1: baud=9600 parity=E data=7 stop=2", &c); printf("포트 %d %lu %d %d %d ", b, c.BaudRate, c.ByteSize, c.Parity, c.StopBits); b = BuildCommDCBA("19200,n,8,1", &c); printf("%d %lu %d %d %d\n", b, c.BaudRate, c.ByteSize, c.Parity, c.StopBits); printf("상태 %d\n", GetCommState(INVALID_HANDLE_VALUE, &c));
-  CONTEXT q; RtlCaptureContext(&q); printf("레지스터 %d %d\n", (q.ContextFlags & 7) == 7, q.Ebp > (DWORD)&q - 0x400);
+  CONTEXT q; RtlCaptureContext(&q); printf("레지스터 %d %d\n", (q.ContextFlags & 7) == 7, WIDE(q) > (DWORD_PTR)&q - 0x400);
   HANDLE h = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0); MODULEENTRY32 me = {sizeof me}; int seen = 0; b = Module32First(h, &me); printf("첫 부품 %d %d %d\n", b, me.modBaseAddr == (BYTE *)GetModuleHandleA(NULL), me.hModule == GetModuleHandleA(NULL)); for (; b; b = Module32Next(h, &me)) seen |= !lstrcmpiA(me.szModule, "kernel32.dll") | (!lstrcmpiA(me.szModule, "advapi32.dll")) << 1; printf("찾음 %d %lu\n", seen, GetLastError());
   int f = _lcreat("C:\\Zero-Hour\\t.bin", 0); printf("씀 %u ", _lwrite(f, "abcdef", 6)); printf("%ld ", _llseek(f, 2, 0)); _lclose(f); f = _lopen("C:\\Zero-Hour\\t.bin", 0); memset(buf, 0, 9); printf("읽음 %u %s\n", _lread(f, buf, 9), buf); _lclose(f);
   return 0;

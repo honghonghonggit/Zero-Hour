@@ -37,15 +37,16 @@ fn mapped<const W: bool>(x: &mut Ctx) -> R {
 fn module_info(x: &mut Ctx) -> R {
     let h = x.a(1)?;
     let Some(m) = x.k.modules.iter().find(|m| m.base == h).map(|m| [m.base, m.size, m.entry]) else { return Ok(x.err(6)) };
-    x.put(x.a(2)?, &m.map(u32::to_le_bytes).concat(), Origin::Other)?;
+    x.lay(x.a(2)?, "pdp", &m)?;
     Ok(TRUE)
 }
 fn drivers(x: &mut Ctx) -> R {
-    let (out, room) = (x.a(0)?, x.a(1)? / 4);
+    let w = x.k.cell();
+    let (out, room) = (x.a(0)?, x.a(1)? / w);
     for (i, d) in DRIVERS.iter().take(room as usize).enumerate() {
-        x.put32(out + 4 * i as u32, d.0)?;
+        x.put_ptr(out + w * i as u32, d.0)?;
     }
-    x.put32(x.a(2)?, 4 * DRIVERS.len() as u32)?;
+    x.put32(x.a(2)?, w * DRIVERS.len() as u32)?;
     Ok(TRUE)
 }
 fn driver<const W: bool, const FULL: bool>(x: &mut Ctx) -> R {
@@ -57,35 +58,35 @@ fn driver<const W: bool, const FULL: bool>(x: &mut Ctx) -> R {
 fn memory(x: &mut Ctx) -> R {
     let Some(i) = of(x, x.a(0)?) else { return Ok(x.err(6)) };
     let (p, n) = (x.a(1)?, x.a(2)?);
-    if n < 40 {
+    if n < 8 + 8 * x.k.cell() {
         return Ok(x.err(122));
     }
     let used = x.m.pages(i as u32) as u32 * 4096;
     // 크기, 모자란 쪽 수, 가장 많이 쓴 때, 지금, (장부 넷), 지금 약속한 크기, 가장 컸던 약속, 혼자 쓰는 크기
-    for (i, v) in [n, used / 4096, used, used, 0, 0, 0, 0, used, used, used].into_iter().take(n as usize / 4).enumerate() {
-        x.put32(p + 4 * i as u32, v)?;
-    }
+    let mut b = x.k.laid("ddppppppppp", &[n, used / 4096, used, used, 0, 0, 0, 0, used, used, used]);
+    b.truncate(n as usize);
+    x.put(p, &b, Origin::Other)?;
     Ok(TRUE)
 }
 fn performance(x: &mut Ctx) -> R {
     let (p, n) = (x.a(0)?, x.a(1)?);
-    if n < 56 {
+    let size = x.k.pick((56, 104));
+    if n < size {
         return Ok(x.err(24));
     }
     let threads = list(x).iter().map(|p| p.3).sum();
-    let v = [56, 0x3_0000, 0x18_0000, 0x4_0000, 0x4_0000, 0x3_0000, 0x1_0000, 0x4000, 0x3000, 0x1000, 4096, 9000, list(x).len() as u32, threads];
-    for (i, v) in v.into_iter().enumerate() {
-        x.put32(p + 4 * i as u32, v)?;
-    }
+    let v = [size, 0x3_0000, 0x18_0000, 0x4_0000, 0x4_0000, 0x3_0000, 0x1_0000, 0x4000, 0x3000, 0x1000, 4096, 9000, list(x).len() as u32, threads];
+    x.lay(p, "dppppppppppddd", &v)?;
     Ok(TRUE)
 }
 /// 물어본 주소마다 그 쪽이 메모리에 있는지 답한다.
 fn working(x: &mut Ctx) -> R {
     let (p, n) = (x.a(1)?, x.a(2)?);
-    for i in 0..n / 8 {
-        let a = x.m.read(p + 8 * i, 4)?;
+    let w = x.k.cell();
+    for i in 0..n / (2 * w) {
+        let a = x.ptr(p + 2 * w * i)?;
         let v = x.m.prot(a).map_or(0, |_| 1 | 4 << 4); // 있음, 읽고 쓸 수 있음
-        x.put32(p + 8 * i + 4, v)?;
+        x.put_ptr(p + 2 * w * i + w, v)?;
     }
     Ok(TRUE)
 }

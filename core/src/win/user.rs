@@ -129,7 +129,8 @@ fn shape(x: &mut Ctx) -> R {
     let (q, to, cap) = (x.a(0)?, x.a(1)?, x.a(2)?);
     let mut r = [0u32; 9];
     for (i, v) in r.iter_mut().enumerate() {
-        *v = x.m.read(q + 4 * i as u32, 4)?;
+        let wide = if x.k.long && i > 0 { 4 } else { 0 }; // 첫 칸은 주소라 64비트에서는 8바이트다
+        *v = x.m.read(q + 4 * i as u32 + wide, 4)?;
     }
     let b = {
         let Some(f) = font::Font::new(source(x, r[0], r[1]), r[2] as usize) else { return Ok(0) };

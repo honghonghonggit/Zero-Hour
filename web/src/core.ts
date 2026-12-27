@@ -69,7 +69,7 @@ export class Core {
   private json<T>(p: number): T {
     return JSON.parse(dec.decode(this.bytes(p)));
   }
-  boot(exe: Uint8Array, path: string, files: [string, Uint8Array][], screen: [number, number]): { ok: boolean; why?: string } {
+  boot(exe: Uint8Array, path: string, files: [string, Uint8Array][], screen: [number, number]): { ok: boolean; why?: string; long?: boolean } {
     const parts = [exe, enc.encode(path), new Uint8Array(new Uint32Array([files.length]).buffer), ...files.flatMap(([p, b]) => [enc.encode(p), b]), new Uint8Array(new Uint32Array(screen).buffer)];
     const all = new Uint8Array(parts.reduce((a, b) => a + 4 + b.length, 0));
     let i = 0;

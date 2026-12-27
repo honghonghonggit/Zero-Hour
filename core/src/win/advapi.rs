@@ -31,7 +31,7 @@ pub const REG_MORE: &[Api] = apis! { "advapi32.dll";
     RegOpenKeyW 3 |x| open_key::<true>(x, 2, false);
     RegCreateKeyA 3 |x| open_key::<false>(x, 2, true);
     RegCreateKeyW 3 |x| open_key::<true>(x, 2, true);
-    RegOpenCurrentUser 2 |x| { let h = x.k.open(Handle::Key("HKCU".into())); x.put32(x.a(1)?, h)?; Ok(0) };
+    RegOpenCurrentUser 2 |x| { let h = x.k.open(Handle::Key("HKCU".into())); x.put_ptr(x.a(1)?, h)?; Ok(0) };
     RegEnumKeyExA 8 enum_key::<false>;
     RegEnumKeyExW 8 enum_key::<true>;
     RegEnumKeyA 4 |x| { let v = subkeys(x)?; let i = x.a(1)? as usize; let Some(s) = v.get(i) else { return Ok(259) }; Ok(if x.out_s::<false>(x.a(2)?, x.a(3)?, s)? >= x.a(3)? { 234 } else { 0 }) };
@@ -218,7 +218,7 @@ fn open_key<const W: bool>(x: &mut Ctx, out: u32, create: bool) -> R {
         Rc::make_mut(&mut x.k.reg).insert(low, (p.clone() + "\\", 0, vec![]));
     }
     let h = x.k.open(Handle::Key(p));
-    x.put32(x.a(out)?, h)?;
+    x.put_ptr(x.a(out)?, h)?;
     if create && out == 7 && x.a(8)? != 0 {
         x.put32(x.a(8)?, if exists { 2 } else { 1 })?;
     }

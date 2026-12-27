@@ -66,7 +66,8 @@ KERNEL k_reduce(double x, int *quad) {
   L a = x, n;
   if (x > 1073741824.0 || x < -1073741824.0) { int q; a = k_rem(x, PI_ / 2, &q); *quad = x < 0 ? -q & 3 : q; return a; }
   n = k_int(a * (2 / PI_)); *quad = (int)n & 3;
-  return ((a - n * 1.57079632673412561417e+00L) - n * 6.07710050630396597660e-11L) - n * 2.02226624879595063154e-21L;
+  // 앞의 세 조각은 아래 스무 자리가 0인 배정도 값이라 n을 곱해도 딱 떨어진다. L을 붙이면 다른 값이 된다
+  return ((a - n * (L)1.57079632673412561417e+00) - n * (L)6.07710050630396597660e-11) - n * (L)2.02226624879595063154e-21;
 }
 KERNEL k_trig(double x, int shift) { // shift 1이면 코사인
   int q; L r = k_reduce(x, &q);
@@ -80,7 +81,11 @@ KERNEL k_powi(L x, u32 n) { L r = 1; for (;; x *= x) { if (n & 1) r *= x; if (!(
 KERNEL k_pow(L a, double y) { return k_2(k_ylog2(y, a)); }
 KERNEL k_inv(L x) { return 1 / x; }
 
+#ifdef _WIN64
+X double sqrt(double x) { if (_isnan(x)) return x; if (x < 0) return domain(); __asm__("sqrtsd %0,%0" : "+x"(x)); return x; }
+#else
 X double sqrt(double x) { if (_isnan(x)) return x; if (x < 0) return domain(); WIDE(double, k_sqrt(x)); }
+#endif
 X double sin(double x) { if (!_finite(x)) return _isnan(x) ? x : domain(); if (!x) return x; WIDE(double, k_trig(x, 0)); }
 X double cos(double x) { if (!_finite(x)) return _isnan(x) ? x : domain(); WIDE(double, k_trig(x, 1)); }
 X double tan(double x) { if (!_finite(x)) return _isnan(x) ? x : domain(); if (!x) return x; WIDE(double, k_tan(x)); }
@@ -161,6 +166,7 @@ X double ldexp(double x, int e) { if (!_finite(x) || !x) return x; if (e > 5000)
 X double scalbn(double x, int e) { return ldexp(x, e); }
 X double scalbln(double x, int e) { return ldexp(x, e); }
 X double _scalb(double x, int e) { return ldexp(x, e); }
+X float _scalbf(float x, int e) { return ldexp(x, e); }
 X double frexp(double x, int *e) {
   u64 b = BITS(x); int k = b >> 52 & 0x7ff;
   *e = 0; if (!(b << 1) || k == 0x7ff) return x;
@@ -317,6 +323,7 @@ X Cx ccos(Cx a) { return (Cx){cos(a.re) * cosh(a.im), -sin(a.re) * sinh(a.im)}; 
 X Cx csinh(Cx a) { return (Cx){sinh(a.re) * cos(a.im), cosh(a.re) * sin(a.im)}; }
 X Cx ccosh(Cx a) { return (Cx){cosh(a.re) * cos(a.im), sinh(a.re) * sin(a.im)}; }
 
+#ifndef _WIN64
 // 비주얼 C++ 2012부터의 32비트 프로그램이 SSE2로 부르는 이름. 인자와 답이 xmm0에 있다.
 #define SSE1(n) ".globl __libm_sse2_" #n "_precise\n.globl __libm_sse2_" #n "\n__libm_sse2_" #n "_precise:\n__libm_sse2_" #n ":\n sub $8,%esp\n movsd %xmm0,(%esp)\n call _" #n "\n fstpl (%esp)\n movsd (%esp),%xmm0\n add $8,%esp\n ret\n"
 #define SSE2(n) ".globl __libm_sse2_" #n "_precise\n.globl __libm_sse2_" #n "\n__libm_sse2_" #n "_precise:\n__libm_sse2_" #n ":\n sub $16,%esp\n movsd %xmm0,(%esp)\n movsd %xmm1,8(%esp)\n call _" #n "\n fstpl (%esp)\n movsd (%esp),%xmm0\n add $16,%esp\n ret\n"
@@ -329,3 +336,4 @@ __asm__(SSE1(sin) SSE1(cos) SSE1(tan) SSE1(asin) SSE1(acos) SSE1(atan) SSE1(exp)
 #define EF(n) " .ascii \" -export:__libm_sse2_" #n "f=_libm_sse2_" #n "f\"\n"
   E1(sin) E1(cos) E1(tan) E1(asin) E1(acos) E1(atan) E1(exp) E1(log) E1(log10) " .ascii \" -export:_libm_sse2_sqrt_precise\"\n" E1(pow) " .ascii \" -export:__libm_sse2_atan2=_libm_sse2_atan2\"\n"
   EF(sin) EF(cos) EF(tan) EF(asin) EF(acos) EF(atan) EF(exp) EF(log) EF(log10) EF(pow) ".text\n");
+#endif

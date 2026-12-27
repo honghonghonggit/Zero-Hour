@@ -80,7 +80,7 @@ impl Fpu {
     }
 }
 
-impl<T: Trace> Run<'_, T> {
+impl<T: Trace, const L: bool> Run<'_, T, L> {
     fn slot(&self, n: u32) -> usize {
         ((self.c.fpu.top + n) & 7) as usize
     }
@@ -148,12 +148,10 @@ impl<T: Trace> Run<'_, T> {
         self.c.fl = self.c.fl & !(ZF | PF | CF | OF | SF | AF) | f;
     }
     fn rm64(&mut self, a: u32) -> Result<u64, Trap> {
-        Ok(self.rm(a, 4)? as u64 | (self.rm(a.wrapping_add(4), 4)? as u64) << 32)
+        self.rm(a, 8)
     }
     fn wm64(&mut self, a: u32, v: u64) -> Result<(), Trap> {
-        self.m.write(a.wrapping_add(7), self.m.read(a.wrapping_add(7), 1)?, 1)?; // 반만 써지지 않게 미리 확인
-        self.wm(a, v as u32, 4)?;
-        self.wm(a.wrapping_add(4), (v >> 32) as u32, 4)
+        self.wm(a, v, 8)
     }
     fn arith(&mut self, op: u32, a: F80, b: F80) -> F80 {
         let (md, ex) = (self.c.fpu.mode(), &mut self.c.fpu.ex);
@@ -192,14 +190,14 @@ impl<T: Trace> Run<'_, T> {
         }
         let v = [self.c.fpu.cw | 0xffff0000, self.c.fpu.sw() | 0xffff0000, tag | 0xffff0000, 0, 0, 0, 0xffff0000];
         for (k, v) in v.iter().enumerate() {
-            self.wm(a.wrapping_add(4 * k as u32), *v, 4)?;
+            self.wm(a.wrapping_add(4 * k as u32), *v as u64, 4)?;
         }
         Ok(())
     }
     fn set_env(&mut self, a: u32) -> Result<(), Trap> {
-        let cw = self.rm(a, 2)?;
-        let sw = self.rm(a.wrapping_add(4), 2)?;
-        let tag = self.rm(a.wrapping_add(8), 2)?;
+        let cw = self.rm(a, 2)? as u32;
+        let sw = self.rm(a.wrapping_add(4), 2)? as u32;
+        let tag = self.rm(a.wrapping_add(8), 2)? as u32;
         self.c.fpu.cw = cw;
         self.c.fpu.set_sw(sw);
         for k in 0..8 {
@@ -208,7 +206,7 @@ impl<T: Trace> Run<'_, T> {
         Ok(())
     }
     fn store80(&mut self, a: u32, v: F80) -> Result<(), Trap> {
-        self.wm(a.wrapping_add(8), v.se as u32, 2)?;
+        self.wm(a.wrapping_add(8), v.se as u64, 2)?;
         self.wm64(a, v.m)
     }
     fn load80(&mut self, a: u32) -> Result<F80, Trap> {
@@ -216,7 +214,7 @@ impl<T: Trace> Run<'_, T> {
     }
 }
 
-pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
+pub fn exec<T: Trace, const L: bool>(x: &mut Run<T, L>, i: &Insn) -> Result<(), Trap> {
     let (grp, md) = (i.ext >> 8, i.ext & 255);
     let op = md >> 3 & 7;
     let mem = i.a == Arg::Mem;
@@ -263,7 +261,7 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
             (1, 2 | 3) => {
                 let v = x.fget(0);
                 let v = v.to_f32(rc, &mut x.c.fpu.ex);
-                x.wm(a, v, 4)?;
+                x.wm(a, v as u64, 4)?;
                 if op == 3 {
                     x.fpop();
                 }
@@ -302,7 +300,7 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                         }
                         b[9] = if s.neg() { 0x80 } else { 0 };
                         x.wm64(a, u64::from_le_bytes(b[..8].try_into().unwrap()))?;
-                        x.wm(a.wrapping_add(8), u16::from_le_bytes([b[8], b[9]]) as u32, 2)?;
+                        x.wm(a.wrapping_add(8), u16::from_le_bytes([b[8], b[9]]) as u64, 2)?;
                     }
                     None => {
                         // 열여덟 자리를 넘으면 CPU는 "값이 없음" 표시를 적는다
@@ -332,7 +330,7 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                 if bits == 64 {
                     x.wm64(a, n as u64)?;
                 } else {
-                    x.wm(a, n as u32 & if bits == 16 { 0xffff } else { u32::MAX }, bits / 8)?;
+                    x.wm(a, n as u64 & if bits == 16 { 0xffff } else { 0xffff_ffff }, bits / 8)?;
                 }
                 if op != 2 {
                     x.fpop();
@@ -347,14 +345,14 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                 x.store80(a, v)?;
                 x.fpop();
             }
-            (1, 5) => x.c.fpu.cw = x.rm(a, 2)? & 0x1f7f | 0x40,
+            (1, 5) => x.c.fpu.cw = x.rm(a, 2)? as u32 & 0x1f7f | 0x40,
             (1, 7) => {
                 let v = x.c.fpu.cw;
-                x.wm(a, v, 2)?;
+                x.wm(a, v as u64, 2)?;
             }
             (5, 7) => {
                 let v = x.c.fpu.sw();
-                x.wm(a, v, 2)?;
+                x.wm(a, v as u64, 2)?;
             }
             (1, 6) => {
                 x.env(a)?;
@@ -466,7 +464,7 @@ pub fn exec<T: Trace>(x: &mut Run<T>, i: &Insn) -> Result<(), Trap> {
                 x.t.reg(true, 0, 2);
             }
             let v = x.c.fpu.sw();
-            x.set(0, v, 2);
+            x.set(0, v as u64, 2);
         }
         (1, 2) if n == 0 => {}
         (1, 4) => {

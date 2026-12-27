@@ -5,8 +5,9 @@ static int letter(wch c) { return low(c) >= 'a' && low(c) <= 'z'; }
 static int scheme_len(const wch *u) { int n = 0; while (letter(u[n]) || n && (dig(u[n]) || u[n] == '+' || u[n] == '-' || u[n] == '.')) n++; return n > 1 && u[n] == ':' ? n : 0; }
 static int scheme_id(const wch *u, int n) { for (int i = 0; i < (int)countof(SCHEMES); i++) if (n == (int)lenw(SCHEMES[i].name) && !cmpn(u, SCHEMES[i].name, n, 1)) return SCHEMES[i].id; return 0; }
 static int opaque(int id) { return id == 4 || id == 5 || id == 12 || id == 15 || id == 16 || id == 17; } // 길이 없는 주소
-u32 API ParseURLW(const wch *u, u32 *p) { if (*p != 24) return 0x80070057; int n = scheme_len(u); if (!n) return 0x80041001; p[1] = (u32)u; p[2] = n; p[3] = (u32)(u + n + 1); p[4] = lenw(u + n + 1); int id = scheme_id(u, n); p[5] = id ? id : ~0u; return 0; }
-u32 API ParseURLA(const char *u, u32 *p) { if (*p != 24) return 0x80070057; wch *w = wide(u); u32 q[6] = {24}, r = ParseURLW(w, q); release(w); if (r) return r; p[1] = (u32)u; p[2] = q[2]; p[3] = (u32)(u + q[2] + 1); p[4] = q[4]; p[5] = q[5]; return 0; }
+typedef struct { u32 size; const void *head; u32 nhead; const void *rest; u32 nrest, id; } Cut; // PARSEDURL
+u32 API ParseURLW(const wch *u, Cut *p) { if (p->size != sizeof *p) return 0x80070057; int n = scheme_len(u); if (!n) return 0x80041001; p->head = u; p->nhead = n; p->rest = u + n + 1; p->nrest = lenw(u + n + 1); int id = scheme_id(u, n); p->id = id ? id : ~0u; return 0; }
+u32 API ParseURLA(const char *u, Cut *p) { if (p->size != sizeof *p) return 0x80070057; wch *w = wide(u); u32 r = ParseURLW(w, p); release(w); if (r) return r; p->head = u; p->rest = u + p->nhead + 1; return 0; }
 
 typedef struct { wch *d; int n, room; } Buf;
 static void add(Buf *b, wch c) { if (b->n + 2 > b->room) b->d = resize(b->d, 2 * (b->room = b->room * 2 + 256)); b->d[b->n++] = c; b->d[b->n] = 0; }

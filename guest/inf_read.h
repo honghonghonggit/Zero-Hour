@@ -2,6 +2,7 @@
 // [구역] 아래에 "열쇠 = 값, 값, …"이 줄마다 있고, ;부터는 설명, 줄 끝의 \는 다음 줄로 이어진다는 뜻이다.
 #pragma once
 
+#define NOPE ((iptr)-1) /* INVALID_HANDLE_VALUE */
 typedef struct { wch *key, **v; int n; } Line;       // key가 NULL이면 "="가 없는 줄
 typedef struct { wch *name; Line *l; int n, cap; } Section;
 typedef struct Inf { struct Inf *more; wch *path, *dir; Section *s; int n, cap; } Inf; // more: 뒤에 덧붙인 파일
@@ -134,11 +135,11 @@ static u32 parse(Inf *f, const wch *p, u32 *row) {
     const wch *start = p;
     Line l = {0};
     int cap = 4;
-    l.v = alloc(4 * cap);
+    l.v = alloc(sizeof *l.v * cap);
     wch *t = field(&p, L"=,");
     if (*p == '=') { l.key = t; p++; t = field(&p, L","); }
     for (;;) {
-      if (l.n == cap) l.v = resize(l.v, 4 * (cap *= 2));
+      if (l.n == cap) l.v = resize(l.v, sizeof *l.v * (cap *= 2));
       l.v[l.n++] = t;
       if (*p != ',') break;
       p++;

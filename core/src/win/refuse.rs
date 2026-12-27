@@ -11,7 +11,7 @@ const NO_HANDLE: u32 = 6;
 fn zero(x: &mut Ctx, i: u32) -> Result<(), Stop> {
     let p = x.a(i)?;
     if p != 0 {
-        x.put32(p, 0)?;
+        x.put_ptr(p, 0)?;
     }
     Ok(())
 }
@@ -42,7 +42,7 @@ pub const ACCOUNTS: &[Api] = apis! { "advapi32.dll";
     RegisterTraceGuidsW 8 |x| { let p = x.a(7)?; x.put(p, &[0; 8], Origin::Other)?; Ok(0) };
     UnregisterTraceGuids 2 |_| Ok(0);
     TraceEvent 3 |_| Ok(NO_HANDLE);
-    GetTraceLoggerHandle 1 |x| { x.c.r[EDX] = INVALID; Ok(INVALID) };
+    GetTraceLoggerHandle 1 |x| { x.c.r[EDX] = INVALID as u64; Ok(INVALID) };
     GetTraceEnableLevel 2 |_| Ok(0);
     GetTraceEnableFlags 2 |_| Ok(0);
     SetServiceStatus 2 |x| Ok(x.err(NO_HANDLE));
@@ -50,7 +50,6 @@ pub const ACCOUNTS: &[Api] = apis! { "advapi32.dll";
 };
 pub const KERNEL: &[Api] = apis! { "kernel32.dll";
     OpenJobObjectW 3 |x| Ok(x.err(2));
-    AssignProcessToJobObject 2 |_| Ok(TRUE);
     GetThreadSelectorEntry 3 |x| Ok(x.err(87));
     SetSystemPowerState 2 |x| Ok(x.err(NO_RIGHT));
     FlushProcessWriteBuffers 0 |_| Ok(0);

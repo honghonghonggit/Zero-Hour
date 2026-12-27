@@ -1,0 +1,656 @@
+[
+ {
+  "app": "rg/rg.exe",
+  "args": "-n --no-heading --sort path apple .",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "rg/rg.exe",
+  "args": "-c -i \"a[a-z]+e\" in.txt big.txt --sort path",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "fd/fd.exe",
+  "args": "-e txt . --threads 1",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "bat/bat.exe",
+  "args": "--plain --color=never --paging=never in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "hexyl/hexyl.exe",
+  "args": "--color=never in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "jq/jq.exe",
+  "args": "-c \"{n:.name,s:(.list|length),k:.list[2].k,f:(.f*2)}\" a.json",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "jq/jq.exe",
+  "args": "-S . a.json",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "zstd/zstd.exe",
+  "args": "-f -q -T1 big.txt -o o.zst",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "zstd/zstd.exe",
+  "args": "-19 -f -q --single-thread in.txt -o o.zst",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "lz4/lz4.exe",
+  "args": "-9 -f -q big.txt o.lz4",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xz/xz.exe",
+  "args": "-k -T1 -6 big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xz/xz.exe",
+  "args": "-dc -q --format=raw --lzma2 nofile.xz",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "7z/7z.exe",
+  "args": "l -ba p.zip",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "7z/7z.exe",
+  "args": "x -y -oout p.zip",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "7za/7za.exe",
+  "args": "a -mx=5 -mmt=1 o.7z big.txt in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "7zr/7zr.exe",
+  "args": "a -mx=9 -mmt=1 -ms=on o.7z in.txt s1.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "sqlite3/sqlite3.exe",
+  "args": ":memory: \"create table t(a,b); insert into t values(1,'x'),(2,'y'); select sum(a),group_concat(b),printf('%.3f',avg(a)) from t; select sqrt(2),upper('abc'),hex(zeroblob(4));\"",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "sqlite3/sqlite3.exe",
+  "args": "-csv x.db \"create table p(k integer primary key, v text); with recursive c(i) as (select 1 union all select i+1 from c where i<500) insert into p select i,'v'||i*7 from c; select count(*),max(v) from p; pragma integrity_check;\"",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "lua/lua.exe",
+  "args": "a.lua",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "lua/lua.exe",
+  "args": "-e \"local t={} for i=1,9 do t[i]=string.format('%5.2f|%q',i/3,i) end print(table.concat(t,';')) print(pcall(error,'boom')) print(2^53, 7//2, 7.5%2, math.maxinteger)\"",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "lua/luac.exe",
+  "args": "-p a.lua",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "nasm/nasm.exe",
+  "args": "-f elf64 a.asm -o a.o",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "nasm/ndisasm.exe",
+  "args": "-b 64 num.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "ninja/ninja.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "ninja/ninja.exe",
+  "args": "-C sub -n",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "pcre2grep/pcre2grep.exe",
+  "args": "-n \"(?<=a)p+l\" in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "pcregrep/pcregrep.exe",
+  "args": "-c \"[0-9]{2,}\" num.txt big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xmlwf/xmlwf.exe",
+  "args": "in.txt a.json",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xmllint/xmllint.exe",
+  "args": "--html --xmlout in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xsltproc/xsltproc.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "gifbuild/gifbuild.exe",
+  "args": "nothing.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "cjpeg/cjpeg.exe",
+  "args": "-version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "png-fix-itxt/pngfix.exe",
+  "args": "--out=o.png a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "pngquant/pngquant.exe",
+  "args": "--force --speed 1 --nofs 16 a.png -o q.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "cwebp/cwebp.exe",
+  "args": "-quiet -lossless a.png -o o.webp",
+  "ok": false,
+  "why": "[Some(Exit(1))] 명령 144565 · 0.00초 · 초당 8713만 · 메모리 2MB · 저장점 1"
+ },
+ {
+  "app": "cwebp/cwebp.exe",
+  "args": "-quiet -q 60 a.png -o o.webp",
+  "ok": false,
+  "why": "[Some(Exit(1))] 명령 144336 · 0.00초 · 초당 8796만 · 메모리 2MB · 저장점 1"
+ },
+ {
+  "app": "webpinfo/webpinfo.exe",
+  "args": "a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "tiffinfo/tiffinfo.exe",
+  "args": "a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "sox/sox.exe",
+  "args": "-n -r 8000 -b 16 -c 1 -D o.wav synth 0.5 sine 440",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "sox/sox.exe",
+  "args": "--i a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "flac/flac.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "flac/flac.exe",
+  "args": "-s --force-raw-format --endian=little --sign=signed --channels=1 --bps=16 --sample-rate=8000 -o o.flac big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "lame/lame.exe",
+  "args": "--quiet -r -s 8 --bitwidth 16 -m m big.txt o.mp3",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "dos2unix/unix2dos.exe",
+  "args": "-n in.txt o.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "dos2unix/dos2unix.exe",
+  "args": "-i in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "file/file.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "less/less.exe",
+  "args": "-V",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "pigz/pigz.exe",
+  "args": "-k -n -p 1 -c in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "pigz/pigz.exe",
+  "args": "-dc g.gz",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "brotli/brotli.exe",
+  "args": "-q 9 -o o.br big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "tokei/tokei.exe",
+  "args": "-o json a.c",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "sd/sd.exe",
+  "args": "-F apple PEAR in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "eza/eza.exe",
+  "args": "-1 --color=never --sort=name",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "just/just.exe",
+  "args": "--summary",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "flex/win_flex.exe",
+  "args": "-o o.c a.l",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "bison/win_bison.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "make/make.exe",
+  "args": "-n -f makefile",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "make/make.exe",
+  "args": "-v",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "cut/coreutils.exe",
+  "args": "cut -d: -f1 pairs.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "sort/coreutils.exe",
+  "args": "sort -r s1.txt s2.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "sha/coreutils.exe",
+  "args": "sha256sum in.txt big.txt a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "wc/coreutils.exe",
+  "args": "wc in.txt big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "seq/coreutils.exe",
+  "args": "seq -w 1 3 40",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "base64/coreutils.exe",
+  "args": "base64 a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "od/coreutils.exe",
+  "args": "od -A x -t x1z in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "printf/coreutils.exe",
+  "args": "printf \"%05d|%-6s|%.3f\\n\" 42 ab 3.14159",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "ls/coreutils.exe",
+  "args": "ls -1",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "factor/coreutils.exe",
+  "args": "factor 1234567890123 97 1000000007",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "ctags/ctags.exe",
+  "args": "-f - --fields=+n a.c",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "gperf/gperf.exe",
+  "args": "in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "re2c/re2c.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "re2c/re2c.exe",
+  "args": "--no-generation-date a.l",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "tidy/tidy.exe",
+  "args": "-q -i in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "fzf/fzf.exe",
+  "args": "--filter=ap",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "yq/yq.exe",
+  "args": "-P . a.json",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "yq/yq.exe",
+  "args": "-o=xml . a.json",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "taplo/taplo.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "qpdf/qpdf.exe",
+  "args": "--empty --deterministic-id --static-id o.pdf",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "exiv2/exiv2.exe",
+  "args": "-pa a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "curl/curl.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "curl/curl.exe",
+  "args": "-s -o got.txt --url-query a=1 -w \"%{exitcode} %{scheme} %{url}\" http://nowhere.example/",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "swig/swig.exe",
+  "args": "-python -o o.c a.c",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "shellcheck/shellcheck.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "shellcheck/shellcheck.exe",
+  "args": "-s bash -f gcc in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "flatc/flatc.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "glpsol/glpsol.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "lp_solve/lp_solve.exe",
+  "args": "-S4",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "jbig2dec/jbig2dec.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xsv/xsv.exe",
+  "args": "stats pairs.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xsv/xsv.exe",
+  "args": "count big.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "zoxide/zoxide.exe",
+  "args": "init bash",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "ruff/ruff.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "dust/dust.exe",
+  "args": "-b -c -s sub",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "openssl/openssl.exe",
+  "args": "version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "openssl/openssl.exe",
+  "args": "dgst -sha3-256 -r in.txt",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "openssl/openssl.exe",
+  "args": "enc -aes-256-cbc -K 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f -iv 0102030405060708090a0b0c0d0e0f10 -in in.txt -out o.bin",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "openssl/openssl.exe",
+  "args": "prime 1000003",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "opj/opj_dump.exe",
+  "args": "-i a.png",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "capnp/capnp.exe",
+  "args": "id --help",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "capnp/capnp.exe",
+  "args": "eval in.txt x",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "dasel/dasel.exe",
+  "args": "-i json name",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "msgfmt/msgfmt.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "xgettext/xgettext.exe",
+  "args": "-C -k_ -o - --omit-header a.c",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "mdbook/mdbook.exe",
+  "args": "--version",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "transicc/transicc.exe",
+  "args": "-v0",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "python/python.exe",
+  "args": "-c \"import sys,json,hashlib,re,math; print(sys.version_info[:2], json.dumps({'a':[1,2.5,None]}), hashlib.sha256(b'x').hexdigest()[:12], re.sub('a+','b','caaat'), math.factorial(25))\"",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "python/python.exe",
+  "args": "-c \"print(sum(i*i for i in range(100000)), sorted({'b':1,'a':2}.items())); f=open('py.txt','w',encoding='utf-8'); f.write('가나다\\n'); f.close(); raise ValueError('끝')\"",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "perl/perl.exe",
+  "args": "-e \"my %h; $h{$_}++ for split //,'mississippi'; print join(',',map{qq($_$h{$_})} sort keys %h),qq(\\n); printf qq(%.4f %s\\n), atan2(1,1)*4, scalar reverse 'abc'\"",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "app": "perl/perl.exe",
+  "args": "-ne \"print if /apple/ && s/a/A/g\" in.txt",
+  "ok": true,
+  "why": ""
+ }
+]

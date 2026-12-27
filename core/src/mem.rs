@@ -4,6 +4,9 @@
 pub const PAGE: usize = 4096;
 const NPAGE: usize = 1 << 20;
 const NONE: u32 = u32::MAX;
+/// 아직 아무도 쓰지 않은 쪽이 다 함께 가리키는 칸. 늘 0으로 차 있다. 처음 쓸 때 제 칸을 받는다.
+/// 수백 MB를 예약만 해 두는 프로그램(Go로 만든 것들)이 메모리를 정말로 쓰지는 않게 한다.
+const ZERO: u32 = 0;
 
 pub const R: u8 = 1;
 pub const W: u8 = 2;
@@ -72,7 +75,7 @@ pub struct Mem {
 
 impl Mem {
     pub fn new() -> Self {
-        Mem { slots: vec![], free: vec![], map: vec![NONE; NPAGE], flags: vec![0; NPAGE], rest: vec![Table::default()], now: 0, log: vec![], code_writes: vec![] }
+        Mem { slots: vec![Box::new([0; PAGE])], free: vec![], map: vec![NONE; NPAGE], flags: vec![0; NPAGE], rest: vec![Table::default()], now: 0, log: vec![], code_writes: vec![] }
     }
 
     /// 지금 공간의 번호
@@ -132,7 +135,7 @@ impl Mem {
         if self.flags[p] & SAVED == 0 {
             // 원본을 기록에 그대로 넘긴다. 베낄 것이 없다.
             self.log.push(PageRec { page: key(self.now, p), slot: self.map[p], prot: self.flags[p] & KEPT });
-        } else {
+        } else if self.map[p] != ZERO {
             self.free.push(self.map[p]);
         }
         self.map[p] = NONE;
@@ -147,14 +150,14 @@ impl Mem {
         (self.slots.len() - 1) as u32
     }
 
-    /// 쪽을 바꾸기 전에 원본을 기록에 넘기고 사본을 만든다.
+    /// 쪽을 바꾸기 전에 원본을 기록에 넘기고 사본을 만든다. 0으로 찬 공용 칸은 그대로 둔다.
     fn save(&mut self, p: usize) {
         if self.flags[p] & SAVED != 0 {
             return;
         }
         let old = self.map[p];
         self.log.push(PageRec { page: key(self.now, p), slot: old, prot: self.flags[p] & KEPT });
-        if old != NONE {
+        if old != NONE && old != ZERO {
             let new = self.slot();
             let copy = *self.slots[old as usize];
             *self.slots[new as usize] = copy;
@@ -162,14 +165,21 @@ impl Mem {
         }
         self.flags[p] |= SAVED;
     }
+    /// 내용을 쓰기 직전에 부른다. 공용 칸을 쓰던 쪽이면 제 칸을 준다.
+    fn own(&mut self, p: usize) {
+        self.save(p);
+        if self.map[p] == ZERO {
+            let s = self.slot();
+            self.slots[s as usize].fill(0);
+            self.map[p] = s;
+        }
+    }
 
     pub fn map(&mut self, addr: u32, len: u32, prot: u8) {
         for p in pages(addr, len) {
             self.save(p);
             if self.map[p] == NONE {
-                let s = self.slot();
-                self.slots[s as usize].fill(0);
-                self.map[p] = s;
+                self.map[p] = ZERO;
             }
             self.flags[p] = self.flags[p] & !7 | prot;
         }
@@ -229,6 +239,12 @@ impl Mem {
 
     #[inline(always)]
     pub fn read(&self, a: u32, size: u32) -> Result<u32, Fault> {
+        debug_assert!(size <= 4);
+        Ok(self.load(a, size)? as u32)
+    }
+    /// 1, 2, 4, 8바이트 값 하나
+    #[inline(always)]
+    pub fn load(&self, a: u32, size: u32) -> Result<u64, Fault> {
         let (p, o) = ((a >> 12) as usize, a as usize & 4095);
         if o + size as usize <= PAGE {
             if self.flags[p] & R == 0 {
@@ -236,27 +252,33 @@ impl Mem {
             }
             let s = &self.slots[self.map[p] as usize];
             return Ok(match size {
-                4 => u32::from_le_bytes([s[o], s[o + 1], s[o + 2], s[o + 3]]),
-                1 => s[o] as u32,
-                _ => u16::from_le_bytes([s[o], s[o + 1]]) as u32,
+                4 => u32::from_le_bytes([s[o], s[o + 1], s[o + 2], s[o + 3]]) as u64,
+                1 => s[o] as u64,
+                2 => u16::from_le_bytes([s[o], s[o + 1]]) as u64,
+                _ => u64::from_le_bytes(s[o..o + 8].try_into().unwrap()),
             });
         }
         let mut v = 0;
         for i in 0..size {
-            v |= (self.read8(a.wrapping_add(i))? as u32) << (8 * i);
+            v |= (self.read8(a.wrapping_add(i))? as u64) << (8 * i);
         }
         Ok(v)
     }
 
     #[inline(always)]
     pub fn write(&mut self, a: u32, v: u32, size: u32) -> Result<(), Fault> {
+        self.store(a, v as u64, size)
+    }
+    #[inline(always)]
+    pub fn store(&mut self, a: u32, v: u64, size: u32) -> Result<(), Fault> {
         let (p, o) = ((a >> 12) as usize, a as usize & 4095);
         if o + size as usize <= PAGE && self.flags[p] & (W | SAVED | CODE | WROTE) == W | SAVED | WROTE {
             let s = &mut self.slots[self.map[p] as usize];
             match size {
-                4 => s[o..o + 4].copy_from_slice(&v.to_le_bytes()),
+                4 => s[o..o + 4].copy_from_slice(&(v as u32).to_le_bytes()),
                 1 => s[o] = v as u8,
-                _ => s[o..o + 2].copy_from_slice(&(v as u16).to_le_bytes()),
+                2 => s[o..o + 2].copy_from_slice(&(v as u16).to_le_bytes()),
+                _ => s[o..o + 8].copy_from_slice(&v.to_le_bytes()),
             }
             return Ok(());
         }
@@ -274,7 +296,7 @@ impl Mem {
         for (i, v) in b.iter().enumerate() {
             let q = a.wrapping_add(i as u32);
             let p = (q >> 12) as usize;
-            self.save(p);
+            self.own(p);
             self.flags[p] |= WROTE;
             if self.flags[p] & CODE != 0 && (i == 0 || q & 4095 == 0) {
                 self.code_writes.push((self.now, q, b.len() as u32));
@@ -323,7 +345,7 @@ impl Mem {
             let q = a.wrapping_add(i as u32);
             let (p, o) = ((q >> 12) as usize, q as usize & 4095);
             let k = (PAGE - o).min(b.len() - i);
-            self.save(p);
+            self.own(p);
             self.flags[p] |= WROTE;
             if self.flags[p] & CODE != 0 {
                 self.code_writes.push((self.now, q, k as u32));
@@ -342,7 +364,7 @@ impl Mem {
             if self.map[p] == NONE {
                 continue;
             }
-            self.save(p);
+            self.own(p);
             self.slots[self.map[p] as usize][q as usize & 4095] = *v;
         }
     }
@@ -391,7 +413,7 @@ impl Mem {
 
     /// 기록이 쥐고 있던 쪽을 돌려받는다.
     pub fn drop_log(&mut self, log: Log) {
-        self.free.extend(log.iter().filter(|r| r.slot != NONE).map(|r| r.slot));
+        self.free.extend(log.iter().filter(|r| r.slot != NONE && r.slot != ZERO).map(|r| r.slot));
     }
 
     /// 공간 하나에 연결된 쪽의 수
@@ -400,7 +422,7 @@ impl Mem {
         map.iter().filter(|m| **m != NONE).count() as u32
     }
     pub fn used_bytes(&self) -> usize {
-        (self.slots.len() - self.free.len()) * PAGE
+        (self.slots.len() - 1 - self.free.len()) * PAGE
     }
 
     /// 지금 보이는 모든 쪽을 순서대로 넘긴다(상태 비교용).

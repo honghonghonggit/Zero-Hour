@@ -16,13 +16,13 @@ void *API CreateActCtxW(const u32 *d) { if (!d || d[0] < 16) { SetLastError(87);
 void *API CreateActCtxA(const u32 *d) { return CreateActCtxW(d); }
 void API AddRefActCtx(ActCtx *a) { if ((int)a > 0 && a->magic == ACT) a->ref++; }
 void API ReleaseActCtx(ActCtx *a) { if ((int)a > 0 && a->magic == ACT && !--a->ref) { a->magic = 0; release(a); } }
-int API ActivateActCtx(void *a, u32 *cookie) { if (!cookie) return lost(87); *cookie = 0x10000001; return 1; }
-int API DeactivateActCtx(u32 flags, u32 cookie) { return 1; }
+int API ActivateActCtx(void *a, uptr *cookie) { if (!cookie) return lost(87); *cookie = 0x10000001; return 1; }
+int API DeactivateActCtx(u32 flags, uptr cookie) { return 1; }
 int API ZombifyActCtx(void *a) { return 1; }
 int API GetCurrentActCtx(void **out) { if (!out) return lost(87); *out = NULL; return 1; }
 int API QueryActCtxW(u32 flags, void *a, void *sub, u32 class, void *out, u32 n, u32 *need) {
   if (class != 1 && class != 5) return lost(1168); // 기본 정보와 실행 권한만. 나머지는 "적힌 것이 없다"
-  u32 size = class == 1 ? 8 : 12;
+  u32 size = class == 1 ? PICK(8, 16) : 12;
   if (need) *need = size;
   if (n < size) return lost(122);
   memset(out, 0, size);
@@ -30,17 +30,18 @@ int API QueryActCtxW(u32 flags, void *a, void *sub, u32 class, void *out, u32 n,
   return 1;
 }
 // 비주얼 C++ 2005와 2008의 C 라이브러리는 자기 이름이 꼬리표에 적혀 있는지 여기로 물어보고, 없으면 오류 창을 띄우고 끝낸다.
-static int find_act(u32 kind, const wch *name, u32 *out) {
-  if (!out || out[0] < 36 || !name) return lost(87);
+typedef struct { u32 size, ver; const void *data; u32 len; const void *global; u32 glen; const void *base; u32 total; void *ctx; u32 roster; } Found; // ACTCTX_SECTION_KEYED_DATA
+static int find_act(u32 kind, const wch *name, Found *out) {
+  if (!out || out->size < PICK(36, 64) || !name) return lost(87);
   if (kind != 2 || !GetModuleHandleW(name)) return lost(14007); // ERROR_SXS_KEY_NOT_FOUND
   static const struct { u32 size, flags, total, paths, off; } data = {20, 2, 0, 0, 0};
-  u32 n = out[0];
-  memset(out + 1, 0, n - 4);
-  out[1] = 1; out[2] = (u32)&data; out[3] = sizeof data; out[6] = (u32)&data; out[7] = sizeof data; out[9] = 1;
+  u32 n = out->size;
+  memset(&out->ver, 0, n - 4);
+  out->ver = 1; out->data = out->base = &data; out->len = out->total = sizeof data; out->roster = 1;
   return 1;
 }
-int API FindActCtxSectionStringW(u32 flags, const void *ext, u32 kind, const wch *name, u32 *out) { return find_act(kind, name, out); }
-int API FindActCtxSectionStringA(u32 flags, const void *ext, u32 kind, const char *name, u32 *out) { wch *w = widen(name, -1); int r = find_act(kind, w, out); release(w); return r; }
+int API FindActCtxSectionStringW(u32 flags, const void *ext, u32 kind, const wch *name, Found *out) { return find_act(kind, name, out); }
+int API FindActCtxSectionStringA(u32 flags, const void *ext, u32 kind, const char *name, Found *out) { wch *w = widen(name, -1); int r = find_act(kind, w, out); release(w); return r; }
 int API FindActCtxSectionGuid(u32 flags, const void *ext, u32 kind, const void *g, u32 *out) { return lost(14007); }
 
 // ---- 메모리와 프로그램 ----
@@ -93,13 +94,14 @@ int API GetGeoInfoA(u32 id, u32 type, char *out, int cap, u32 lang) {
 }
 int API EnumSystemGeoID(u32 class, u32 parent, int (STD *f)(u32)) { if (!f) return lost(87); if (class == 16) f(244); return 1; }
 
+typedef struct { u32 digits, zero, group; void *dot, *comma; u32 minus; } NumFmt; // NUMBERFMT
 int API GetNumberFormatW(u32 loc, u32 fl, const wch *v, const u32 *fmt, wch *out, int cap);
 int API GetCurrencyFormatW(u32 lang, u32 flags, const wch *v, const void *fmt, wch *o, int cap);
 static int narrow_out(char *out, int cap, const wch *b, int n) { if (n && cap) { if (cap < n) return lost(122); narrow(out, b, n); } return n; }
-int API GetNumberFormatA(u32 lang, u32 fl, const char *v, const u32 *fmt, char *out, int cap) {
-  u32 f[6]; wch b[128], *w = widen(v, -1), *d = NULL, *t = NULL;
-  if (fmt) { memcpy(f, fmt, 24); f[3] = (u32)(d = widen((char *)fmt[3], -1)); f[4] = (u32)(t = widen((char *)fmt[4], -1)); }
-  int n = narrow_out(out, cap, b, GetNumberFormatW(lang, fl, w, fmt ? f : NULL, b, 128));
+int API GetNumberFormatA(u32 lang, u32 fl, const char *v, const NumFmt *fmt, char *out, int cap) {
+  NumFmt f; wch b[128], *w = widen(v, -1), *d = NULL, *t = NULL;
+  if (fmt) { f = *fmt; f.dot = d = widen(fmt->dot, -1); f.comma = t = widen(fmt->comma, -1); }
+  int n = narrow_out(out, cap, b, GetNumberFormatW(lang, fl, w, fmt ? (u32 *)&f : NULL, b, 128));
   release(w); release(d); release(t);
   return n;
 }

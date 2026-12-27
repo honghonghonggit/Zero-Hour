@@ -2,9 +2,9 @@
 #pragma once
 #define RET(e) return SetLastError(e), 0
 
-Inf *API SetupOpenInfFileW(const wch *name, const wch *cls, u32 style, u32 *row) { Inf *f = inf_open(name, cls, style, row); return f ? f : (Inf *)~0u; }
-Inf *API SetupOpenInfFileA(const char *name, const char *cls, u32 style, u32 *row) { wch *n = wide(name), *c = wide(cls); Inf *f = inf_open(n, c, style, row); u32 e = GetLastError(); release(n); release(c); SetLastError(e); return f ? f : (Inf *)~0u; }
-void API SetupCloseInfFile(Inf *f) { if (f && f != (Inf *)~0u) inf_free(f); }
+Inf *API SetupOpenInfFileW(const wch *name, const wch *cls, u32 style, u32 *row) { Inf *f = inf_open(name, cls, style, row); return f ? f : (Inf *)NOPE; }
+Inf *API SetupOpenInfFileA(const char *name, const char *cls, u32 style, u32 *row) { wch *n = wide(name), *c = wide(cls); Inf *f = inf_open(n, c, style, row); u32 e = GetLastError(); release(n); release(c); SetLastError(e); return f ? f : (Inf *)NOPE; }
+void API SetupCloseInfFile(Inf *f) { if (f && f != (Inf *)NOPE) inf_free(f); }
 int API SetupOpenAppendInfFileW(const wch *name, Inf *f, u32 *row) {
   Inf *g;
   if (!name) { // 이름이 없으면 [Version]의 LayoutFile을 덧붙인다
@@ -22,7 +22,7 @@ int API SetupOpenAppendInfFileW(const wch *name, Inf *f, u32 *row) {
 int API SetupOpenAppendInfFileA(const char *name, Inf *f, u32 *row) { wch *n = wide(name); int r = SetupOpenAppendInfFileW(n, f, row); release(n); return r; }
 
 int API SetupFindFirstLineW(Inf *f, const wch *sec, const wch *key, At *c) {
-  if (!f || f == (Inf *)~0u) RET(6);
+  if (!f || f == (Inf *)NOPE) RET(6);
   for (Inf *g = f; g; g = g->more) {
     Section *s = section(g, sec);
     if (!s) continue;

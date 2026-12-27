@@ -88,7 +88,7 @@ pub const DISKS: &[Api] = apis! { "kernel32.dll";
     GetVolumeInformationByHandleW 8 |x| Ok(x.err(1));
     QueryDosDeviceA 3 dos_device::<false>;
     QueryDosDeviceW 3 dos_device::<true>;
-    IsWow64Process 2 |x| { x.put32(x.a(1)?, 0)?; Ok(TRUE) };
+    IsWow64Process 2 |x| { let Some(i) = process::of(x, x.a(0)?) else { return Ok(x.err(6)) }; let v = x.k.x64 && !process::is_long(x, i); x.put32(x.a(1)?, v as u32)?; Ok(TRUE) };
     QueryFullProcessImageNameA 4 image_name::<false>;
     QueryFullProcessImageNameW 4 image_name::<true>;
     SetDllDirectoryA 1 kernel::dll_dir::<false>;

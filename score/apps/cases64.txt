@@ -1,0 +1,111 @@
+# 64비트 프로그램 | 명령줄 인자 | 표준 입력으로 넣을 파일(없으면 비움). 받는 곳은 fetch64.py.
+# 작업 폴더는 C:\t 이고 in/ 폴더의 내용이 들어 있다. 시각이나 난수가 출력에 섞이는 명령은 쓰지 않는다.
+rg/rg.exe | -n --no-heading --sort path apple . |
+rg/rg.exe | -c -i "a[a-z]+e" in.txt big.txt --sort path |
+fd/fd.exe | -e txt . --threads 1 |
+bat/bat.exe | --plain --color=never --paging=never in.txt |
+hexyl/hexyl.exe | --color=never in.txt |
+jq/jq.exe | -c "{n:.name,s:(.list|length),k:.list[2].k,f:(.f*2)}" a.json |
+jq/jq.exe | -S . a.json |
+zstd/zstd.exe | -f -q -T1 big.txt -o o.zst |
+zstd/zstd.exe | -19 -f -q --single-thread in.txt -o o.zst |
+lz4/lz4.exe | -9 -f -q big.txt o.lz4 |
+xz/xz.exe | -k -T1 -6 big.txt |
+xz/xz.exe | -dc -q --format=raw --lzma2 nofile.xz |
+7z/7z.exe | l -ba p.zip |
+7z/7z.exe | x -y -oout p.zip |
+7za/7za.exe | a -mx=5 -mmt=1 o.7z big.txt in.txt |
+7zr/7zr.exe | a -mx=9 -mmt=1 -ms=on o.7z in.txt s1.txt |
+sqlite3/sqlite3.exe | :memory: "create table t(a,b); insert into t values(1,'x'),(2,'y'); select sum(a),group_concat(b),printf('%.3f',avg(a)) from t; select sqrt(2),upper('abc'),hex(zeroblob(4));" |
+sqlite3/sqlite3.exe | -csv x.db "create table p(k integer primary key, v text); with recursive c(i) as (select 1 union all select i+1 from c where i<500) insert into p select i,'v'||i*7 from c; select count(*),max(v) from p; pragma integrity_check;" |
+lua/lua.exe | a.lua |
+lua/lua.exe | -e "local t={} for i=1,9 do t[i]=string.format('%5.2f|%q',i/3,i) end print(table.concat(t,';')) print(pcall(error,'boom')) print(2^53, 7//2, 7.5%2, math.maxinteger)" |
+lua/luac.exe | -p a.lua |
+nasm/nasm.exe | -f elf64 a.asm -o a.o |
+nasm/ndisasm.exe | -b 64 num.txt |
+ninja/ninja.exe | --version |
+ninja/ninja.exe | -C sub -n |
+pcre2grep/pcre2grep.exe | -n "(?<=a)p+l" in.txt |
+pcregrep/pcregrep.exe | -c "[0-9]{2,}" num.txt big.txt |
+xmlwf/xmlwf.exe | in.txt a.json |
+xmllint/xmllint.exe | --html --xmlout in.txt |
+xsltproc/xsltproc.exe | --version |
+gifbuild/gifbuild.exe | nothing.txt |
+cjpeg/cjpeg.exe | -version |
+png-fix-itxt/pngfix.exe | --out=o.png a.png |
+pngquant/pngquant.exe | --force --speed 1 --nofs 16 a.png -o q.png |
+cwebp/cwebp.exe | -quiet -lossless a.png -o o.webp |
+cwebp/cwebp.exe | -quiet -q 60 a.png -o o.webp |
+webpinfo/webpinfo.exe | a.png |
+tiffinfo/tiffinfo.exe | a.png |
+sox/sox.exe | -n -r 8000 -b 16 -c 1 -D o.wav synth 0.5 sine 440 |
+sox/sox.exe | --i a.png |
+flac/flac.exe | --version |
+flac/flac.exe | -s --force-raw-format --endian=little --sign=signed --channels=1 --bps=16 --sample-rate=8000 -o o.flac big.txt |
+lame/lame.exe | --quiet -r -s 8 --bitwidth 16 -m m big.txt o.mp3 |
+dos2unix/unix2dos.exe | -n in.txt o.txt |
+dos2unix/dos2unix.exe | -i in.txt |
+file/file.exe | --version |
+less/less.exe | -V |
+pigz/pigz.exe | -k -n -p 1 -c in.txt |
+pigz/pigz.exe | -dc g.gz |
+brotli/brotli.exe | -q 9 -o o.br big.txt |
+tokei/tokei.exe | -o json a.c |
+sd/sd.exe | -F apple PEAR in.txt |
+eza/eza.exe | -1 --color=never --sort=name |
+just/just.exe | --summary |
+flex/win_flex.exe | -o o.c a.l |
+bison/win_bison.exe | --version |
+make/make.exe | -n -f makefile |
+make/make.exe | -v |
+cut/coreutils.exe | cut -d: -f1 pairs.txt |
+sort/coreutils.exe | sort -r s1.txt s2.txt |
+sha/coreutils.exe | sha256sum in.txt big.txt a.png |
+wc/coreutils.exe | wc in.txt big.txt |
+seq/coreutils.exe | seq -w 1 3 40 |
+base64/coreutils.exe | base64 a.png |
+od/coreutils.exe | od -A x -t x1z in.txt |
+printf/coreutils.exe | printf "%05d|%-6s|%.3f\n" 42 ab 3.14159 |
+ls/coreutils.exe | ls -1 |
+factor/coreutils.exe | factor 1234567890123 97 1000000007 |
+ctags/ctags.exe | -f - --fields=+n a.c |
+gperf/gperf.exe | in.txt |
+re2c/re2c.exe | --version |
+re2c/re2c.exe | --no-generation-date a.l |
+tidy/tidy.exe | -q -i in.txt |
+fzf/fzf.exe | --filter=ap | in.txt
+yq/yq.exe | -P . a.json |
+yq/yq.exe | -o=xml . a.json |
+taplo/taplo.exe | --version |
+qpdf/qpdf.exe | --empty --deterministic-id --static-id o.pdf |
+exiv2/exiv2.exe | -pa a.png |
+curl/curl.exe | --version |
+curl/curl.exe | -s -o got.txt --url-query a=1 -w "%{exitcode} %{scheme} %{url}" http://nowhere.example/ |
+swig/swig.exe | -python -o o.c a.c |
+shellcheck/shellcheck.exe | --version |
+shellcheck/shellcheck.exe | -s bash -f gcc in.txt |
+flatc/flatc.exe | --version |
+glpsol/glpsol.exe | --version |
+lp_solve/lp_solve.exe | -S4 | num.txt
+jbig2dec/jbig2dec.exe | --version |
+xsv/xsv.exe | stats pairs.txt |
+xsv/xsv.exe | count big.txt |
+zoxide/zoxide.exe | init bash |
+ruff/ruff.exe | --version |
+dust/dust.exe | -b -c -s sub |
+openssl/openssl.exe | version |
+openssl/openssl.exe | dgst -sha3-256 -r in.txt |
+openssl/openssl.exe | enc -aes-256-cbc -K 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f -iv 0102030405060708090a0b0c0d0e0f10 -in in.txt -out o.bin |
+openssl/openssl.exe | prime 1000003 |
+opj/opj_dump.exe | -i a.png |
+capnp/capnp.exe | id --help |
+capnp/capnp.exe | eval in.txt x |
+dasel/dasel.exe | -i json name | a.json
+msgfmt/msgfmt.exe | --version |
+xgettext/xgettext.exe | -C -k_ -o - --omit-header a.c |
+mdbook/mdbook.exe | --version |
+transicc/transicc.exe | -v0 | num.txt
+python/python.exe | -c "import sys,json,hashlib,re,math; print(sys.version_info[:2], json.dumps({'a':[1,2.5,None]}), hashlib.sha256(b'x').hexdigest()[:12], re.sub('a+','b','caaat'), math.factorial(25))" |
+python/python.exe | -c "print(sum(i*i for i in range(100000)), sorted({'b':1,'a':2}.items())); f=open('py.txt','w',encoding='utf-8'); f.write('가나다\n'); f.close(); raise ValueError('끝')" |
+perl/perl.exe | -e "my %h; $h{$_}++ for split //,'mississippi'; print join(',',map{qq($_$h{$_})} sort keys %h),qq(\n); printf qq(%.4f %s\n), atan2(1,1)*4, scalar reverse 'abc'" |
+perl/perl.exe | -ne "print if /apple/ && s/a/A/g" in.txt |

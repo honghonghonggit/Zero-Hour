@@ -13,10 +13,10 @@ int main() {
   static const char *b[] = {"pow", "fmod", "atan2", "_hypot", "_copysign", "_nextafter"};
   static const char *m[] = {"expm1", "log1p", "log2", "asinh", "acosh", "atanh", "cbrt", "erf", "erfc", "lgamma", "tgamma", "rint", "round", "trunc"};
   int *(*err)(void) = (void *)GetProcAddress(h, "_errno");
-  for (int k = 0; k < sizeof a / 4; k++) { F1 p = (F1)GetProcAddress(h, a[k]); if (!p) { printf("%s 없음\n", a[k]); continue; } int big = a[k][0] == '_' && (a[k][1] == 'j' || a[k][1] == 'y');
+  for (int k = 0; k < sizeof a / sizeof *a; k++) { F1 p = (F1)GetProcAddress(h, a[k]); if (!p) { printf("%s 없음\n", a[k]); continue; } int big = a[k][0] == '_' && (a[k][1] == 'j' || a[k][1] == 'y');
     for (int i = 0; i < N; i++) { double x = V[i]; if ((big || strstr("sin cos tan", a[k])) && (x > 1e9 || x < -1e9)) continue; *err() = 0; double r = p(x); if (big && r == r && r < 1e15 && r > -1e15) printf("%s[%d] %.6f\n", a[k], i, r); else show(a[k], i, r); if (!big && !strstr("sinh cosh", a[k]) && *err()) printf("  errno %d\n", *err()); } }
-  for (int k = 0; k < sizeof b / 4; k++) { F2 p = (F2)GetProcAddress(h, b[k]); for (int i = 0; i < N; i++) for (int j = 0; j < N; j += 1 + (k > 2) * 3) { double r = p(V[i], V[j]); char t[40]; sprintf(t, "%s %d", b[k], i); show(t, j, r); } }
-  for (int k = 0; h12 && k < sizeof m / 4; k++) { F1 p = (F1)GetProcAddress(h12, m[k]); if (!p) { printf("%s 없음\n", m[k]); continue; } for (int i = 0; i < N; i++) show(m[k], i, p(V[i])); }
+  for (int k = 0; k < sizeof b / sizeof *b; k++) { F2 p = (F2)GetProcAddress(h, b[k]); for (int i = 0; i < N; i++) for (int j = 0; j < N; j += 1 + (k > 2) * 3) { double r = p(V[i], V[j]); char t[40]; sprintf(t, "%s %d", b[k], i); show(t, j, r); } }
+  for (int k = 0; h12 && k < sizeof m / sizeof *m; k++) { F1 p = (F1)GetProcAddress(h12, m[k]); if (!p) { printf("%s 없음\n", m[k]); continue; } for (int i = 0; i < N; i++) show(m[k], i, p(V[i])); }
   F3 fr = (F3)GetProcAddress(h, "frexp"); double (*ld)(double, int) = (void *)GetProcAddress(h, "ldexp"), (*mo)(double, double *) = (void *)GetProcAddress(h, "modf");
   for (int i = 0; i < N; i++) { int e; double w, r = fr(V[i], &e); printf("%.15g %d %.15g ", r, e, ld(V[i], i * 7 - 90)); r = mo(V[i], &w); printf("%.15g %.15g\n", r, w); }
   // 십의 거듭제곱은 딱 떨어져야 한다

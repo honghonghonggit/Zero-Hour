@@ -10,20 +10,32 @@ static jmp_buf out;
 static int step;
 typedef EXCEPTION_DISPOSITION (*Handler)(EXCEPTION_RECORD *, void *, CONTEXT *, void *);
 struct Frame { Frame *prev; Handler h; };
+#ifdef _WIN64 // 처리기 고리가 없으므로, 고치는 일도 먼저 보는 처리기가 한다
+#define PUSH(fr)
+#define POP(fr)
+#define Eax Rax
+#define Ecx Rcx
+#define AX "rax"
+#else
+#define PUSH(fr) __asm__ volatile("movl %%fs:0, %0; movl %1, %%fs:0" : "=&r"((fr).prev) : "r"(&(fr)) : "memory")
+#define POP(fr) __asm__ volatile("movl %0, %%fs:0" : : "r"((fr).prev) : "memory")
+#define AX "eax"
+#endif
 static EXCEPTION_DISPOSITION fix(EXCEPTION_RECORD *r, void *f, CONTEXT *c, void *d) {
   printf("  처리기 %08lx 표시%lx 인자%lu", r->ExceptionCode, r->ExceptionFlags & 6, r->NumberParameters);
   if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) printf(" %lx %lx", (long)r->ExceptionInformation[0], (long)r->ExceptionInformation[1]);
   printf("\n");
   if (r->ExceptionFlags & 6) return ExceptionContinueSearch;
-  if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && step == 1) { c->Eax = (DWORD)(size_t)&step; return ExceptionContinueExecution; }
+  if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && step == 1) { c->Eax = (size_t)&step; return ExceptionContinueExecution; }
   if (r->ExceptionCode == EXCEPTION_INT_DIVIDE_BY_ZERO) { c->Ecx = 5; return ExceptionContinueExecution; }
   if (r->ExceptionCode == 0xE0001234) return ExceptionContinueExecution;
   return ExceptionContinueSearch;
 }
-#define PUSH(fr) __asm__ volatile("movl %%fs:0, %0; movl %1, %%fs:0" : "=&r"((fr).prev) : "r"(&(fr)) : "memory")
-#define POP(fr) __asm__ volatile("movl %0, %%fs:0" : : "r"((fr).prev) : "memory")
 static LONG CALLBACK first(EXCEPTION_POINTERS *p) {
   if (p->ExceptionRecord->ExceptionCode >> 28 == 0xC || p->ExceptionRecord->ExceptionCode >> 28 == 0xE) printf("  먼저 봄 %08lx\n", p->ExceptionRecord->ExceptionCode);
+#ifdef _WIN64
+  if (fix(p->ExceptionRecord, NULL, p->ContextRecord, NULL) == ExceptionContinueExecution) return EXCEPTION_CONTINUE_EXECUTION;
+#endif
   return EXCEPTION_CONTINUE_SEARCH;
 }
 static LONG WINAPI last(EXCEPTION_POINTERS *p) { printf("  마지막 %08lx\n", p->ExceptionRecord->ExceptionCode); longjmp(out, 9); }
@@ -33,7 +45,7 @@ int main() {
   void *v = AddVectoredExceptionHandler(1, first);
   Frame f; f.h = fix; PUSH(f);
   step = 1; int got;
-  __asm__ volatile("movl $0x10, %%eax; movl (%%eax), %0" : "=r"(got) : : "eax");
+  __asm__ volatile("movl $0x10, %%eax; movl (%%" AX "), %0" : "=r"(got) : : "eax");
   printf("고쳐서 이어 감 %d\n", got);
   int q, r;
   __asm__ volatile("movl $100, %%eax; xorl %%edx, %%edx; xorl %%ecx, %%ecx; divl %%ecx" : "=a"(q), "=d"(r) : : "ecx");

@@ -1,0 +1,130 @@
+{
+ "전체": 110,
+ "같음": 79,
+ "안 됨": [
+  {
+   "app": "bat/bat.exe",
+   "why": "[Some(Missing(\"combase.dll의 CoTaskMemFree\"))] 명령 350138 · 0.01초 · 초당 6263만 · 메모리 11MB · 저장점 1"
+  },
+  {
+   "app": "yasm/yasm.exe",
+   "why": "[Some(Missing(\"ucrtbased.dll의 _initialize_onexit_table\"))] 명령 311 · 0.00초 · 초당 498만 · 메모리 1MB · 저장점 1"
+  },
+  {
+   "app": "ninja/ninja.exe",
+   "why": "[Some(Missing(\"kernel32.dll의 FlsGetValue2\"))] 명령 969 · 0.00초 · 초당 461만 · 메모리 2MB · 저장점 1"
+  },
+  {
+   "app": "ninja/ninja.exe",
+   "why": "[Some(Missing(\"kernel32.dll의 FlsGetValue2\"))] 명령 969 · 0.00초 · 초당 603만 · 메모리 2MB · 저장점 1"
+  },
+  {
+   "app": "xmllint/xmllint.exe",
+   "why": "[Some(Exit(0))] 명령 63342 · 0.00초 · 초당 6382만 · 메모리 4MB · 저장점 1"
+  },
+  {
+   "app": "xsltproc/xsltproc.exe",
+   "why": "[Some(Exit(0))] 명령 102964 · 0.00초 · 초당 8633만 · 메모리 4MB · 저장점 1"
+  },
+  {
+   "app": "pngquant/pngquant.exe",
+   "why": "[Some(Missing(\"CPU 명령 f3 0f 16 f8 44 0f (주소 0x4002795d)\"))] 명령 1170843 · 0.01초 · 초당 9407만 · 메모리 3MB · 저장점 3"
+  },
+  {
+   "app": "cwebp/cwebp.exe",
+   "why": "[Some(Exit(1))] 명령 140334 · 0.00초 · 초당 9562만 · 메모리 3MB · 저장점 1"
+  },
+  {
+   "app": "cwebp/cwebp.exe",
+   "why": "[Some(Exit(1))] 명령 140105 · 0.00초 · 초당 8348만 · 메모리 3MB · 저장점 1"
+  },
+  {
+   "app": "pigz/pigz.exe",
+   "why": "[Some(Missing(\"ucrtbase.dll의 __intrinsic_setjmpex\"))] 명령 25616 · 0.00초 · 초당 1464만 · 메모리 2MB · 저장점 1"
+  },
+  {
+   "app": "pigz/pigz.exe",
+   "why": "[Some(Missing(\"ucrtbase.dll의 __intrinsic_setjmpex\"))] 명령 24480 · 0.00초 · 초당 5533만 · 메모리 2MB · 저장점 1"
+  },
+  {
+   "app": "tokei/tokei.exe",
+   "why": "[Some(Exit(0))] 명령 329801 · 0.01초 · 초당 4776만 · 메모리 10MB · 저장점 1"
+  },
+  {
+   "app": "eza/eza.exe",
+   "why": "[Some(Missing(\"combase.dll의 CoTaskMemFree\"))] 명령 324999 · 0.00초 · 초당 9060만 · 메모리 6MB · 저장점 1"
+  },
+  {
+   "app": "sort/coreutils.exe",
+   "why": "[Some(Exit(0))] 명령 1239525 · 0.02초 · 초당 7935만 · 메모리 13MB · 저장점 3"
+  },
+  {
+   "app": "seq/coreutils.exe",
+   "why": "[Some(Missing(\"CPU 명령 66 0f 7c c0 f2 0f (주소 0x401abd70)\"))] 명령 532870 · 0.01초 · 초당 4363만 · 메모리 10MB · 저장점 2"
+  },
+  {
+   "app": "printf/coreutils.exe",
+   "why": "[Some(Missing(\"CPU 명령 66 0f 7c c0 f2 0f (주소 0x401abd70)\"))] 명령 659526 · 0.01초 · 초당 6648만 · 메모리 10MB · 저장점 2"
+  },
+  {
+   "app": "ls/coreutils.exe",
+   "why": "[Some(Exit(0))] 명령 1782798 · 0.03초 · 초당 7007만 · 메모리 11MB · 저장점 4"
+  },
+  {
+   "app": "factor/coreutils.exe",
+   "why": "[Some(Missing(\"CPU 명령 66 0f 7c c0 f2 0f (주소 0x401ad1c2)\"))] 명령 494360 · 0.01초 · 초당 8423만 · 메모리 10MB · 저장점 1"
+  },
+  {
+   "app": "re2c/re2c.exe",
+   "why": "[Some(Exit(0))] 명령 1287198 · 0.02초 · 초당 8072만 · 메모리 4MB · 저장점 3"
+  },
+  {
+   "app": "yq/yq.exe",
+   "why": "[Some(Exit(2))] 명령 6958259 · 0.74초 · 초당 940만 · 메모리 1163MB · 저장점 7"
+  },
+  {
+   "app": "yq/yq.exe",
+   "why": "[Some(Exit(2))] 명령 6967301 · 0.76초 · 초당 923만 · 메모리 1163MB · 저장점 7"
+  },
+  {
+   "app": "taplo/taplo.exe",
+   "why": "[Some(Exit(0))] 명령 191089 · 0.01초 · 초당 3747만 · 메모리 15MB · 저장점 1"
+  },
+  {
+   "app": "curl/curl.exe",
+   "why": "[Some(Exit(0))] 명령 195790 · 0.00초 · 초당 7843만 · 메모리 11MB · 저장점 1"
+  },
+  {
+   "app": "curl/curl.exe",
+   "why": "[Some(Exit(0))] 명령 241395 · 0.00초 · 초당 5240만 · 메모리 12MB · 저장점 1"
+  },
+  {
+   "app": "glpsol/glpsol.exe",
+   "why": "[Some(Missing(\"kernel32.dll의 FlsGetValue2\"))] 명령 77032 · 0.00초 · 초당 9132만 · 메모리 5MB · 저장점 1"
+  },
+  {
+   "app": "zoxide/zoxide.exe",
+   "why": "[Some(Exit(101))] 명령 196557 · 0.00초 · 초당 7464만 · 메모리 4MB · 저장점 1"
+  },
+  {
+   "app": "dasel/dasel.exe",
+   "why": "[Some(Exit(1))] 명령 8264894 · 0.79초 · 초당 1049만 · 메모리 1161MB · 저장점 5"
+  },
+  {
+   "app": "python/python.exe",
+   "why": "[Some(Exit(1))] 명령 18281116 · 0.26초 · 초당 7019만 · 메모리 28MB · 저장점 37"
+  },
+  {
+   "app": "python/python.exe",
+   "why": "[Some(Exit(1))] 명령 18276361 · 0.27초 · 초당 6745만 · 메모리 28MB · 저장점 37"
+  },
+  {
+   "app": "perl/perl.exe",
+   "why": "[Some(Crash(\"읽을 수 없는 주소 0x00000000 (주소 0x7801e01a)\"))] 명령 524384 · 0.01초 · 초당 10362만 · 메모리 7MB · 저장점 2"
+  },
+  {
+   "app": "perl/perl.exe",
+   "why": "[Some(Crash(\"읽을 수 없는 주소 0x00000000 (주소 0x7801e01a)\"))] 명령 519012 · 0.00초 · 초당 12044만 · 메모리 7MB · 저장점 2"
+  }
+ ]
+}

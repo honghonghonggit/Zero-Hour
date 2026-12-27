@@ -1,5 +1,8 @@
 // ---- 예외. __try는 _except_handler3/4가, C++의 try는 __CxxFrameHandler가 맡는다 ----
 
+#ifdef _WIN64
+#include "crt_eh64.h"
+#else
 void K RaiseException(u32, u32, u32, const u32 *);
 // from ntdll.dll
 void K RtlUnwind(void *, void *, Rec *, u32);
@@ -76,7 +79,8 @@ X void longjmp(u32 *b, int v) {
 // C++
 typedef struct { void *vt, *spare; char name[1]; } Type;
 typedef struct { u32 props; Type *type; int md, pd, vd; u32 size; void *copy; } CatchType;
-typedef struct { u32 attr; void *unwind, *compat; struct { u32 n; CatchType *t[1]; } *types; } Throw;
+typedef struct { u32 n; CatchType *t[1]; } CatchTypes;
+typedef struct { u32 attr; void *unwind, *compat; CatchTypes *types; } Throw;
 typedef struct { u32 adj; Type *type; int obj; void *code; } Catch;
 typedef struct { int lo, hi, end, n; Catch *c; } Try;
 typedef struct { u32 magic; int states; struct { int to; void (*f)(void); } *un; int ntry; Try *tr; int nip; void *ip; void *es; int flags; } Func;
@@ -146,6 +150,9 @@ __asm__(
   // 비주얼 C++ 6이 예외를 다루는 함수의 머리에서 부른다. 처리기 주소는 eax로 받는다
   ".globl __EH_prolog\n__EH_prolog:\n push $-1\n push %eax\n mov %fs:0,%eax\n push %eax\n mov 12(%esp),%eax\n mov %esp,%fs:0\n mov %ebp,12(%esp)\n lea 12(%esp),%ebp\n push %eax\n ret\n"
   ".section .drectve\n .ascii \" -export:_EH_prolog -export:__CxxFrameHandler -export:__CxxFrameHandler2 -export:__CxxFrameHandler3\"\n .text\n");
+#define REF(T, base, at) ((T *)(at))
+static uptr image(const void *p) { return 0; }
+#endif
 X void *set_terminate(void *f) { void *o = term; term = f; return o; }
 X void terminate(void) { if (term) term(); abort(); }
 X int __uncaught_exception(void) { return 0; }

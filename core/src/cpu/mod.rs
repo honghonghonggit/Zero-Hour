@@ -1,10 +1,14 @@
-//! 32비트 x86 CPU. 해독(decode) → 실행(exec)으로 나누고, 해독 결과는 주소별로 담아 둔다.
+//! x86 CPU. 해독(decode) → 실행(exec)으로 나누고, 해독 결과는 주소별로 담아 둔다.
+//!
+//! 32비트와 64비트가 계산을 함께 쓴다. 레지스터는 늘 64비트이고, 32비트 프로그램에서는 위쪽 절반이 0이다.
+//! 다른 것은 주소 계산, 스택의 칸 크기, 앞머리 바이트의 뜻뿐이다.
 pub mod decode;
 pub mod disasm;
 pub mod exec;
 pub mod f80;
 pub mod fpu;
 pub mod sse;
+pub mod sse4;
 
 use crate::mem::{Fault, Mem};
 use crate::win::{Origin, Out};
@@ -30,20 +34,85 @@ pub const ARITH: u32 = CF | PF | AF | ZF | SF | OF;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cpu {
-    pub r: [u32; 8],
+    pub r: [u64; 16],
+    /// 지금 명령의 자리. 64비트 프로그램에서도 아래 32비트만 적는다(far 참고).
     pub eip: u32,
     pub fl: u32,
+    /// 스레드 정보(TEB)의 자리. 32비트는 fs, 64비트는 gs가 가리킨다.
     pub fs: u32,
+    /// 64비트로 도는 중인가
+    pub long: bool,
+    /// 가짜 PC의 메모리는 4GB라서 64비트 프로그램도 그 안에 산다. 하지만 "0x1_4000_0000에만 올려 달라"고 적힌 exe가 있다.
+    /// 그런 exe는 아래 32비트 자리에 올리고, 위쪽 32비트가 이 값인 주소를 같은 자리로 읽는다. 없으면 0
+    pub far: u32,
+    /// 그 exe가 놓인 자리: 시작과 크기
+    pub image: (u32, u32),
     pub fpu: fpu::Fpu,
     /// XMM 레지스터
-    pub x: [[u8; 16]; 8],
+    pub x: [[u8; 16]; 16],
     pub mm: [u64; 8],
     pub mxcsr: u32,
 }
 
+/// 명령 하나를 실행한다.
+#[inline(always)]
+pub fn step<T: Trace>(c: &mut Cpu, m: &mut Mem, t: &mut T, i: &Insn) -> Result<(), Trap> {
+    if c.long { exec::Run::<T, true> { c, m, t }.step(i) } else { exec::Run::<T, false> { c, m, t }.step(i) }
+}
+
 impl Cpu {
     pub fn new() -> Self {
-        Cpu { r: [0; 8], eip: 0, fl: 0x202, fs: 0, fpu: fpu::Fpu::new(), x: [[0; 16]; 8], mm: [0; 8], mxcsr: 0x1f80 }
+        Cpu { r: [0; 16], eip: 0, fl: 0x202, fs: 0, long: false, far: 0, image: (0, 0), fpu: fpu::Fpu::new(), x: [[0; 16]; 16], mm: [0; 8], mxcsr: 0x1f80 }
+    }
+    /// 메모리 자리를 프로그램이 아는 온전한 주소로 바꾼다.
+    #[inline(always)]
+    pub fn full(&self, a: u32) -> u64 {
+        if a.wrapping_sub(self.image.0) < self.image.1 { (self.far as u64) << 32 | a as u64 } else { a as u64 }
+    }
+    /// 프로그램이 쓴 주소를 메모리 자리로 바꾼다. 4GB 밖이면 늘 비어 있는 맨 끝 쪽을 가리켜 오류가 나게 한다.
+    #[inline(always)]
+    pub fn near(&self, a: u64) -> u32 {
+        let h = (a >> 32) as u32;
+        if h == 0 || h == self.far { a as u32 } else { a as u32 | 0xffff_f000 }
+    }
+    // ---- 부르는 약속. 윈도우 함수를 대신하는 쪽은 이것만 쓰면 32비트와 64비트를 가리지 않아도 된다 ----
+
+    /// 돌아갈 주소
+    pub fn ret(&self, m: &Mem) -> Result<u32, Fault> {
+        let sp = self.near(self.r[ESP]);
+        if self.long { Ok(self.near(m.load(sp, 8)?)) } else { m.read(sp, 4) }
+    }
+    /// i번째 인자의 아래 32비트. 64비트에서는 앞의 넷이 rcx, rdx, r8, r9에 있고 나머지는 빈 네 칸 다음의 스택에 있다.
+    pub fn arg(&self, m: &Mem, i: u32) -> Result<u32, Fault> {
+        Ok(self.arg64(m, i)? as u32)
+    }
+    pub fn arg64(&self, m: &Mem, i: u32) -> Result<u64, Fault> {
+        let sp = self.near(self.r[ESP]);
+        if !self.long {
+            return m.load(sp.wrapping_add(4 + 4 * i), 4);
+        }
+        match i {
+            0..=3 => Ok(self.r[[ECX, EDX, 8, 9][i as usize]]),
+            _ => m.load(sp.wrapping_add(8 + 8 * i), 8),
+        }
+    }
+    /// 함수에서 돌아간다. 32비트는 불린 쪽이 인자를 치우고, 64비트는 부른 쪽이 치운다.
+    pub fn back(&mut self, m: &Mem, args: u32) -> Result<(), Fault> {
+        self.eip = self.ret(m)?;
+        self.r[ESP] = if self.long { self.r[ESP].wrapping_add(8) } else { (self.r[ESP] as u32).wrapping_add(4 + 4 * args) as u64 };
+        Ok(())
+    }
+    /// 돌려주는 값. 64비트에서는 exe 안의 주소면 위쪽을 붙이고, 아니면 부호를 늘린다(손잡이와 -1이 그래야 한다).
+    pub fn answer(&mut self, v: u32) {
+        self.r[EAX] = match self.long {
+            false => v as u64,
+            _ if self.full(v) != v as u64 => self.full(v),
+            _ => v as i32 as i64 as u64,
+        };
+    }
+    /// 32비트로 본 레지스터 하나. 윈도우 함수들은 이것이면 된다.
+    pub fn r32(&self, i: usize) -> u32 {
+        self.r[i] as u32
     }
 }
 
@@ -94,10 +163,10 @@ impl Cache {
         }
     }
     #[inline(always)]
-    pub fn get(&mut self, eip: u32, mem: &mut Mem) -> Result<&Insn, Trap> {
+    pub fn get(&mut self, eip: u32, mem: &mut Mem, long: bool) -> Result<&Insn, Trap> {
         let k = eip as usize & (CN - 1);
         if self.v[k].eip != eip || self.v[k].op == Op::Empty {
-            let i = decode::decode(mem, eip)?;
+            let i = decode::decode(mem, eip, long)?;
             mem.mark_code(eip);
             mem.mark_code(eip.wrapping_add(i.len as u32 - 1));
             self.v[k] = i;
@@ -148,11 +217,12 @@ impl Trace for Off {
     fn mem(&mut self, _: bool, _: u32, _: u32) {}
 }
 
-/// 레지스터를 바이트 단위로 센 자리. 범용 0..32, 플래그 32, FPU와 MMX 40..104, XMM 104..232, XMM용 임시 232..264.
-pub const LOC_FLAGS: u32 = 32;
-pub const LOC_FPU: u32 = 40;
-pub const LOC_X: u32 = 104;
-pub const LOCS: usize = 264;
+/// 레지스터를 바이트 단위로 센 자리. 범용 0..128, 플래그 128, 임시 136..152, FPU와 MMX 152..216, XMM 216..472, XMM용 임시 472..504.
+pub const LOC_FLAGS: u32 = 128;
+pub const LOC_TMP: u32 = 136;
+pub const LOC_FPU: u32 = 152;
+pub const LOC_X: u32 = 216;
+pub const LOCS: usize = 504;
 
 /// 윈도우 함수가 놓인 주소. 여기로 뛰어들면 에뮬레이터가 대신 처리한다.
 pub const API_BASE: u32 = 0x7a00_0000;

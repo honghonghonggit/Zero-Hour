@@ -163,7 +163,7 @@ pub const WS2: &[Api] = apis! { "ws2_32.dll";
             if wait == 0 { return Ok(x.err(996)); }
             return x.block(vec![NET | i as u64], INVALID);
         }
-        let v = x.m.read(o + 4, 4)?;
+        let v = x.ptr(o + x.k.cell())?;
         x.put32(n, v)?;
         x.put32(f, 0)?;
         Ok(TRUE)
@@ -206,13 +206,14 @@ fn ping(x: &mut Ctx) -> R {
             return Ok(x.err(11010)); // 시간이 다 되도록 답이 없다
         }
     }
-    if room < 28 + n {
+    let size = x.k.pick((28, 40));
+    if room < size + n {
         return Ok(x.err(122));
     }
-    let head = [ip.swap_bytes(), 0, !mine(ip) as u32 * 12, n, to + 28, 128, 0];
+    let head = [ip.swap_bytes(), 0, !mine(ip) as u32 * 12, n, to + size, 128, 0];
     let b = x.m.read_bytes(from, n)?;
-    x.put(to, &head.map(u32::to_le_bytes).concat(), Origin::Other)?;
-    x.put(to + 28, &b, Origin::Copy(from as u64))?;
+    x.lay(to, "ddddpdp", &head)?;
+    x.put(to + size, &b, Origin::Copy(from as u64))?;
     Ok(1)
 }
 /// 시간이 지나면 저절로 생기는 일(말 없는 서버가 끊음, 끝내 이어지지 않음)을 처리하고, 다음 일까지 남은 시간을 돌려준다.
@@ -549,11 +550,16 @@ fn drop_in(x: &mut Ctx, j: u32, p: u32, b: &[u8]) {
     s.inbox.extend(b);
     x.sent(loc(PIPES + j, at), b.len() as u32, p);
 }
+/// 여러 토막으로 나눈 자료(WSABUF)의 k번째: 길이와 자리
+fn part(x: &Ctx, v: u32, k: u32) -> Result<(u32, u32), Stop> {
+    let b = x.look(v + 2 * x.k.cell() * k, "dp")?;
+    Ok((b[0], b[1]))
+}
 fn send_all(x: &mut Ctx, v: u32, count: u32, to: Option<Addr>, got: u32, over: u32) -> R {
     let Some(i) = id(x, 0)? else { return no(x, 10038) };
     let mut all = 0;
     for k in 0..count {
-        let (n, p) = (x.m.read(v + 8 * k, 4)?, x.m.read(v + 8 * k + 4, 4)?);
+        let (n, p) = part(x, v, k)?;
         let r = send(x, i, p, n, to)?;
         if r == INVALID {
             return Ok(INVALID);
@@ -569,9 +575,8 @@ fn finish(x: &mut Ctx, over: u32, got: u32, n: u32) -> Result<(), Stop> {
         x.put32(got, n)?;
     }
     if over != 0 {
-        x.put32(over, 0)?;
-        x.put32(over + 4, n)?;
-        let h = x.m.read(over + 16, 4)? & !1;
+        super::kernel::over_put(x, over, 0, n)?;
+        let h = super::kernel::over_event(x, over)?;
         sched::set_event_of(x, h, true);
     }
     Ok(())
@@ -655,14 +660,14 @@ fn recv_all(x: &mut Ctx, fl: u32, from: u32, flen: u32, over: u32) -> R {
     let flags = if fl == 0 { 0 } else { x.m.read(fl, 4)? };
     let mut all = 0;
     for k in 0..count {
-        let (n, p) = (x.m.read(v + 8 * k, 4)?, x.m.read(v + 8 * k + 4, 4)?);
+        let (n, p) = part(x, v, k)?;
         if k > 0 && x.k.sock(i).inbox.is_empty() {
             break;
         }
         if k == 0 && over != 0 {
             let r = take(x, i, p, n, flags & 2 != 0, from, flen)?;
             let Some(r) = r else {
-                x.put32(over, 0x103)?;
+                super::kernel::over_put(x, over, 0x103, 0)?;
                 let proc = x.k.proc;
                 x.k.sock(i).later.push(Later { proc, buf: p, len: n, over });
                 return no(x, 997);
@@ -740,7 +745,7 @@ fn select(x: &mut Ctx) -> R {
     for (k, a) in sets.iter().enumerate() {
         let mut v = vec![];
         for j in 0..if *a == 0 { 0 } else { x.m.read(*a, 4)?.min(64) } {
-            let h = x.m.read(a + 4 + 4 * j, 4)?;
+            let h = x.ptr(a + x.k.cell() * (1 + j))?;
             let Some(Handle::Sock(i)) = x.k.hnd(h).cloned() else { return no(x, 10038) };
             let r = ready(x, i);
             if [r.0, r.1, r.2][k] {
@@ -763,7 +768,9 @@ fn select(x: &mut Ctx) -> R {
         return x.block(keys, own.min(wait));
     }
     for (a, v) in sets.iter().zip(&hits).filter(|s| *s.0 != 0) {
-        let b: Vec<u8> = std::iter::once(v.len() as u32).chain(v.iter().copied()).flat_map(u32::to_le_bytes).collect();
+        let mut b = (v.len() as u32).to_le_bytes().to_vec();
+        b.resize(x.k.cell() as usize, 0);
+        v.iter().for_each(|h| b.extend(x.k.cell_bytes(*h)));
         x.put(*a, &b, Origin::Other)?;
     }
     Ok(count as u32)
@@ -771,8 +778,10 @@ fn select(x: &mut Ctx) -> R {
 fn poll(x: &mut Ctx) -> R {
     let (a, n, t) = (x.a(0)?, x.a(1)?, x.a(2)?);
     let (mut keys, mut wait, mut count, mut out) = (vec![], INVALID, 0, vec![]);
+    let w = x.k.cell();
     for j in 0..n {
-        let (h, want) = (x.m.read(a + 8 * j, 4)?, x.m.read(a + 8 * j + 4, 2)?);
+        let v = x.look(a + 2 * w * j, "pww")?;
+        let (h, want) = (v[0], v[1]);
         let Some(Handle::Sock(i)) = x.k.hnd(h).cloned() else {
             out.push(4u16);
             count += 1;
@@ -791,7 +800,7 @@ fn poll(x: &mut Ctx) -> R {
         return x.block(keys, t.min(wait));
     }
     for (j, v) in out.iter().enumerate() {
-        x.put(a + 8 * j as u32 + 6, &v.to_le_bytes(), Origin::Other)?;
+        x.put(a + 2 * w * j as u32 + w + 2, &v.to_le_bytes(), Origin::Other)?;
     }
     Ok(count)
 }

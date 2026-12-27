@@ -8,8 +8,8 @@ void *K LocalAlloc(u32, u32);
 void K SetLastError(u32);
 void K ZhRandom(void *, u32);
 // from advapi32.dll
-int K CryptImportKey(u32, const u8 *, u32, u32, u32, u32 *);
-int K CryptGetUserKey(u32, u32, u32 *);
+int K CryptImportKey(u32, const u8 *, u32, u32, u32, uptr *);
+int K CryptGetUserKey(u32, u32, uptr *);
 int K CryptExportKey(u32, u32, u32, u32, u8 *, u32 *);
 int K CryptDestroyKey(u32);
 u32 K SystemFunction040(u8 *, u32, u32);
@@ -101,7 +101,7 @@ static u32 decode(u32 kind, const u8 *in, u32 n, u8 *out) {
   if (kind == 19 || kind == 72) { const u8 *p; Blob e; if (!peel(in, end, 0x30, &b) || !(p = peel(b.p, b.p + b.n, 2, &v)) || !peel(p, b.p + b.n, 2, &e)) return 0; while (v.n && !*v.p) v.p++, v.n--; u32 nb = v.n + 7 & ~7, x = 0; if (kind == 72) { u32 need = 24 + e.n + v.n; if (out) { u32 h[6] = {0x31415352, 8 * v.n, e.n, v.n}; memcpy(out, h, 24); memcpy(out + 24, e.p, e.n); memcpy(out + 24 + e.n, v.p, v.n); } return need; } if (!little((u8 *)&x, e, 4)) return 0; if (out) { u32 h[5] = {0x206, RSA_KEYX, 0x31415352, 8 * nb, x}; memcpy(out, h, 20); little(out + 20, v, nb); } return 20 + nb; }
   if (kind == 43) { const u8 *p; Blob f[9]; if (!peel(in, end, 0x30, &b)) return 0; p = b.p; for (int i = 0; i < 9; i++) if (!(p = peel(p, b.p + b.n, 2, f + i))) return 0; Blob m = f[1]; while (m.n && !*m.p) m.p++, m.n--; u32 nb = m.n + 7 & ~7, h = nb / 2, x; if (!little((u8 *)&x, f[2], 4)) return 0; if (out) { u32 t[5] = {0x207, RSA_KEYX, 0x32415352, 8 * nb, x}; memcpy(out, t, 20); u8 *q = out + 20; little(q, m, nb); q += nb; for (int i = 0; i < 5; i++, q += h) if (!little(q, f[4 + i], h)) return 0; little(q, f[3], nb); } return 20 + nb / 2 * 9; }
   if (kind == 44) { const u8 *p; if (!peel(in, end, 0x30, &b) || !(p = peel(b.p, b.p + b.n, 2, &v)) || !(p = alg_id(p, b.p + b.n, &oid, &par)) || !peel(p, b.p + b.n, 4, &v)) return 0; u32 no = oid_text(oid, NULL); if (out) { PrivInfo *i = (void *)out; u8 *q = out + sizeof *i; memset(i, 0, sizeof *i); i->alg.oid = (char *)q; oid_text(oid, (char *)q); q += no; i->alg.par.n = par.n; i->alg.par.p = q; memcpy(q, par.p, par.n); q += par.n; i->key.n = v.n; i->key.p = q; memcpy(q, v.p, v.n); } return sizeof(PrivInfo) + no + par.n + v.n; }
-  if (kind == 25 || kind == 24) { u32 tag = kind == 25 ? 4 : 3; if (!peel(in, end, tag, &v)) return 0; if (out) { Blob *o = (void *)out; o->n = v.n; o->p = out + 8; memcpy(out + 8, v.p, v.n); } return 8 + v.n; } // 바이트열
+  if (kind == 25 || kind == 24) { u32 tag = kind == 25 ? 4 : 3; if (!peel(in, end, tag, &v)) return 0; if (out) { Blob *o = (void *)out; o->n = v.n; o->p = out + sizeof *o; memcpy(o->p, v.p, v.n); } return sizeof(Blob) + v.n; } // 바이트열
   return 0;
 }
 static int known(u32 kind) { return kind == 8 || kind == 19 || kind == 43 || kind == 44 || kind == 72 || kind == 25; }
@@ -123,12 +123,12 @@ int API CryptEncodeObjectEx(u32 enc, const char *type, const void *in, u32 fl, v
 int API CryptEncodeObject(u32 enc, const char *type, const void *in, u8 *out, u32 *cap) { return CryptEncodeObjectEx(enc, type, in, 0, NULL, out, cap); }
 static const char RSA_OID[] = "1.2.840.113549.1.1.1";
 int API CryptExportPublicKeyInfoEx(u32 prov, u32 which, u32 enc, const char *oid, u32 fl, void *aux, PubInfo *out, u32 *cap) {
-  u32 key, n = 0; if (!CryptGetUserKey(prov, which, &key)) return 0; CryptExportKey(key, 0, 6, 0, NULL, &n); u8 *b = grab(n); CryptExportKey(key, 0, 6, 0, b, &n); CryptDestroyKey(key); u32 m = 0; CryptEncodeObject(enc, (char *)19, b, NULL, &m); u32 need = sizeof *out + sizeof RSA_OID + 2 + m, c = *cap; *cap = need; int ok = 1;
+  uptr key; u32 n = 0; if (!CryptGetUserKey(prov, which, &key)) return 0; CryptExportKey(key, 0, 6, 0, NULL, &n); u8 *b = grab(n); CryptExportKey(key, 0, 6, 0, b, &n); CryptDestroyKey(key); u32 m = 0; CryptEncodeObject(enc, (char *)19, b, NULL, &m); u32 need = sizeof *out + sizeof RSA_OID + 2 + m, c = *cap; *cap = need; int ok = 1;
   if (out) { if (c < need) ok = fail(234); else { u8 *q = (u8 *)(out + 1); out->alg.oid = (char *)q; memcpy(q, RSA_OID, sizeof RSA_OID); q += sizeof RSA_OID; out->alg.par.n = 2; out->alg.par.p = q; q[0] = 5; q[1] = 0; q += 2; out->key.p = q; out->key.n = m; out->unused = 0; CryptEncodeObject(enc, (char *)19, b, q, &m); } } HeapFree(NULL, 0, b); return ok;
 }
 int API CryptExportPublicKeyInfo(u32 prov, u32 which, u32 enc, PubInfo *out, u32 *cap) { return CryptExportPublicKeyInfoEx(prov, which, enc, NULL, 0, NULL, out, cap); }
-int API CryptImportPublicKeyInfoEx(u32 prov, u32 enc, const PubInfo *i, u32 alg, u32 fl, void *aux, u32 *key) { u32 n = decode(19, i->key.p, i->key.n, NULL); if (!n) return fail(0x8009310B); u32 *b = grab(n); decode(19, i->key.p, i->key.n, (u8 *)b); if (alg) b[1] = alg; int ok = CryptImportKey(prov, (u8 *)b, n, 0, 0, key); HeapFree(NULL, 0, b); return ok; }
-int API CryptImportPublicKeyInfo(u32 prov, u32 enc, const PubInfo *i, u32 *key) { return CryptImportPublicKeyInfoEx(prov, enc, i, 0, 0, NULL, key); }
+int API CryptImportPublicKeyInfoEx(u32 prov, u32 enc, const PubInfo *i, u32 alg, u32 fl, void *aux, uptr *key) { u32 n = decode(19, i->key.p, i->key.n, NULL); if (!n) return fail(0x8009310B); u32 *b = grab(n); decode(19, i->key.p, i->key.n, (u8 *)b); if (alg) b[1] = alg; int ok = CryptImportKey(prov, (u8 *)b, n, 0, 0, key); HeapFree(NULL, 0, b); return ok; }
+int API CryptImportPublicKeyInfo(u32 prov, u32 enc, const PubInfo *i, uptr *key) { return CryptImportPublicKeyInfoEx(prov, enc, i, 0, 0, NULL, key); }
 
 // ---- 사용자만 풀 수 있게 지키기(DPAPI) ----
 // 앞 스무 바이트는 윈도우의 것과 같다. 그 뒤는 소금 16, 검사값 32, 설명의 길이, 잠근 것(설명과 내용)이다.

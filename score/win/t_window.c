@@ -55,7 +55,7 @@ static INT_PTR CALLBACK dlg(HWND h, UINT m, WPARAM w, LPARAM l) {
   return FALSE;
 }
 static WORD *str(WORD *p, const char *s) { while ((*p++ = *s++)); return p; }
-static WORD *item(WORD *p, DWORD st, int id, int cls, const char *s) { p = (WORD *)(((DWORD)p + 3) & ~3); *(DWORD *)p = st | WS_CHILD | WS_VISIBLE; p += 2; *p++ = 0; *p++ = 0; *p++ = 5; *p++ = 5 + id * 4; *p++ = 50; *p++ = 12; *p++ = id; *p++ = 0xffff; *p++ = cls; p = str(p, s); *p++ = 0; return p; }
+static WORD *item(WORD *p, DWORD st, int id, int cls, const char *s) { p = (WORD *)(((DWORD_PTR)p + 3) & ~3); *(DWORD *)p = st | WS_CHILD | WS_VISIBLE; p += 2; *p++ = 0; *p++ = 0; *p++ = 5; *p++ = 5 + id * 4; *p++ = 50; *p++ = 12; *p++ = id; *p++ = 0xffff; *p++ = cls; p = str(p, s); *p++ = 0; return p; }
 
 int main(void) {
   WNDCLASSA c = {0}; c.lpfnWndProc = proc; c.lpszClassName = "T"; c.hInstance = GetModuleHandleA(0); c.cbWndExtra = 8;
@@ -75,7 +75,7 @@ int main(void) {
   printf("%s %s %s\n", who(ChildWindowFromPoint(w, (POINT){25, 30})), who(ChildWindowFromPoint(w, (POINT){200, 150})), who(GetDlgItem(w, 6)));
   step("숨기기"); ShowWindow(a, SW_HIDE); printf("%d\n", ShowWindow(a, SW_SHOWNA)); 
   step("모양"); SetWindowLongA(a, GWL_STYLE, GetWindowLongA(a, GWL_STYLE) | WS_BORDER); SetWindowPos(a, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE); RECT r; GetClientRect(a, &r); printf("client %ld %ld\n", r.right, r.bottom);
-  SetWindowLongA(a, 0, 1234); SetWindowLongA(a, GWL_USERDATA, 99); printf("%ld %ld %ld\n", GetWindowLongA(a, 0), GetWindowLongA(a, 4), GetWindowLongA(a, GWL_USERDATA));
+  SetWindowLongA(a, 0, 1234); SetWindowLongA(a, GWLP_USERDATA, 99); printf("%ld %ld %ld\n", GetWindowLongA(a, 0), GetWindowLongA(a, 4), GetWindowLongA(a, GWLP_USERDATA));
   step("부모 바꾸기"); on = 0; SetParent(b, a); on = 1; printf("%s %d %d\n", who(GetParent(b)), IsChild(w, b), IsChild(b, a));
   step("작게"); ShowWindow(w, SW_HIDE); on = 0; ShowWindow(w, SW_SHOW); pump(); on = 1;
   step("타이머"); SetTimer(w, 9, 20, 0); MSG m; while (GetMessageA(&m, 0, 0, 0)) { DispatchMessageA(&m); if (m.message == WM_TIMER) { printf("%d\n", (int)m.wParam); break; } } KillTimer(w, 9);

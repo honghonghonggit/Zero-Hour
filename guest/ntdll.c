@@ -16,7 +16,7 @@ void K ExitThread(u32);
 void *K HeapAlloc(void *, u32, u32);
 int K HeapFree(void *, u32, void *);
 void *K HeapReAlloc(void *, u32, void *, u32);
-u32 K HeapSize(void *, u32, void *);
+uptr K HeapSize(void *, u32, void *);
 u32 K GetProcAddress(u32, const char *);
 int K CloseHandle(u32);
 u32 K CreateEventW(void *, int, int, const wch *);
@@ -40,6 +40,9 @@ void *K InterlockedPushEntrySList(void *, void *);
 void *K InterlockedPopEntrySList(void *);
 void *K InterlockedFlushSList(void *);
 
+#ifdef _WIN64
+#include "seh64.h"
+#else
 // 처리기를 부른다. 그 처리기 안에서 또 오류가 나면 알아챌 수 있게 고리를 하나 끼운다.
 int call_handler(Rec *, void *frame, Context *, void **disp, void *h);
 int nested(Rec *r, u32 *frame, Context *c, void **disp) {
@@ -88,18 +91,6 @@ void API KiUserExceptionDispatcher(Rec *r, Context *c) {
 }
 X u32 STD RtlDispatchException(Rec *r, Context *c) { return walk(r, c); }
 void API RtlRaiseException(Rec *r) { r->addr = __builtin_return_address(0); ZhRaise(r); }
-void *API RtlAddVectoredExceptionHandler(u32 first, void *f) {
-  Vec *v = HeapAlloc(NULL, 0, sizeof *v), **p = &vectored;
-  v->f = f;
-  if (!first) while (*p) p = &(*p)->next;
-  v->next = *p;
-  return *p = v;
-}
-u32 API RtlRemoveVectoredExceptionHandler(Vec *h) {
-  for (Vec **p = &vectored; *p; p = &(*p)->next)
-    if (*p == h) { *p = h->next; HeapFree(NULL, 0, h); return 1; }
-  return 0;
-}
 
 // 목표 고리까지 거슬러 올라가며 "정리할 것 있으면 해라"라고 알린다.
 void do_unwind(Frame *to, Rec *r) {
@@ -120,6 +111,19 @@ __asm__(
   " pushl 28(%esp)\n pushl 24(%esp)\n call _do_unwind\n add $8,%esp\n"
   " pop %ebp\n pop %edi\n pop %esi\n pop %ebx\n mov 16(%esp),%eax\n ret $16\n"
   ".section .drectve\n .ascii \" -export:RtlUnwind@16\"\n .text\n");
+#endif
+void *API RtlAddVectoredExceptionHandler(u32 first, void *f) {
+  Vec *v = HeapAlloc(NULL, 0, sizeof *v), **p = &vectored;
+  v->f = f;
+  if (!first) while (*p) p = &(*p)->next;
+  v->next = *p;
+  return *p = v;
+}
+u32 API RtlRemoveVectoredExceptionHandler(Vec *h) {
+  for (Vec **p = &vectored; *p; p = &(*p)->next)
+    if (*p == h) { *p = h->next; HeapFree(NULL, 0, h); return 1; }
+  return 0;
+}
 
 void API ZhThreadStart(u32 (STD *f)(void *), void *arg) { ExitThread(f(arg)); }
 
@@ -131,7 +135,18 @@ void API RtlInitUnicodeString(Str *d, const wch *s) { u32 n = s ? 2 * lenw(s) : 
 void API RtlInitAnsiString(Str *d, const char *s) { u32 n = s ? lena(s) : 0; d->len = n; d->cap = s ? n + 1 : 0; d->p = (void *)s; }
 void API RtlFreeUnicodeString(Str *d) { if (d->p) HeapFree(NULL, 0, d->p); d->p = NULL; }
 u32 API RtlNtStatusToDosError(u32 s) {
-  static const u32 t[][2] = {{0, 0}, {0xC0000008, 6}, {0xC000000D, 87}, {0xC0000011, 38}, {0xC0000022, 5}, {0xC0000034, 2}, {0xC0000035, 183}, {0xC000003A, 3}, {0xC0000043, 32}, {0xC0000023, 122}, {0xC0000017, 8}, {0xC0000005, 998}};
+  static const u32 t[][2] = {
+    {0, 0}, {0x102, 258}, {0x103, 997}, {0x105, 234}, {0x40000000, 183}, {0x80000005, 234}, {0x80000006, 18}, {0x8000001A, 259}, {0x80000010, 1392}, {0xC0000001, 31},
+    {0xC0000002, 1}, {0xC0000003, 87}, {0xC0000004, 24}, {0xC0000005, 998}, {0xC0000008, 6}, {0xC000000D, 87}, {0xC000000E, 2}, {0xC000000F, 2}, {0xC0000010, 1}, {0xC0000011, 38},
+    {0xC0000013, 21}, {0xC0000016, 234}, {0xC0000017, 8}, {0xC0000018, 487}, {0xC000001C, 1}, {0xC0000022, 5}, {0xC0000023, 122}, {0xC0000024, 6}, {0xC0000033, 123}, {0xC0000034, 2},
+    {0xC0000035, 183}, {0xC0000037, 6}, {0xC0000039, 161}, {0xC000003A, 3}, {0xC000003B, 161}, {0xC0000040, 8}, {0xC0000041, 5}, {0xC0000043, 32}, {0xC0000044, 1816}, {0xC0000045, 87},
+    {0xC0000046, 288}, {0xC0000047, 298}, {0xC0000054, 33}, {0xC0000055, 33}, {0xC0000056, 5}, {0xC000005E, 1311}, {0xC0000061, 1314}, {0xC0000064, 1317}, {0xC000006A, 86}, {0xC000006D, 1326},
+    {0xC000006E, 1327}, {0xC0000073, 1332}, {0xC000007A, 127}, {0xC000007B, 193}, {0xC000007C, 1008}, {0xC000007F, 112}, {0xC0000098, 1006}, {0xC000009A, 1450}, {0xC00000A1, 1453}, {0xC00000A2, 19},
+    {0xC00000A3, 21}, {0xC00000AB, 231}, {0xC00000AC, 231}, {0xC00000AD, 230}, {0xC00000AE, 231}, {0xC00000AF, 1}, {0xC00000B0, 233}, {0xC00000B1, 232}, {0xC00000B3, 536}, {0xC00000B5, 121},
+    {0xC00000BA, 5}, {0xC00000BB, 50}, {0xC00000CC, 67}, {0xC00000D4, 17}, {0xC00000DA, 1312}, {0xC00000E5, 1359}, {0xC00000FB, 3}, {0xC0000101, 145}, {0xC0000102, 1392}, {0xC0000103, 267},
+    {0xC000010A, 5}, {0xC0000120, 995}, {0xC0000121, 5}, {0xC0000123, 5}, {0xC0000135, 126}, {0xC0000138, 182}, {0xC0000139, 127}, {0xC000014B, 109}, {0xC0000185, 1117}, {0xC0000188, 1502},
+    {0xC0000194, 1131}, {0xC00001A3, 1314}, {0xC0000201, 2}, {0xC0000202, 2}, {0xC0000225, 1168}, {0xC000022D, 1237}, {0xC0000236, 1225}, {0xC0000240, 1235},
+  };
   for (u32 i = 0; i < countof(t); i++) if (t[i][0] == s) return t[i][1];
   return 317;
 }
@@ -147,14 +162,14 @@ int API RtlSetHeapInformation(void *h, u32 k, void *p, u32 n) { return 0; }
 void *API RtlAllocateHeap(void *h, u32 f, u32 n) { return HeapAlloc(h, f, n); }
 void *API RtlReAllocateHeap(void *h, u32 f, void *p, u32 n) { return p ? HeapReAlloc(h, f, p, n) : NULL; }
 int API RtlFreeHeap(void *h, u32 f, void *p) { return p ? HeapFree(h, f, p) : 1; }
-u32 API RtlSizeHeap(void *h, u32 f, void *p) { return HeapSize(h, f, p); }
+uptr API RtlSizeHeap(void *h, u32 f, void *p) { return HeapSize(h, f, p); }
 u32 API RtlEnterCriticalSection(void *c) { EnterCriticalSection(c); return 0; }
 u32 API RtlLeaveCriticalSection(void *c) { LeaveCriticalSection(c); return 0; }
 int API RtlTryEnterCriticalSection(void *c) { return TryEnterCriticalSection(c); }
 u32 API RtlInitializeCriticalSection(void *c) { InitializeCriticalSection(c); return 0; }
 u32 API RtlDeleteCriticalSection(void *c) { DeleteCriticalSection(c); return 0; }
-void API RtlInitializeSListHead(u64 *h) { *h = 0; }
-void *API RtlFirstEntrySList(void **h) { return *h; }
+void API RtlInitializeSListHead(u64 *h) { memset(h, 0, 2 * sizeof(void *)); }
+void *API RtlFirstEntrySList(uptr *h) { return (void *)PICK(h[0], h[1] & ~15); }
 void *API RtlInterlockedPushEntrySList(void *h, void *e) { return InterlockedPushEntrySList(h, e); }
 void *API RtlInterlockedPopEntrySList(void *h) { return InterlockedPopEntrySList(h); }
 void *API RtlInterlockedFlushSList(void *h) { return InterlockedFlushSList(h); }
@@ -189,11 +204,11 @@ u32 API RtlUniform(u32 *seed) { return RtlRandomEx(seed); }
 // ---- 물건: 손잡이는 kernel32의 것과 같다 ----
 static u32 fail(void) { switch (GetLastError()) { case 5: return 0xC0000022; case 6: return BAD_HANDLE; case 87: return BAD_PARAM; case 298: return 0xC0000047; case 8: return 0xC0000017; case 487: return 0xC0000018; case 2: return NOT_THERE; case 183: return 0xC0000035; case 299: return 0x8000000D; case 998: return 0xC0000005; case 122: return TOO_SMALL; } return 0xC0000001; }
 static wch *obj_name(const void *a, wch *b); // nt_more.h
-u32 API NtCreateEvent(u32 *h, u32 acc, void *a, u32 kind, u8 on) { wch b[300]; *h = CreateEventW(NULL, !kind, on, obj_name(a, b)); return *h ? GetLastError() == 183 ? 0x40000000 : 0 : fail(); }
+u32 API NtCreateEvent(uptr *h, u32 acc, void *a, u32 kind, u8 on) { wch b[300]; *h = CreateEventW(NULL, !kind, on, obj_name(a, b)); return *h ? GetLastError() == 183 ? 0x40000000 : 0 : fail(); }
 u32 API NtSetEvent(u32 h, int *was) { return SetEvent(h) ? 0 : fail(); }
 u32 API NtResetEvent(u32 h, int *was) { return ResetEvent(h) ? 0 : fail(); }
 u32 API NtClearEvent(u32 h) { return ResetEvent(h) ? 0 : fail(); }
-u32 API NtCreateSemaphore(u32 *h, u32 acc, void *a, int n, int most) { wch b[300]; *h = CreateSemaphoreW(NULL, n, most, obj_name(a, b)); return *h ? GetLastError() == 183 ? 0x40000000 : 0 : fail(); }
+u32 API NtCreateSemaphore(uptr *h, u32 acc, void *a, int n, int most) { wch b[300]; *h = CreateSemaphoreW(NULL, n, most, obj_name(a, b)); return *h ? GetLastError() == 183 ? 0x40000000 : 0 : fail(); }
 u32 API NtReleaseSemaphore(u32 h, int n, int *was) { return ReleaseSemaphore(h, n, was) ? 0 : fail(); }
 static u32 span(const i64 *t) { return !t ? ~0u : *t >= 0 ? 0 : (u32)(-*t / 10000); } // 음수는 지금부터 100나노초 단위
 u32 API NtWaitForSingleObject(u32 h, u8 alert, const i64 *t) { u32 r = WaitForSingleObjectEx(h, span(t), alert); return r == ~0u ? fail() : r; }
@@ -211,8 +226,8 @@ int API RtlEqualSid(const u8 *a, const u8 *b) { return a[1] == b[1] && !memcmp(a
 u32 API RtlInitializeSid(u8 *s, const u8 *who, u8 n) { s[0] = 1; s[1] = n; memcpy(s + 2, who, 6); return 0; }
 u32 *API RtlSubAuthoritySid(u8 *s, u32 i) { return (u32 *)(s + 8) + i; }
 u32 API RtlCopySid(u32 cap, void *d, const u8 *s) { u32 n = RtlLengthSid(s); if (cap < n) return TOO_SMALL; memcpy(d, s, n); return 0; }
-u32 API RtlCreateSecurityDescriptor(u8 *d, u32 v) { memset(d, 0, 20); d[0] = 1; return 0; }
-u32 API RtlSetDaclSecurityDescriptor(u8 *d, u8 has, void *acl, u8 def) { *(u16 *)(d + 2) |= has ? 4 : 0; *(void **)(d + 16) = acl; return 0; }
+u32 API RtlCreateSecurityDescriptor(u8 *d, u32 v) { memset(d, 0, SD_SIZE); d[0] = 1; return 0; }
+u32 API RtlSetDaclSecurityDescriptor(u8 *d, u8 has, void *acl, u8 def) { *(u16 *)(d + 2) |= has ? 4 : 0; *(void **)(d + SD(3)) = acl; return 0; }
 u32 API RtlCreateAcl(u8 *a, u32 n, u32 v) { memset(a, 0, 8); a[0] = v; *(u16 *)(a + 2) = n; return 0; }
 u32 API RtlAddAccessAllowedAce(u8 *a, u32 v, u32 mask, const u8 *sid) { u32 at = 8, n = 8 + RtlLengthSid(sid); for (u32 i = 0; i < *(u16 *)(a + 4); i++) at += *(u16 *)(a + at + 2); if (at + n > *(u16 *)(a + 2)) return 0xC0000099; *(u32 *)(a + at) = n << 16; *(u32 *)(a + at + 4) = mask; memcpy(a + at + 8, sid, n - 8); ++*(u16 *)(a + 4); return 0; }
 

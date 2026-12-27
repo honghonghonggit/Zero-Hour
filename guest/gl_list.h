@@ -13,7 +13,11 @@ static int __attribute__((noinline)) record(void *fn, int n, const u32 *a, int p
 #define REC(fn, n) do { if (C->rec && record(fn, n, ARGS, -1, NULL, 0)) return; } while (0)
 #define RECP(fn, n, at, p, size) do { if (C->rec && record(fn, n, ARGS, at, p, size)) return; } while (0)
 static void call(void *fn, int n, const u32 *a) { // 인자를 거꾸로 쌓고 부른다. 불린 쪽이 스택을 치운다
+#ifdef _WIN64
+  ((void (OP *)(uptr, uptr, uptr, uptr, uptr, uptr, uptr, uptr, uptr, uptr))fn)(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9]);
+#else
   __asm__ volatile("test %%ecx,%%ecx\n jz 2f\n1: pushl -4(%%esi,%%ecx,4)\n dec %%ecx\n jnz 1b\n2: call *%%eax" : "+a"(fn), "+c"(n) : "S"(a) : "edx", "memory", "cc");
+#endif
 }
 static List *find_list(u32 n) { for (List *l = C->sh ? C->sh->list : NULL; l; l = l->next) if (l->name == n) return l; return NULL; }
 static void wipe(List *l) { for (u32 i = 0; i < l->n; i += 2 + (l->code[i + 1] & 255)) { int p = l->code[i + 1] >> 8; if (p) release((void *)l->code[i + 1 + p]); } release(l->code); l->code = NULL; l->n = l->room = 0; }

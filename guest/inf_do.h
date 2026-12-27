@@ -4,7 +4,7 @@
 enum { OP_COPY, OP_RENAME, OP_DELETE };
 enum { SAY_START = 1, SAY_END, SAY_SUBSTART, SAY_SUBEND, SAY_DELETE, SAY_DELETED, SAY_DELETE_BAD, SAY_RENAME, SAY_RENAMED, SAY_RENAME_BAD, SAY_COPY, SAY_COPIED, SAY_COPY_BAD, SAY_MEDIA };
 enum { ANS_ABORT, ANS_DO, ANS_SKIP };
-typedef u32 (STD *Say)(void *, u32, u32, u32);
+typedef u32 (STD *Say)(void *, u32, uptr, uptr);
 typedef struct Media { struct Media *next; wch *root, *desc, *tag; int ready; } Media; // 설치 디스크 한 장
 typedef struct Job { struct Job *next; int op; wch *from, *to; u32 style; Media *disk; } Job;
 typedef struct { u32 magic; Job *first[3], **last[3]; u32 n[3], flags; Media *disks; } Queue;
@@ -30,7 +30,7 @@ static void folders(const wch *path) {
 }
 
 Queue *API SetupOpenFileQueue(void) { Queue *q = alloc(sizeof *q); q->magic = MAGIC; for (int i = 0; i < 3; i++) q->last[i] = &q->first[i]; return q; }
-#define QUE(q) if (!(q) || (q) == (Queue *)~0u || (q)->magic != MAGIC) RET(6)
+#define QUE(q) if (!(q) || (q) == (Queue *)NOPE || (q)->magic != MAGIC) RET(6)
 int API SetupCloseFileQueue(Queue *q) {
   QUE(q);
   for (int i = 0; i < 3; i++) for (Job *j = q->first[i], *n; j; j = n) { n = j->next; release(j->from); release(j->to); release(j); }
@@ -62,7 +62,7 @@ int API SetupQueueCopyW(Queue *q, const wch *root, const wch *path, const wch *f
   for (Job *j = q->first[OP_COPY]; j; j = j->next) if (!j->next) j->disk = disk_of(q, root ? root : L"", desc, tag);
   return 1;
 }
-int API SetupQueueCopyIndirectW(const u32 *p) { return SetupQueueCopyW((Queue *)p[1], (wch *)p[2], (wch *)p[3], (wch *)p[4], (wch *)p[5], (wch *)p[6], (wch *)p[7], (wch *)p[8], p[9]); }
+int API SetupQueueCopyIndirectW(const uptr *p) { return SetupQueueCopyW((Queue *)p[1], (wch *)p[2], (wch *)p[3], (wch *)p[4], (wch *)p[5], (wch *)p[6], (wch *)p[7], (wch *)p[8], p[9]); }
 int API SetupQueueDefaultCopyW(Queue *q, Inf *f, const wch *root, const wch *file, const wch *name, u32 style) {
   QUE(q);
   wch *d = target_of(f, NULL);
@@ -78,7 +78,7 @@ int API SetupQueueCopyA(Queue *q, const char *root, const char *path, const char
   for (int i = 0; i < 5; i++) release(w[i]);
   return r;
 }
-int API SetupQueueCopyIndirectA(const u32 *p) { return SetupQueueCopyA((Queue *)p[1], (char *)p[2], (char *)p[3], (char *)p[4], (char *)p[5], (char *)p[6], (char *)p[7], (char *)p[8], p[9]); }
+int API SetupQueueCopyIndirectA(const uptr *p) { return SetupQueueCopyA((Queue *)p[1], (char *)p[2], (char *)p[3], (char *)p[4], (char *)p[5], (char *)p[6], (char *)p[7], (char *)p[8], p[9]); }
 int API SetupQueueDefaultCopyA(Queue *q, Inf *f, const char *root, const char *file, const char *name, u32 style) { wch *a = wide(root), *b = wide(file), *c = wide(name); int r = SetupQueueDefaultCopyW(q, f, a, b, c, style); release(a); release(b); release(c); return r; }
 int API SetupQueueDeleteA(Queue *q, const char *dir, const char *file) { wch *a = wide(dir), *b = wide(file); int r = SetupQueueDeleteW(q, a, b); release(a); release(b); return r; }
 int API SetupQueueRenameA(Queue *q, const char *dir, const char *from, const char *to_dir, const char *to) { wch *a = wide(dir), *b = wide(from), *c = wide(to_dir), *d = wide(to); int r = SetupQueueRenameW(q, a, b, c, d); release(a); release(b); release(c); release(d); return r; }
@@ -262,7 +262,7 @@ static u32 root_of(const wch *s, u32 hkr) {
 static int reg_line(const At *c, u32 hkr, int del) {
   wch *r = cell(c, 1), *key = SetupGetFieldCount(c) >= 2 ? cell(c, 2) : copy_of(L""), *name = SetupGetFieldCount(c) >= 3 ? cell(c, 3) : NULL;
   int flags = 0, ok = 1;
-  u32 h, root = r ? root_of(r, hkr) : 0, e;
+  uptr h; u32 root = r ? root_of(r, hkr) : 0, e;
   if (SetupGetFieldCount(c) >= 4) SetupGetIntField(c, 4, &flags);
   if (!root) goto out;
   if (del) {
@@ -357,7 +357,7 @@ int API SetupInstallFilesFromInfSectionW(Inf *f, Inf *layout, Queue *q, const wc
   return each_section(&w, sec, L"DelFiles", do_erase) && each_section(&w, sec, L"RenFiles", do_rename) && each_section(&w, sec, L"CopyFiles", do_copy);
 }
 static int install(u32 owner, Inf *f, const wch *sec, u32 flags, u32 hkr, const wch *root, u32 style, const Ear *ear) {
-  if (!f || f == (Inf *)~0u) RET(6);
+  if (!f || f == (Inf *)NOPE) RET(6);
   Work w = {f, f, NULL, root, style, hkr};
   if (flags & 0x10) {
     Queue *q = SetupOpenFileQueue();

@@ -3,8 +3,8 @@
 #include "gui.h"
 #include "print.h"
 // from advapi32.dll
-u32 K RegOpenKeyExW(u32, const wch *, u32, u32, u32 *);
-u32 K RegCreateKeyExW(u32, const wch *, u32, void *, u32, u32, void *, u32 *, u32 *);
+u32 K RegOpenKeyExW(u32, const wch *, u32, u32, uptr *);
+u32 K RegCreateKeyExW(u32, const wch *, u32, void *, u32, u32, void *, uptr *, u32 *);
 u32 K RegQueryValueExW(u32, const wch *, u32 *, u32 *, void *, u32 *);
 u32 K RegSetValueExW(u32, const wch *, u32, u32, const void *, u32);
 u32 K RegSetValueExA(u32, const char *, u32, u32, const void *, u32);
@@ -169,18 +169,18 @@ u32 API SHAnsiToUnicode(const char *s, wch *d, int n) { return MultiByteToWideCh
 
 // ---- 레지스트리 ----
 
-u32 API SHGetValueW(u32 r, const wch *k, const wch *v, u32 *ty, void *d, u32 *n) { u32 h, e = RegOpenKeyExW(r, k, 0, 0x20019, &h); if (e) return e; e = RegQueryValueExW(h, v, NULL, ty, d, n); RegCloseKey(h); return e; }
-u32 API SHSetValueW(u32 r, const wch *k, const wch *v, u32 ty, const void *d, u32 n) { u32 h, e = RegCreateKeyExW(r, k, 0, NULL, 0, 0xf003f, NULL, &h, NULL); if (e) return e; e = RegSetValueExW(h, v, 0, ty, d, n); RegCloseKey(h); return e; }
-u32 API SHDeleteValueW(u32 r, const wch *k, const wch *v) { u32 h, e = RegOpenKeyExW(r, k, 0, 0xf003f, &h); if (e) return e; e = RegDeleteValueW(h, v); RegCloseKey(h); return e; }
-u32 API SHSetValueA(u32 r, const char *k, const char *v, u32 ty, const void *d, u32 n) { wch *a = wide(k); u32 h = r, e = 0; if (a && *a) e = RegCreateKeyExW(r, a, 0, NULL, 0, 2, NULL, &h, NULL); release(a); if (e) return e; e = RegSetValueExA(h, v, 0, ty, d, n); if (h != r) RegCloseKey(h); return e; }
-u32 API SHDeleteKeyW(u32 r, const wch *k) { u32 h, e = RegOpenKeyExW(r, k, 0, 0xf003f, &h); if (e) return e; wch n[260]; for (;;) { u32 c = 260; if (RegEnumKeyExW(h, 0, n, &c, NULL, NULL, NULL, NULL)) break; if ((e = SHDeleteKeyW(h, n))) break; } RegCloseKey(h); return e ? e : RegDeleteKeyW(r, k); }
+u32 API SHGetValueW(u32 r, const wch *k, const wch *v, u32 *ty, void *d, u32 *n) { uptr h; u32 e = RegOpenKeyExW(r, k, 0, 0x20019, &h); if (e) return e; e = RegQueryValueExW(h, v, NULL, ty, d, n); RegCloseKey(h); return e; }
+u32 API SHSetValueW(u32 r, const wch *k, const wch *v, u32 ty, const void *d, u32 n) { uptr h; u32 e = RegCreateKeyExW(r, k, 0, NULL, 0, 0xf003f, NULL, &h, NULL); if (e) return e; e = RegSetValueExW(h, v, 0, ty, d, n); RegCloseKey(h); return e; }
+u32 API SHDeleteValueW(u32 r, const wch *k, const wch *v) { uptr h; u32 e = RegOpenKeyExW(r, k, 0, 0xf003f, &h); if (e) return e; e = RegDeleteValueW(h, v); RegCloseKey(h); return e; }
+u32 API SHSetValueA(u32 r, const char *k, const char *v, u32 ty, const void *d, u32 n) { wch *a = wide(k); uptr h = r; u32 e = 0; if (a && *a) e = RegCreateKeyExW(r, a, 0, NULL, 0, 2, NULL, &h, NULL); release(a); if (e) return e; e = RegSetValueExA(h, v, 0, ty, d, n); if (h != r) RegCloseKey(h); return e; }
+u32 API SHDeleteKeyW(u32 r, const wch *k) { uptr h; u32 e = RegOpenKeyExW(r, k, 0, 0xf003f, &h); if (e) return e; wch n[260]; for (;;) { u32 c = 260; if (RegEnumKeyExW(h, 0, n, &c, NULL, NULL, NULL, NULL)) break; if ((e = SHDeleteKeyW(h, n))) break; } RegCloseKey(h); return e ? e : RegDeleteKeyW(r, k); }
 u32 API SHQueryInfoKeyW(u32, u32 *, u32 *, u32 *, u32 *);
-u32 API SHDeleteEmptyKeyW(u32 r, const wch *k) { u32 h, n = 0, e = RegOpenKeyExW(r, k, 0, 0x20019, &h); if (e) return e; SHQueryInfoKeyW(h, &n, NULL, NULL, NULL); RegCloseKey(h); return n ? 1020 : RegDeleteKeyW(r, k); } // 안에 다른 열쇠가 있으면 지우지 않는다
+u32 API SHDeleteEmptyKeyW(u32 r, const wch *k) { uptr h; u32 n = 0, e = RegOpenKeyExW(r, k, 0, 0x20019, &h); if (e) return e; SHQueryInfoKeyW(h, &n, NULL, NULL, NULL); RegCloseKey(h); return n ? 1020 : RegDeleteKeyW(r, k); } // 안에 다른 열쇠가 있으면 지우지 않는다
 u32 API SHQueryValueExW(u32 h, const wch *v, u32 *x, u32 *ty, void *d, u32 *n) { return RegQueryValueExW(h, v, x, ty, d, n); }
 u32 API SHQueryInfoKeyW(u32 h, u32 *a, u32 *b, u32 *c, u32 *d) { return RegQueryInfoKeyW(h, NULL, NULL, NULL, a, b, NULL, c, d, NULL, NULL, NULL); }
 u32 API SHEnumKeyExW(u32 h, u32 i, wch *n, u32 *c) { return RegEnumKeyExW(h, i, n, c, NULL, NULL, NULL, NULL); }
 u32 API SHEnumValueW(u32 h, u32 i, wch *n, u32 *c, u32 *t, void *d, u32 *k) { return RegEnumValueW(h, i, n, c, NULL, t, d, k); }
-u32 API SHCopyKeyW(u32 s, const wch *k, u32 d, u32 r) { u32 h = s, e = 0; if (k && (e = RegOpenKeyExW(s, k, 0, 0x20019, &h))) return e; wch n[260]; for (u32 i = 0;; i++) { u32 c = 260, t, z = 65536; u8 *b = alloc(z); e = RegEnumValueW(h, i, n, &c, NULL, &t, b, &z); if (!e) RegSetValueExW(d, n, 0, t, b, z); release(b); if (e) break; } for (u32 i = 0;; i++) { u32 c = 260, q; if (RegEnumKeyExW(h, i, n, &c, NULL, NULL, NULL, NULL)) break; if (!RegCreateKeyExW(d, n, 0, NULL, 0, 0xf003f, NULL, &q, NULL)) { SHCopyKeyW(h, n, q, 0); RegCloseKey(q); } } if (k) RegCloseKey(h); return 0; }
+u32 API SHCopyKeyW(u32 s, const wch *k, u32 d, u32 r) { uptr h = s; u32 e = 0; if (k && (e = RegOpenKeyExW(s, k, 0, 0x20019, &h))) return e; wch n[260]; for (u32 i = 0;; i++) { u32 c = 260, t, z = 65536; u8 *b = alloc(z); e = RegEnumValueW(h, i, n, &c, NULL, &t, b, &z); if (!e) RegSetValueExW(d, n, 0, t, b, z); release(b); if (e) break; } for (u32 i = 0;; i++) { u32 c = 260; uptr q; if (RegEnumKeyExW(h, i, n, &c, NULL, NULL, NULL, NULL)) break; if (!RegCreateKeyExW(d, n, 0, NULL, 0, 0xf003f, NULL, &q, NULL)) { SHCopyKeyW(h, n, q, 0); RegCloseKey(q); } } if (k) RegCloseKey(h); return 0; }
 u32 API SHRegGetValueW(u32 h, const wch *k, const wch *v, u32 f, u32 *t, void *d, u32 *n) { return SHGetValueW(h, k, v, t, d, n); }
 int API AssocIsDangerous(const wch *s) { return 0; }
 u32 API SHAutoComplete(u32 h, u32 f) { return 0; }
@@ -204,10 +204,10 @@ u32 API DllGetVersion(u32 *p) { p[1] = 6; p[2] = 0; if (p[0] >= 20) { p[3] = 290
 // ---- COM 도우미 ----
 
 /** 이 물건의 어느 얼굴인지 표에서 찾는다. 표는 [이름표 주소][물건 안 자리]의 줄이고 이름표가 0이면 끝 */
-u32 API QISearch(void *me, const u32 *t, const u32 *g, void **o) {
+u32 API QISearch(void *me, const struct { const void *g; int at; } *t, const u32 *g, void **o) {
   static const u32 UNK[4] = {0, 0, 0xc0, 0x46000000};
   if (!o) return 0x80004003;
-  for (const u32 *k = t; k[0]; k += 2) if (!memcmp((void *)k[0], g, 16) || (k == t && !memcmp(UNK, g, 16))) { *o = (u8 *)me + k[1]; ((u32 (STD *)(void *))(*(void ***)*o)[1])(*o); return 0; }
+  for (int i = 0; t[i].g; i++) if (!memcmp(t[i].g, g, 16) || !i && !memcmp(UNK, g, 16)) { *o = (u8 *)me + t[i].at; ((u32 (STD *)(void *))(*(void ***)*o)[1])(*o); return 0; }
   *o = NULL; return 0x80004002;
 }
 void *API SHCreateMemStream(const void *p, u32 n) {
@@ -217,13 +217,14 @@ void *API SHCreateMemStream(const void *p, u32 n) {
   return s;
 }
 /** 셸이 이름을 돌려주는 세 가지 꼴(따로 잡은 글, 항목 안의 자리, 그 자리에 적은 글)을 한 글로 */
-u32 API StrRetToBufW(u32 *r, const u8 *item, wch *o, u32 n) {
-  if (r[0] == 0) { put_text(o, (wch *)r[1], n); release((void *)r[1]); return 0; }
-  wch *w = wide(r[0] == 1 ? (char *)item + r[1] : (char *)(r + 1)); put_text(o, w, n); release(w); return 0;
+typedef struct { u32 kind; union { wch *s; u32 at; char c[260]; }; } StrRet;
+u32 API StrRetToBufW(StrRet *r, const u8 *item, wch *o, u32 n) {
+  if (r->kind == 0) { put_text(o, r->s, n); release(r->s); return 0; }
+  wch *w = wide(r->kind == 1 ? (char *)item + r->at : r->c); put_text(o, w, n); release(w); return 0;
 }
-u32 API StrRetToBufA(u32 *r, const u8 *item, char *o, u32 n) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); WideCharToMultiByte(0, 0, t, -1, o, n, NULL, NULL); return e; }
-u32 API StrRetToStrW(u32 *r, const u8 *item, wch **o) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); *o = copy_of(t); return e; }
-u32 API StrRetToStrA(u32 *r, const u8 *item, char **o) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); *o = narrow(t); return e; }
+u32 API StrRetToBufA(StrRet *r, const u8 *item, char *o, u32 n) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); WideCharToMultiByte(0, 0, t, -1, o, n, NULL, NULL); return e; }
+u32 API StrRetToStrW(StrRet *r, const u8 *item, wch **o) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); *o = copy_of(t); return e; }
+u32 API StrRetToStrA(StrRet *r, const u8 *item, char **o) { wch t[300]; u32 e = StrRetToBufW(r, item, t, 300); *o = narrow(t); return e; }
 
 int API DllMain(u32 h, u32 why, void *r) { return 1; }
 void API PathRemoveBlanksA(char *s) { int i = 0, n; while (s[i] == ' ') i++; for (n = 0; (s[n] = s[i + n]); n++); while (n && s[n - 1] == ' ') s[--n] = 0; }

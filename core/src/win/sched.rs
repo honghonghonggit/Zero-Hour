@@ -47,7 +47,7 @@ pub struct Thread {
     /// 다른 스레드가 메시지를 보냈다고 알렸다(ZhPoke)
     pub poked: bool,
     /// 이 스레드에 맡긴 일(QueueUserAPC): 함수와 인자
-    pub apc: Vec<(u32, [u32; 3])>,
+    pub apc: Vec<(u32, [u64; 3])>,
 }
 
 impl Thread {
@@ -335,33 +335,36 @@ fn release_sem(x: &mut Ctx) -> R {
     Ok(TRUE)
 }
 
-pub fn create_thread(x: &mut Ctx, size: u32, f: u32, arg: u32, flags: u32) -> Result<Option<(u32, u32)>, Stop> {
+pub fn create_thread(x: &mut Ctx, size: u32, f: u32, arg: u64, flags: u32) -> Result<Option<(u32, u32)>, Stop> {
     Ok(spawn(x, size, f, arg, flags)?.map(|(obj, id)| (x.k.open(Handle::Obj(obj)), id)))
 }
 /// 새 스레드의 자리: 스택, TEB, 스레드 저장소. 돌려주는 것은 기다릴 물건과 스레드 번호
-pub fn spawn(x: &mut Ctx, size: u32, f: u32, arg: u32, flags: u32) -> Result<Option<(u32, u32)>, Stop> {
+pub fn spawn(x: &mut Ctx, size: u32, f: u32, arg: u64, flags: u32) -> Result<Option<(u32, u32)>, Stop> {
     let size = size.clamp(0x40000, 0x100000).div_ceil(0x10000) * 0x10000;
     let Some(stack) = x.m.find_free(0x0800_0000, size) else { return Ok(None) };
     x.m.map(stack, size, mem::R | mem::W);
-    x.k.next_teb -= 0x1000;
+    let room = x.k.pick((0x1000, 0x2000));
+    x.k.next_teb -= room;
     let teb = x.k.next_teb;
-    x.m.map(teb, 0x1000, mem::R | mem::W);
+    x.m.map(teb, room, mem::R | mem::W);
     x.k.next_tid += 4;
     let id = x.k.next_tid;
-    let peb = x.m.read(x.k.teb + 0x30, 4)?;
-    for (o, v) in [(0, INVALID), (4, stack + size), (8, stack + super::kernel::STACK_FLOOR), (0x18, teb), (0x20, x.k.pid()), (0x24, id), (0x30, peb)] {
-        x.m.write(teb + o, v, 4)?;
-    }
+    let peb = x.ptr(x.k.teb + x.k.pick(shape::at::PEB))?;
+    x.k.fill_teb(x.m, teb, (stack, size), id, peb);
     crate::pe::tls_room(x.m, x.k, teb);
     let start = x.k.starter;
-    let mut cpu = Cpu::new();
-    cpu.fs = teb;
+    let mut cpu = x.k.new_cpu(teb);
     cpu.eip = start;
     // 되돌아갈 주소 자리와 인자 둘
     let sp = stack + size - 0x40;
-    x.m.write(sp + 4, f, 4)?;
-    x.m.write(sp + 8, arg, 4)?;
-    cpu.r[ESP] = sp;
+    if x.k.long {
+        (cpu.r[ECX], cpu.r[EDX]) = (x.k.widen(f), arg);
+        cpu.r[ESP] = sp as u64 - 8; // 막 불린 것처럼 16의 배수에서 한 칸 내려온 자리
+    } else {
+        x.m.write(sp + 4, f, 4)?;
+        x.m.write(sp + 8, arg as u32, 4)?;
+        cpu.r[ESP] = sp as u64;
+    }
     let obj = x.k.new_obj(Obj::Thread(id));
     x.k.threads.push(Thread { cpu, start: f, suspend: flags >> 2 & 1, ..Thread::new(x.k.proc, id, teb, (stack, size), obj) });
     x.k.turn = x.k.turn.min(x.n + x.k.slice);
@@ -394,21 +397,29 @@ fn terminate_thread(x: &mut Ctx) -> R {
 
 fn cs_init(x: &mut Ctx) -> R {
     let a = x.a(0)?;
-    for (i, v) in [INVALID, INVALID, 0, 0, 0, 0].into_iter().enumerate() {
-        x.m.write(a + 4 * i as u32, v, 4)?;
-    }
+    let b = x.k.laid("pddppp", &[INVALID, INVALID, 0, 0, 0, 0]);
+    x.m.write_bytes(a, &b)?;
     Ok(TRUE)
+}
+/// 잠금 수, 겹친 수, 주인 칸의 자리
+fn cs_at(x: &Ctx, a: u32) -> (u32, u32, u32) {
+    let w = x.k.cell();
+    (a + w, a + w + 4, a + w + 8)
 }
 fn cs_enter(x: &mut Ctx, try_only: bool) -> R {
     let a = x.a(0)?;
-    let (me, owner) = (x.k.tid(), x.m.read(a + 12, 4)?);
-    if owner != 0 && owner != me {
+    let (lock, deep, who) = cs_at(x, a);
+    let (me, owner) = (x.k.tid(), x.m.read(who, 4)?);
+    if owner != 0 && owner != me && x.k.leaving {
+        x.m.write(lock, u32::MAX, 4)?;
+        x.m.write(deep, 0, 4)?;
+    } else if owner != 0 && owner != me {
         return if try_only { Ok(FALSE) } else { x.block(vec![x.k.key(a)], INVALID) };
     }
-    let n = x.m.read(a + 8, 4)?;
-    x.m.write(a + 4, x.m.read(a + 4, 4)?.wrapping_add(1), 4)?;
-    x.m.write(a + 8, n + 1, 4)?;
-    x.m.write(a + 12, me, 4)?;
+    let n = x.m.read(deep, 4)?;
+    x.m.write(lock, x.m.read(lock, 4)?.wrapping_add(1), 4)?;
+    x.m.write(deep, n + 1, 4)?;
+    x.m.write(who, me, 4)?;
     Ok(TRUE)
 }
 fn cs_leave(x: &mut Ctx) -> R {
@@ -417,14 +428,15 @@ fn cs_leave(x: &mut Ctx) -> R {
     Ok(0)
 }
 fn leave(x: &mut Ctx, a: u32) -> Result<(), Stop> {
-    let n = x.m.read(a + 8, 4)?;
+    let (lock, deep, who) = cs_at(x, a);
+    let n = x.m.read(deep, 4)?;
     if n == 0 {
         return Ok(());
     }
-    x.m.write(a + 4, x.m.read(a + 4, 4)?.wrapping_sub(1), 4)?;
-    x.m.write(a + 8, n - 1, 4)?;
+    x.m.write(lock, x.m.read(lock, 4)?.wrapping_sub(1), 4)?;
+    x.m.write(deep, n - 1, 4)?;
     if n == 1 {
-        x.m.write(a + 12, 0, 4)?;
+        x.m.write(who, 0, 4)?;
         if x.k.threads.len() > 1 {
             x.k.wake(x.k.key(a), true);
         }
@@ -437,8 +449,8 @@ fn leave(x: &mut Ctx, a: u32) -> Result<(), Stop> {
 fn srw(x: &mut Ctx, a: u32, shared: bool, try_only: bool) -> R {
     let v = x.m.read(a, 4)?;
     let ok = if shared { v & 1 == 0 } else { v == 0 };
-    if ok {
-        x.m.write(a, if shared { v + 16 } else { 1 }, 4)?;
+    if ok || x.k.leaving && !try_only {
+        x.m.write(a, if shared && v & 1 == 0 { v + 16 } else { 1 }, 4)?;
         return Ok(TRUE);
     }
     if try_only { Ok(FALSE) } else { x.block(vec![x.k.key(a)], INVALID) }
@@ -476,13 +488,14 @@ fn cond_sleep(x: &mut Ctx, cs: bool) -> R {
     x.k.me().deadline = None;
     if cs {
         let me = x.k.tid();
-        let owner = x.m.read(lock + 12, 4)?;
+        let (count, deep, who) = cs_at(x, lock);
+        let owner = x.m.read(who, 4)?;
         if owner != 0 && owner != me {
             return x.block(vec![x.k.key(lock)], INVALID);
         }
-        x.m.write(lock + 4, x.m.read(lock + 4, 4)?.wrapping_add(1), 4)?;
-        x.m.write(lock + 8, x.m.read(lock + 8, 4)? + 1, 4)?;
-        x.m.write(lock + 12, me, 4)?;
+        x.m.write(count, x.m.read(count, 4)?.wrapping_add(1), 4)?;
+        x.m.write(deep, x.m.read(deep, 4)? + 1, 4)?;
+        x.m.write(who, me, 4)?;
     } else {
         srw(x, lock, shared, false)?;
     }
@@ -509,11 +522,11 @@ fn wait_addr(x: &mut Ctx) -> R {
 /// 한 번만 하는 준비. 0은 아직, 1은 하는 중, 2는 끝남(위쪽 비트에 맡긴 값).
 fn once_begin(x: &mut Ctx) -> R {
     let (a, flags, pending, ctx) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?);
-    let v = x.m.read(a, 4)?;
+    let v = x.cell_at(a)?;
     match v & 3 {
         2 => {
             if ctx != 0 {
-                x.put32(ctx, v & !3)?;
+                x.put_cell(ctx, v & !3)?;
             }
             x.put32(pending, 0)?;
             Ok(TRUE)
@@ -531,8 +544,8 @@ fn once_begin(x: &mut Ctx) -> R {
     }
 }
 fn once_end(x: &mut Ctx) -> R {
-    let (a, flags, ctx) = (x.a(0)?, x.a(1)?, x.a(2)?);
-    x.m.write(a, if flags & 4 != 0 { 0 } else { ctx & !3 | 2 }, 4)?;
+    let (a, flags, ctx) = (x.a(0)?, x.a(1)?, x.a64(2)?);
+    x.m.store(a, if flags & 4 != 0 { 0 } else { ctx & !3 | 2 }, x.k.cell())?;
     x.k.wake(x.k.key(a), false);
     Ok(TRUE)
 }
@@ -575,13 +588,13 @@ fn times(x: &mut Ctx) -> R {
     Ok(TRUE)
 }
 fn list(x: &Ctx, n: u32, p: u32) -> Result<Vec<u32>, Stop> {
-    (0..n.min(64)).map(|i| Ok(x.m.read(p + 4 * i, 4)?)).collect()
+    (0..n.min(64)).map(|i| x.ptr(p + x.k.cell() * i)).collect()
 }
 
 /// Ex 함수들은 맡은 일(APC)을 실행하려고 kernel32.c를 거쳐 들어온다. 그래서 이름 앞에 Zh가 붙는다.
 pub const SCHED: &[Api] = apis! { "kernel32.dll";
     CreateThread 6 |x| {
-        let (size, f, arg, flags, out) = (x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?);
+        let (size, f, arg, flags, out) = (x.a(1)?, x.a(2)?, x.a64(3)?, x.a(4)?, x.a(5)?);
         let Some((h, id)) = create_thread(x, size, f, arg, flags)? else { return Ok(x.err(8)) };
         if out != 0 { x.put32(out, id)?; }
         Ok(h)
@@ -599,7 +612,7 @@ pub const SCHED: &[Api] = apis! { "kernel32.dll";
         let code = if t.state == TState::Dead { t.exit } else { 259 };
         let v = [x.k.procs[t.proc].pid, t.id, t.teb, code, t.start, t.suspend];
         let to = x.a(1)?;
-        for (i, v) in v.into_iter().enumerate() { x.put32(to + 4 * i as u32, v)?; }
+        x.lay(to, "pppppp", &v)?;
         Ok(TRUE)
     };
     // 신호의 종류와 지금 상태를 건드리지 않고 본다(NtQueryEvent, NtQuerySemaphore, NtQueryMutant)
@@ -628,8 +641,8 @@ pub const SCHED: &[Api] = apis! { "kernel32.dll";
     GetThreadPriority 1 |x| Ok(match thread_of(x, x.a(0)?) { Some(i) => x.k.threads[i].prio as u32, None => 0x7fff_ffff });
     SetThreadAffinityMask 2 |_| Ok(1);
     SwitchToThread 0 |x| { x.k.turn = x.k.turn.min(x.n); x.k.resched = true; Ok((x.k.alive() > 1) as u32) };
-    ZhQueueApc 5 |x| { let (h, f, v) = (x.a(0)?, x.a(1)?, [x.a(2)?, x.a(3)?, x.a(4)?]); let Some(i) = thread_of(x, h) else { return Ok(x.err(6)) }; x.k.threads[i].apc.push((f, v)); if x.k.threads[i].phase == 7 { x.k.threads[i].state = TState::Run; x.k.resched = true; } Ok(TRUE) };
-    ZhTakeApc 1 |x| { if x.k.me().apc.is_empty() { return Ok(FALSE); } let (f, v) = x.k.me().apc.remove(0); let p = x.a(0)?; for (i, w) in [f, v[0], v[1], v[2]].into_iter().enumerate() { x.put32(p + 4 * i as u32, w)?; } Ok(TRUE) };
+    ZhQueueApc 5 |x| { let (h, f, v) = (x.a(0)?, x.a(1)?, [x.a64(2)?, x.a64(3)?, x.a64(4)?]); let Some(i) = thread_of(x, h) else { return Ok(x.err(6)) }; x.k.threads[i].apc.push((f, v)); if x.k.threads[i].phase == 7 { x.k.threads[i].state = TState::Run; x.k.resched = true; } Ok(TRUE) };
+    ZhTakeApc 1 |x| { if x.k.me().apc.is_empty() { return Ok(FALSE); } let (f, v) = x.k.me().apc.remove(0); let p = x.a(0)?; for (i, w) in [x.k.widen(f), v[0], v[1], v[2]].into_iter().enumerate() { x.put_cell(p + x.k.cell() * i as u32, w)?; } Ok(TRUE) };
     Sleep 1 |x| sleep(x, false);
     ZhSleepEx 1 |x| { x.k.me().phase = 7; sleep(x, true) };
     WaitForSingleObject 2 |x| { let (h, t) = (x.a(0)?, x.a(1)?); wait(x, &[h], false, t, false) };
@@ -668,14 +681,14 @@ pub const SCHED: &[Api] = apis! { "kernel32.dll";
     TryEnterCriticalSection 1 |x| cs_enter(x, true);
     LeaveCriticalSection 1 cs_leave;
     DeleteCriticalSection 1 cs_init;
-    InitializeSRWLock 1 |x| { let a = x.a(0)?; x.put32(a, 0)?; Ok(0) };
+    InitializeSRWLock 1 |x| { let a = x.a(0)?; x.put_ptr(a, 0)?; Ok(0) };
     AcquireSRWLockExclusive 1 |x| { let a = x.a(0)?; srw(x, a, false, false) };
     AcquireSRWLockShared 1 |x| { let a = x.a(0)?; srw(x, a, true, false) };
     TryAcquireSRWLockExclusive 1 |x| { let a = x.a(0)?; srw(x, a, false, true) };
     TryAcquireSRWLockShared 1 |x| { let a = x.a(0)?; srw(x, a, true, true) };
     ReleaseSRWLockExclusive 1 |x| { let a = x.a(0)?; srw_leave(x, a) };
     ReleaseSRWLockShared 1 |x| { let a = x.a(0)?; srw_leave(x, a) };
-    InitializeConditionVariable 1 |x| { let a = x.a(0)?; x.put32(a, 0)?; Ok(0) };
+    InitializeConditionVariable 1 |x| { let a = x.a(0)?; x.put_ptr(a, 0)?; Ok(0) };
     SleepConditionVariableCS 3 |x| cond_sleep(x, true);
     SleepConditionVariableSRW 4 |x| cond_sleep(x, false);
     WakeConditionVariable 1 |x| { let a = x.a(0)?; x.k.wake(x.k.key(a), true); Ok(0) };
@@ -683,7 +696,7 @@ pub const SCHED: &[Api] = apis! { "kernel32.dll";
     WaitOnAddress 4 wait_addr;
     WakeByAddressSingle 1 |x| { let a = x.a(0)?; x.k.wake(x.k.key(a), true); Ok(0) };
     WakeByAddressAll 1 |x| { let a = x.a(0)?; x.k.wake(x.k.key(a), false); Ok(0) };
-    InitOnceInitialize 1 |x| { let a = x.a(0)?; x.put32(a, 0)?; Ok(0) };
+    InitOnceInitialize 1 |x| { let a = x.a(0)?; x.put_ptr(a, 0)?; Ok(0) };
     InitOnceBeginInitialize 4 once_begin;
     InitOnceComplete 3 once_end;
     GetProcessTimes 5 times;

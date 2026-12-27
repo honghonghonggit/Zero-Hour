@@ -1,7 +1,9 @@
 // 가짜 PC 안에서 도는 C 라이브러리. x86 DLL로 컴파일해 진짜 msvcrt.dll 자리에 넣는다.
 // 표준 헤더를 쓰지 않고 kernel32만 부른다. qsort나 atexit처럼 프로그램을 되부르는 일이 특별한 처리 없이 된다.
-#define NO_MEM
+#define MEM X
 #include "win.h"
+typedef iptr Time; // time_t는 64비트 msvcrt에서 64비트다
+#define SMALL(n) ((uptr)(n) >> 31 == 0) // 자리 크기는 칸이 64비트여도 2GB를 넘으면 못 준다
 
 int K WriteFile(void *, const void *, u32, u32 *, void *);
 int K ReadFile(void *, void *, u32, u32 *, void *);
@@ -50,7 +52,7 @@ u32 K GetCurrentProcessId(void);
 void *K HeapAlloc(void *, u32, u32);
 void *K HeapReAlloc(void *, u32, void *, u32);
 int K HeapFree(void *, u32, void *);
-u32 K HeapSize(void *, u32, void *);
+uptr K HeapSize(void *, u32, void *);
 void *K GetStdHandle(int);
 char *K GetCommandLineA(void);
 u32 K GetVersion(void);
@@ -81,7 +83,7 @@ void *K GetProcAddress(void *, const char *);
 
 // ---- 스레드마다 따로 가지는 것 ----
 
-typedef struct Ptd { int err, dos; u32 seed; char *tok; wch *wtok; int tm[9]; char asc[32]; Rec *exc; char msg[128]; void (*sig[32])(int); char cvt[400]; } Ptd;
+typedef struct Ptd { int err, dos; u32 seed; char *tok; wch *wtok; int tm[9]; char asc[32]; Rec *exc; void *live; char msg[128]; void (*sig[32])(int); char cvt[400]; } Ptd;
 static u32 slot;
 static u32 start_tick;
 static Ptd *ptd(void) {
@@ -97,29 +99,8 @@ X int _set_errno(int v) { *_errno() = v; return 0; }
 X int _get_errno(int *v) { *v = *_errno(); return 0; }
 X int _set_doserrno(int v) { *__doserrno() = v; return 0; }
 
-// ---- 메모리와 글자 ----
+// ---- 메모리와 글자. memcpy 넷은 win.h에 있는 것을 내보낸다 ----
 
-X void *memcpy(void *d, const void *s, u32 n) {
-  void *r = d;
-  __asm__ volatile("mov %%ecx,%%eax\n shr $2,%%ecx\n rep movsl\n mov %%eax,%%ecx\n and $3,%%ecx\n rep movsb" : "+D"(d), "+S"(s), "+c"(n) : : "eax", "memory");
-  return r;
-}
-X void *memmove(void *d, const void *s, u32 n) {
-  if ((u32)d - (u32)s >= n) return memcpy(d, s, n);
-  for (u8 *a = d; n--;) a[n] = ((const u8 *)s)[n];
-  return d;
-}
-X void *memset(void *d, int v, u32 n) {
-  void *r = d;
-  __asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(v) : "memory");
-  return r;
-}
-X int memcmp(const void *a, const void *b, u32 n) {
-  const u8 *p = a, *q = b;
-  for (; n--; p++, q++)
-    if (*p != *q) return *p < *q ? -1 : 1;
-  return 0;
-}
 X void *memchr(const void *a, int c, u32 n) {
   for (const u8 *p = a; n--; p++)
     if (*p == (u8)c) return (void *)p;
@@ -139,7 +120,7 @@ X void *memchr(const void *a, int c, u32 n) {
   X T *chr(const T *s, int c) { for (;; s++) { if (*s == (T)c) return (T *)s; if (!*s) return NULL; } } \
   X T *rchr(const T *s, int c) { const T *r = NULL; for (;; s++) { if (*s == (T)c) r = s; if (!*s) return (T *)r; } } \
   X T *str(const T *a, const T *b) { u32 n = len(b); for (;; a++) { if (!ncmp(a, b, n)) return (T *)a; if (!*a) return NULL; } }
-X void *malloc(u32);
+X void *malloc(uptr);
 static int low(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 STR(char, u8, strlen, strcpy, strncpy, strcat, strcmp, strncmp, _stricmp, _strnicmp, strchr, strrchr, strstr)
 STR(wch, wch, wcslen, wcscpy, wcsncpy, wcscat, wcscmp, wcsncmp, _wcsicmp, _wcsnicmp, wcschr, wcsrchr, wcsstr)
@@ -195,6 +176,13 @@ X int _tolower(int c) { return c + 32; }
 X u16 towupper(u16 c) { return c >= 'a' && c <= 'z' || c >= 0xe0 && c < 0xff && c != 0xf7 || c >= 0x3b1 && c <= 0x3c9 && c != 0x3c2 || c >= 0x430 && c <= 0x44f ? c - 32 : c; }
 X u16 towlower(u16 c) { return c >= 'A' && c <= 'Z' || c >= 0xc0 && c < 0xdf && c != 0xd7 || c >= 0x391 && c <= 0x3a9 || c >= 0x410 && c <= 0x42f ? c + 32 : c; }
 
+int mbtowc(wch *, const char *, u32);
+int wctomb(char *, wch);
+iptr mbstowcs(wch *, const char *, u32);
+iptr wcstombs(char *, const wch *, u32);
+int K IsValidCodePage(u32);
+void *K GetModuleHandleW(const wch *);
+char *setlocale(int, const char *);
 static int word_order; // setlocale로 영어를 고르면 사전 순서로 비교한다
 int K CompareStringA(u32, u32, const char *, int, const char *, int);
 int K CompareStringW(u32, u32, const wch *, int, const wch *, int);
@@ -239,23 +227,6 @@ X int memmove_s(void *d, u32 n, const void *s, u32 k) { if (k > n) return 34; me
 X wch *wmemcpy(wch *d, const wch *s, u32 n) { return memcpy(d, s, 2 * n); }
 X int _swab(char *a, char *b, int n) { for (; n > 1; n -= 2, a += 2, b += 2) { char t = a[0]; b[0] = a[1]; b[1] = t; } return 0; }
 
-// 두 바이트 글자와의 변환. "C" 지역 설정이라 한 바이트가 그대로 한 글자다.
-X int mbtowc(wch *d, const char *s, u32 n) { if (!s || !n) return 0; if (d) *d = (u8)*s; return *s != 0; }
-X int mblen(const char *s, u32 n) { return s && n && *s; }
-X int wctomb(char *d, wch c) { if (!d) return 0; if (c > 255) { *_errno() = 42; return -1; } *d = c; return 1; }
-X int wctomb_s(int *r, char *d, u32 n, wch c) { int v = wctomb(d, c); if (r) *r = v; return v < 0 ? 42 : 0; }
-X u32 mbrtowc(wch *d, const char *s, u32 n, int *st) { return mbtowc(d, s, n); }
-X u32 mbrlen(const char *s, u32 n, int *st) { return mblen(s, n); }
-X u32 wcrtomb(char *d, wch c, int *st) { return d ? wctomb(d, c) : 1; }
-X u16 btowc(int c) { return c < 0 || c > 255 ? 0xffff : c; }
-X int wctob(u16 c) { return c < 256 ? c : -1; }
-X int mbsinit(void *s) { return 1; }
-X u32 mbstowcs(wch *d, const char *s, u32 n) { u32 i = 0; if (!d) return strlen(s); for (; i < n; i++) if (!(d[i] = (u8)s[i])) break; return i; }
-X u32 wcstombs(char *d, const wch *s, u32 n) { u32 i = 0; if (!d) n = ~0u; for (; i < n; i++) { if (s[i] > 255) { *_errno() = 42; return ~0u; } if (d) d[i] = s[i]; if (!s[i]) break; } return i; }
-X u32 mbsrtowcs(wch *d, const char **s, u32 n, void *st) { u32 r = mbstowcs(d, *s, n); if (d) *s = r < n ? NULL : *s + r; return r; }
-X u32 wcsrtombs(char *d, const wch **s, u32 n, void *st) { u32 r = wcstombs(d, *s, n); if (d) *s = r < n ? NULL : *s + r; return r; }
-X int mbstowcs_s(u32 *r, wch *d, u32 n, const char *s, u32 m) { u32 k = strnlen(s, m); if (r) *r = k + 1; if (!d) return 0; if (k >= n) { if (m != ~0u) { *d = 0; return 34; } k = n - 1; } for (u32 i = 0; i < k; i++) d[i] = (u8)s[i]; d[k] = 0; return 0; }
-X int wcstombs_s(u32 *r, char *d, u32 n, const wch *s, u32 m) { u32 k = wcsnlen(s, m); if (r) *r = k + 1; if (!d) return 0; if (k >= n) { if (m != ~0u) { *d = 0; return 34; } k = n - 1; } for (u32 i = 0; i < k; i++) d[i] = s[i] < 256 ? s[i] : '?'; d[k] = 0; return 0; }
 X int _ismbblead(u32 c) { return 0; }
 X int _ismbbtrail(u32 c) { return 0; }
 X int _ismbblead_l(u32 c, void *l) { return 0; }
@@ -288,34 +259,39 @@ X u32 _mbsnextc(const u8 *a) { return *a; }
 
 // ---- 힙 ----
 
-static int (*new_handler)(u32);
+static int (*new_handler)(uptr);
 static int new_mode;
-X void *malloc(u32 n) { for (;;) { void *p = HeapAlloc(NULL, 0, n); if (p) return p; if (!new_mode || !new_handler || !new_handler(n)) break; } *_errno() = 12; return NULL; }
+X void *malloc(uptr n) { for (;;) { void *p = !SMALL(n) ? NULL : HeapAlloc(NULL, 0, n); if (p) return p; if (!new_mode || !new_handler || !new_handler(n)) break; } *_errno() = 12; return NULL; }
 X void free(void *p) { if (p) HeapFree(NULL, 0, p); }
-X void *calloc(u32 a, u32 b) { u64 n = (u64)a * b; void *p = n >> 32 ? NULL : HeapAlloc(NULL, 8, (u32)n); if (!p) *_errno() = 12; return p; }
-X void *realloc(void *p, u32 n) { if (!p) return malloc(n); if (!n) { free(p); return NULL; } p = HeapReAlloc(NULL, 0, p, n); if (!p) *_errno() = 12; return p; }
+X void *calloc(uptr a, uptr b) { u64 n = (u64)a * b; void *p = n >> 31 || !SMALL(a) || !SMALL(b) ? NULL : HeapAlloc(NULL, 8, (u32)n); if (!p) *_errno() = 12; return p; }
+X void *realloc(void *p, uptr n) { if (!p) return malloc(n); if (!n) { free(p); return NULL; } p = !SMALL(n) ? NULL : HeapReAlloc(NULL, 0, p, n); if (!p) *_errno() = 12; return p; }
 X void *_recalloc(void *p, u32 a, u32 b) { u32 o = p ? HeapSize(NULL, 0, p) : 0, n = a * b; p = realloc(p, n); if (p && n > o) memset((char *)p + o, 0, n - o); return p; }
 X u32 _msize(void *p) { return HeapSize(NULL, 0, p); }
 X void *_expand(void *p, u32 n) { return n <= HeapSize(NULL, 0, p) ? p : NULL; }
 X int _heapmin(void) { return 0; }
 X int _heapchk(void) { return -2; }
-X void *_aligned_malloc(u32 n, u32 a) { char *p = malloc(n + a + 4); if (!p) return p; u32 q = ((u32)p + 4 + a - 1) & -a; ((void **)q)[-1] = p; return (void *)q; }
+X void *_aligned_malloc(uptr n, u32 a) { char *p = malloc(n + a + sizeof p); if (!p) return p; u32 q = ((u32)p + sizeof p + a - 1) & -a; ((void **)q)[-1] = p; return (void *)q; }
 X void *_aligned_realloc(void *p, u32 n, u32 a) { void *q = n ? _aligned_malloc(n, a) : NULL; if (p && q) { u32 have = _msize(((void **)p)[-1]) - ((u8 *)p - ((u8 **)p)[-1]); memcpy(q, p, have < n ? have : n); } if (p && (q || !n)) free(((void **)p)[-1]); return q; }
 X void _aligned_free(void *p) { if (p) free(((void **)p)[-1]); }
 X int _set_new_mode(int m) { int o = new_mode; new_mode = m; return o; }
 X int _query_new_mode(void) { return new_mode; }
-X int _callnewh(u32 n) { return new_handler && new_handler(n); }
+X int _callnewh(uptr n) { return new_handler && new_handler(n); }
 X void *cxx_set_new(void *f) { void *o = new_handler; new_handler = f; return o; }
 
-X int _fmode, _commode, __argc, __mb_cur_max = 1, _adjust_fdiv, _app_type;
-X u32 __lc_codepage = 0, __lc_handle[6], __lc_collate_cp = 0, _osver = 0x1db1, _winver = 0x601, _winmajor = 6, _winminor = 1, _osplatform = 2;
+X int __mb_cur_max = 1;
+X u32 __lc_codepage = 0, __lc_handle[6], __lc_collate_cp = 0;
+X int _fmode, _commode, __argc, _adjust_fdiv, _app_type;
+X u32 _osver = 0x1db1, _winver = 0x601, _winmajor = 6, _winminor = 1, _osplatform = 2;
 X char *getenv(const char *k);
 X int _snprintf(char *b, u32 cap, const char *m, ...);
 X int sprintf(char *b, const char *m, ...);
 X int atoi(const char *s);
 X void abort(void) __attribute__((noreturn));
+// 글자를 바이트로 바꿀 때 지금 언어를 따른다
+static int wc_one(char *, wch, wch);
+#define P_NARROW(s, prec) narrow_as_lang(__builtin_alloca(4 * wcslen(s) + 1), s, prec)
+static char *narrow_as_lang(char *b, const wch *s, int cap) { char *o = b; for (int k; *s; s++, o += k) { int pair = *s >> 10 == 0x36 && s[1] >> 10 == 0x37; k = wc_one(o, *s, s[1]); if (k < 0) *o = '?', k = 1; if (cap >= 0 && o + k - b > cap) break; s += pair; } *o = 0; return b; }
 #include "print.h"
-#include "ansi.h"
 #include "crt_io.h"
 
 // ---- printf 가족 ----
@@ -564,7 +540,7 @@ static int scan(In *in, const void *m, int wide, va_list a, int safe) {
     while (f >= '0' && f <= '9') w = w * 10 + f - '0', f = MC(++i);
     for (;; f = MC(++i)) {
       if (f == 'l') sz = sz == 5 ? 8 : 5, sw = 1; else if (f == 'h') sz = sz == 2 ? 1 : 2, sw = 0; else if (f == 'L' || f == 'q') sz = 8; else if (f == 'w') sw = 1;
-      else if (f == 'I' && MC(i + 1) == '6') sz = 8, i += 2; else if (f == 'z' || f == 'j' || f == 't') ; else break;
+      else if (f == 'I' && MC(i + 1) == '6') sz = 8, i += 2; else if (f == 'z' || f == 'j' || f == 't' || f == 'I' && sizeof(uptr) == 8) sz = PICK(sz, 8); else break;
     }
     if (f == 'n') { if (!skip) *va_arg(a, int *) = in->n; continue; }
     if (f == 'S' || f == 'C') sw = !wide, f = low(f);
@@ -605,6 +581,7 @@ static int scan(In *in, const void *m, int wide, va_list a, int safe) {
     char t[350]; int n = 0, isf = f == 'f' || low(f) == 'g' || low(f) == 'e';
     int base = f == 'd' || f == 'u' ? 10 : low(f) == 'x' || f == 'p' ? 16 : f == 'o' ? 8 : 0;
     if (!w || w > 349) w = 349;
+    if (f == 'p') sz = PICK(sz, 8);
     int hex = base == 16, seen = 0, dot = 0, exp = 0;
     while (n < w) {
       c = in_get(in);
@@ -688,6 +665,7 @@ X u32 _byteswap_ulong(u32 v) { return __builtin_bswap32(v); }
 X int rand_s(u32 *v) { *v = (u32)rand() << 30 ^ (u32)rand() << 15 ^ rand(); return 0; }
 X void *_lfind(const void *k, const void *b, u32 *n, u32 s, int (*f)(const void *, const void *)) { for (u32 i = 0; i < *n; i++) if (!f(k, (char *)b + i * s)) return (char *)b + i * s; return NULL; }
 X void *_lsearch(const void *k, void *b, u32 *n, u32 s, int (*f)(const void *, const void *)) { void *r = _lfind(k, b, n, s, f); if (r) return r; return memcpy((char *)b + (*n)++ * s, k, s); }
+#ifndef _WIN64
 // 컴파일러가 직접 부르는 이름: 인자는 부동소수점 스택에, 답도 거기에
 __asm__(
   ".globl __ftol\n.globl __ftol2\n.globl __ftol2_sse\n__ftol:\n__ftol2:\n__ftol2_sse:\n sub $12,%esp\n fnstcw 8(%esp)\n movzwl 8(%esp),%eax\n or $0xc00,%eax\n mov %ax,10(%esp)\n fldcw 10(%esp)\n fistpll (%esp)\n fldcw 8(%esp)\n pop %eax\n pop %edx\n add $4,%esp\n ret\n"
@@ -695,6 +673,7 @@ __asm__(
 #define CI2(n) ".globl __CI" #n "\n__CI" #n ":\n sub $16,%esp\n fstpl 8(%esp)\n fstpl (%esp)\n call _" #n "\n add $16,%esp\n ret\n"
   CI1(sin) CI1(cos) CI1(tan) CI1(atan) CI1(asin) CI1(acos) CI1(exp) CI1(log) CI1(log10) CI1(sqrt) CI1(sinh) CI1(cosh) CI1(tanh) CI2(pow) CI2(fmod) CI2(atan2)
   ".section .drectve\n .ascii \" -export:_ftol -export:_ftol2 -export:_ftol2_sse -export:_CIsin -export:_CIcos -export:_CItan -export:_CIatan -export:_CIasin -export:_CIacos -export:_CIexp -export:_CIlog -export:_CIlog10 -export:_CIsqrt -export:_CIsinh -export:_CIcosh -export:_CItanh -export:_CIpow -export:_CIfmod -export:_CIatan2\"\n .text\n");
+#endif
 #include "crt_time.h"
 
 // ---- 시작과 끝 ----
@@ -726,8 +705,6 @@ X int _get_osplatform(u32 *v) { *v = 2; return 0; }
 X int _get_pgmptr(char **v) { *v = _pgmptr; return 0; }
 X int _set_fmode(int m) { _fmode = m; return 0; }
 X int _get_fmode(int *m) { *m = _fmode; return 0; }
-X int ___mb_cur_max_func(void) { return 1; }
-X u32 ___lc_codepage_func(void) { return 0; }
 X void *___lc_handle_func(void) { return __lc_handle; }
 X void __set_app_type(int t) { _app_type = t; }
 X void _set_app_type(int t) { _app_type = t; }
@@ -738,33 +715,34 @@ static wch wdot[] = L".", wnone[] = L"";
 static struct { char *s[10]; char c[8]; wch *w[8]; } lc = {{dot, none, none, none, none, none, none, none, none, none}, {127, 127, 127, 127, 127, 127, 127, 127}, {wdot, wnone, wnone, wnone, wnone, wnone, wnone, wnone}};
 X void *localeconv(void) { return &lc; }
 X void **__p___lconv(void) { static void *p = &lc; return &p; }
-X char *setlocale(int c, const char *s) {
-  static u8 on[6];
-  if (c < 0 || c > 5) return NULL;
-  if (s) {
-    int v = !strcmp(s, "C") || !strcmp(s, "POSIX") ? 0 : !*s || !_strnicmp(s, "English", 7) || !_strnicmp(s, "LC_", 3) ? 1 : 2;
-    if (v == 2) return NULL;
-    for (int i = c ? c : 1; i <= (c ? c : 5); i++) on[i] = v;
-    word_order = on[1];
-  }
-  return on[c ? c : 1] ? "English_United States.1252" : "C";
-}
-X wch *_wsetlocale(int c, const wch *s) { char b[64]; if (s) _snprintf(b, 64, "%S", s); return setlocale(c, s ? b : NULL)[0] == 'C' ? L"C" : L"English_United States.1252"; }
 X void *_create_locale(int c, const char *n) { return &lc; }
 X void _free_locale(void *l) {}
 X void *_get_current_locale(void) { return &lc; }
 static u32 fpcw = 0x9001f;
+#ifdef _WIN64 // 64비트에서는 SSE가 실수를 셈하므로 그쪽의 제어 칸(MXCSR)을 고친다
+X u32 _controlfp(u32 v, u32 m) {
+  m &= ~0xb0000; fpcw = fpcw & ~m | v & m; // 정밀도는 바꿀 수 없다
+  u32 c; __asm__ volatile("stmxcsr %0" : "=m"(c));
+  c = c & ~0xffc0 | (fpcw & 1 ? 0x1000 : 0) | (fpcw & 2 ? 0x800 : 0) | (fpcw & 4 ? 0x400 : 0) | (fpcw & 8 ? 0x200 : 0) | (fpcw & 16 ? 0x80 : 0) | (fpcw & 0x80000 ? 0x100 : 0) | (fpcw & 0x300) << 5 | (fpcw & 0x1000000 ? 0x8040 : 0);
+  __asm__ volatile("ldmxcsr %0" : : "m"(c)); return fpcw;
+}
+static u32 flags_of(u32 s) { return (s & 1 ? 16 : 0) | (s & 2 ? 0x80000 : 0) | (s & 4 ? 8 : 0) | (s & 8 ? 4 : 0) | (s & 16 ? 2 : 0) | (s & 32 ? 1 : 0); }
+X u32 _statusfp(void) { u32 c; __asm__ volatile("stmxcsr %0" : "=m"(c)); return flags_of(c); }
+X u32 _clearfp(void) { u32 c, z; __asm__ volatile("stmxcsr %0" : "=m"(c)); z = c & ~63; __asm__ volatile("ldmxcsr %0" : : "m"(z)); return flags_of(c); }
+X void _fpreset(void) { u32 z = 0x1f80; wch c = 0x27f; __asm__ volatile("fninit\n fldcw %0\n ldmxcsr %1" : : "m"(c), "m"(z)); fpcw = 0x9001f; }
+#else
 X u32 _controlfp(u32 v, u32 m) { m &= ~0x80000; fpcw = fpcw & ~m | v & m; wch c = 0x240 | (fpcw & 1 ? 32 : 0) | (fpcw & 2 ? 16 : 0) | (fpcw & 4 ? 8 : 0) | (fpcw & 8 ? 4 : 0) | (fpcw & 16 ? 1 : 0) | 2 | (fpcw & 0x100 ? 0x400 : 0) | (fpcw & 0x200 ? 0x800 : 0); c = c & ~0x300 | ((fpcw & 0x30000) == 0x10000 ? 0x200 : fpcw & 0x20000 ? 0 : 0x300); __asm__ volatile("fldcw %0" : : "m"(c)); return fpcw; }
-X u32 _control87(u32 v, u32 m) { return _controlfp(v, m); }
-X int _controlfp_s(u32 *o, u32 v, u32 m) { u32 r = _controlfp(v, m); if (o) *o = r; return 0; }
 X u32 _clearfp(void) { wch s; __asm__ volatile("fnstsw %0\n fnclex" : "=m"(s)); return s & 1 ? 16 : 0; }
 X u32 _statusfp(void) { return 0; }
 X void _fpreset(void) { __asm__ volatile("fninit\n push $0x27f\n fldcw (%%esp)\n pop %%eax" : : : "eax"); }
+#endif
+X u32 _control87(u32 v, u32 m) { return _controlfp(v, m); }
+X int _controlfp_s(u32 *o, u32 v, u32 m) { u32 r = _controlfp(v, m); if (o) *o = r; return 0; }
 X int *__fpecode(void) { static int n; return &n; }
 X int _configthreadlocale(int t) { return 2; }
-static u32 locks[48][6];
-X void _lock(int n) { EnterCriticalSection(locks[n]); }
-X void _unlock(int n) { LeaveCriticalSection(locks[n]); }
+static Crit locks[48];
+X void _lock(int n) { EnterCriticalSection(locks + n); }
+X void _unlock(int n) { LeaveCriticalSection(locks + n); }
 X void _lock_file(FILE *f) {}
 X void _unlock_file(FILE *f) {}
 // 환경 변수는 kernel32의 것과 짝을 맞춘다
@@ -774,13 +752,13 @@ X char *getenv(const char *k) {
   return NULL;
 }
 X wch *_wgetenv(const wch *k) { u32 n = wcslen(k); for (wch **e = _wenviron; e && *e; e++) if (!_wcsnicmp(*e, k, n) && (*e)[n] == '=') return *e + n + 1; return NULL; }
-X int getenv_s(u32 *r, char *b, u32 n, const char *k) { char *v = getenv(k); *r = v ? strlen(v) + 1 : 0; if (b && n) *b = 0; if (!v) return 0; if (*r > n) return n ? 34 : 0; strcpy(b, v); return 0; }
-X int _dupenv_s(char **b, u32 *n, const char *k) { char *v = getenv(k); *b = v ? _strdup(v) : NULL; if (n) *n = v ? strlen(v) + 1 : 0; return 0; }
+X int getenv_s(uptr *r, char *b, u32 n, const char *k) { char *v = getenv(k); *r = v ? strlen(v) + 1 : 0; if (b && n) *b = 0; if (!v) return 0; if (*r > n) return n ? 34 : 0; strcpy(b, v); return 0; }
+X int _dupenv_s(char **b, uptr *n, const char *k) { char *v = getenv(k); *b = v ? _strdup(v) : NULL; if (n) *n = v ? strlen(v) + 1 : 0; return 0; }
 static void env_load(void) {
   char *e = GetEnvironmentStringsA(); wch *w = GetEnvironmentStringsW();
   int n = 0;
   for (char *p = e; *p; p += strlen(p) + 1) n++;
-  _environ = calloc(n + 1, 4); _wenviron = calloc(n + 1, 4);
+  _environ = calloc(n + 1, sizeof(void *)); _wenviron = calloc(n + 1, sizeof(void *));
   n = 0;
   for (char *p = e; *p; p += strlen(p) + 1) if (*p != '=') _environ[n++] = _strdup(p);
   n = 0;
@@ -813,7 +791,7 @@ typedef struct { void (**first)(void), (**last)(void), (**end)(void); } Exits;
 static Exits at_all;
 X int _initialize_onexit_table(Exits *t) { if (t->first != t->end) return 0; t->first = t->last = t->end = NULL; return 0; }
 X int _register_onexit_function(Exits *t, void *f) {
-  if (t->last == t->end) { u32 n = t->last - t->first, m = n ? n * 2 : 32; t->first = realloc(t->first, m * 4); t->last = t->first + n; t->end = t->first + m; }
+  if (t->last == t->end) { u32 n = t->last - t->first, m = n ? n * 2 : 32; t->first = realloc(t->first, m * sizeof(void *)); t->last = t->first + n; t->end = t->first + m; }
   *t->last++ = f;
   return 0;
 }
@@ -824,7 +802,7 @@ X int _crt_at_quick_exit(void *f) { return 0; }
 X void *_onexit(void *f) { return atexit(f) ? NULL : f; }
 X void *__dllonexit(void *f, void ***a, void ***b) {
   u32 n = *b - *a;
-  void **p = realloc(*a, 4 * n + 4);
+  void **p = realloc(*a, (n + 1) * sizeof *p);
   if (!p) return NULL;
   p[n] = f; *a = p; *b = p + n + 1;
   return f;
@@ -868,8 +846,8 @@ X void _seterrormode(int m) {}
 
 typedef struct { u32 (*f)(void *); void *arg; int std; } Begin;
 static u32 STD begin(Begin *b) { Begin v = *b; free(b); u32 r = v.std ? ((u32(STD *)(void *))v.f)(v.arg) : (v.f(v.arg), 0); return r; }
-X u32 _beginthreadex(void *s, u32 stack, void *f, void *arg, u32 fl, u32 *id) { Begin *b = malloc(sizeof *b); b->f = f; b->arg = arg; b->std = 1; return (u32)CreateThread(s, stack, begin, b, fl, id); }
-X u32 _beginthread(void *f, u32 stack, void *arg) { Begin *b = malloc(sizeof *b); b->f = f; b->arg = arg; b->std = 0; void *h = CreateThread(NULL, stack, begin, b, 0, NULL); if (!h) return ~0u; return (u32)h; }
+X uptr _beginthreadex(void *s, u32 stack, void *f, void *arg, u32 fl, u32 *id) { Begin *b = malloc(sizeof *b); b->f = f; b->arg = arg; b->std = 1; return (uptr)CreateThread(s, stack, begin, b, fl, id); }
+X uptr _beginthread(void *f, u32 stack, void *arg) { Begin *b = malloc(sizeof *b); b->f = f; b->arg = arg; b->std = 0; void *h = CreateThread(NULL, stack, begin, b, 0, NULL); if (!h) return -1; return (uptr)h; }
 X void _endthreadex(u32 c) { ExitThread(c); }
 X void _endthread(void) { ExitThread(0); }
 
@@ -897,7 +875,7 @@ static int split_w(const wch *s, wch **v, wch *b, u8 *globs) {
   return n;
 }
 static wch **glob(wch **v, int *n, u8 *g) {
-  wch **o = calloc(*n + 1, 4); int k = 0, cap = *n;
+  wch **o = calloc(*n + 1, sizeof *o); int k = 0, cap = *n;
   for (int i = 0; i < *n; i++) {
     int from = k;
     if (g[i]) {
@@ -906,13 +884,13 @@ static wch **glob(wch **v, int *n, u8 *g) {
       if (h != (void *)-1) {
         do {
           if (d.name[0] == '.' && (!d.name[1] || d.name[1] == '.' && !d.name[2])) continue;
-          if (k + *n - i >= cap) { cap = cap * 2 + 16; o = realloc(o, 4 * cap + 4); }
+          if (k + *n - i >= cap) { cap = cap * 2 + 16; o = realloc(o, (cap + 1) * sizeof *o); }
           u32 m = cut - v[i]; o[k] = malloc(2 * (m + wcslen(d.name) + 1)); memcpy(o[k], v[i], 2 * m); wcscpy(o[k++] + m, d.name);
         } while (FindNextFileW(h, &d));
         FindClose(h);
       }
     }
-    if (k == from) { if (k + *n - i >= cap) { cap = cap * 2 + 16; o = realloc(o, 4 * cap + 4); } o[k++] = v[i]; }
+    if (k == from) { if (k + *n - i >= cap) { cap = cap * 2 + 16; o = realloc(o, (cap + 1) * sizeof *o); } o[k++] = v[i]; }
   }
   o[k] = NULL; *n = k;
   return o;
@@ -922,7 +900,7 @@ static void args(int expand) {
   int n = raw_n;
   __wargv = expand ? glob(raw_v, &n, raw_g) : raw_v;
   __argc = n;
-  __argv = calloc(n + 1, 4);
+  __argv = calloc(n + 1, sizeof(void *));
   for (int i = 0; i < n; i++) { u32 k = wcslen(__wargv[i]); __argv[i] = malloc(k + 1); for (u32 j = 0; j <= k; j++) __argv[i][j] = to_ansi(__wargv[i][j]); }
 }
 X int __getmainargs(int *c, char ***v, char ***e, int g, int *si) { args(g); *c = __argc; *v = __argv; *e = _environ; if (si) new_mode = *si; return 0; }
@@ -954,42 +932,56 @@ void *ti_vt[] = {ti_del};
 int THIS ti_eq(TypeInfo *a, TypeInfo *b) { return !strcmp(a->raw + 1, b->raw + 1); }
 int THIS ti_ne(TypeInfo *a, TypeInfo *b) { return !ti_eq(a, b); }
 const char *THIS ti_raw(TypeInfo *a) { return a->raw; }
-void *cxx_new(u32 n) { for (;;) { void *p = HeapAlloc(NULL, 0, n); if (p || !_callnewh(n)) return p; } }
+void *cxx_new(uptr n) { for (;;) { void *p = !SMALL(n) ? NULL : HeapAlloc(NULL, 0, n); if (p || !_callnewh(n)) return p; } }
 void cxx_delete(void *p) { free(p); }
 // dynamic_cast와 typeid. 컴파일러가 클래스마다 심어 둔 족보를 따라간다.
+#ifdef _WIN64 // 표의 주소가 "실행 파일 머리에서 몇 번째"다. 머리는 표에 적힌 자기 자리로 거꾸로 구한다
+typedef u32 Link;
+typedef struct { u32 type, n; int md, pd, vd; u32 attr; } Base;
+typedef struct { u32 sig, attr, n, list; } Tree;
+typedef struct { u32 sig, off, cd, type, tree, self; } Loc;
+#define PART(T, l, at) ((T *)((uptr)(l) - (l)->self + (u32)(at)))
+#else
 typedef struct { TypeInfo *type; u32 n; int md, pd, vd; u32 attr; } Base;
-typedef struct { u32 sig, attr, n; Base **list; } Tree;
+typedef Base *Link;
+typedef struct { u32 sig, attr, n; Link *list; } Tree;
 typedef struct { u32 sig, off, cd; TypeInfo *type; Tree *tree; } Loc;
+#define PART(T, l, at) ((T *)(at))
+#endif
 static Loc *loc_of(void *o) { return (*(Loc ***)o)[-1]; }
-X void *__RTtypeid(void *o) { return o ? loc_of(o)->type : NULL; }
+X void *__RTtypeid(void *o) { return o ? PART(TypeInfo, loc_of(o), loc_of(o)->type) : NULL; }
 X void *__RTCastToVoid(void *o) { return o ? (char *)o - loc_of(o)->off : NULL; }
 X void *__RTDynamicCast(void *o, int off, TypeInfo *from, TypeInfo *to, int ref) {
   if (!o) return NULL;
   Loc *l = loc_of(o);
   char *whole = (char *)o - l->off - (l->cd ? *(int *)((char *)o - l->cd) : 0);
-  for (u32 i = 0; i < l->tree->n; i++) {
-    Base *b = l->tree->list[i];
-    if (!strcmp(b->type->raw, to->raw) && !(b->attr & 1)) { char *q = whole; if (b->pd >= 0) { q += b->pd; q += *(int *)(*(char **)q + b->vd); } return q + b->md; }
+  Tree *t = PART(Tree, l, l->tree);
+  for (u32 i = 0; i < t->n; i++) {
+    Base *b = PART(Base, l, PART(Link, l, t->list)[i]);
+    if (!strcmp(PART(TypeInfo, l, b->type)->raw, to->raw) && !(b->attr & 1)) { char *q = whole; if (b->pd >= 0) { q += b->pd; q += *(int *)(*(char **)q + b->vd); } return q + b->md; }
   }
   return NULL;
 }
 #include "crt_eh.h"
 #include "crt_more.h"
+#include "crt_mb.h"
 #include "crt_loc.h"
 #include "crt_extra.h"
 
 int STD DllMain(void *h, u32 why, void *r) {
+  // 끝날 때. exit를 거치지 않고(제 C 라이브러리를 품은 프로그램이 ExitProcess로) 끝나도 남은 출력은 나가야 한다
+  if (!why && r) fflush(NULL);
   if (why != 1) return 1;
   start_tick = GetTickCount();
   slot = TlsAlloc();
-  for (int i = 0; i < 48; i++) InitializeCriticalSection(locks[i]);
+  for (int i = 0; i < 48; i++) InitializeCriticalSection(locks + i);
   ctype_init();
   io_init();
   u32 os = GetVersion(); _winmajor = os & 255; _winminor = os >> 8 & 255; _osver = os >> 16; _winver = _winmajor << 8 | _winminor;
   _acmdln = GetCommandLineA();
   _wcmdln = GetCommandLineW();
   u32 n = wcslen(_wcmdln);
-  raw_v = calloc(n / 2 + 3, 4); raw_g = calloc(n / 2 + 3, 1);
+  raw_v = calloc(n / 2 + 3, sizeof *raw_v); raw_g = calloc(n / 2 + 3, 1);
   raw_n = split_w(_wcmdln, raw_v, malloc(4 * n + 8), raw_g);
   args(0);
   _pgmptr = __argv[0]; _wpgmptr = __wargv[0];

@@ -1,6 +1,7 @@
 //! 실행 파일(PE) 읽기와 메모리에 올리기.
 use crate::cpu::API_BASE;
 use crate::mem::{self, Mem};
+use crate::win::shape::at;
 use crate::win::{self, dll_name, Kernel, Module, Tls};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -11,6 +12,9 @@ pub struct Image<'a> {
     pub entry: u32,
     pub size: u32,
     pub dll: bool,
+    pub long: bool,
+    /// 원하는 주소의 위쪽 32비트. 64비트 파일은 4GB 밖을 바라는 일이 많다.
+    high: u32,
     /// 다른 자리에는 올릴 수 없다고 스스로 적어 둔 파일
     fixed: bool,
     head: u32,
@@ -59,17 +63,19 @@ impl<'a> Image<'a> {
         if b.get(pe..pe + 4) != Some(b"PE\0\0") {
             return Err("도스 시절 프로그램이라 돌릴 수 없어요".into());
         }
-        match rd(b, pe + 4, 2)? {
-            0x14c => {}
-            0x8664 => return Err("64비트 프로그램은 아직 돌릴 수 없어요. 32비트만 돼요".into()),
+        let long = match rd(b, pe + 4, 2)? {
+            0x14c => false,
+            0x8664 => true,
             m => return Err(format!("이 CPU용 프로그램은 돌릴 수 없어요({m:#x})")),
-        }
+        };
         let (ns, osz) = (rd(b, pe + 6, 2)? as usize, rd(b, pe + 20, 2)? as usize);
         let op = pe + 24;
-        let nd = rd(b, op + 92, 4)?.min(16) as usize;
+        // 64비트 머리글은 주소와 크기 몇 칸이 8바이트라 뒤쪽이 16바이트 밀린다
+        let tail = op + if long { 108 } else { 92 };
+        let nd = rd(b, tail, 4)?.min(16) as usize;
         let mut dirs = vec![(0, 0); 16];
         for (i, d) in dirs.iter_mut().enumerate().take(nd) {
-            *d = (rd(b, op + 96 + 8 * i, 4)?, rd(b, op + 100 + 8 * i, 4)?);
+            *d = (rd(b, tail + 4 + 8 * i, 4)?, rd(b, tail + 8 + 8 * i, 4)?);
         }
         if dirs[14].0 != 0 {
             return Err(".NET 프로그램은 아직 돌릴 수 없어요".into());
@@ -91,7 +97,9 @@ impl<'a> Image<'a> {
         }
         Ok(Image {
             b,
-            base: rd(b, op + 28, 4)?,
+            base: rd(b, op + if long { 24 } else { 28 }, 4)?,
+            high: if long { rd(b, op + 28, 4)? } else { 0 },
+            long,
             entry: rd(b, op + 16, 4)?,
             size,
             dll: rd(b, pe + 22, 2)? & 0x2000 != 0,
@@ -102,12 +110,16 @@ impl<'a> Image<'a> {
         })
     }
 
+    /// 정해진 자리에서만 도는가
+    fn stuck(&self) -> bool {
+        self.fixed || self.dirs[5].1 == 0 && !self.dll
+    }
     /// 메모리에 올리고 모듈 정보를 돌려준다. 가져오기 연결과 쪽 보호는 `link`가 한다.
     pub fn load(&self, m: &mut Mem, path: &str) -> Result<Module, String> {
         let mut base = self.base;
         let busy = |m: &Mem, a: u32| (0..self.size.div_ceil(4096)).any(|i| m.prot(a.wrapping_add(i * 4096)).is_some());
         if base < 0x10000 || base.checked_add(self.size).is_none_or(|e| e > API_BASE) || busy(m, base) {
-            if self.fixed || self.dirs[5].1 == 0 && !self.dll {
+            if self.stuck() {
                 return Err("정해진 주소에 올릴 수 없는 프로그램이에요".into());
             }
             base = m.find_free(0x1000_0000, self.size).ok_or("메모리가 모자라요")?;
@@ -123,7 +135,9 @@ impl<'a> Image<'a> {
             m.poke(base + s.va, b);
         }
         let g = |m: &Mem, a: u32| m.read(base.wrapping_add(a), 4).map_err(|_| "실행 파일 안의 주소가 이상해요".to_string());
-        let delta = base.wrapping_sub(self.base);
+        // 4GB 밖을 바라던 파일도 아래로 옮긴다. 옮길 수 없는 exe만 위쪽 주소를 그대로 쓴다(Kernel::far).
+        let want = (self.high as u64) << 32 | self.base as u64;
+        let delta = if self.stuck() { 0 } else { (base as u64).wrapping_sub(want) };
         if delta != 0 {
             let (mut p, end) = (self.dirs[5].0, self.dirs[5].0 + self.dirs[5].1);
             while p + 8 <= end {
@@ -133,10 +147,11 @@ impl<'a> Image<'a> {
                 }
                 for i in (8..n).step_by(2) {
                     let e = m.read(base + p + i, 2).map_err(|_| "재배치 정보가 이상해요")?;
-                    if e >> 12 == 3 {
+                    // 3은 4바이트 주소, 10은 8바이트 주소
+                    if let n @ 1.. = match e >> 12 { 3 => 4, 10 => 8, _ => 0 } {
                         let a = base + page + (e & 0xfff);
-                        let v = m.read(a, 4).map_err(|_| "재배치 정보가 이상해요")?;
-                        m.poke(a, &v.wrapping_add(delta).to_le_bytes());
+                        let v = m.load(a, n).map_err(|_| "재배치 정보가 이상해요")?;
+                        m.poke(a, &v.wrapping_add(delta).to_le_bytes()[..n as usize]);
                     }
                 }
                 p += n;
@@ -148,15 +163,17 @@ impl<'a> Image<'a> {
         let mut calls = vec![];
         if self.dirs[9].1 != 0 {
             let d = base + self.dirs[9].0;
-            let g = |i: u32| m.read(d + 4 * i, 4).unwrap_or(0);
-            let (from, to, index, list, zero) = (g(0), g(1), g(2), g(3), g(4));
+            let w = if self.long { 8 } else { 4 };
+            let g = |i: u32| m.load(d + w * i, w).unwrap_or(0) as u32;
+            let (from, to, index, list) = (g(0), g(1), g(2), g(3));
+            let zero = m.read(d + 4 * w, 4).unwrap_or(0);
             let init = m.read_bytes(from, to.saturating_sub(from).min(1 << 20)).unwrap_or_default();
             tls = Some(Tls { slot: 0, index, init: Rc::new(init), zero: zero.min(1 << 20) });
             if list != 0 {
                 let mut p = list;
-                while let Ok(f @ 1..) = m.read(p, 4) {
-                    calls.push(f);
-                    p += 4;
+                while let Ok(f @ 1..) = m.load(p, w) {
+                    calls.push(f as u32);
+                    p += w;
                 }
             }
         }
@@ -180,6 +197,7 @@ impl<'a> Image<'a> {
     fn link(&self, m: &mut Mem, k: &mut Kernel, base: u32, inits: &mut Vec<(u32, u32)>) -> Result<(), String> {
         let bad = |_| "가져오기 표가 이상해요".to_string();
         let (mut most, mut loads, mut finds) = (0, false, false);
+        let w = k.cell();
         if self.dirs[1].1 != 0 {
             let mut d = base + self.dirs[1].0;
             loop {
@@ -190,19 +208,19 @@ impl<'a> Image<'a> {
                 let dll = dll_name(&text(m, base + dll));
                 ensure(m, k, &dll, inits)?;
                 let names = if names == 0 { iat } else { names };
-                for i in (0..).step_by(4) {
-                    let e = m.read(base + names + i, 4).map_err(bad)?;
+                for i in (0..).step_by(w as usize) {
+                    let e = m.load(base + names + i, w).map_err(bad)?;
                     if e == 0 {
                         break;
                     }
-                    let name = if e >> 31 == 1 { format!("#{}", e & 0xffff) } else { text(m, base + e + 2) };
+                    let name = if e >> (8 * w - 1) == 1 { format!("#{}", e & 0xffff) } else { text(m, base + e as u32 + 2) };
                     if dll != "kernel32.dll" {
-                        most = most.max(i / 4 + 1);
+                        most = most.max(i / w + 1);
                     }
                     loads |= name == "LoadLibraryA";
                     finds |= name == "GetProcAddress";
                     let a = resolve(m, k, &dll, &name, inits)?;
-                    m.poke(base + iat + i, &a.to_le_bytes());
+                    m.poke(base + iat + i, &k.cell_bytes(a));
                 }
                 d += 20;
             }
@@ -219,11 +237,13 @@ impl<'a> Image<'a> {
             }
         }
         // 진짜 윈도우는 DLL을 올리면서 "스택이 넘쳤나" 확인하는 값을 새로 뽑아 넣는다. 처음 값 그대로 두면 프로그램이 넘친 줄 알고 멈춘다.
-        if self.dirs[10].1 > 0x3c {
-            if let Ok(at) = m.read(base.wrapping_add(self.dirs[10].0 + 0x3c), 4) {
-                if m.read(at, 4) == Ok(0xbb40_e64e) {
-                    let v = k.random(4);
-                    m.poke(at, &[v[0], v[1], 0, 0]);
+        let spot = k.pick((0x3c, 0x58));
+        if self.dirs[10].1 > spot {
+            if let Ok(at) = m.read(base.wrapping_add(self.dirs[10].0 + spot), 4) {
+                if m.load(at, w) == Ok(if self.long { 0x2b99_2ddf_a232 } else { 0xbb40_e64e }) {
+                    // 위쪽 두 바이트는 진짜 윈도우도 0으로 둔다
+                    let v = if self.long { [k.random(6), vec![0; 2]].concat() } else { [&k.random(4)[..2], &[0; 2]].concat() };
+                    m.poke(at, &v);
                 }
             }
         }
@@ -263,7 +283,8 @@ fn exports(m: &Mem, base: u32, (d, dn): (u32, u32)) -> Option<Exports> {
 }
 
 /// 우리가 C로 쓴 DLL들. guest/build.sh가 만든다.
-const BUILTIN: &[(&str, &[u8])] = &[
+type Files = [(&'static str, &'static [u8])];
+const BUILTIN: &Files = &[
     ("ntdll.dll", include_bytes!("../assets/ntdll.dll")),
     ("kernel32.dll", include_bytes!("../assets/kernel32.dll")),
     ("msvcrt.dll", include_bytes!("../assets/msvcrt.dll")),
@@ -294,6 +315,7 @@ const BUILTIN: &[(&str, &[u8])] = &[
     ("usp10.dll", include_bytes!("../assets/usp10.dll")),
     ("msimg32.dll", include_bytes!("../assets/msimg32.dll")),
 ];
+include!("pe64.rs");
 /// 가짜 윈도우에 처음부터 들어 있는 프로그램들. 첫째 파일 하나가 제 이름을 보고 노릇을 바꾼다(guest/tools/tools.c).
 pub const TOOLS: &[(&[u8], &str)] = &[
     (
@@ -304,7 +326,7 @@ pub const TOOLS: &[(&[u8], &str)] = &[
 ];
 
 /// 여러 이름으로 불리는 C 라이브러리는 하나가 대신한다.
-pub fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
+pub fn builtin(name: &str, long: bool) -> Option<&'static (&'static str, &'static [u8])> {
     let crt = matches!(name, "ucrtbase.dll" | "vcruntime140.dll" | "crtdll.dll" | "msvcrt40.dll" | "msvcrt20.dll") || name.starts_with("msvcr") && !name.trim_end_matches(".dll").ends_with('d');
     let want = match name {
         _ if crt => "msvcrt.dll",
@@ -314,7 +336,7 @@ pub fn builtin(name: &str) -> Option<&'static (&'static str, &'static [u8])> {
         "cryptsp.dll" | "cryptbase.dll" => "advapi32.dll",
         _ => name,
     };
-    BUILTIN.iter().find(|b| b.0 == want)
+    if long { BUILTIN64 } else { BUILTIN }.iter().find(|b| b.0 == want)
 }
 
 /// DLL을 메모리에 올린다. 이미 있으면 그 자리를 돌려준다. 새로 올린 DLL의 시작 함수는 inits에 순서대로 쌓인다.
@@ -323,7 +345,7 @@ pub fn ensure(m: &mut Mem, k: &mut Kernel, name: &str, inits: &mut Vec<(u32, u32
     if let Some(d) = k.modules.iter().find(|d| d.name == key) {
         return Ok(Some(d.base));
     }
-    let own = builtin(&key);
+    let own = builtin(&key, k.long);
     // 윈도우가 늘 제 것을 쓰는 DLL이 아니면, 프로그램이 함께 가져온 파일이 먼저다.
     if !matches!(own, Some((n, _)) if *n == key) && !win::made(&key) {
         let mut places = vec![k.full(name), format!("{}\\{key}", win::parent(&k.exe)), k.full(&key), format!("C:\\Windows\\System32\\{key}")];
@@ -331,7 +353,7 @@ pub fn ensure(m: &mut Mem, k: &mut Kernel, name: &str, inits: &mut Vec<(u32, u32
         let path = k.env.iter().find(|(n, _)| n.eq_ignore_ascii_case("PATH")).map_or("", |v| &v.1[..]);
         places.extend(path.split(';').filter(|d| !d.is_empty()).map(|d| format!("{}\\{key}", d.trim_end_matches('\\'))));
         for p in places {
-            if let Some(b) = k.file(&p).filter(|f| f.attr & win::DIR == 0).map(|f| f.data.clone()) {
+            if let Some(b) = k.file(&p).filter(|f| f.attr & win::DIR == 0 && !Image::parse(&f.data).is_ok_and(|i| i.long != k.long)).map(|f| f.data.clone()) {
                 return add(m, k, &b, &p, inits).map(Some);
             }
         }
@@ -348,23 +370,23 @@ pub fn ensure(m: &mut Mem, k: &mut Kernel, name: &str, inits: &mut Vec<(u32, u32
         return Ok(Some(base));
     }
     if let Some(base) = win::fake(&key).filter(|b| m.prot(*b).is_none()) {
-        husk(m, base);
+        husk(m, base, k.long);
         publish(m, k, base, &key);
     }
     Ok(win::fake(&key))
 }
 
 /// 본체가 직접 처리하는 DLL에는 파일이 없다. 머리글만 있는 빈 껍데기를 만들어 둔다.
-fn husk(m: &mut Mem, base: u32) {
+fn husk(m: &mut Mem, base: u32, long: bool) {
     let mut b = vec![0u8; 0x1000];
     let mut w = |o: usize, v: &[u8]| b[o..o + v.len()].copy_from_slice(v);
     let four = |v: u32| v.to_le_bytes();
     w(0, b"MZ");
     w(0x3c, &four(0x80));
-    w(0x80, b"PE\0\0\x4c\x01");
-    w(0x94, &[0xe0, 0, 0x02, 0x21]); // 뒤에 오는 머리글의 크기, "32비트 DLL"
-    w(0x98, &[0x0b, 1]);
-    w(0xb4, &four(base));
+    w(0x80, if long { b"PE\0\0\x64\x86" } else { b"PE\0\0\x4c\x01" });
+    w(0x94, if long { &[0xf0, 0, 0x22, 0x20] } else { &[0xe0, 0, 0x02, 0x21] }); // 뒤에 오는 머리글의 크기, DLL이라는 표시
+    w(0x98, &[0x0b, if long { 2 } else { 1 }]);
+    w(if long { 0xb0 } else { 0xb4 }, &four(base));
     w(0xb8, &four(0x1000));
     w(0xbc, &four(0x200));
     w(0xc0, &[5, 0, 1, 0]);
@@ -372,7 +394,7 @@ fn husk(m: &mut Mem, base: u32) {
     w(0xd0, &four(0x1000));
     w(0xd4, &four(0x1000));
     w(0xdc, &[3, 0]);
-    w(0xf4, &four(16));
+    w(if long { 0x104 } else { 0xf4 }, &four(16));
     m.map(base, 0x1000, mem::R);
     m.poke(base, &b);
 }
@@ -420,13 +442,19 @@ fn publish(m: &mut Mem, k: &Kernel, base: u32, name: &str) {
     b.extend(text);
     m.map(to, b.len() as u32, mem::R);
     m.poke(to, &b);
-    let head = base + m.read(base + 0x3c, 4).unwrap_or(0) + 0x78;
+    let head = base + m.read(base + 0x3c, 4).unwrap_or(0) + k.pick((0x78, 0x88));
     m.poke(head, &[rva.to_le_bytes(), (b.len() as u32).to_le_bytes()].concat());
 }
 /// 실행 파일 하나를 올리고, 기대는 DLL까지 모두 이어 준다.
 pub fn add(m: &mut Mem, k: &mut Kernel, b: &[u8], path: &str, inits: &mut Vec<(u32, u32)>) -> Result<u32, String> {
     let img = Image::parse(b)?;
+    if img.long != k.long {
+        return Err(if img.long { "64비트 DLL이라 32비트 프로그램에 올릴 수 없어요" } else { "32비트 DLL이라 64비트 프로그램에 올릴 수 없어요" }.into());
+    }
     let mut md = img.load(m, path)?;
+    if img.long && img.high != 0 && img.stuck() {
+        k.far = (img.high, md.base, md.size);
+    }
     if let Some(t) = &mut md.tls {
         t.slot = k.next_slot;
         k.next_slot += 1;
@@ -473,21 +501,22 @@ pub fn tls_room(m: &mut Mem, k: &mut Kernel, teb: u32) {
         m.poke(a, &vec![0; n as usize]);
         Some(a)
     };
-    let mut table = m.read(teb + 0x2c, 4).unwrap_or(0);
+    let (spot, w) = (teb + k.pick(at::STORE), k.cell());
+    let mut table = m.load(spot, w).unwrap_or(0) as u32;
     if table == 0 {
-        let Some(t) = get(m, k, 256) else { return };
-        m.poke(teb + 0x2c, &t.to_le_bytes());
+        let Some(t) = get(m, k, 64 * w) else { return };
+        m.poke(spot, &k.cell_bytes(t));
         table = t;
     }
     let all: Vec<Tls> = k.modules.iter().filter_map(|d| d.tls.clone()).collect();
     for t in all {
-        let at = table + 4 * t.slot.min(63);
-        if m.read(at, 4) != Ok(0) {
+        let at = table + w * t.slot.min(63);
+        if m.load(at, w) != Ok(0) {
             continue;
         }
         let Some(a) = get(m, k, t.init.len() as u32 + t.zero + 8) else { return };
         m.poke(a, &t.init);
-        m.poke(at, &a.to_le_bytes());
+        m.poke(at, &k.cell_bytes(a));
     }
 }
 
@@ -506,7 +535,7 @@ pub fn text(m: &Mem, a: u32) -> String {
 pub fn export(m: &mut Mem, k: &mut Kernel, base: u32, name: &str, inits: &mut Vec<(u32, u32)>) -> Result<Option<u32>, String> {
     let Some(mut d) = k.modules.iter().find(|d| d.base == base).cloned() else { return Ok(None) };
     if d.stub.is_some() && d.exports.is_empty() {
-        let head = base.wrapping_add(m.read(base + 0x3c, 4).unwrap_or(0) + 0x78);
+        let head = base.wrapping_add(m.read(base + 0x3c, 4).unwrap_or(0) + k.pick((0x78, 0x88)));
         let at = (m.read(head, 4).unwrap_or(0), m.read(head + 4, 4).unwrap_or(0));
         if let Some((names, ords, fwd)) = exports(m, base, at).filter(|e| !e.0.is_empty()) {
             (d.exports, d.ords, d.fwd) = (Rc::new(names), Rc::new(ords), Rc::new(fwd));
@@ -515,7 +544,7 @@ pub fn export(m: &mut Mem, k: &mut Kernel, base: u32, name: &str, inits: &mut Ve
     }
     let o = match name.strip_prefix('#') {
         // 우리가 만든 DLL의 번호는 진짜와 다르다. 진짜 번호의 이름은 win::by_number가 안다.
-        Some(_) if builtin(&d.name).is_some() && d.path.starts_with("C:\\Windows\\") => None,
+        Some(_) if builtin(&d.name, k.long).is_some() && d.path.starts_with("C:\\Windows\\") => None,
         Some(n) => n.parse().ok(),
         None => d.exports.get(name).copied(),
     };
@@ -540,7 +569,7 @@ pub fn resolve(m: &mut Mem, k: &mut Kernel, dll: &str, name: &str, inits: &mut V
     }
     let name = win::by_number(dll, name);
     // shfolder.dll처럼 다른 DLL의 별명이면 본이름의 표에서 찾는다.
-    if let Some(i) = win::find_api(builtin(dll).map_or(dll, |b| b.0), name) {
+    if let Some(i) = win::find_api(builtin(dll, k.long).map_or(dll, |b| b.0), name) {
         return Ok(API_BASE + 16 * i);
     }
     // ntdll에서 Zw…와 Nt…는 같은 함수의 두 이름이다.
@@ -574,8 +603,10 @@ fn list(m: &mut Mem, k: &Kernel) -> Result<(), String> {
     all.dedup_by_key(|d| d.base);
     let n = all.len().min(200) as u32;
     let mut put = |a: u32, b: &[u8]| m.write_bytes(a, b).map_err(|_| "DLL 목록을 적지 못했어요".to_string());
-    let four = |v: &[u32]| v.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
-    let at = |i: u32| LDR + 0x40 + 0x60 * i;
+    // 고리 하나는 앞과 뒤 두 칸이고, 항목 하나는 고리 셋으로 시작한다
+    let w = k.cell();
+    let (heads, room) = (k.pick((0x0c, 0x10)), k.pick((0x60, 0xa0)));
+    let at = |i: u32| LDR + 0x80 + room * i;
     let mut text = at(n);
     for (i, d) in all.iter().take(n as usize).enumerate() {
         let i = i as u32;
@@ -587,18 +618,19 @@ fn list(m: &mut Mem, k: &Kernel) -> Result<(), String> {
         let len = name.len() as u32 - 2;
         let base = 2 * d.path.rsplit('\\').next().unwrap_or("").encode_utf16().count() as u32;
         let mut e = vec![];
-        for o in [0, 8, 16] {
-            let head = LDR + 0x0c + o;
+        for o in [0, 2 * w, 4 * w] {
+            let head = LDR + heads + o;
             e.extend([if i + 1 < n { at(i + 1) + o } else { head }, if i > 0 { at(i - 1) + o } else { head }]);
         }
-        e.extend([d.base, d.entry, d.size, len | (len + 2) << 16, text, base | (base + 2) << 16, text + len - base, 0x4004, 0xffff]);
-        put(at(i), &four(&e))?;
+        e.extend([d.base, d.entry, d.size, len, len + 2, text, base, base + 2, text + len - base, 0x4004, 0xffff, 0]);
+        put(at(i), &k.laid("ppppppppdwwpwwpdww", &e))?;
         text += name.len() as u32 + 2 & !3;
     }
     // 준비된 순서 목록에는 프로그램 자신이 없다
-    put(LDR, &four(&[0x30, 1, 0, at(0), at(n - 1), at(0) + 8, at(n - 1) + 8, at(1.min(n - 1)) + 16, at(n - 1) + 16]))?;
+    let (seen, init) = (2 * w, 4 * w);
+    put(LDR, &k.laid("ddppppppp", &[k.pick((0x30, 0x58)), 1, 0, at(0), at(n - 1), at(0) + seen, at(n - 1) + seen, at(1.min(n - 1)) + init, at(n - 1) + init]))?;
     if n > 1 {
-        put(at(1) + 20, &four(&[LDR + 0x1c]))?;
+        put(at(1) + init + w, &k.cell_bytes(LDR + heads + init))?;
     }
     Ok(())
 }

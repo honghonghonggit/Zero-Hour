@@ -3,8 +3,8 @@
 #pragma once
 enum { HKLM = 0x80000002, HKU = 0x80000003 };
 static struct {
-  u32 (STD *open)(u32, const wch *, u32, u32, u32 *);
-  u32 (STD *create)(u32, const wch *, u32, void *, u32, u32, void *, u32 *, u32 *);
+  u32 (STD *open)(u32, const wch *, u32, u32, uptr *);
+  u32 (STD *create)(u32, const wch *, u32, void *, u32, u32, void *, uptr *, u32 *);
   u32 (STD *get)(u32, const wch *, u32 *, u32 *, void *, u32 *);
   u32 (STD *set)(u32, const wch *, u32, u32, const void *, u32);
   u32 (STD *unset)(u32, const wch *);
@@ -31,9 +31,9 @@ static u32 reg_path(const Attr *a, u32 *root, wch *b, u32 cap, const wch **sub) 
   if ((r = after(b, L"\\Registry\\User"))) { *root = HKU; *sub = r; return 0; }
   return *b == '\\' ? 0xC0000034 : 0xC000003B;
 }
-u32 API NtOpenKeyEx(u32 *h, u32 acc, const Attr *a, u32 opt) { wch b[600]; const wch *s; u32 r, e = reg_path(a, &r, b, 600, &s); if (e) return e; reg_ready(); return reg_error(reg.open(r, s, 0, acc, h)); }
-u32 API NtOpenKey(u32 *h, u32 acc, const Attr *a) { return NtOpenKeyEx(h, acc, a, 0); }
-u32 API NtCreateKey(u32 *h, u32 acc, const Attr *a, u32 title, const Str *cls, u32 opt, u32 *how) {
+u32 API NtOpenKeyEx(uptr *h, u32 acc, const Attr *a, u32 opt) { wch b[600]; const wch *s; u32 r, e = reg_path(a, &r, b, 600, &s); if (e) return e; reg_ready(); return reg_error(reg.open(r, s, 0, acc, h)); }
+u32 API NtOpenKey(uptr *h, u32 acc, const Attr *a) { return NtOpenKeyEx(h, acc, a, 0); }
+u32 API NtCreateKey(uptr *h, u32 acc, const Attr *a, u32 title, const Str *cls, u32 opt, u32 *how) {
   wch b[600]; const wch *s; u32 r, e = reg_path(a, &r, b, 600, &s); if (e) return e;
   reg_ready();
   return reg_error(reg.create(r, s, 0, NULL, opt, acc, NULL, h, how));
@@ -103,7 +103,7 @@ static u32 give_key(u32 h, u32 kind, const wch *n, u64 when, u32 *o, u32 cap, u3
   return 0;
 }
 u32 API NtEnumerateKey(u32 h, u32 i, u32 kind, u32 *o, u32 cap, u32 *need) {
-  wch b[300]; u32 c = 300, e, s; u64 t = 0; reg_ready();
+  wch b[300]; u32 c = 300, e; uptr s; u64 t = 0; reg_ready();
   if ((e = reg.key(h, i, b, &c, NULL, NULL, NULL, &t))) return reg_error(e);
   if (kind == 2) { if ((e = reg.open(h, b, 0, 0x20019, &s))) return reg_error(e); e = give_key(s, kind, b, t, o, cap, need); CloseHandle(s); return e; }
   return give_key(h, kind, b, t, o, cap, need);
@@ -117,10 +117,10 @@ u32 API NtQueryKey(u32 h, u32 kind, u32 *o, u32 cap, u32 *need) {
 }
 static const wch MY_KEY[] = L"\\REGISTRY\\USER\\S-1-5-21-23112-8230-4645-1000";
 u32 API RtlFormatCurrentUserKeyPath(Str *o) { o->len = sizeof MY_KEY - 2; o->cap = sizeof MY_KEY; memcpy(o->p = HeapAlloc(NULL, 0, sizeof MY_KEY), MY_KEY, sizeof MY_KEY); return 0; }
-u32 API RtlOpenCurrentUser(u32 acc, u32 *h) { reg_ready(); return reg_error(reg.open(0x80000001, L"", 0, acc, h)); }
+u32 API RtlOpenCurrentUser(u32 acc, uptr *h) { reg_ready(); return reg_error(reg.open(0x80000001, L"", 0, acc, h)); }
 
 // 레지스트리의 정해진 자리에서 값 하나를 다루는 짧은 길
-static u32 rel(u32 where, const wch *p, u32 acc, int make, u32 *h) {
+static u32 rel(u32 where, const wch *p, u32 acc, int make, uptr *h) {
   static const wch *const R[] = {NULL, L"\\Registry\\Machine\\System\\CurrentControlSet\\Services\\", L"\\Registry\\Machine\\System\\CurrentControlSet\\Control\\", L"\\Registry\\Machine\\Software\\Microsoft\\Windows NT\\CurrentVersion\\", L"\\Registry\\Machine\\Hardware\\DeviceMap\\", L"\\Registry\\User\\S-1-5-21-23112-8230-4645-1000\\"};
   wch b[600]; u32 n = 0; where &= ~0x80000000;
   if (where & 0x40000000) return DuplicateHandle(~0u, (u32)p, ~0u, h, 0, 0, 2) ? 0 : BAD_HANDLE;
@@ -128,17 +128,17 @@ static u32 rel(u32 where, const wch *p, u32 acc, int make, u32 *h) {
   if (R[where]) for (; R[where][n]; n++) b[n] = R[where][n];
   for (; *p && n < 598; n++) b[n] = *p++;
   b[n] = 0;
-  Str s = {2 * n, 2 * n, b}; Attr a = {24, 0, &s};
+  Str s = {2 * n, 2 * n, b}; Attr a = {sizeof a, 0, &s};
   return make ? NtCreateKey(h, acc, &a, 0, NULL, 0, NULL) : NtOpenKey(h, acc, &a);
 }
-u32 API RtlWriteRegistryValue(u32 where, const wch *p, const wch *n, u32 ty, const void *d, u32 z) { u32 h, e = rel(where, p, 0x2001f, 1, &h); if (e) return e; e = reg_error(reg.set(h, n, 0, ty, d, z)); CloseHandle(h); return e; }
-u32 API RtlDeleteRegistryValue(u32 where, const wch *p, const wch *n) { u32 h, e = rel(where, p, 0x2001f, 0, &h); if (e) return e; e = reg_error(reg.unset(h, n)); CloseHandle(h); return e; }
-u32 API RtlCheckRegistryKey(u32 where, const wch *p) { u32 h, e = rel(where, p, 0x20019, 0, &h); if (!e) CloseHandle(h); return e; }
-u32 API RtlCreateRegistryKey(u32 where, const wch *p) { u32 h, e = rel(where, p, 0x2001f, 1, &h); if (!e) CloseHandle(h); return e; }
+u32 API RtlWriteRegistryValue(u32 where, const wch *p, const wch *n, u32 ty, const void *d, u32 z) { uptr h; u32 e = rel(where, p, 0x2001f, 1, &h); if (e) return e; e = reg_error(reg.set(h, n, 0, ty, d, z)); CloseHandle(h); return e; }
+u32 API RtlDeleteRegistryValue(u32 where, const wch *p, const wch *n) { uptr h; u32 e = rel(where, p, 0x2001f, 0, &h); if (e) return e; e = reg_error(reg.unset(h, n)); CloseHandle(h); return e; }
+u32 API RtlCheckRegistryKey(u32 where, const wch *p) { uptr h; u32 e = rel(where, p, 0x20019, 0, &h); if (!e) CloseHandle(h); return e; }
+u32 API RtlCreateRegistryKey(u32 where, const wch *p) { uptr h; u32 e = rel(where, p, 0x2001f, 1, &h); if (!e) CloseHandle(h); return e; }
 // 표에 적힌 값을 차례로 읽어 함수에 건네거나 바로 채운다
 typedef struct { u32 (STD *f)(const wch *, u32, void *, u32, void *, void *); u32 flags; const wch *name; void *arg; u32 ty; void *def; u32 z; } Query;
 u32 API RtlQueryRegistryValues(u32 where, const wch *p, Query *t, void *ctx, void *env) {
-  u32 h, e = rel(where, p, 0x20019, 0, &h); if (e) return e;
+  uptr h; u32 e = rel(where, p, 0x20019, 0, &h); if (e) return e;
   for (; !e && (t->f || t->flags & 0x21); t++) {
     u32 ty = 0, z = 0, bad = !t->name || reg.get(h, t->name, NULL, &ty, NULL, &z);
     if (bad && t->flags & 4) { e = 0xC0000034; break; }

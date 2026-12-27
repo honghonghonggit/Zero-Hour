@@ -4,8 +4,8 @@ X void *_malloc_crt(u32 n) { return malloc(n); }
 X void *_calloc_crt(u32 a, u32 b) { return calloc(a, b); }
 X void *_realloc_crt(void *p, u32 n) { return realloc(p, n); }
 X void *_recalloc_crt(void *p, u32 a, u32 b) { return _recalloc(p, a, b); }
-X void *_encode_pointer(void *p) { return (void *)((u32)p ^ 0x5a4d1996); } // 진짜도 프로그램마다 정한 수를 섞을 뿐이다
-X void *_decode_pointer(void *p) { return (void *)((u32)p ^ 0x5a4d1996); }
+X void *_encode_pointer(void *p) { return (void *)((uptr)p ^ 0x5a4d1996); } // 진짜도 프로그램마다 정한 수를 섞을 뿐이다
+X void *_decode_pointer(void *p) { return (void *)((uptr)p ^ 0x5a4d1996); }
 X void *_encoded_null(void) { return _encode_pointer(NULL); }
 X void _crt_debugger_hook(int k) { }
 X void __crtUnhandledException(void *p) { }
@@ -48,8 +48,8 @@ X int _set_printf_count_output(int k) { return 0; }
 
 #define CASE_S(T, name, f, len) X int name(T *s, u32 n) { if (!s || !n) return 22; u32 i = 0; while (i < n && s[i]) i++; if (i == n) { *s = 0; return 22; } f(s); return 0; }
 CASE_S(char, _strlwr_s, _strlwr, strlen) CASE_S(char, _strupr_s, _strupr, strlen) CASE_S(wch, _wcslwr_s, _wcslwr, wcslen) CASE_S(wch, _wcsupr_s, _wcsupr, wcslen)
-X int _wgetenv_s(u32 *n, wch *b, u32 cap, const wch *k) { wch *v = _wgetenv(k); *n = v ? wcslen(v) + 1 : 0; if (b && cap) *b = 0; if (v && *n > cap) return b ? 34 : 0; if (v && b) wcscpy(b, v); return 0; }
-X int _wdupenv_s(wch **b, u32 *n, const wch *k) { wch *v = _wgetenv(k); *b = v ? _wcsdup(v) : NULL; if (n) *n = v ? wcslen(v) + 1 : 0; return 0; }
+X int _wgetenv_s(uptr *n, wch *b, u32 cap, const wch *k) { wch *v = _wgetenv(k); *n = v ? wcslen(v) + 1 : 0; if (b && cap) *b = 0; if (v && *n > cap) return b ? 34 : 0; if (v && b) wcscpy(b, v); return 0; }
+X int _wdupenv_s(wch **b, uptr *n, const wch *k) { wch *v = _wgetenv(k); *b = v ? _wcsdup(v) : NULL; if (n) *n = v ? wcslen(v) + 1 : 0; return 0; }
 /** 경로를 네 조각으로. 조각마다 자리의 크기를 받는다 */
 #define SPLIT_S(T, name, split, make, make_s, len, cpy) \
   X int name(const T *p, T *d, u32 nd, T *r, u32 nr, T *f, u32 nf, T *e, u32 ne) { \

@@ -1,10 +1,7 @@
-// C++ 라이브러리(msvcp)가 C 라이브러리에 따로 묻는 것들: 날짜 이름, 언어, 여러 바이트 글자. 언어는 언제나 "C" 하나다.
+// C++ 라이브러리(msvcp)가 C 라이브러리에 따로 묻는 것들: 날짜 이름, 언어, 여러 바이트 글자.
 
 X void _lock_locales(void) {}
 X void _unlock_locales(void) {}
-X u32 ___lc_collate_cp_func(void) { return 0; }
-static wch *no_names[6];
-X wch **___lc_locale_name_func(void) { return no_names; }
 
 /** ":Sun:Sunday:Mon:Monday…"처럼 짧은 이름과 긴 이름을 번갈아 잇는다. 받은 쪽이 free한다 */
 static char *names(const char *brief, const char *const *full, int n) {

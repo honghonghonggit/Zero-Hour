@@ -13,7 +13,7 @@ u32 K ZhPicture(const u8 *, u32, u32 *); // 그림 파일을 풀어 점들을 �
 
 enum { EMPTY, NUL, I2, I4, R4, R8, CY, DATE, BSTR, DISP, ERR, BOOL, VARI, UNK, DEC, I1 = 16, UI1, UI2, UI4, I8_, UI8, INT, UINT, ARRAY = 0x2000, BYREF = 0x4000 };
 enum { OVERFLOW_ = 0x8002000a, MISMATCH = 0x80020005, BAD_INDEX = 0x8002000b, BAD_TYPE = 0x80020008, LOCKED = 0x8002000d };
-typedef struct { u16 vt, r[3]; union { u32 w; i16 i2; i8 i1; float r4; double r8; i64 i8; u64 u8_; wch *s; void *p; struct { u32 lo, hi; }; }; } Var;
+typedef struct { u16 vt, r[3]; union { u32 w; i16 i2; i8 i1; float r4; double r8; i64 i8; u64 u8_; wch *s; void *p; struct { u32 lo, hi; }; struct { void *rec, *info; }; }; } Var; // 끝의 둘 때문에 64비트에서는 16이 아니라 24바이트다
 
 // ---- BSTR ----
 
@@ -161,7 +161,7 @@ static u32 store(u32 vt, const Var *v, void *to) {
   return MISMATCH;
 }
 static u32 size_of(u32 vt) {
-  switch (vt) { case I1: case UI1: return 1; case I2: case UI2: case BOOL: return 2; case R8: case DATE: case CY: case I8_: case UI8: return 8; case VARI: case DEC: return 16; case EMPTY: case NUL: return 0; }
+  switch (vt) { case I1: case UI1: return 1; case I2: case UI2: case BOOL: return 2; case R8: case DATE: case CY: case I8_: case UI8: return 8; case DEC: return 16; case VARI: return sizeof(Var); case EMPTY: case NUL: return 0; case BSTR: case DISP: case UNK: return sizeof(void *); }
   return 4;
 }
 
@@ -260,7 +260,7 @@ static u32 cell_copy(u32 k, u32 size, void *d, const void *s) {
   return 0;
 }
 static void cell_clear(u32 k, void *p) { if (k == BSTR) SysFreeString(*(wch **)p); else if (k == VARI) VariantClear(p); else if (k == UNK || k == DISP) com_drop(*(void **)p); }
-u32 API SafeArrayAllocDescriptor(u32 dims, Arr **o) { if (!dims || dims > 65535) return BAD_ARG; u8 *p = alloc(16 + 16 + 8 * dims); *o = (Arr *)(p + 16); (*o)->dims = dims; return 0; }
+u32 API SafeArrayAllocDescriptor(u32 dims, Arr **o) { if (!dims || dims > 65535) return BAD_ARG; u8 *p = alloc(16 + sizeof(Arr) + 8 * dims); *o = (Arr *)(p + 16); (*o)->dims = dims; return 0; }
 u32 API SafeArrayAllocDescriptorEx(u16 vt, u32 dims, Arr **o) {
   u32 e = SafeArrayAllocDescriptor(dims, o);
   if (e) return e;
@@ -323,7 +323,7 @@ u32 API SafeArrayCopy(void *p, void **o) {
   *o = NULL;
   if (!s) return 0;
   SafeArrayAllocDescriptor(s->dims, &d);
-  memcpy((u8 *)d - 16, (u8 *)s - 16, 32 + 8 * (s->dims - 1) + 8);
+  memcpy((u8 *)d - 16, (u8 *)s - 16, 16 + sizeof(Arr) + 8 * (s->dims - 1));
   d->locks = 0; d->flags &= ~(FIXED | 3); d->data = NULL;
   SafeArrayAllocData(d); *o = d;
   return SafeArrayCopyData(s, d);
@@ -437,12 +437,12 @@ u32 API OleLoadPicturePath(const wch *path, void *outer, u32 r, u32 c, const Gui
   return n;
 }
 /** 이미 있는 비트맵을 그림으로 감싼다 */
-u32 API OleCreatePictureIndirect(const u32 *d, const Guid *g, int own, void **o) {
+u32 API OleCreatePictureIndirect(const struct { u32 size, type; uptr bmp; } *d, const Guid *g, int own, void **o) {
   *o = NULL;
-  if (d && d[1] != 1) return NOT_IMPL;
+  if (d && d->type != 1) return NOT_IMPL;
   Pic *p = alloc(sizeof *p); int bm[6] = {0};
   p->o = (Obj){PIC_VT, 1}; p->type = d ? 1 : 0; p->own = own;
-  if (d) { p->bmp = d[2]; GetObjectW(p->bmp, 24, bm); p->w = bm[1]; p->h = bm[2]; }
+  if (d) { p->bmp = d->bmp; u8 b[sizeof bm + sizeof(void *)]; GetObjectW(p->bmp, sizeof b, b); memcpy(bm, b, 24); p->w = bm[1]; p->h = bm[2]; }
   u32 e = pic_ask(p, g, o);
   pic_free(p);
   return e;

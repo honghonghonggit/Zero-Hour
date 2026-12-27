@@ -69,7 +69,8 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     GetDriveTypeA 1 |x| { let a = x.a(0)?; let s = if a == 0 { "C:".into() } else { x.s::<false>(a)? }; Ok(if s.to_uppercase().starts_with("C:") { 3 } else { 1 }) };
     GetDriveTypeW 1 |x| { let a = x.a(0)?; let s = if a == 0 { "C:".into() } else { x.s::<true>(a)? }; Ok(if s.to_uppercase().starts_with("C:") { 3 } else { 1 }) };
     // 프로세스
-    ExitProcess 1 |x| { let c = x.a(0)?; process::exit(x, c) };
+    ZhExit 1 |x| { let c = x.a(0)?; process::exit(x, c) };
+    ZhLeave 1 |x| { let a = x.a(0)?; process::leave(x, a) };
     TerminateProcess 2 process::terminate;
     GetCommandLineA 0 |x| Ok(x.k.cmd_a);
     GetCommandLineW 0 |x| Ok(x.k.cmd_w);
@@ -120,15 +121,17 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     InterlockedCompareExchange 3 |x| { let c = x.a(2)?; let p = x.a(0)?; let v = x.m.read(p, 4)?; if v == c { let n = x.a(1)?; x.put32(p, n)?; } Ok(v) };
     TlsAlloc 0 tls_alloc;
     TlsFree 1 |x| { let i = x.a(0)?; x.k.tls &= !(1u64 << (i & 63)); Ok(TRUE) };
-    TlsGetValue 1 |x| { let i = x.a(0)? & 63; x.err(0); Ok(x.m.read(x.k.teb + 0xe10 + 4 * i, 4)?) };
-    TlsSetValue 2 |x| { let i = x.a(0)? & 63; let v = x.a(1)?; x.put32(x.k.teb + 0xe10 + 4 * i, v)?; Ok(TRUE) };
+    TlsGetValue 1 |x| { let a = slot(x)?; x.err(0); let v = x.cell_at(a)?; x.give_cell(v) };
+    TlsSetValue 2 |x| { let a = slot(x)?; let v = x.a64(1)?; x.put_cell(a, v)?; Ok(TRUE) };
     FlsAlloc 1 tls_alloc;
     FlsFree 1 |x| { let i = x.a(0)?; x.k.tls &= !(1u64 << (i & 63)); Ok(TRUE) };
-    FlsGetValue 1 |x| { let i = x.a(0)? & 63; Ok(x.m.read(x.k.teb + 0xe10 + 4 * i, 4)?) };
-    FlsSetValue 2 |x| { let i = x.a(0)? & 63; let v = x.a(1)?; x.put32(x.k.teb + 0xe10 + 4 * i, v)?; Ok(TRUE) };
+    FlsGetValue2 1 |x| { let a = slot(x)?; let v = x.cell_at(a)?; x.give_cell(v) };
+    TlsGetValue2 1 |x| { let a = slot(x)?; let v = x.cell_at(a)?; x.give_cell(v) };
+    FlsGetValue 1 |x| { let a = slot(x)?; let v = x.cell_at(a)?; x.give_cell(v) };
+    FlsSetValue 2 |x| { let a = slot(x)?; let v = x.a64(1)?; x.put_cell(a, v)?; Ok(TRUE) };
     // 시계
     GetTickCount 0 |x| { x.ret_from = Origin::Clock; x.event("시계", "", "GetTickCount".into()); Ok((x.ms() + UPTIME) as u32) };
-    GetTickCount64 0 |x| { x.ret_from = Origin::Clock; x.c.r[EDX] = 0; Ok((x.ms() + UPTIME) as u32) };
+    GetTickCount64 0 |x| { x.ret_from = Origin::Clock; let v = x.ms() + UPTIME; x.give(v) };
     QueryPerformanceCounter 1 |x| { let v = x.n; x.put(x.a(0)?, &v.to_le_bytes(), Origin::Clock)?; Ok(TRUE) };
     QueryPerformanceFrequency 1 |x| { x.put(x.a(0)?, &(PER_MS * 1000).to_le_bytes(), Origin::Other)?; Ok(TRUE) };
     GetSystemTimeAsFileTime 1 |x| { let t = now(x, 0); x.put(x.a(0)?, &t.to_le_bytes(), Origin::Clock)?; Ok(0) };
@@ -164,14 +167,13 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     ZhLoad 4 zh_load;
     ZhDrop 1 zh_drop;
     // 그 밖
-    GetLastError 0 |x| Ok(x.m.read(x.k.teb + 0x34, 4)?);
+    GetLastError 0 |x| last_error(x);
     SetLastError 1 |x| { let e = x.a(0)?; x.err(e); Ok(0) };
-    SetErrorMode 1 |_| Ok(0);
     OutputDebugStringA 1 |_| Ok(0);
     OutputDebugStringW 1 |_| Ok(0);
-    IsProcessorFeaturePresent 1 |x| Ok(matches!(x.a(0)?, 2 | 3 | 6 | 8 | 10 | 12) as u32);
-    EncodePointer 1 |x| x.a(0);
-    DecodePointer 1 |x| x.a(0);
+    IsProcessorFeaturePresent 1 |x| Ok(matches!(x.a(0)?, 2 | 3 | 6 | 8 | 10 | 12) as u32 | (x.k.long && x.a(0)? == 14) as u32);
+    EncodePointer 1 |x| { let v = x.a64(0)?; x.give_cell(v) };
+    DecodePointer 1 |x| { let v = x.a64(0)?; x.give_cell(v) };
     GetStdHandle 1 std_handle;
     SetHandleCount 1 |x| x.a(0);
     GetConsoleMode 2 |x| Ok(x.err(6));
@@ -267,7 +269,26 @@ fn create_file<const W: bool>(x: &mut Ctx) -> R {
 
 /// 자리를 따로 정해 읽고 쓰는 방식(OVERLAPPED). 가짜 PC는 늘 그 자리에서 끝낸다.
 fn overlapped(x: &Ctx, a: u32) -> Result<Option<u64>, Stop> {
-    if a == 0 { Ok(None) } else { Ok(Some(x.m.read(a + 8, 4)? as u64 | (x.m.read(a + 12, 4)? as u64) << 32)) }
+    if a == 0 { Ok(None) } else { Ok(Some(x.m.load(a + 2 * x.k.cell(), 8)?)) }
+}
+/// OVERLAPPED의 앞 두 칸: 결과와 오간 바이트 수
+pub fn over_put(x: &mut Ctx, o: u32, status: u32, n: u32) -> Result<(), Stop> {
+    x.put32(o, status)?;
+    if x.k.long {
+        x.put32(o + 4, 0)?;
+    }
+    x.put_ptr(o + x.k.cell(), n)
+}
+/// 끝나면 켤 이벤트. 맨 아래 비트는 "완료 통로에는 알리지 말라"는 표시라 뺀다.
+pub fn over_event(x: &Ctx, o: u32) -> Result<u32, Stop> {
+    Ok(x.ptr(o + 2 * x.k.cell() + 8)? & !1)
+}
+pub fn last_error(x: &Ctx) -> Result<u32, Stop> {
+    Ok(x.m.read(x.k.teb + x.k.pick(shape::at::LAST_ERROR), 4)?)
+}
+/// 스레드 저장소의 칸
+fn slot(x: &Ctx) -> Result<u32, Stop> {
+    Ok(x.k.teb + x.k.pick(shape::at::SLOTS) + x.k.cell() * (x.a(0)? & 63))
 }
 pub fn io_done(x: &mut Ctx, o: u32, count: u32, n: u32) -> R {
     x.k.last_io = n;
@@ -275,9 +296,8 @@ pub fn io_done(x: &mut Ctx, o: u32, count: u32, n: u32) -> R {
         x.put32(count, n)?;
     }
     if o != 0 {
-        x.put32(o, 0)?;
-        x.put32(o + 4, n)?;
-        let h = x.m.read(o + 16, 4)? & !1;
+        over_put(x, o, 0, n)?;
+        let h = over_event(x, o)?;
         if h != 0 {
             sched::set_event_of(x, h, true);
         }
@@ -291,14 +311,14 @@ fn io_ex(x: &mut Ctx, write: bool) -> R {
     let at = overlapped(x, o)?;
     x.err(0);
     let ok = if write { io_write(x, h, buf, n, 0, 0, at)? } else { io_read(x, h, buf, n, 0, 0, at)? };
-    let e = if ok == 0 { x.m.read(x.k.teb + 0x34, 4)? } else { 0 };
+    let e = if ok == 0 { last_error(x)? } else { 0 };
     if ok == 0 && e != 38 && e != 109 {
         return Ok(FALSE);
     }
     let done = if ok == 0 { 0 } else { x.k.last_io };
-    x.put32(o, e)?;
-    x.put32(o + 4, done)?;
-    x.k.me().apc.push((f, [e, done, o]));
+    over_put(x, o, e, done)?;
+    let v = [e as u64, done as u64, x.k.widen(o)];
+    x.k.me().apc.push((f, v));
     Ok(TRUE)
 }
 fn read_file(x: &mut Ctx) -> R {
@@ -465,10 +485,11 @@ fn set_pointer(x: &mut Ctx) -> R {
     Ok(p as u32)
 }
 fn set_pointer_ex(x: &mut Ctx) -> R {
-    let d = (x.a(2)? as i64) << 32 | x.a(1)? as i64;
-    let Some(p) = seek(x, x.a(0)?, d, x.a(4)?)? else { return Ok(FALSE) };
-    if x.a(3)? != 0 {
-        x.put(x.a(3)?, &p.to_le_bytes(), Origin::Other)?;
+    let d = x.a8(1)? as i64;
+    let Some(p) = seek(x, x.a(0)?, d, x.a(x.after(4))?)? else { return Ok(FALSE) };
+    let out = x.a(x.after(3))?;
+    if out != 0 {
+        x.put(out, &p.to_le_bytes(), Origin::Other)?;
     }
     Ok(TRUE)
 }
@@ -843,7 +864,7 @@ fn full_path<const W: bool>(x: &mut Ctx) -> R {
     let last = x.a(3)?;
     if last != 0 && n < x.a(1)? {
         let i = p.len() - base(&p).len();
-        x.put32(last, if base(&p).is_empty() { 0 } else { x.a(2)? + (p[..i].encode_utf16().count() * if W { 2 } else { 1 }) as u32 })?;
+        x.put_ptr(last, if base(&p).is_empty() { 0 } else { x.a(2)? + (p[..i].encode_utf16().count() * if W { 2 } else { 1 }) as u32 })?;
     }
     Ok(n)
 }
@@ -858,16 +879,13 @@ fn set_cwd<const W: bool>(x: &mut Ctx) -> R {
 
 // ---- 프로세스와 환경 ----
 
+/// STARTUPINFO: 크기, (남겨 둔 칸, 데스크톱, 제목), 자리와 크기 일곱 칸, 표시, 창을 어떻게 띄울지, 남겨 둔 것 둘, 표준 손잡이 셋
+pub const STARTUP: &str = "dpppddddddddwwpppp";
 fn startup_info(x: &mut Ctx) -> R {
-    let mut b = [0u8; 68];
-    b[0] = 68;
     let (flags, show) = x.k.start;
-    b[0x2c..0x30].copy_from_slice(&flags.to_le_bytes());
-    b[0x30..0x32].copy_from_slice(&(show as u16).to_le_bytes());
-    if flags & 0x100 != 0 {
-        b[0x38..].copy_from_slice(&x.k.std.map(u32::to_le_bytes).concat());
-    }
-    x.put(x.a(0)?, &b, Origin::Other)?;
+    let s = if flags & 0x100 != 0 { x.k.std } else { [0; 3] };
+    let v = [if x.k.long { 104 } else { 68 }, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, flags, show, 0, 0, s[0], s[1], s[2]];
+    x.lay(x.a(0)?, STARTUP, &v)?;
     Ok(0)
 }
 fn env_var<const W: bool>(x: &mut Ctx) -> R {
@@ -910,10 +928,8 @@ pub fn version_ex(x: &mut Ctx, min: u32) -> R {
     Ok(TRUE)
 }
 fn system_info(x: &mut Ctx) -> R {
-    let v = [0, 4096, 0x10000, 0x7ffe_ffff, 1, 1, 586, 0x10000, 6];
-    for (i, v) in v.into_iter().enumerate() {
-        x.put32(x.a(0)? + 4 * i as u32, v)?;
-    }
+    let (arch, kind) = if x.k.long { (9, 8664) } else { (0, 586) };
+    x.lay(x.a(0)?, "ddpppdddd", &[arch, 4096, 0x10000, 0x7ffe_ffff, 1, 1, kind, 0x10000, 6])?;
     Ok(0)
 }
 fn std_handle(x: &mut Ctx) -> R {
@@ -945,6 +961,13 @@ fn prot_code(p: u8) -> u32 {
 }
 fn virtual_alloc(x: &mut Ctx) -> R {
     let (a, n, how, p) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?);
+    // 가짜 PC의 메모리는 4GB 안에만 있다. 그 위의 자리를 콕 집어 달라면 이미 찬 자리라고 한다.
+    if x.k.long && x.a64(1)? >> 32 != 0 {
+        return Ok(x.err(8));
+    }
+    if x.a64(0)? != x.k.widen(a) {
+        return Ok(x.err(487));
+    }
     reserve(x, a, n, how, p)
 }
 pub fn reserve(x: &mut Ctx, a: u32, n: u32, how: u32, p: u32) -> R {
@@ -1000,12 +1023,15 @@ pub fn guard(x: &mut Ctx, a: u32, n: u32, p: u32) -> Option<u32> {
     x.m.protect(a & !0xfff, n + (a & 0xfff), prot(p));
     Some(prot_code(was))
 }
+/// MEMORY_BASIC_INFORMATION: 자리, 덩어리의 시작, 처음 권한, 길이, 상태, 권한, 종류
+pub const REGION: &str = "ppdpddd";
 fn virtual_query(x: &mut Ctx) -> R {
     let (a, out) = (x.a(0)?, x.a(1)?);
-    for (i, v) in region(x, a).into_iter().enumerate() {
-        x.put32(out + 4 * i as u32, v)?;
+    if x.k.long && x.a64(0)? != x.k.widen(a) {
+        return Ok(x.err(87));
     }
-    Ok(28)
+    let v = region(x, a);
+    x.lay(out, REGION, &v)
 }
 /// 스택의 맨 아래에서 진짜로 쓸 수 있는 데까지(예약만 된 쪽 하나, 지키는 쪽 하나)
 pub const STACK_FLOOR: u32 = 0x2000;
@@ -1070,7 +1096,7 @@ fn tls_alloc(x: &mut Ctx) -> R {
         return Ok(INVALID);
     }
     x.k.tls |= 1 << i;
-    x.put32(x.k.teb + 0xe10 + 4 * i, 0)?;
+    x.put_ptr(x.k.teb + x.k.pick(shape::at::SLOTS) + x.k.cell() * i, 0)?;
     Ok(i)
 }
 
@@ -1199,7 +1225,7 @@ fn cp_info(x: &mut Ctx) -> R {
 
 pub fn find_module(x: &Ctx, name: &str) -> Option<u32> {
     let n = dll_name(name);
-    x.k.modules.iter().find(|m| m.name == n).map(|m| m.base).or_else(|| fake(&n).filter(|b| x.m.prot(*b).is_some() || made(&n) && crate::pe::builtin(&n).is_none()))
+    x.k.modules.iter().find(|m| m.name == n).map(|m| m.base).or_else(|| fake(&n).filter(|b| x.m.prot(*b).is_some() || made(&n) && crate::pe::builtin(&n, x.k.long).is_none()))
 }
 fn module_handle<const W: bool>(x: &mut Ctx) -> R {
     let a = x.a(0)?;
@@ -1253,6 +1279,7 @@ fn zh_load(x: &mut Ctx) -> R {
         Rc::make_mut(&mut x.k.modules).iter_mut().skip(before).for_each(|m| m.raw = true);
     }
     inits.truncate(64);
+    Rc::make_mut(&mut x.k.greeted).extend(&inits);
     x.put32(list, inits.len() as u32)?;
     for (i, (f, b)) in inits.into_iter().enumerate() {
         x.put32(list + 4 + 8 * i as u32, f)?;

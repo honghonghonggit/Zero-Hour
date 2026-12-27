@@ -8,18 +8,23 @@ use crate::cpu::Cpu;
 use crate::mem::{self, loc, Mem, SHARED};
 use crate::pe::{self, Image};
 use sched::{Obj, TState, Thread, OBJ};
+use shape::at;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 const STACK: (u32, u32) = (0x0010_0000, 0x000f_0000);
 const START_CODE: u32 = 0x0020_0000;
 const ENV: u32 = 0x0021_0000;
-const TEB: u32 = 0x7ffd_e000;
+/// 64비트의 TEB는 두 쪽을 차지한다
+const TEB: (u32, u32) = (0x7ffd_e000, 0x7ffd_d000);
 const PEB: u32 = 0x7ffd_f000;
 const PARAMS: u32 = 0x0023_0000;
-const HEAP: u32 = 0x3000_0000;
+/// 64비트에서는 4GB 밖을 바라던 exe가 0x4000_0000에 놓이므로 힙을 그 뒤로 미룬다.
+const HEAP: (u32, u32) = (0x3000_0000, 0x5000_0000);
 /// 켠 사람(탐색기)의 번호와 첫 프로그램의 번호
 const EXPLORER: u32 = 1100;
+/// 명령 프롬프트에서 켰을 때 그 창의 번호
+pub const PROMPT: u32 = 1160;
 const FIRST: u32 = 1204;
 /// 끝없이 스스로를 켜는 프로그램이 브라우저까지 멈추지 않게 하는 한도: 동시에, 통틀어
 const LIMIT: (usize, usize) = (48, 400);
@@ -103,7 +108,10 @@ fn needs_ten(exe: &[u8]) -> bool {
 fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String> {
     let exe = s.exe;
     k.exe = s.path.clone();
-    if k.procs.len() == 1 && needs_ten(exe) {
+    k.long = Image::parse(exe)?.long;
+    k.x64 |= k.long;
+    // 64비트 프로그램이 켜진 PC에는 윈도우 10이 깔려 있다고 본다.
+    if k.procs.len() == 1 && (k.long || needs_ten(exe)) {
         k.os = (10, 0, 19045);
         super::advapi::upgrade(k);
     }
@@ -111,9 +119,11 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
     k.cwd = s.cwd;
     k.cmdline = s.cmdline;
     k.start = s.start;
-    k.teb = TEB;
-    k.heap.next = HEAP;
-    k.heap.end = HEAP;
+    let long = k.long;
+    let teb = k.pick(TEB);
+    k.teb = teb;
+    k.heap.next = k.pick(HEAP);
+    k.heap.end = k.heap.next;
     k.next_handle = s.handles.keys().max().map_or(0x40, |h| h.next_multiple_of(4)).max(0x40);
     k.handles = Rc::new(s.handles);
     // 창 프로그램은 표준 입출력 없이 켜진다. 있는 척하면 "창이 없는 환경"으로 알고 제 창 대신 거기에 쓰는 프로그램이 있다.
@@ -130,7 +140,7 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
 
     const RW: u8 = mem::R | mem::W;
     m.map(STACK.0, STACK.1, RW);
-    m.map(TEB, 0x2000, RW);
+    m.map(teb, PEB + 0x1000 - teb, RW);
     // 윈도우 함수의 첫 다섯 바이트를 옮겨 두고 그 자리에 자기 코드로 가는 jmp를 심는(후킹) 프로그램이 있다.
     // 그래서 자리마다 "mov eax, 번호; ret 인자"처럼 보이는 바이트를 깔아 둔다. 해독기가 이 자리들을 알아본다(decode.rs).
     let size = api_count() * 16 + 0x4000;
@@ -139,7 +149,8 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
         let mut b = [0xcc; 16];
         b[0] = 0xb8;
         b[1..5].copy_from_slice(&i.to_le_bytes());
-        b[5..8].copy_from_slice(&[0xc2, api(i).map_or(0, |a| 4 * a.args), 0]);
+        // 64비트에서는 부른 쪽이 스택을 치운다
+        b[5..8].copy_from_slice(&[0xc2, api(i).map_or(0, |a| if long { 0 } else { 4 * a.args }), 0]);
         b
     }).collect();
     m.poke(API_BASE, &slots);
@@ -158,43 +169,43 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
     (k.cmd_a, k.cmd_w, k.env_a, k.env_w) = (a, b, c, d);
 
     let w = |m: &mut Mem, a: u32, v: u32| m.poke(a, &v.to_le_bytes());
-    w(m, TEB, u32::MAX); // 예외 처리 고리의 끝
-    w(m, TEB + 4, STACK.0 + STACK.1);
-    w(m, TEB + 8, STACK.0 + super::kernel::STACK_FLOOR);
-    w(m, TEB + 0x18, TEB);
-    w(m, TEB + 0x20, k.pid());
-    w(m, TEB + 0x24, tid);
-    w(m, TEB + 0x30, PEB);
-    w(m, PEB + 0x18, 0x0030_0000);
+    k.fill_teb(m, teb, STACK, tid, PEB);
+    // 주소가 들어가는 칸. 64비트에서는 여덟 바이트다
+    let cell = |k: &Kernel, m: &mut Mem, a: u32, v: u32| m.poke(a, &k.cell_bytes(v));
+    cell(k, m, PEB + k.pick(at::HEAP), 0x0030_0000);
 
-    shared_page(m, k.os);
+    shared_page(m, k.os, k.x64);
     m.map(pe::LDR, pe::LDR_ROOM, RW);
-    w(m, PEB + 0x0c, pe::LDR);
-    w(m, PEB + 0x64, 1); // CPU 수
-    for (o, v) in [(0xa4, k.os.0), (0xa8, k.os.1), (0xac, k.os.2), (0xb0, 2), (0xb4, 3), (0xb8, 5), (0xbc, 1)] {
-        w(m, PEB + o, v);
+    cell(k, m, PEB + k.pick(at::LDR), pe::LDR);
+    w(m, PEB + k.pick(at::CPUS), 1);
+    for (i, v) in [k.os.0, k.os.1, k.os.2, 2, if window { 2 } else { 3 }, 5, 1].into_iter().enumerate() {
+        w(m, PEB + k.pick(at::VERSION) + 4 * i as u32, v);
     }
     // 켜질 때 받은 것들(RTL_USER_PROCESS_PARAMETERS)
     m.map(PARAMS, 0x1000, RW);
-    w(m, PEB + 0x10, PARAMS);
-    for (o, v) in [(0, 0x1000), (4, 0x298), (8, 1), (0x18, k.std[0]), (0x1c, k.std[1]), (0x20, k.std[2]), (0x48, k.env_w)] {
-        w(m, PARAMS + o, v);
-    }
-    let mut at = PARAMS + 0x2a0;
-    for (o, s) in [(0x24, k.cwd.clone()), (0x38, k.exe.clone()), (0x40, k.cmdline.clone())] {
+    cell(k, m, PEB + k.pick(at::PARAMS), PARAMS);
+    // 크기, 길이, 표시, 디버그 표시, 콘솔, 콘솔 표시, 입력, 출력, 오류, 지금 폴더(글자와 손잡이), DLL 폴더, 파일, 명령줄, 환경
+    let shape = "ddddpdpppwwppwwpwwpwwpp";
+    let mut v = vec![0x1000, 0x298, 1, 0, 0, 0, k.std[0], k.std[1], k.std[2]];
+    v.resize(22, 0);
+    v.push(k.env_w);
+    m.poke(PARAMS, &k.laid(shape, &v));
+    let spots = super::shape::spots(shape, long);
+    let mut at = PARAMS + 0x800;
+    for (o, s) in [(9, k.cwd.clone()), (16, k.exe.clone()), (19, k.cmdline.clone())] {
         let b: Vec<u8> = s.encode_utf16().take(300).chain([0]).flat_map(|c| c.to_le_bytes()).collect();
         let n = b.len() as u32 - 2;
         m.write_bytes(at, &b).unwrap();
-        w(m, PARAMS + o, n | (n + 2) << 16);
-        w(m, PARAMS + o + 4, at);
+        w(m, PARAMS + spots[o], n | (n + 2) << 16);
+        cell(k, m, PARAMS + spots[o + 2], at);
         at += n + 4 & !3;
     }
-    k.next_teb = TEB;
+    k.next_teb = teb;
     let obj = k.new_obj(Obj::Thread(tid));
 
     // 실행 파일을 먼저 올려야 원하는 주소를 차지한다. 기대는 DLL은 따라 올라온다.
     let mut inits = vec![];
-    k.threads.push(Thread::new(k.proc, tid, TEB, STACK, obj));
+    k.threads.push(Thread::new(k.proc, tid, teb, STACK, obj));
     let base = pe::add(m, k, exe, &s.path, &mut inits)?;
     let entry = k.modules[0].entry;
     k.procs[k.proc].image = (base, k.modules[0].size);
@@ -205,34 +216,55 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
             k.starter = pe::export(m, k, b, "ZhThreadStart", &mut inits)?.unwrap_or(0);
         }
     }
-    pe::tls_room(m, k, TEB);
-    w(m, PEB + 8, base);
+    pe::tls_room(m, k, teb);
+    cell(k, m, PEB + k.pick(at::IMAGE), base);
 
     // 시작 코드: DLL 준비 → TLS 함수 → 프로그램 → 끝내기. 가짜 PC 안의 진짜 명령이다.
+    k.greeted = Rc::new(inits.clone());
+    let kernel = pe::ensure(m, k, "kernel32.dll", &mut vec![])?.unwrap();
+    let leave = pe::export(m, k, kernel, "ExitProcess", &mut vec![])?.unwrap();
     let mut code = vec![];
-    for (f, h) in inits {
-        code.extend([0x6a, 1, 0x6a, 1, 0x68]);
-        code.extend(h.to_le_bytes());
-        code.push(0xb8);
-        code.extend(f.to_le_bytes());
+    if long {
+        code.extend([0x48, 0x83, 0xec, 0x20]); // sub rsp, 20h: 불리는 쪽이 쓸 빈 네 칸. 스택은 부르기 직전에 16의 배수여야 한다
+        for (f, h) in inits {
+            code.extend([0x48, 0xb9]); // mov rcx, 모듈
+            code.extend(k.widen(h).to_le_bytes());
+            code.extend([0xba, 1, 0, 0, 0, 0x41, 0xb8, 1, 0, 0, 0]); // mov edx, 1; mov r8d, 1
+            code.extend([0x48, 0xb8]);
+            code.extend(k.widen(f).to_le_bytes());
+            code.extend([0xff, 0xd0]);
+        }
+        for (to, v) in [(0xb9, PEB), (0xb8, entry)] {
+            code.extend([0x48, to]);
+            code.extend(k.widen(v).to_le_bytes());
+        }
+        code.extend([0xff, 0xd0, 0x89, 0xc1, 0xb8]); // call rax; mov ecx, eax; mov eax, ExitProcess
+        code.extend(leave.to_le_bytes());
         code.extend([0xff, 0xd0]);
-    }
-    for f in [entry, API_BASE + 16 * find_api("kernel32.dll", "ExitProcess").unwrap()] {
-        code.push(0xb8);
-        code.extend(f.to_le_bytes());
-        code.extend([0xff, 0xd0, 0x50]);
+    } else {
+        for (f, h) in inits {
+            code.extend([0x6a, 1, 0x6a, 1, 0x68]);
+            code.extend(h.to_le_bytes());
+            code.push(0xb8);
+            code.extend(f.to_le_bytes());
+            code.extend([0xff, 0xd0]);
+        }
+        for f in [entry, leave] {
+            code.push(0xb8);
+            code.extend(f.to_le_bytes());
+            code.extend([0xff, 0xd0, 0x50]);
+        }
     }
     m.map(START_CODE, code.len() as u32, RW);
     m.poke(START_CODE, &code);
     m.protect(START_CODE, code.len() as u32, mem::R | mem::X);
 
-    let mut cpu = Cpu::new();
+    let mut cpu = k.new_cpu(teb);
     cpu.eip = START_CODE;
-    cpu.fs = TEB;
-    cpu.r[ESP] = STACK.0 + STACK.1 - 0x100;
+    cpu.r[ESP] = (STACK.0 + STACK.1 - 0x100) as u64;
     cpu.r[EBP] = cpu.r[ESP];
-    cpu.r[EBX] = PEB; // 잠든 채로 켠 프로그램의 PEB를 여기서 찾는 코드가 있다
-    cpu.r[EAX] = entry;
+    cpu.r[EBX] = PEB as u64; // 잠든 채로 켠 프로그램의 PEB를 여기서 찾는 코드가 있다
+    cpu.r[EAX] = k.widen(entry);
     let t = k.threads.iter_mut().find(|t| t.id == tid).unwrap();
     t.cpu = cpu;
     t.suspend = s.asleep as u32;
@@ -240,7 +272,7 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
 }
 
 /// 처음 켜질 때의 환경 변수
-pub fn environment() -> Vec<(String, String)> {
+pub fn environment(long: bool) -> Vec<(String, String)> {
     [
         ("APPDATA", "C:\\Zero-Hour\\AppData"),
         ("COMPUTERNAME", kernel::COMPUTER),
@@ -251,7 +283,7 @@ pub fn environment() -> Vec<(String, String)> {
         ("OS", "Windows_NT"),
         ("Path", "C:\\Windows\\System32;C:\\Windows"),
         ("PATHEXT", ".COM;.EXE;.BAT;.CMD"),
-        ("PROCESSOR_ARCHITECTURE", "x86"),
+        ("PROCESSOR_ARCHITECTURE", if long { "AMD64" } else { "x86" }),
         ("SystemDrive", "C:"),
         ("SystemRoot", "C:\\Windows"),
         ("TEMP", "C:\\Zero-Hour\\Temp"),
@@ -265,6 +297,23 @@ pub fn environment() -> Vec<(String, String)> {
 }
 
 impl Kernel {
+    /// 이 프로그램의 새 스레드가 쓸 CPU
+    pub fn new_cpu(&self, teb: u32) -> Cpu {
+        Cpu { fs: teb, long: self.long, far: self.far.0, image: (self.far.1, self.far.2), ..Cpu::new() }
+    }
+    /// 스레드 정보(TEB)의 첫 모습
+    pub fn fill_teb(&self, m: &mut Mem, teb: u32, stack: (u32, u32), tid: u32, peb: u32) {
+        let mut put = |at: (u32, u32), v: u32| m.poke(teb + self.pick(at), &self.cell_bytes(v));
+        if !self.long {
+            put((0, 0), u32::MAX); // 예외 처리 고리의 끝
+        }
+        put(at::STACK_TOP, stack.0 + stack.1);
+        put(at::STACK_LOW, stack.0 + super::kernel::STACK_FLOOR);
+        put(at::SELF, teb);
+        put(at::PID, self.pid());
+        put(at::TID, tid);
+        put(at::PEB, peb);
+    }
     pub fn pid(&self) -> u32 {
         self.procs[self.proc].pid
     }
@@ -438,6 +487,26 @@ pub fn exit(x: &mut Ctx, code: u32) -> R {
     end(x, me, code)?;
     Err(Stop::Block)
 }
+/// ExitProcess의 첫걸음. 다른 스레드를 모두 끝내고, 뒷정리를 부탁할 DLL을 나중에 올라온 것부터 하나씩 알려 준다. 0이면 다 불렀다.
+pub fn leave(x: &mut Ctx, out: u32) -> R {
+    if !x.k.leaving {
+        x.k.leaving = true;
+        let me = x.k.tid();
+        for t in 0..x.k.threads.len() {
+            if x.k.threads[t].proc == x.k.proc && x.k.threads[t].id != me {
+                x.k.finish(t, 0);
+            }
+        }
+    }
+    // 내려간 DLL은 건너뛴다
+    while let Some((f, b)) = Rc::make_mut(&mut x.k.greeted).pop() {
+        if x.k.modules.iter().any(|m| m.base == b) {
+            x.put32(out, b)?;
+            return Ok(f);
+        }
+    }
+    Ok(0)
+}
 /// 스레드 하나가 끝난다. 그 프로그램의 마지막 스레드였다면 프로그램도 끝난다.
 pub fn end_thread(x: &mut Ctx, t: usize, code: u32) -> Result<(), Stop> {
     let i = x.k.threads[t].proc;
@@ -532,12 +601,11 @@ fn create<const W: bool>(x: &mut Ctx) -> R {
     if pass {
         handles.extend(x.k.handles.iter().filter(|h| h.1.pass).map(|h| (*h.0, *h.1)));
     }
-    let sf = x.m.read(si + 0x2c, 4)?;
+    let s = x.look(si, kernel::STARTUP)?;
+    let sf = s[11];
     let mut std = x.k.std;
     if sf & 0x100 != 0 {
-        for (i, s) in std.iter_mut().enumerate() {
-            *s = x.m.read(si + 0x38 + 4 * i as u32, 4)?;
-        }
+        std.copy_from_slice(&s[15..18]);
     } else {
         // 켜는 쪽의 표준 입출력을 이어 쓴다. 번호가 겹치지 않는 자리에 넣는다.
         for s in std.iter_mut().filter(|s| !(0x10..=0x18).contains(*s)) {
@@ -556,7 +624,7 @@ fn create<const W: bool>(x: &mut Ctx) -> R {
         x.event("실행 시도", &path, "프로그램이 너무 많이 켜져서 막음".into());
         return Ok(x.err(8));
     }
-    let start = (sf, x.m.read(si + 0x30, 2)?);
+    let start = (sf, s[12]);
     let b = Birth { exe: &data, path: path.clone(), cmdline: cmd.clone(), cwd, env, handles, std: Some(std), asleep: flags & 4 != 0, start, n: x.n };
     let i = match birth(x.m, x.k, b) {
         Ok(i) => i,
@@ -581,9 +649,7 @@ fn create<const W: bool>(x: &mut Ctx) -> R {
     let t = x.k.threads.iter().find(|t| t.proc == i).map(|t| (t.obj, t.id)).unwrap();
     let p = (x.k.procs[i].obj, x.k.procs[i].pid);
     let (hp, ht) = (x.k.open(Handle::Obj(p.0)), x.k.open(Handle::Obj(t.0)));
-    for (j, v) in [hp, ht, p.1, t.1].into_iter().enumerate() {
-        x.put32(out + 4 * j as u32, v)?;
-    }
+    x.lay(out, "ppdd", &[hp, ht, p.1, t.1])?;
     x.k.turn = x.k.turn.min(x.n + x.k.slice);
     x.k.resched = true;
     x.err(0);
@@ -638,9 +704,13 @@ pub fn duplicate(x: &mut Ctx) -> R {
         }
     }
     if out != 0 {
-        x.put32(out, new)?;
+        x.put_ptr(out, new)?;
     }
     Ok(TRUE)
+}
+/// i번째 프로그램이 64비트인가
+pub fn is_long(x: &Ctx, i: usize) -> bool {
+    if i == x.k.proc { x.k.long } else { x.k.procs[i].own.long }
 }
 /// 다른 프로그램의 메모리를 만진다. 남의 프로그램에 끼어드는 것은 중요한 단서라 기록에 남긴다.
 fn reach(x: &mut Ctx, write: bool) -> R {
@@ -677,7 +747,7 @@ fn reach(x: &mut Ctx, write: bool) -> R {
         return Ok(x.err(if write { 998 } else { 299 }));
     }
     if done != 0 {
-        x.put32(done, n)?;
+        x.put_ptr(done, n)?;
     }
     Ok(TRUE)
 }
@@ -695,7 +765,7 @@ pub fn inside(x: &mut Ctx, h: u32, f: impl FnOnce(&mut Ctx) -> R) -> R {
     r
 }
 fn remote_thread(x: &mut Ctx) -> R {
-    let (h, size, f, arg, flags, out) = (x.a(0)?, x.a(2)?, x.a(3)?, x.a(4)?, x.a(5)?, x.a(6)?);
+    let (h, size, f, arg, flags, out) = (x.a(0)?, x.a(2)?, x.a(3)?, x.a64(4)?, x.a(5)?, x.a(6)?);
     let Some(i) = of(x, h) else { return Ok(x.err(6)) };
     if i != x.k.proc {
         let path = x.k.procs[i].path.clone();
@@ -719,6 +789,9 @@ fn remote_thread(x: &mut Ctx) -> R {
 pub fn list(x: &Ctx) -> Vec<(u32, u32, String, u32, u32, u32)> {
     let v = [(0, 0, "System Idle Process", 1, 0, 28), (4, 0, "System", 8, 8, 236), (380, 4, "smss.exe", 1, 11, 400), (604, 380, "csrss.exe", 4, 13, 3000), (628, 380, "winlogon.exe", 6, 13, 2400), (672, 628, "services.exe", 5, 9, 3300), (848, 672, "svchost.exe", 7, 8, 4800), (EXPLORER, 1080, "explorer.exe", 9, 8, 14600)];
     let mut v: Vec<_> = v.into_iter().map(|(a, b, n, t, p, m)| (a, b, n.to_string(), t, p, m)).collect();
+    if x.k.procs[0].parent == PROMPT {
+        v.push((PROMPT, EXPLORER, "cmd.exe".into(), 1, 8, 2900));
+    }
     for (i, p) in x.k.procs.iter().enumerate().filter(|p| x.k.running(p.0)) {
         let threads = x.k.threads.iter().filter(|t| t.proc == i && t.state != TState::Dead).count() as u32;
         v.push((p.pid, p.parent, base(&p.path).to_string(), threads, 8, x.m.pages(i as u32) * 4));
@@ -731,29 +804,30 @@ fn process32<const W: bool, const FIRST: bool>(x: &mut Ctx) -> R {
     let v = list(x);
     let at = if FIRST { 0 } else { v.iter().position(|p| p.0 == last).map_or(v.len(), |i| i + 1) };
     let Some(p) = v.get(at) else { return Ok(x.err(18)) };
-    for (i, d) in [0, p.0, 0, 0, p.3, p.1, p.4, 0].into_iter().enumerate() {
-        x.put32(a + 4 + 4 * i as u32, d)?;
-    }
-    x.out_s::<W>(a + 36, 260, &p.2)?;
+    let size = x.m.read(a, 4)?;
+    let mut b = x.k.laid("dddpddddd", &[size, 0, p.0, 0, 0, p.3, p.1, p.4, 0]);
+    b.truncate(x.k.pick((36, 44)) as usize);
+    x.put(a, &b, Origin::Other)?;
+    x.out_s::<W>(a + b.len() as u32, 260, &p.2)?;
     Ok(TRUE)
 }
 /// 불러온 DLL 목록. 앞서 어디까지 봤는지는 받은 칸에 적힌 주소로 안다.
 fn module32<const W: bool, const FIRST: bool>(x: &mut Ctx) -> R {
     let a = x.a(1)?;
-    let last = x.m.read(a + 28, 4)?;
+    let last = x.ptr(a + x.k.pick((28, 40)))?;
     let v = &x.k.modules;
     let at = if FIRST { 0 } else { v.iter().rposition(|m| m.base == last).map_or(v.len(), |i| i + 1) };
     let Some(m) = v.get(at).cloned() else { return Ok(x.err(18)) };
     let pid = x.k.procs[x.k.proc].pid;
-    for (i, d) in [1, pid, 0xffff, 0xffff, m.base, m.size, m.base].into_iter().enumerate() {
-        x.put32(a + 4 + 4 * i as u32, d)?;
-    }
-    x.out_s::<W>(a + 32, 256, base(&m.path))?;
-    x.out_s::<W>(a + 32 + if W { 512 } else { 256 }, 260, &m.path)?;
+    let size = x.m.read(a, 4)?;
+    let to = a + x.lay(a, "dddddpdp", &[size, 1, pid, 0xffff, 0xffff, m.base, m.size, m.base])?;
+    x.out_s::<W>(to, 256, base(&m.path))?;
+    x.out_s::<W>(to + if W { 512 } else { 256 }, 260, &m.path)?;
     Ok(TRUE)
 }
 pub fn modules(x: &mut Ctx) -> R {
-    let (out, room) = (x.a(1)?, x.a(2)? / 4);
+    let w = x.k.cell();
+    let (out, room) = (x.a(1)?, x.a(2)? / w);
     let Some(p) = misc::whose(x)? else { return Ok(x.err(6)) };
     // 다른 프로그램의 속은 들여다보지 않으므로 실행 파일 하나만 보인다
     let mut v = vec![x.k.procs[p].image.0];
@@ -761,9 +835,9 @@ pub fn modules(x: &mut Ctx) -> R {
         x.k.modules.iter().for_each(|m| if !v.contains(&m.base) { v.push(m.base) });
     }
     for (i, b) in v.iter().take(room as usize).enumerate() {
-        x.put32(out + 4 * i as u32, *b)?;
+        x.put_ptr(out + w * i as u32, *b)?;
     }
-    x.put32(x.a(3)?, 4 * v.len() as u32)?;
+    x.put32(x.a(3)?, w * v.len() as u32)?;
     Ok(TRUE)
 }
 /// GetModuleFileNameEx가 가리키는 파일. 둘째 인자가 0이면 프로그램 자신이다.
@@ -795,23 +869,21 @@ fn open(x: &mut Ctx) -> R {
 pub fn information(x: &mut Ctx) -> R {
     let (h, class, out, n, got) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?);
     let Some(i) = of(x, h) else { return Ok(0xc000_0008) };
-    let v: Vec<u32> = match class {
+    let b = match class {
         0 => {
             let p = &x.k.procs[i];
-            vec![p.exit.unwrap_or(259), PEB, 1, 8, p.pid, p.parent]
+            x.k.laid("dppdpp", &[p.exit.unwrap_or(259), PEB, 1, 8, p.pid, p.parent])
         }
         // 디버거가 붙어 있는가, 64비트 위에서 도는 32비트인가
-        7 | 26 => vec![0],
+        7 | 26 => x.k.cell_bytes(0),
         _ => return Ok(0xc000_0003),
     };
-    if (n as usize) < 4 * v.len() {
+    if (n as usize) < b.len() {
         return Ok(0xc000_0004);
     }
-    for (j, v) in v.iter().enumerate() {
-        x.put32(out + 4 * j as u32, *v)?;
-    }
+    x.put(out, &b, Origin::Other)?;
     if got != 0 {
-        x.put32(got, 4 * v.len() as u32)?;
+        x.put32(got, b.len() as u32)?;
     }
     Ok(0)
 }
@@ -830,7 +902,7 @@ pub const PROCESS: &[Api] = apis! { "kernel32.dll";
     VirtualAllocEx 5 |x| { let (h, a, n, t, p) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?); inside(x, h, |x| kernel::reserve(x, a, n, t, p)) };
     VirtualFreeEx 4 |x| { let (h, a, n, t) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?); inside(x, h, |x| kernel::release(x, a, n, t)) };
     VirtualProtectEx 5 |x| { let (h, a, n, p, old) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?); let mut was = 0; let r = inside(x, h, |x| { let Some(o) = kernel::guard(x, a, n, p) else { return Ok(x.err(487)) }; was = o; Ok(TRUE) })?; if r != 0 { x.put32(old, was)?; } Ok(r) };
-    VirtualQueryEx 4 |x| { let (h, a, out) = (x.a(0)?, x.a(1)?, x.a(2)?); let mut v = [0; 7]; inside(x, h, |x| { v = kernel::region(x, a); Ok(0) })?; for (i, v) in v.into_iter().enumerate() { x.put32(out + 4 * i as u32, v)?; } Ok(28) };
+    VirtualQueryEx 4 |x| { let (h, a, out) = (x.a(0)?, x.a(1)?, x.a(2)?); let mut v = [0; 7]; inside(x, h, |x| { v = kernel::region(x, a); Ok(0) })?; x.lay(out, kernel::REGION, &v) };
     CreateRemoteThread 7 remote_thread;
     CreateToolhelp32Snapshot 2 |x| Ok(x.k.open(Handle::Crypt));
     Process32FirstW 2 process32::<true, true>;
@@ -847,11 +919,11 @@ pub const PROCESS: &[Api] = apis! { "kernel32.dll";
 
 /// 윈도우가 함수를 부르지 않고도 시각과 버전을 볼 수 있게 늘 같은 자리에 걸어 두는 읽기 전용 한 장
 const WALL: u32 = 0x7ffe_0000;
-fn shared_page(m: &mut Mem, os: (u32, u32, u32)) {
+fn shared_page(m: &mut Mem, os: (u32, u32, u32), x64: bool) {
     m.map(WALL, 0x1000, mem::R);
     let mut w = |o: u32, v: u32| m.poke(WALL + o, &v.to_le_bytes());
     w(4, 0x0fa0_0000); // 눈금 하나가 15.625ms
-    w(0x2c, 0x014c_014c); // 32비트 인텔
+    w(0x2c, if x64 { 0x8664_8664 } else { 0x014c_014c });
     w(0x240, 0);
     w(0x244, 0x20_0000);
     if os.0 >= 10 {

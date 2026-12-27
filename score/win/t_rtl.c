@@ -82,4 +82,12 @@ static void crt(void) {
   FC(int, _snprintf, char *, size_t, const char *, ...); FC(int, _wcsicmp, const WCHAR *, const WCHAR *); FC(char *, strstr, const char *, const char *); FC(int, _snwprintf, WCHAR *, size_t, const WCHAR *, ...); FC(void, qsort, void *, size_t, size_t, void *);
   char b[60]; WCHAR w[60]; _snprintf(b, 60, "%05d|%-4s|%x", 42, "ab", 255); _snwprintf(w, 60, L"%s-%d", L"wide", 7); printf("%s %ls %d %s\n", b, w, _wcsicmp(L"ABC", L"abc"), strstr("find me", "me"));
 }
-int main(void) { nt = GetModuleHandleA("ntdll.dll"); words(); numbers(); hosts(); zip(); bits(); utf(); crt(); }
+// 한 줄 목록: 쌓은 차례의 거꾸로 나오고, 한꺼번에 비울 수 있다
+static void stack(void) {
+  static __declspec(align(16)) SLIST_HEADER h; static struct __declspec(align(16)) { SLIST_ENTRY e; int n; } v[5]; InitializeSListHead(&h);
+  printf("slist %d %d", !InterlockedPopEntrySList(&h), QueryDepthSList(&h));
+  for (int i = 0; i < 5; i++) { void *was = InterlockedPushEntrySList(&h, &v[i].e); v[i].n = i; printf(" %d", was == (i ? &v[i - 1] : 0)); }
+  for (int i = 0; i < 2; i++) printf(" pop %d", ((int *)InterlockedPopEntrySList(&h) - (int *)v) / (int)(sizeof *v / 4));
+  printf(" depth %d", QueryDepthSList(&h)); int n = 0; for (SLIST_ENTRY *e = InterlockedFlushSList(&h); e; e = e->Next) n++; printf(" flush %d depth %d\n", n, QueryDepthSList(&h));
+}
+int main(void) { stack(); nt = GetModuleHandleA("ntdll.dll"); words(); numbers(); hosts(); zip(); bits(); utf(); crt(); }

@@ -13,7 +13,7 @@ const NOT_IMPL: u32 = 0x8000_4001;
 pub const TOKEN: u32 = 0x5a48_0004;
 
 pub const TOKENS: &[Api] = apis! { "advapi32.dll";
-    OpenProcessToken 3 |x| { x.put32(x.a(2)?, TOKEN)?; Ok(TRUE) };
+    OpenProcessToken 3 |x| { x.put_ptr(x.a(2)?, TOKEN)?; Ok(TRUE) };
     OpenThreadToken 4 |x| Ok(x.err(1008));
     ImpersonateSelf 1 |_| Ok(TRUE);
     RevertToSelf 0 |_| Ok(TRUE);
@@ -32,11 +32,11 @@ pub const TOKENS: &[Api] = apis! { "advapi32.dll";
     EqualSid 2 |x| { let (a, b) = (x.a(0)?, x.a(1)?); let n = 8 + 4 * x.m.read(a + 1, 1)?; Ok((x.m.read_bytes(a, n)? == x.m.read_bytes(b, n)?) as u32) };
     CopySid 3 |x| { let (n, to, s) = (x.a(0)?, x.a(1)?, x.a(2)?); let k = 8 + 4 * x.m.read(s + 1, 1)?; if n < k { return Ok(x.err(122)); } let b = x.m.read_bytes(s, k)?; x.put(to, &b, Origin::Copy(x.m.at(s)))?; Ok(TRUE) };
     IsWellKnownSid 2 |_| Ok(FALSE);
-    AllocateAndInitializeSid 11 |x| { let (auth, n) = (x.a(0)?, x.a(1)? & 255); let mut b = vec![1, n as u8]; b.extend(x.m.read_bytes(auth, 6)?); for i in 0..n.min(8) { b.extend(x.a(2 + i)?.to_le_bytes()); } let p = alloc(x, b.len() as u32, false)?; x.put(p, &b, Origin::Other)?; x.put32(x.a(10)?, p)?; Ok(TRUE) };
+    AllocateAndInitializeSid 11 |x| { let (auth, n) = (x.a(0)?, x.a(1)? & 255); let mut b = vec![1, n as u8]; b.extend(x.m.read_bytes(auth, 6)?); for i in 0..n.min(8) { b.extend(x.a(2 + i)?.to_le_bytes()); } let p = alloc(x, b.len() as u32, false)?; x.put(p, &b, Origin::Other)?; x.put_ptr(x.a(10)?, p)?; Ok(TRUE) };
     FreeSid 1 |x| { let a = x.a(0)?; x.k.heap.free(a); Ok(0) };
     LookupAccountSidA 7 account::<false>;
     LookupAccountSidW 7 account::<true>;
-    ConvertSidToStringSidW 2 |x| { let p = text_w(x, "S-1-5-21-23112-8230-4645-1000")?; x.put32(x.a(1)?, p)?; Ok(TRUE) };
+    ConvertSidToStringSidW 2 |x| { let p = text_w(x, "S-1-5-21-23112-8230-4645-1000")?; x.put_ptr(x.a(1)?, p)?; Ok(TRUE) };
     // 파일 주인과 접근 목록은 흉내 내지 않는다.
     GetNamedSecurityInfoW 8 |_| Ok(5);
     GetSecurityInfo 8 |_| Ok(5);
@@ -102,22 +102,20 @@ pub fn token_info(x: &mut Ctx) -> R {
     let mut b = vec![];
     match class {
         1 | 4 => {
-            b.extend((p + 8).to_le_bytes());
-            b.extend(0u32.to_le_bytes());
+            // 번호(SID)는 앞의 칸들 바로 뒤에 놓는다. 1번(TOKEN_USER)에는 성질 한 칸이 더 있다
+            let head = if class == 1 { 2 } else { 1 } * x.k.cell();
+            b.extend(x.k.cell_bytes(p + head));
+            b.resize(head as usize, 0);
             b.extend(SID.iter().flat_map(|v| v.to_le_bytes()));
-            if class == 4 {
-                b.drain(4..8);
-                b[..4].copy_from_slice(&(p + 4).to_le_bytes());
-            }
         }
         5 => {
             // 사용자가 속한 으뜸 무리(Domain Users에 해당하는 513번)
-            b.extend((p + 4).to_le_bytes());
+            b.extend(x.k.cell_bytes(p + x.k.cell()));
             let mut sid = SID.to_vec();
             *sid.last_mut().unwrap() = 513;
             b.extend(sid.iter().flat_map(|v| v.to_le_bytes()));
         }
-        6 => b.extend([0; 4]), // 새 물건에 붙일 접근 목록 없음
+        6 => b.extend(x.k.cell_bytes(0)), // 새 물건에 붙일 접근 목록 없음
         8 => b.extend(1u32.to_le_bytes()), // 빌려 온 신분이 아닌 본래 신분
         2 | 3 => b.extend([0; 4]),        // 무리와 권한 없음
         18 => b.extend((1 + x.k.admin as u32).to_le_bytes()), // 권한 상승 방식: 기본, 또는 올린 상태
@@ -159,7 +157,17 @@ pub const SECUR32: &[Api] = apis! { "secur32.dll";
     DeleteSecurityContext 1 |_| Ok(0);
     FreeCredentialsHandle 1 |_| Ok(0);
     FreeContextBuffer 1 |_| Ok(0);
-    GetUserNameExW 3 |x| Ok(x.err(1332));
+    // 도메인에 들지 않은 PC라 "PC이름\\사용자" 꼴(2번)만 있다
+    GetUserNameExW 3 |x| {
+        if x.a(0)? != 2 { return Ok(x.err(1332)); }
+        let (s, c) = (format!("{COMPUTER}\\visitor"), x.a(2)?);
+        let have = x.m.read(c, 4)?;
+        let n = s.len() as u32;
+        if have <= n { x.put32(c, n + 1)?; return Ok(x.err(234)); }
+        x.out_s::<true>(x.a(1)?, have, &s)?;
+        x.put32(c, n)?;
+        Ok(TRUE)
+    };
 };
 pub const CRYPT32: &[Api] = apis! { "crypt32.dll";
     CryptQueryObject 11 |x| Ok(x.err(0x8009_2009));
@@ -171,6 +179,9 @@ pub const CRYPT32: &[Api] = apis! { "crypt32.dll";
     CertFindCertificateInStore 6 |x| Ok(x.err(0x8009_2004));
     CertFreeCertificateContext 1 |_| Ok(TRUE);
     CertCloseStore 2 |_| Ok(TRUE);
+    CertEnumCertificatesInStore 2 |x| Ok(x.err(0x8009_2004));
+    CertAddCertificateContextToStore 4 |x| Ok(x.err(1314));
+    CertFindExtension 3 |_| Ok(0);
     CertOpenStore 5 |x| Ok(x.err(2));
 };
 pub const WINTRUST: &[Api] = apis! { "wintrust.dll"; WinVerifyTrust 3 |_| Ok(0x800b_0100); };
@@ -247,7 +258,7 @@ pub const GETUNAME: &[Api] = apis! { "getuname.dll";
 fn blank_security(x: &mut Ctx) -> R {
     let p = alloc(x, 20, true)?;
     x.put(p, &[1, 0, 4, 0x80], Origin::Other)?;
-    x.put32(x.a(2)?, p)?;
+    x.put_ptr(x.a(2)?, p)?;
     if x.a(3)? != 0 {
         x.put32(x.a(3)?, 20)?;
     }
@@ -332,12 +343,12 @@ fn argv(x: &mut Ctx) -> R {
     if any {
         v.push(cur);
     }
-    let head = 4 * (v.len() as u32 + 1);
+    let head = x.k.cell() * (v.len() as u32 + 1);
     let all: Vec<Vec<u8>> = v.iter().map(|s| Ctx::enc::<true>(&format!("{s}\0"))).collect();
     let p = alloc(x, head + all.iter().map(|b| b.len() as u32).sum::<u32>(), true)?;
     let mut at = p + head;
     for (i, b) in all.iter().enumerate() {
-        x.put32(p + 4 * i as u32, at)?;
+        x.put_ptr(p + x.k.cell() * i as u32, at)?;
         x.put(at, b, Origin::Other)?;
         at += b.len() as u32;
     }
@@ -347,7 +358,8 @@ fn argv(x: &mut Ctx) -> R {
 /// 탐색기식 파일 작업. 이름 여러 개가 널로 이어지고 널 둘로 끝난다.
 fn file_op<const W: bool>(x: &mut Ctx) -> R {
     let s = x.a(0)?;
-    let (op, from, to) = (x.m.read(s + 4, 4)?, x.m.read(s + 8, 4)?, x.m.read(s + 12, 4)?);
+    let v = x.look(s, "pdpp")?;
+    let (op, from, to) = (v[1], v[2], v[3]);
     let list = |x: &Ctx, mut a: u32| -> Result<Vec<String>, Stop> {
         let mut v = vec![];
         while a != 0 {
@@ -388,7 +400,8 @@ fn file_op<const W: bool>(x: &mut Ctx) -> R {
             x.event("지우기", &f.path, String::new());
         }
     }
-    x.put32(s + 20, 0)?;
+    // 도중에 그만두었는가. 32비트의 이 구조체는 칸 사이를 띄우지 않는다
+    x.put32(s + x.k.pick((18, 36)), 0)?;
     Ok(0)
 }
 
@@ -432,7 +445,7 @@ pub const USERENV: &[Api] = apis! { "userenv.dll";
     GetDefaultUserProfileDirectoryW 2 |x| known_dir::<true>(x, 0, "C:\\Users\\Default");
     GetDefaultUserProfileDirectoryA 2 |x| known_dir::<false>(x, 0, "C:\\Users\\Default");
     GetProfileType 1 |x| { x.put32(x.a(0)?, 0)?; Ok(TRUE) };
-    CreateEnvironmentBlock 3 |x| { let to = x.a(0)?; let b = super::os::env_block::<true>(x)?; x.put32(to, b)?; Ok(TRUE) };
+    CreateEnvironmentBlock 3 |x| { let to = x.a(0)?; let b = super::os::env_block::<true>(x)?; x.put_ptr(to, b)?; Ok(TRUE) };
     DestroyEnvironmentBlock 1 |_| Ok(TRUE);
 };
 /// 소리 장치는 없다(MMSYSERR_NODRIVER 6, BADDEVICEID 2).
@@ -508,6 +521,13 @@ pub const DBGHELP: &[Api] = apis! { "dbghelp.dll";
     SymCleanup 1 |_| Ok(TRUE);
     SymSetOptions 1 |x| x.a(0);
     SymGetOptions 0 |_| Ok(0);
+    // 디버그 정보 파일(pdb)이 없으니 이름도 줄 번호도 모른다
+    SymFromAddr 4 |x| Ok(x.err(487));
+    SymGetModuleBase64 2 |_| Ok(0);
+    SymGetLineFromAddr64 4 |x| Ok(x.err(487));
+    SymFunctionTableAccess64 2 |_| Ok(0);
+    StackWalk64 9 |_| Ok(FALSE);
+    MiniDumpWriteDump 7 |x| Ok(x.err(1314));
 };
 pub const SETUPAPI: &[Api] = apis! { "setupapi.dll";
     SetupDiGetClassDevsW 4 |x| { x.err(259); Ok(INVALID) };

@@ -51,7 +51,7 @@ fn trace(m: &mut Machine, limit: u64) {
         if m.end.is_some() && !m.unattended() {
             break;
         }
-        let (eip, esp) = (m.cpu.eip, m.cpu.r[4]);
+        let (eip, esp) = (m.cpu.eip, m.cpu.r32(4));
         while let Some((back, at, name)) = open.last() {
             if eip == *back && esp > *at {
                 println!("{:>9} {}= {:x}  {}", m.n, "  ".repeat(open.len()), m.cpu.r[0], name);
@@ -100,9 +100,9 @@ fn why(m: &mut Machine, back: u64) {
     let at: Vec<u32> = std::env::var("ZH_AT").unwrap_or_default().split(',').filter_map(|s| u32::from_str_radix(s, 16).ok()).collect();
     let mut open: Vec<(u32, String)> = vec![];
     while m.n < end {
-        let (eip, esp) = (m.cpu.eip, m.cpu.r[4]);
+        let (eip, esp) = (m.cpu.eip, m.cpu.r32(4));
         if at.contains(&eip) {
-            println!("{:>9} @{eip:x} {:x?} [ebp-4]={:x}", m.n, m.cpu.r, m.mem.read(m.cpu.r[5].wrapping_sub(4), 4).unwrap_or(0));
+            println!("{:>9} @{eip:x} {:x?} [ebp-4]={:x}", m.n, m.cpu.r, m.mem.read(m.cpu.r32(5).wrapping_sub(4), 4).unwrap_or(0));
         }
         if let Some(i) = open.iter().rposition(|o| o.0 == eip) {
             println!("{:>9} {}= {:x}  {}", m.n, "  ".repeat(i.min(20)), m.cpu.r[0], open[i].1);
@@ -127,7 +127,7 @@ fn why(m: &mut Machine, back: u64) {
     let r = m.cpu.r;
     println!("eip {:x} {} eax {:x} ecx {:x} edx {:x} ebx {:x} esp {:x} ebp {:x} esi {:x} edi {:x}", m.cpu.eip, place(m, m.cpu.eip).unwrap_or_default(), r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
     for i in 0..400 {
-        let v = m.mem.read(r[4].wrapping_add(4 * i), 4).unwrap_or(0);
+        let v = m.mem.read((r[4] as u32).wrapping_add(4 * i), 4).unwrap_or(0);
         if let Some(p) = place(m, v) {
             let b = m.mem.read_bytes(v.wrapping_sub(7), 7).unwrap_or_default();
             // 부르는 명령 바로 뒤를 가리키는 값만 되돌아갈 자리로 친다
@@ -232,10 +232,12 @@ fn main() {
     if app {
         s.exe_path = format!("C:\\app\\{name}");
         read_dir(path.parent().unwrap(), "C:\\app", false, &mut s.files, &mut s.dirs);
-        s.files.retain(|f| f.0.to_lowercase().ends_with(".dll"));
+        s.files.retain(|f| [".dll", ".zip", "._pth"].iter().any(|e| f.0.to_lowercase().ends_with(e)));
         s.dirs.push("C:\\t".into());
         read_dir(Path::new(&a[3]), "C:\\t", true, &mut s.files, &mut s.dirs);
         s.cwd = "C:\\t".into();
+        // 비교하는 Wine은 이 환경 변수를 떼고 돌릴 수 없어서 여기에도 넣는다
+        s.env.push(("LANG".into(), "C.UTF-8".into()));
         if a[5] != "-" {
             s.stdin = std::fs::read(&a[5]).unwrap();
         }

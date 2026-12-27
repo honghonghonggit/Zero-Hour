@@ -152,7 +152,7 @@ impl Live {
     fn set(&mut self, a: &Acc, i: u32, on: bool) {
         let l = a.loc.wrapping_add(i);
         if a.bits & REG != 0 {
-            if l / 4 == ESP as u32 {
+            if l / 8 == ESP as u32 {
                 return; // 스택 자리는 값의 출처가 아니다
             }
             if self.reg[l as usize] != on {
@@ -378,7 +378,7 @@ fn ciphered(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     let mut sets: Vec<(Work, Vec<u8>, Vec<Pass>)> = vec![];
     for p in &b.passes {
         m.seek(p.n);
-        let kind = m.mem.read(m.cpu.r[ESP] + 4, 4).unwrap_or(0);
+        let kind = m.cpu.arg(&m.mem, 0).unwrap_or(0);
         let key = m.mem.read_bytes(p.key as u32, p.key_len).unwrap_or_default();
         let w = Work::new(kind, p.key_len);
         match sets.iter_mut().find(|s| s.0 == w && s.1 == key) {
@@ -439,7 +439,7 @@ fn credit(m: &mut Machine, v: &mut [Source]) {
 fn outer(m: &mut Machine, n: u64) -> Option<(String, Loc)> {
     m.seek(n);
     let mods = m.k.modules.clone();
-    let system = |d: &win::Module| d.path.starts_with("C:\\Windows\\") && crate::pe::builtin(&d.name).is_some();
+    let system = |d: &win::Module| d.path.starts_with("C:\\Windows\\") && crate::pe::builtin(&d.name, m.k.long).is_some();
     let home = |a: u32| mods.iter().find(|d| a.wrapping_sub(d.base) < d.size);
     let four = |a: u32| m.mem.read(a, 4).ok();
     // 돌아갈 주소 바로 앞에는 부르는 명령이 있다. 그 명령의 길이와, 알 수 있으면 부른 곳
@@ -468,7 +468,7 @@ fn outer(m: &mut Machine, n: u64) -> Option<(String, Loc)> {
         let (o, _) = d.ords.iter().filter(|x| *x.1 <= a).max_by_key(|x| x.1)?;
         d.exports.iter().find(|x| x.1 == o).map(|x| x.0.clone())
     };
-    let esp = m.cpu.r[ESP];
+    let esp = m.cpu.r32(ESP);
     let mut last = None;
     for i in 0..4096 {
         let v = four(esp + 4 * i)?;
@@ -720,7 +720,7 @@ fn back_api(r: &ApiRec, live: &mut Live, found: &mut BTreeMap<(u64, u8), Source>
     };
     // EAX와 EDX로 돌려준 값
     let mut hit = false;
-    for l in (0..4).chain(if r.id == u32::MAX { 8..12 } else { 0..0 }) {
+    for l in (0..8).chain(if r.id == u32::MAX { 16..24 } else { 0..0 }) {
         if live.reg[l] {
             hit = true;
             live.reg[l] = false;
@@ -851,9 +851,9 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
                     Origin::Random | Origin::Clock | Origin::Net(_) => SECRET & tag,
                     _ => 0,
                 };
-                sh.reg[..4].fill(v(&r.ret));
+                sh.reg[..8].fill(v(&r.ret));
                 if r.id == u32::MAX {
-                    sh.reg[8..12].fill(v(&r.ret));
+                    sh.reg[16..24].fill(v(&r.ret));
                 }
                 for o in &r.outs {
                     for k in 0..o.len {
@@ -958,7 +958,7 @@ fn describe(m: &mut Machine, at: Loc, n: u64, count: u64) -> Mix {
     let mut all = vec![];
     let mut p = func;
     while p <= eip.saturating_add(40) && all.len() < 4000 {
-        let Ok(i) = decode::decode(&m.mem, p) else { break };
+        let Ok(i) = decode::decode(&m.mem, p, m.cpu.long) else { break };
         if p >= API_BASE {
             break;
         }

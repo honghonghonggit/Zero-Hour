@@ -131,7 +131,8 @@ static void format_text(Out *o, const void *fmt, int wide, va_list ap) {
       else if (c == 'w') str_wide = 1;
       else if (c == 'I' && AT(i + 1) == '6' && AT(i + 2) == '4') sz = 8, i += 2;
       else if (c == 'I' && AT(i + 1) == '3' && AT(i + 2) == '2') i += 2;
-      else if (c == 'z' || c == 't' || c == 'j' || c == 'L' || c == 'q') sz = c == 'q' ? 8 : sz;
+      else if (c == 'z' || c == 't' || c == 'j' || c == 'I' && sizeof(uptr) == 8) sz = PICK(sz, 8);
+      else if (c == 'L' || c == 'q') sz = c == 'q' ? 8 : sz;
       else break;
     }
     if (!c) break;
@@ -151,6 +152,9 @@ static void format_text(Out *o, const void *fmt, int wide, va_list ap) {
       s = va_arg(ap, void *); sw = str_wide;
       if (!s) s = "(null)", sw = 0;
       zero = 0;
+#ifdef P_NARROW
+      if (sw && !wide) s = P_NARROW((wch *)s, prec), sw = 0;
+#endif
       while ((prec < 0 || n < prec) && (sw ? ((wch *)s)[n] : ((char *)s)[n])) n++;
       break;
     case 'd': case 'i': {
@@ -159,7 +163,7 @@ static void format_text(Out *o, const void *fmt, int wide, va_list ap) {
       sign = x < 0 ? '-' : plus ? '+' : space ? ' ' : 0;
       v = x < 0 ? -(u64)x : x;
       goto num; }
-    case 'p': prec = 8; c = 'X'; v = va_arg(ap, u32); goto num;
+    case 'p': prec = PICK(8, 16); c = 'X'; v = va_arg(ap, uptr); goto num;
     case 'u': case 'x': case 'X': case 'o':
       v = sz == 8 ? va_arg(ap, u64) : va_arg(ap, u32);
       if (sz == 2) v = (wch)v; if (sz == 1) v = (u8)v;

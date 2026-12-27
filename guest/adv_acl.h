@@ -6,7 +6,9 @@ void K Sleep(u32);
 typedef struct { u8 rev, count, auth[6]; u32 sub[15]; } Sid;
 typedef struct { u8 rev, z; u16 size, count, z2; } Acl;
 typedef struct { u8 type, flags; u16 size; u32 mask; u32 sid[]; } Ace;
-typedef struct { u8 rev, z; u16 ctl; u32 owner, group, sacl, dacl; } Sd; // 이어 붙인 꼴이면 네 자리가 주소가 아니라 거리다
+typedef struct { u8 rev, z; u16 ctl; u32 far[4]; } Sd;   // 이어 붙인 꼴. 네 자리는 여기서부터의 거리다
+typedef struct { u8 rev, z; u16 ctl; void *at[4]; } SdAbs; // 풀어 놓은 꼴. 네 자리가 주소라서 64비트에서는 더 크다
+enum { OWNER, GROUP, SACL, DACL };
 #define SELF 0x8000
 static u32 sid_len(const Sid *s) { return 8 + 4 * s->count; }
 static int same(const void *a, const void *b, u32 n) { return !memcmp(a, b, n); }
@@ -124,43 +126,44 @@ int API AreAnyAccessesGranted(u32 have, u32 want) { return (want & have) != 0; }
 
 // ---- 보안 설명서: 주인, 무리, 허락 목록, 감시 목록 ----
 
-static void *sd_at(const Sd *d, u32 v) { return !v ? NULL : d->ctl & SELF ? (u8 *)d + v : (void *)v; }
-int API InitializeSecurityDescriptor(Sd *d, u32 rev) { if (rev != 1) return fail(1305); memset(d, 0, sizeof *d); d->rev = 1; return 1; }
+static void *sd_at(const Sd *d, int i) { return !(d->ctl & SELF) ? ((SdAbs *)d)->at[i] : d->far[i] ? (u8 *)d + d->far[i] : NULL; }
+int API InitializeSecurityDescriptor(Sd *d, u32 rev) { if (rev != 1) return fail(1305); memset(d, 0, sizeof(SdAbs)); d->rev = 1; return 1; }
 int API IsValidSecurityDescriptor(const Sd *d) { return d && d->rev == 1; }
-static int sd_set(Sd *d, u32 *where, void *v, int present, int def, u32 bit) {
+static int sd_set(Sd *d, int i, void *v, int present, int def, u32 bit) {
   if (d->rev != 1) return fail(1305); if (d->ctl & SELF) return fail(1338);
-  *where = present ? (u32)v : 0; d->ctl = d->ctl & ~(bit | bit << 1) | (present && bit != 1 ? bit : 0) | (def ? bit == 1 ? 1 : bit << 1 : 0);
+  ((SdAbs *)d)->at[i] = present ? v : NULL; d->ctl = d->ctl & ~(bit | bit << 1) | (present && bit != 1 ? bit : 0) | (def ? bit == 1 ? 1 : bit << 1 : 0);
   return 1;
 }
-int API SetSecurityDescriptorDacl(Sd *d, int present, Acl *a, int def) { return sd_set(d, &d->dacl, a, present, def, 4); }
-int API SetSecurityDescriptorSacl(Sd *d, int present, Acl *a, int def) { return sd_set(d, &d->sacl, a, present, def, 16); }
-int API SetSecurityDescriptorOwner(Sd *d, Sid *s, int def) { if (d->ctl & SELF) return fail(1338); d->owner = (u32)s; d->ctl = d->ctl & ~1 | !!def; return 1; }
-int API SetSecurityDescriptorGroup(Sd *d, Sid *s, int def) { if (d->ctl & SELF) return fail(1338); d->group = (u32)s; d->ctl = d->ctl & ~2 | (def ? 2 : 0); return 1; }
+int API SetSecurityDescriptorDacl(Sd *d, int present, Acl *a, int def) { return sd_set(d, DACL, a, present, def, 4); }
+int API SetSecurityDescriptorSacl(Sd *d, int present, Acl *a, int def) { return sd_set(d, SACL, a, present, def, 16); }
+int API SetSecurityDescriptorOwner(Sd *d, Sid *s, int def) { if (d->ctl & SELF) return fail(1338); ((SdAbs *)d)->at[OWNER] = s; d->ctl = d->ctl & ~1 | !!def; return 1; }
+int API SetSecurityDescriptorGroup(Sd *d, Sid *s, int def) { if (d->ctl & SELF) return fail(1338); ((SdAbs *)d)->at[GROUP] = s; d->ctl = d->ctl & ~2 | (def ? 2 : 0); return 1; }
 int API SetSecurityDescriptorControl(Sd *d, u32 mask, u32 v) { if ((mask | v) & ~0x3f00) return fail(87); d->ctl = d->ctl & ~mask | v & mask; return 1; }
 int API GetSecurityDescriptorControl(const Sd *d, u16 *ctl, u32 *rev) { *ctl = d->ctl; *rev = d->rev; return 1; }
-int API GetSecurityDescriptorDacl(const Sd *d, int *present, Acl **a, int *def) { if (d->rev != 1) return fail(1305); *present = d->ctl >> 2 & 1; if (*present) { *a = sd_at(d, d->dacl); *def = d->ctl >> 3 & 1; } return 1; }
-int API GetSecurityDescriptorSacl(const Sd *d, int *present, Acl **a, int *def) { if (d->rev != 1) return fail(1305); *present = d->ctl >> 4 & 1; if (*present) { *a = sd_at(d, d->sacl); *def = d->ctl >> 5 & 1; } return 1; }
-int API GetSecurityDescriptorOwner(const Sd *d, Sid **s, int *def) { *s = sd_at(d, d->owner); if (def) *def = d->ctl & 1; return 1; }
-int API GetSecurityDescriptorGroup(const Sd *d, Sid **s, int *def) { *s = sd_at(d, d->group); if (def) *def = d->ctl >> 1 & 1; return 1; }
+int API GetSecurityDescriptorDacl(const Sd *d, int *present, Acl **a, int *def) { if (d->rev != 1) return fail(1305); *present = d->ctl >> 2 & 1; if (*present) { *a = sd_at(d, DACL); *def = d->ctl >> 3 & 1; } return 1; }
+int API GetSecurityDescriptorSacl(const Sd *d, int *present, Acl **a, int *def) { if (d->rev != 1) return fail(1305); *present = d->ctl >> 4 & 1; if (*present) { *a = sd_at(d, SACL); *def = d->ctl >> 5 & 1; } return 1; }
+int API GetSecurityDescriptorOwner(const Sd *d, Sid **s, int *def) { *s = sd_at(d, OWNER); if (def) *def = d->ctl & 1; return 1; }
+int API GetSecurityDescriptorGroup(const Sd *d, Sid **s, int *def) { *s = sd_at(d, GROUP); if (def) *def = d->ctl >> 1 & 1; return 1; }
 u32 API GetSecurityDescriptorRMControl(const Sd *d, u8 *v) { *v = 0; return 1168; }
-static u32 part_len(const Sd *d, int i) { void *p = sd_at(d, (&d->owner)[i]); return !p ? 0 : i < 2 ? sid_len(p) : ((Acl *)p)->size; }
-u32 API GetSecurityDescriptorLength(const Sd *d) { u32 n = sizeof *d; for (int i = 0; i < 4; i++) n += part_len(d, i) + 3 & ~3; return n; }
+static u32 part_len(const Sd *d, int i) { void *p = sd_at(d, i); return !p ? 0 : i < 2 ? sid_len(p) : ((Acl *)p)->size; }
+static u32 flat_len(const Sd *d) { u32 n = sizeof *d; for (int i = 0; i < 4; i++) n += part_len(d, i) + 3 & ~3; return n; }
+u32 API GetSecurityDescriptorLength(const Sd *d) { return flat_len(d) + (d->ctl & SELF ? 0 : sizeof(SdAbs) - sizeof(Sd)); }
 int API MakeSelfRelativeSD(const Sd *d, Sd *out, u32 *n) {
   static const u8 ORDER[] = {2, 3, 0, 1}; // 윈도우가 이어 붙이는 차례
-  u32 need = GetSecurityDescriptorLength(d), cap = *n, at = sizeof *d;
+  u32 need = flat_len(d), cap = *n, at = sizeof *d;
   if (d->ctl & SELF) return fail(1305); *n = need; if (!out || cap < need) return fail(122);
   memset(out, 0, need); out->rev = 1; out->ctl = d->ctl | SELF;
-  for (int k = 0; k < 4; k++) { int i = ORDER[k]; u32 z = part_len(d, i); if (!z) continue; memcpy((u8 *)out + at, sd_at(d, (&d->owner)[i]), z); (&out->owner)[i] = at; at += z + 3 & ~3; }
+  for (int k = 0; k < 4; k++) { int i = ORDER[k]; u32 z = part_len(d, i); if (!z) continue; memcpy((u8 *)out + at, sd_at(d, i), z); out->far[i] = at; at += z + 3 & ~3; }
   return 1;
 }
-int API MakeAbsoluteSD(const Sd *d, Sd *out, u32 *n, Acl *da, u32 *dn, Acl *sa, u32 *sn, Sid *o, u32 *on, Sid *g, u32 *gn) {
-  void *to[] = {o, g, sa, da}; u32 *cap[] = {on, gn, sn, dn}; int small = !out || *n < sizeof *d;
+int API MakeAbsoluteSD(const Sd *d, SdAbs *out, u32 *n, Acl *da, u32 *dn, Acl *sa, u32 *sn, Sid *o, u32 *on, Sid *g, u32 *gn) {
+  void *to[] = {o, g, sa, da}; u32 *cap[] = {on, gn, sn, dn}; int small = !out || *n < sizeof *out;
   if (!(d->ctl & SELF)) return fail(1338);
   for (int i = 0; i < 4; i++) { u32 z = part_len(d, i); if (*cap[i] < z || z && !to[i]) small = 1; }
-  *n = sizeof *d; for (int i = 0; i < 4; i++) { u32 z = part_len(d, i); if (small) *cap[i] = z; }
+  *n = sizeof *out; for (int i = 0; i < 4; i++) { u32 z = part_len(d, i); if (small) *cap[i] = z; }
   if (small) return fail(122);
   out->rev = 1; out->z = 0; out->ctl = d->ctl & ~SELF;
-  for (int i = 0; i < 4; i++) { u32 z = part_len(d, i); if (z) memcpy(to[i], sd_at(d, (&d->owner)[i]), z); (&out->owner)[i] = z ? (u32)to[i] : 0; *cap[i] = z; }
+  for (int i = 0; i < 4; i++) { u32 z = part_len(d, i); if (z) memcpy(to[i], sd_at(d, i), z); out->at[i] = z ? to[i] : NULL; *cap[i] = z; }
   return 1;
 }
 
@@ -194,19 +197,19 @@ static const wch *get_acl(const wch *s, Acl *a, u32 cap, u16 *ctl, int shift) {
   return s;
 }
 int API ConvertStringSecurityDescriptorToSecurityDescriptorW(const wch *s, u32 rev, Sd **out, u32 *n) {
-  Sd d = {1}; Sid o, g; Acl *da = NULL, *sa = NULL; u32 e = 1336, len = 0;
+  SdAbs d = {1}; Sid o, g; Acl *da = NULL, *sa = NULL; u32 e = 1336, len = 0;
   if (!s || !out) return fail(87); if (rev != 1) return fail(1305);
   while (s[len]) len++;
   while (s && *s) {
     u32 c = *s & ~32; if (c == 0) { s++; continue; } if (s[1] != ':') { s = NULL; break; } s += 2;
-    if (c == 'O') { s = get_sid(s, &o); d.owner = (u32)&o; e = 1337; }
-    else if (c == 'G') { s = get_sid(s, &g); d.group = (u32)&g; e = 1337; }
-    else if (c == 'D') { u32 z = 8 + 40 * len / 4 & ~3; s = get_acl(s, da = grab(z + 80), z + 80, &d.ctl, 0); d.dacl = (u32)da; d.ctl |= 4; }
-    else if (c == 'S') { u32 z = 8 + 40 * len / 4 & ~3; s = get_acl(s, sa = grab(z + 80), z + 80, &d.ctl, 1); d.sacl = (u32)sa; d.ctl |= 16; }
+    if (c == 'O') { s = get_sid(s, &o); d.at[OWNER] = &o; e = 1337; }
+    else if (c == 'G') { s = get_sid(s, &g); d.at[GROUP] = &g; e = 1337; }
+    else if (c == 'D') { u32 z = 8 + 40 * len / 4 & ~3; s = get_acl(s, da = grab(z + 80), z + 80, &d.ctl, 0); d.at[DACL] = da; d.ctl |= 4; }
+    else if (c == 'S') { u32 z = 8 + 40 * len / 4 & ~3; s = get_acl(s, sa = grab(z + 80), z + 80, &d.ctl, 1); d.at[SACL] = sa; d.ctl |= 16; }
     else s = NULL;
   }
   int ok = s != NULL;
-  if (ok) { u32 z = GetSecurityDescriptorLength(&d); *out = LocalAlloc(0, z); MakeSelfRelativeSD(&d, *out, &z); if (n) *n = z; }
+  if (ok) { u32 z = flat_len((Sd *)&d); *out = LocalAlloc(0, z); MakeSelfRelativeSD((Sd *)&d, *out, &z); if (n) *n = z; }
   drop(da); drop(sa);
   return ok ? 1 : fail(e);
 }
@@ -224,10 +227,11 @@ static void say_acl(Put *o, Acl *a, u32 ctl) {
   }
 }
 static void say_sd(Put *o, const Sd *d, u32 what) {
-  if (what & 1 && d->owner) str(o, "O:"), say_sid(o, sd_at(d, d->owner));
-  if (what & 2 && d->group) str(o, "G:"), say_sid(o, sd_at(d, d->group));
-  if (what & 4 && d->ctl & 4) { str(o, "D:"); if (d->dacl) say_acl(o, sd_at(d, d->dacl), d->ctl); else str(o, "NO_ACCESS_CONTROL"); }
-  if (what & 8 && d->ctl & 16) { str(o, "S:"); if (d->sacl) say_acl(o, sd_at(d, d->sacl), d->ctl >> 1); }
+  void *p;
+  if (what & 1 && (p = sd_at(d, OWNER))) str(o, "O:"), say_sid(o, p);
+  if (what & 2 && (p = sd_at(d, GROUP))) str(o, "G:"), say_sid(o, p);
+  if (what & 4 && d->ctl & 4) { str(o, "D:"); if (p = sd_at(d, DACL)) say_acl(o, p, d->ctl); else str(o, "NO_ACCESS_CONTROL"); }
+  if (what & 8 && d->ctl & 16) { str(o, "S:"); if (p = sd_at(d, SACL)) say_acl(o, p, d->ctl >> 1); }
 }
 int API ConvertSecurityDescriptorToStringSecurityDescriptorW(const Sd *d, u32 rev, u32 what, wch **out, u32 *n) {
   if (rev != 1) return fail(1305); Put o = {0}; say_sd(&o, d, what); *out = o.p = LocalAlloc(0, 2 * o.n + 2); if (n) *n = o.n + 1; o.n = 0; say_sd(&o, d, what); ch(&o, 0); return 1;
@@ -314,16 +318,16 @@ static int cred_write(const Cred *c, int w) {
   return 1;
 }
 // 돌려주는 것은 한 덩어리여야 한다. 받은 쪽이 CredFree 한 번으로 치우기 때문이다
-static u32 cred_size(const Cred *c) { u32 n = sizeof *c + c->size + 8; void *const s[] = {c->target, c->comment, c->user}; for (int i = 0; i < 3; i++) if (s[i]) { u32 k = 0; while (((wch *)s[i])[k]) k++; n += 2 * k + 2; } return n; }
+static u32 cred_size(const Cred *c) { u32 n = sizeof *c + c->size + 16; void *const s[] = {c->target, c->comment, c->user}; for (int i = 0; i < 3; i++) if (s[i]) { u32 k = 0; while (((wch *)s[i])[k]) k++; n += 2 * k + 2; } return n; }
 static u8 *cred_put(Cred *d, const Cred *c, u8 *p, int w) {
   *d = *c; void **s[] = {&d->target, &d->comment, &d->user};
   for (int i = 0; i < 3; i++) if (*s[i]) { wch *f = *s[i]; *s[i] = p; do { if (w) *(wch *)p = *f, p += 2; else *p++ = *f; } while (*f++); }
-  p = (u8 *)((u32)p + 3 & ~3); memcpy(p, c->blob, c->size); d->blob = p;
-  return (u8 *)((u32)p + c->size + 3 & ~3);
+  p = (u8 *)((uptr)p + 3 & ~3); memcpy(p, c->blob, c->size); d->blob = p;
+  return (u8 *)((uptr)p + c->size + 7 & ~7);
 }
 static int cred_read(const void *t, u32 type, Cred **out, int w) { wch *n = copyw(t, w); CredBox *b = n ? *cred_find(n, type) : NULL; drop(n); if (!b) return fail(1168); Cred *d = grab(cred_size(&b->c)); cred_put(d, &b->c, (u8 *)(d + 1), w); *out = d; return 1; }
 static int cred_del(const void *t, u32 type, int w) { wch *n = copyw(t, w); CredBox **b = cred_find(n, type), *g = *b; drop(n); if (!g) return fail(1168); *b = g->next; return 1; }
-static int cred_list(u32 *n, Cred ***out, int w) { u32 k = 0, z = 0; for (CredBox *b = creds; b; b = b->next) k++, z += cred_size(&b->c) + 4; if (!k) return fail(1168); Cred **v = grab(z); u8 *p = (u8 *)(v + k); u32 i = 0; for (CredBox *b = creds; b; b = b->next) { v[i] = (Cred *)p; p = cred_put(v[i++], &b->c, p + sizeof(Cred), w); } *n = k; *out = v; return 1; }
+static int cred_list(u32 *n, Cred ***out, int w) { u32 k = 0, z = 0; for (CredBox *b = creds; b; b = b->next) k++, z += cred_size(&b->c) + sizeof(void *); if (!k) return fail(1168); Cred **v = grab(z); u8 *p = (u8 *)(v + k); u32 i = 0; for (CredBox *b = creds; b; b = b->next) { v[i] = (Cred *)p; p = cred_put(v[i++], &b->c, p + sizeof(Cred), w); } *n = k; *out = v; return 1; }
 int API CredWriteW(const Cred *c, u32 fl) { return cred_write(c, 1); } int API CredWriteA(const Cred *c, u32 fl) { return cred_write(c, 0); }
 int API CredReadW(const wch *t, u32 type, u32 fl, Cred **o) { return cred_read(t, type, o, 1); } int API CredReadA(const char *t, u32 type, u32 fl, Cred **o) { return cred_read(t, type, o, 0); }
 int API CredDeleteW(const wch *t, u32 type, u32 fl) { return cred_del(t, type, 1); } int API CredDeleteA(const char *t, u32 type, u32 fl) { return cred_del(t, type, 0); }
@@ -352,3 +356,20 @@ u32 API EventActivityIdControl(u32 what, void *id) { return 0; }
 u32 API EventSetInformation(u64 h, u32 class, void *v, u32 n) { return 0; }
 int API GetCurrentHwProfileW(u8 *p) { static const wch G[] = L"{5a484f55-5220-2026-1225-000000000001}", N[] = L"Undocked Profile"; memset(p, 0, 248); *(u32 *)p = 1; memcpy(p + 4, G, sizeof G); memcpy(p + 4 + 78, N, sizeof N); return 1; }
 int API GetCurrentHwProfileA(u8 *p) { static const char G[] = "{5a484f55-5220-2026-1225-000000000001}", N[] = "Undocked Profile"; memset(p, 0, 124); *(u32 *)p = 1; memcpy(p + 4, G, sizeof G); memcpy(p + 4 + 39, N, sizeof N); return 1; }
+// from advapi32.dll
+u32 K RegOpenKeyExW(uptr, const wch *, u32, u32, uptr *);
+u32 K RegEnumKeyExW(uptr, u32, wch *, u32 *, void *, void *, void *, void *);
+u32 K RegEnumValueW(uptr, u32, wch *, u32 *, void *, void *, void *, void *);
+u32 K RegDeleteKeyW(uptr, const wch *);
+u32 K RegDeleteValueW(uptr, const wch *);
+u32 K RegCloseKey(uptr);
+/** 가지를 통째로 지운다. 이름을 주지 않으면 속만 비운다 */
+u32 API RegDeleteTreeW(uptr key, const wch *sub) {
+  uptr h = key; wch b[512]; u32 n, e;
+  if (sub && (e = RegOpenKeyExW(key, sub, 0, 0xf003f, &h))) return e;
+  while (n = 256, !(e = RegEnumKeyExW(h, 0, b, &n, NULL, NULL, NULL, NULL)) && !(e = RegDeleteTreeW(h, b)));
+  if (e == 259) while (n = 512, !(e = RegEnumValueW(h, 0, b, &n, NULL, NULL, NULL, NULL)) && !(e = RegDeleteValueW(h, b)));
+  if (sub) RegCloseKey(h);
+  if (e != 259) return e;
+  return sub ? RegDeleteKeyW(key, sub) : 0;
+}

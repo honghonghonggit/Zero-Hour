@@ -161,13 +161,12 @@ pub fn join(x: &mut Ctx, name: &str, access: u32, flags: u32) -> R {
     Ok(h)
 }
 pub fn later(x: &mut Ctx, h: u32, over: u32, job: Job) -> R {
-    let ev = x.m.read(over + 16, 4)? & !1;
+    let ev = super::kernel::over_event(x, over)?;
     let event = x.k.obj_of(ev);
     if ev != 0 {
         sched::set_event_of(x, ev, false);
     }
-    x.put32(over, 0x103)?;
-    x.put32(over + 4, 0)?;
+    super::kernel::over_put(x, over, 0x103, 0)?;
     Rc::make_mut(&mut x.k.later).push(Later { proc: x.k.proc, handle: h, over, event, job });
     Ok(x.err(997))
 }
@@ -339,8 +338,7 @@ fn finish(x: &mut Ctx, l: &Later, status: u32, b: Vec<u8>, from: u32) -> Result<
     if let Job::Watch(_, buf, _) = l.job {
         let _ = x.put(buf, &b, Origin::Other);
     }
-    let _ = x.put32(l.over, status);
-    let _ = x.put32(l.over + 4, b.len() as u32);
+    let _ = super::kernel::over_put(x, l.over, status, b.len() as u32);
     let key = x.k.key(l.over);
     x.k.visit(x.m, me);
     x.k.wake(key, false);
@@ -360,7 +358,7 @@ pub fn result(x: &mut Ctx) -> R {
         let key = x.k.key(o);
         return x.block(vec![key], INVALID);
     }
-    let len = x.m.read(o + 4, 4)?;
+    let len = x.ptr(o + x.k.cell())?;
     x.put32(n, len)?;
     Ok(match status {
         0 => TRUE,
