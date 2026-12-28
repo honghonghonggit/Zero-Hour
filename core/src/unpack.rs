@@ -20,7 +20,7 @@ pub fn look(m: &Mem, k: &Kernel, eip: u32) -> Option<(String, u32, u32, u32)> {
         // 어느 파일의 것도 아닌 메모리. 창 프로그램은 서너 명령짜리 징검다리를 흔히 만들어 쓰므로, 제대로 된 코드 뭉치일 때만 말한다.
         // 윈도우 함수의 자리(API_BASE부터)를 고쳐 쓰는 프로그램도 있는데, 그것은 가로채기다.
         let at = eip & !0xffff;
-        return (eip < crate::cpu::API_BASE && !k.loose.contains(&at) && lines(m, eip, BODY).len() == BODY).then(|| (String::new(), at, 0, 0));
+        return (eip < crate::cpu::API_BASE && !k.loose.contains(&at) && lines(m, k.long, eip, BODY).len() == BODY).then(|| (String::new(), at, 0, 0));
     };
     let f = k.file(&d.path)?;
     let img = Image::parse(&f.data).ok()?;
@@ -89,12 +89,12 @@ pub fn story(m: &mut Machine, n: u64, path: &str, eip: u32) -> Option<Story> {
         let (from, size) = m.k.blocks.range(..=eip).next_back().map(|(a, n)| (*a, *n)).filter(|(a, n)| eip - a < *n).unwrap_or((eip & !(PAGE as u32 - 1), PAGE as u32)); // 힙이나 스택이면 그 쪽만 본다
         let now = [m.mem.read_bytes(from, size.min(1 << 24)).unwrap_or_default()];
         let (calls, words) = sort_out(&now, known);
-        return Some(Story { maps: [vec![0; CELLS], fill(&now)], apart: true, first: exe.entry, real: eip, packed: 0, fresh: size, before: vec![], after: lines(&m.mem, eip, 8), calls, words });
+        return Some(Story { maps: [vec![0; CELLS], fill(&now)], apart: true, first: exe.entry, real: eip, packed: 0, fresh: size, before: vec![], after: lines(&m.mem, m.cpu.long, eip, 8), calls, words });
     }
     let d = m.k.modules.iter().find(|d| d.path == path && eip.wrapping_sub(d.base) < d.size)?.clone();
     let file = m.k.file(path)?.data.clone();
     let img = Image::parse(&file).ok()?;
-    let after = lines(&m.mem, eip, 8);
+    let after = lines(&m.mem, m.cpu.long, eip, 8);
     let fresh = img.sections.iter().map(|s| changed(&m.mem, &d, &img, d.base + s.va, span(s))).sum::<usize>() as u32;
     let known: std::collections::HashSet<String> = strings(&file).into_iter().collect();
     let all: Vec<Vec<u8>> = img.sections.iter().map(|s| m.mem.read_bytes(d.base + s.va, span(s)).unwrap_or_default()).collect();
@@ -109,7 +109,7 @@ pub fn story(m: &mut Machine, n: u64, path: &str, eip: u32) -> Option<Story> {
         let at = ((page - d.base - s.va) as usize).min(b.len());
         then.poke(page, &b[at..(at + 2 * PAGE).min(b.len())]);
     }
-    Some(Story { maps: [fill(&old), fill(&all)], apart: false, first: d.entry, real: eip, packed: file.len() as u32, fresh, before: lines(&then, eip, 8), after, calls, words })
+    Some(Story { maps: [fill(&old), fill(&all)], apart: false, first: d.entry, real: eip, packed: file.len() as u32, fresh, before: lines(&then, m.cpu.long, eip, 8), after, calls, words })
 }
 /// 전에는 보이지 않던 글을 윈도우 함수 이름과 그 밖의 읽을 만한 글로 나눈다.
 fn sort_out(all: &[Vec<u8>], mut seen: std::collections::HashSet<String>) -> (Vec<String>, Vec<String>) {
@@ -130,12 +130,12 @@ fn sort_out(all: &[Vec<u8>], mut seen: std::collections::HashSet<String>) -> (Ve
     (calls, words)
 }
 /// 한 줄로 이어지는 명령들. 무조건 뛰거나 돌아가는 명령까지만 센다.
-fn lines(m: &Mem, eip: u32, most: usize) -> Vec<(u32, String)> {
+fn lines(m: &Mem, long: bool, eip: u32, most: usize) -> Vec<(u32, String)> {
     let mut a = eip;
     let mut v = vec![];
     while v.len() < most {
-        let Ok(i) = decode::decode(m, a, false) else { break };
-        let t = disasm::text(&i);
+        let Ok(i) = decode::decode(m, a, long) else { break };
+        let t = disasm::text(&i, long);
         let last = t.starts_with("jmp") || t.starts_with("ret");
         v.push((a, t));
         if last {

@@ -327,6 +327,8 @@ struct Back {
     epochs: HashSet<usize>,
     skipped: usize,
     passes: Vec<Pass>,
+    /// 여러 칸을 한꺼번에 읽은 자리와 칸의 크기(결과에 기여한 것만)
+    broad: HashSet<(Loc, u8)>,
 }
 
 const FILE: u8 = 1;
@@ -470,6 +472,34 @@ fn outer(m: &mut Machine, n: u64) -> Option<(String, Loc)> {
     };
     let esp = m.cpu.r32(ESP);
     let mut last = None;
+    if m.k.long {
+        let mut r: [u32; 16] = std::array::from_fn(|i| m.cpu.r32(i));
+        let mut v = four(esp)?;
+        r[ESP] = esp.wrapping_add(8);
+        for _ in 0..200 {
+            let d = home(v)?;
+            if !system(d) {
+                // 부르는 명령의 길이와 부른 곳. 64비트에서는 주소 칸을 다음 명령에서 잰 거리로 적는다.
+                let b = m.mem.read_bytes(v.wrapping_sub(6), 6).ok()?;
+                let cell = |at: u32| four(at.wrapping_add(four(at.wrapping_sub(4))?)).filter(|a| home(*a).is_some_and(|d| system(d)));
+                let (size, to) = match (b[0], b[1], b[3], b[4], b[5]) {
+                    (0xff, 0x15, ..) => (6, cell(v)),
+                    (_, 0xe8, ..) => {
+                        let to = v.wrapping_add(four(v.wrapping_sub(4))?);
+                        (5, (m.mem.read(to, 2) == Ok(0x25ff)).then(|| cell(to.wrapping_add(6))).flatten())
+                    }
+                    (_, _, 0x41, 0xff, 0xd0..=0xd7) => (3, None),
+                    (_, _, _, 0xff, 0xd0..=0xd7) => (2, None),
+                    (_, _, 0xff, 0x50..=0x57, _) => (3, None),
+                    _ => (6, None),
+                };
+                return Some((to.or(last).and_then(name)?, loc(m.k.proc as u32, v - size)));
+            }
+            last = Some(v);
+            v = crate::unwind::up(&m.mem, d.base, v, &mut r)?;
+        }
+        return None;
+    }
     for i in 0..4096 {
         let v = four(esp + 4 * i)?;
         let Some(d) = home(v) else { continue };
@@ -560,7 +590,7 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
         live.set_mem(buf + i as u64, true);
     }
     let mut found: BTreeMap<(u64, u8), Source> = BTreeMap::new();
-    let mut out = Back { sources: vec![], touched: HashSet::new(), epochs: HashSet::new(), skipped: 0, passes: vec![] };
+    let mut out = Back { sources: vec![], touched: HashSet::new(), epochs: HashSet::new(), skipped: 0, passes: vec![], broad: HashSet::new() };
     let crypt = win::find_api("kernel32.dll", "ZhCrypt").unwrap();
     let mut rec = Rec::default();
     let mut procs = vec![]; // 그때까지 켜진 프로그램마다 켜진 시각과 실행 파일의 자리
@@ -614,7 +644,7 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
                 back_api(r, &mut live, &mut found);
             }
             if i > 0 {
-                back_ins(&rec, i - 1, &mut live, &mut out.touched, wide);
+                back_ins(&rec, i - 1, &mut live, &mut out, wide);
             }
         }
     }
@@ -635,6 +665,22 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
     out.sources.extend(poured);
     for (space, mut addrs) in left {
         addrs.sort_unstable();
+        let mut dull = HashSet::new();
+        if !out.broad.is_empty() {
+            let here = m.k.proc;
+            m.k.visit(&mut m.mem, space as usize);
+            for &(a, n) in out.broad.iter().filter(|a| (a.0 >> 32) as u32 == space && addrs.binary_search(&a.0).is_ok()) {
+                // 읽은 칸이 열여섯 바이트 가운데 몇 번째인지는 모른다
+                if (0..16 / n as u32).any(|k| m.mem.read_bytes(a as u32 - k * n as u32, 16).is_ok_and(|b| plain(&b))) {
+                    dull.extend(a..a + n as u64);
+                }
+            }
+            m.k.visit(&mut m.mem, here);
+        }
+        addrs.retain(|a| !dull.contains(a));
+        if addrs.is_empty() {
+            continue;
+        }
         out.sources.push(Source { n: procs[space as usize].0, origin: Origin::Other, api: String::new(), addrs, baked: true });
     }
     out
@@ -653,7 +699,31 @@ fn pour((n, space, base, size): (u64, u32, u32, u32), live: &mut Live, out: &mut
     }
 }
 
-fn back_ins(rec: &Rec, i: usize, live: &mut Live, touched: &mut HashSet<Loc>, wide: bool) {
+/// 한꺼번에 여러 칸을 계산하는 명령에 딸린 상수인가. 32가 열여섯 번 놓였거나 0, 1, 2…처럼 고르게 늘어난다.
+/// 보통 명령이라면 명령 속에 적힐 숫자("32를 뺀다")라서 열쇠가 아니다. 열쇠로 치면 대문자로 바꾸는 프로그램에 누명을 씌운다.
+fn plain(b: &[u8]) -> bool {
+    let step = |n: usize| {
+        let v: Vec<u64> = b.chunks(n).map(|c| c.iter().rev().fold(0, |a, x| a << 8 | *x as u64)).collect();
+        let mask = u64::MAX >> (64 - 8 * n);
+        let d = v[1].wrapping_sub(v[0]) & mask;
+        (n < 8 || d == 0) && v.windows(2).all(|w| w[1].wrapping_sub(w[0]) & mask == d)
+    };
+    [1, 2, 4, 8].into_iter().any(step)
+}
+
+/// 한 명령이 여러 칸을 나란히 읽었다면 그 칸을 적는다. 그런 명령은 칸마다 한 줄씩, 같은 시각으로 기록되어 있다.
+fn broad(rec: &Rec, i: usize, space: u32, out: &mut HashSet<(Loc, u8)>) {
+    let reads = |k: usize| rec.accs(k).iter().filter(|x| x.bits & (DEF | REG) == 0).map(|x| (x.loc, x.size));
+    let mate = |k: usize| rec.ins.get(k).is_some_and(|x| (x.n, x.eip) == (rec.ins[i].n, rec.ins[i].eip));
+    for (a, n) in reads(i) {
+        if [i.wrapping_sub(1), i + 1].into_iter().any(|k| mate(k) && reads(k).any(|(b, m)| m == n && a.abs_diff(b) == n as u32)) {
+            out.insert((loc(space, a), n));
+        }
+    }
+}
+
+fn back_ins(rec: &Rec, i: usize, live: &mut Live, out: &mut Back, wide: bool) {
+    let touched = &mut out.touched;
     let a = rec.accs(i);
     let ins = &rec.ins[i];
     if ins.kind == Kind::Mix {
@@ -668,6 +738,7 @@ fn back_ins(rec: &Rec, i: usize, live: &mut Live, touched: &mut HashSet<Loc>, wi
         }
         if hit {
             touched.insert(loc(live.space, ins.eip));
+            broad(rec, i, live.space, &mut out.broad);
             for u in a.iter().filter(|x| x.bits & DEF == 0 && (wide || x.bits & ADDR == 0)) {
                 (0..u.size as u32).for_each(|k| live.set(u, k, true));
             }
@@ -687,6 +758,7 @@ fn back_ins(rec: &Rec, i: usize, live: &mut Live, touched: &mut HashSet<Loc>, wi
     }
     if need != 0 {
         touched.insert(loc(live.space, ins.eip));
+        broad(rec, i, live.space, &mut out.broad);
         for u in a.iter().filter(|x| x.bits & DEF == 0) {
             if u.bits & ADDR != 0 {
                 if wide {
@@ -962,7 +1034,7 @@ fn describe(m: &mut Machine, at: Loc, n: u64, count: u64) -> Mix {
         if p >= API_BASE {
             break;
         }
-        all.push((p, disasm::text(&i)));
+        all.push((p, disasm::text(&i, m.cpu.long)));
         p += i.len as u32;
     }
     m.k.visit(&mut m.mem, here);

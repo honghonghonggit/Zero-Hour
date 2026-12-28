@@ -4,6 +4,7 @@
 //! 다른 것은 주소 계산, 스택의 칸 크기, 앞머리 바이트의 뜻뿐이다.
 pub mod decode;
 pub mod disasm;
+mod names;
 pub mod exec;
 pub mod f80;
 pub mod fpu;

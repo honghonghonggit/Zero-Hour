@@ -550,7 +550,7 @@ fn main() {
             e.1 += 1;
             shown += 1;
             if shown <= 12 {
-                println!("다름: {} {:x?} 횟수(cl)={}", disasm::text(&first), &c[4..4 + len as usize], u(c, REGS + 8) & 255);
+                println!("다름: {} {:x?} 횟수(cl)={}", disasm::text(&first, long), &c[4..4 + len as usize], u(c, REGS + 8) & 255);
                 if matches!(first.op, Op::Sse | Op::Sse4) {
                     for k in [first.ra as usize & 15, first.rb as usize & 15] {
                         println!("  xmm{k} 전 {:02x?}\n     우리 {:02x?}\n     진짜 {:02x?}", &c[VECS + 16 * k..VECS + 16 + 16 * k], p.x[k], &w[VECS - BACK + 16 * k..VECS - BACK + 16 + 16 * k]);

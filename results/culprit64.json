@@ -1026,13 +1026,13 @@
    "key": "박힌 값",
    "opt": "-O2",
    "writes": 5,
-   "verdict": 5,
-   "func": 5,
+   "verdict": 0,
+   "func": 0,
    "keyok": 0,
    "own": 5,
    "note_ok": true,
    "seen": [
-    "Scrambled"
+    "Changed"
    ]
   },
   {
@@ -1056,13 +1056,13 @@
    "key": "박힌 값",
    "opt": "-O3 -funroll-loops",
    "writes": 5,
-   "verdict": 5,
-   "func": 5,
+   "verdict": 0,
+   "func": 0,
    "keyok": 0,
    "own": 5,
    "note_ok": true,
    "seen": [
-    "Scrambled"
+    "Changed"
    ]
   },
   {
@@ -1071,13 +1071,13 @@
    "key": "박힌 값",
    "opt": "-O2 -march=nehalem -fomit-frame-pointer",
    "writes": 5,
-   "verdict": 5,
-   "func": 5,
+   "verdict": 0,
+   "func": 0,
    "keyok": 0,
    "own": 5,
    "note_ok": true,
    "seen": [
-    "Scrambled"
+    "Changed"
    ]
   },
   {
@@ -2138,13 +2138,13 @@
    "key": "박힌 값",
    "opt": "-O2",
    "writes": 5,
-   "verdict": 5,
-   "func": 5,
+   "verdict": 0,
+   "func": 0,
    "keyok": 0,
    "own": 5,
    "note_ok": true,
    "seen": [
-    "Scrambled"
+    "Changed"
    ]
   },
   {
@@ -2153,13 +2153,13 @@
    "key": "박힌 값",
    "opt": "-O2 -march=nehalem -fomit-frame-pointer",
    "writes": 5,
-   "verdict": 5,
-   "func": 5,
+   "verdict": 0,
+   "func": 0,
    "keyok": 0,
    "own": 5,
    "note_ok": true,
    "seen": [
-    "Scrambled"
+    "Changed"
    ]
   },
   {
@@ -2583,11 +2583,11 @@
    "key": "박힌 값",
    "opt": "-O2",
    "writes": 5,
-   "verdict": 5,
-   "func": 5,
+   "verdict": 0,
+   "func": 0,
    "keyok": 0,
    "seen": [
-    "Scrambled"
+    "Changed"
    ]
   },
   {
@@ -3051,11 +3051,11 @@
    "key": "박힌 값",
    "opt": "-O2",
    "writes": 5,
-   "verdict": 5,
-   "func": 5,
+   "verdict": 0,
+   "func": 0,
    "keyok": 0,
    "seen": [
-    "Scrambled"
+    "Changed"
    ]
   },
   {
@@ -3519,11 +3519,11 @@
    "key": "박힌 값",
    "opt": "-O2",
    "writes": 5,
-   "verdict": 5,
-   "func": 5,
+   "verdict": 0,
+   "func": 0,
    "keyok": 0,
    "seen": [
-    "Scrambled"
+    "Changed"
    ]
   },
   {
@@ -4289,7 +4289,7 @@
    "extra": "",
    "writes": 2,
    "verdict": 2,
-   "func": 0,
+   "func": 2,
    "keyok": 2,
    "seen": [
     "Scrambled"
@@ -4302,7 +4302,7 @@
    "extra": "",
    "writes": 2,
    "verdict": 2,
-   "func": 0,
+   "func": 2,
    "keyok": 2,
    "seen": [
     "Scrambled"
@@ -4406,7 +4406,7 @@
    "extra": "",
    "writes": 2,
    "verdict": 2,
-   "func": 0,
+   "func": 2,
    "keyok": 2,
    "seen": [
     "Scrambled"
@@ -4419,7 +4419,7 @@
    "extra": "",
    "writes": 2,
    "verdict": 2,
-   "func": 0,
+   "func": 2,
    "keyok": 2,
    "seen": [
     "Scrambled"
@@ -4510,7 +4510,7 @@
    "extra": "",
    "writes": 2,
    "verdict": 2,
-   "func": 0,
+   "func": 2,
    "keyok": 2,
    "seen": [
     "Scrambled"
@@ -4523,7 +4523,7 @@
    "extra": "",
    "writes": 2,
    "verdict": 2,
-   "func": 0,
+   "func": 2,
    "keyok": 2,
    "seen": [
     "Scrambled"
@@ -4536,7 +4536,7 @@
    "extra": "",
    "writes": 2,
    "verdict": 2,
-   "func": 0,
+   "func": 2,
    "keyok": 2,
    "seen": [
     "Scrambled"
@@ -4661,7 +4661,7 @@
    "extra": "UNDO",
    "writes": 4,
    "verdict": 4,
-   "func": 0,
+   "func": 4,
    "keyok": 4,
    "seen": [
     "Changed",
@@ -6175,9 +6175,9 @@
    "kind": "대문자",
    "opt": "-O3 -funroll-loops",
    "writes": 5,
-   "framed": 5,
+   "framed": 0,
    "seen": [
-    "Scrambled"
+    "Changed"
    ]
   },
   {
