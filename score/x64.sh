@@ -14,6 +14,8 @@ if [ -d $A/x ]; then
   python3 -I score/apps/run.py $A --64 --new --save | tail -1
 fi
 (cd core && cargo build --release --bins -q)
+# 창 프로그램 묶음. 받는 법: python3 score/gui/fetch.py score/gui/wild64-a.txt /tmp/wild64. 다 묶음은 처음 한 번만 재는 것이라 여기 없다
+if [ -d "${WILD64:=/tmp/wild64}" ]; then for b in a b; do BITS=64 python3 -I score/gui/run.py $WILD64 results/wild64-$b.json --from score/gui/wild64-$b.txt | grep 전체; done; fi
 M="x86_64-w64-mingw32-gcc -O2 -s -w -mwindows -finput-charset=UTF-8"
 $M samples/locker.c -o $T/locker.exe -ladvapi32; $M samples/backup.c -o $T/backup.exe; $M samples/long.c -o $T/long.exe; $M samples/relay.c -o $T/relay.exe -ladvapi32 -lshell32
 x86_64-w64-mingw32-gcc -O2 -w score/win/t_thread.c -o $T/thread.exe; x86_64-w64-mingw32-g++ -O2 -w -static score/win/t_except.cpp -o $T/except.exe

@@ -304,7 +304,7 @@ impl Machine {
                     }
                 }
                 Op::Rdtsc => {
-                    let v = self.n * 200 + 0x1000_0000;
+                    let v = (self.n + self.k.slept * win::state::PER_MS) * 200 + 0x1000_0000;
                     if T::ON {
                         t.api(u32::MAX, vec![], Origin::Clock);
                     }

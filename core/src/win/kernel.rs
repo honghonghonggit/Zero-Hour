@@ -132,7 +132,8 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     // 시계
     GetTickCount 0 |x| { x.ret_from = Origin::Clock; x.event("시계", "", "GetTickCount".into()); Ok((x.ms() + UPTIME) as u32) };
     GetTickCount64 0 |x| { x.ret_from = Origin::Clock; let v = x.ms() + UPTIME; x.give(v) };
-    QueryPerformanceCounter 1 |x| { let v = x.n; x.put(x.a(0)?, &v.to_le_bytes(), Origin::Clock)?; Ok(TRUE) };
+    // 쉬는 동안(slept)도 흘러야 한다. 명령 수만 답했더니 "8초만 기다리자"를 이 시계로 재는 프로그램이 영영 기다렸다.
+    QueryPerformanceCounter 1 |x| { let v = x.n + x.k.slept * PER_MS; x.put(x.a(0)?, &v.to_le_bytes(), Origin::Clock)?; Ok(TRUE) };
     QueryPerformanceFrequency 1 |x| { x.put(x.a(0)?, &(PER_MS * 1000).to_le_bytes(), Origin::Other)?; Ok(TRUE) };
     GetSystemTimeAsFileTime 1 |x| { let t = now(x, 0); x.put(x.a(0)?, &t.to_le_bytes(), Origin::Clock)?; Ok(0) };
     GetSystemTime 1 |x| { let t = now(x, 0); x.put(x.a(0)?, &system_time(t), Origin::Clock)?; Ok(0) };

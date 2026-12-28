@@ -28,6 +28,7 @@ scripts/build.sh        # 본체와 견본을 web/public에 넣는다
 python3 score/apps/fetch.py /tmp/apps   # 채점에 쓰는 공개 프로그램 받기(약 350MB, 7z 필요). 없으면 그 채점만 건너뛴다
 python3 -I score/apps/fetch64.py /tmp/apps64   # 64비트 공개 프로그램
 python3 score/gui/fetch.py score/gui/wild-a.txt /tmp/wild   # 처음 보는 프로그램 묶음. b와 c도 같은 방법으로 받는다
+python3 score/gui/fetch.py score/gui/wild64-a.txt /tmp/wild64   # 64비트 창 프로그램 묶음. b와 c도 같다
 score/x64.sh            # 64비트만 채점. all.sh에도 들어 있다
 score/all.sh            # 전체 채점. docs/RESULTS.md를 다시 만든다
 ```

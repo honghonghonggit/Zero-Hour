@@ -1,0 +1,654 @@
+{
+ "Kanri": {
+  "Wine 창": 5,
+  "가짜 PC 창": 5,
+  "같은 창": 5,
+  "완전히 같음": true,
+  "끝": [
+   "알림창: Could not find the WebView2 Runtime. Make sure it is installed or download it from <A href=\"https://developer.microsoft.com/en-us/microsoft-edge/webview2\">https://developer.microsoft.com/en-us/microsoft-edge/webview2</A> You may have it ins"
+  ],
+  "차이": []
+ },
+ "FastCopy": {
+  "Wine 창": 51,
+  "가짜 PC 창": 51,
+  "같은 창": 49,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 9683975 · 0.18초 · 초당 5385만 · 메모리 9MB · 저장점 20"
+  ],
+  "차이": [
+   "-(2, 'edit', '', 1, 0, 1001)",
+   "+(2, 'edit', '', 1, 1, 1001)",
+   "-(2, 'edit', '', 1, 0, 1001)",
+   "+(2, 'edit', '', 1, 1, 1001)"
+  ]
+ },
+ "Ventoy": {
+  "Wine 창": 20,
+  "가짜 PC 창": 20,
+  "같은 창": 20,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 55335930 · 2.11초 · 초당 2623만 · 메모리 144MB · 저장점 111"
+  ],
+  "차이": []
+ },
+ "Zim": {
+  "Wine 창": 1,
+  "가짜 PC 창": 5,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 552086300 · 11.96초 · 초당 4615만 · 메모리 386MB · 저장점 553"
+  ],
+  "차이": [
+   "-(0, 'gdkwindowtoplevel', 'Add Notebook', 1, 1, 0)",
+   "+(0, '#32770', 'Unhandled exception in script', 1, 1, 0)",
+   "+(1, 'static', '', 1, 1, 0)",
+   "+(1, 'static', \"Failed to execute script 'zim_launch' due to unhandled exception: [WinError 10045] The socket operation is not supported\", 1, 1, 0)",
+   "+(1, 'edit', '', 1, 1, 0)",
+   "+(1, 'button', 'Close', 1, 1, 1)"
+  ]
+ },
+ "Rufus": {
+  "Wine 창": 7,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x00000002 (주소 0x4003c0a6)\"))] 명령 572264054 · 7.11초 · 초당 8049만 · 메모리 27MB · 저장점 573"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Program Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 100)",
+   "-(1, 'static', 'The program rufusp.exe has encountered a serious problem and needs to close. We are sorry for the inconvenience.', 1, 1, 101)",
+   "-(1, 'syslink', 'This can be caused by a problem in the program or a deficiency in Wine. You may want to check the <a href=\"https://appdb.winehq.org\">Application Database</a> for tips about running this application.', 1, 1, 102)",
+   "-(1, 'button', 'Close', 1, 1, 1)",
+   "-(1, 'button', 'Show &Details', 1, 1, 201)",
+   "-(0, 'wineconsoleclass', 'Wine Debugger', 1, 1, 0)"
+  ]
+ },
+ "JkDefrag": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 96483053 · 1.56초 · 초당 6184만 · 메모리 30MB · 저장점 193"
+  ],
+  "차이": []
+ },
+ "Bitcoin": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(3))] 명령 933599 · 0.02초 · 초당 4970만 · 메모리 45MB · 저장점 2"
+  ],
+  "차이": [
+   "-(0, 'qt684qwindowicon', 'Welcome', 1, 1, 0)"
+  ]
+ },
+ "Notepad2": {
+  "Wine 창": 8,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"msvcp60.dll의 ??0_Lockit@std@@QEAA@XZ\"))] 명령 3109517 · 0.04초 · 초당 7270만 · 메모리 4MB · 저장점 7"
+  ],
+  "차이": [
+   "-(0, 'notepad2u', 'Untitled - Notepad2 (Administrator)', 1, 1, 0)",
+   "-(1, 'scintilla', '', 1, 1, 64259)",
+   "-(1, 'syslistview32', '', 1, 1, 64260)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 64256)",
+   "-(1, 'rebarwindow32', '', 1, 1, 64258)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 64257)",
+   "-(1, 'static', '', 0, 1, 64261)",
+   "-(1, 'static', '9661582', 0, 1, 64262)"
+  ]
+ },
+ "Notepad++": {
+  "Wine 창": 43,
+  "가짜 PC 창": 41,
+  "같은 창": 36,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 134064640 · 2.52초 · 초당 5310만 · 메모리 84MB · 저장점 269"
+  ],
+  "차이": [
+   "-(0, 'notepad++', 'new 1 - Notepad++ [Administrator]', 1, 1, 0)",
+   "+(0, 'notepad++', 'new 1 - Notepad++', 1, 1, 0)",
+   "-(1, 'scintilla', '', 1, 1, 0)",
+   "-(1, 'scintilla', '', 0, 1, 0)",
+   "-(1, 'scintilla', '', 0, 1, 0)",
+   "+(1, 'scintilla', 'Notepad++', 1, 1, 0)",
+   "+(1, 'scintilla', 'Notepad++', 0, 1, 0)",
+   "+(1, 'scintilla', 'Notepad++', 0, 1, 0)",
+   "-(2, 'msctls_updown32', '', 0, 1, 0)",
+   "-(2, 'msctls_updown32', '', 1, 1, 0)",
+   "-(1, 'scintilla', '', 0, 1, 0)",
+   "+(1, 'scintilla', 'Notepad++', 0, 1, 0)"
+  ]
+ },
+ "PDF_Arranger": {
+  "Wine 창": 2,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 960501494 · 20.32초 · 초당 4727만 · 메모리 608MB · 저장점 481"
+  ],
+  "차이": [
+   "-(0, 'gdkwindowtoplevel', 'Note', 1, 1, 0)",
+   "-(0, 'gdkwindowtoplevel', 'PDF Arranger', 1, 1, 0)"
+  ]
+ },
+ "FoldingAtHome": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 399211 · 0.01초 · 초당 4401만 · 메모리 2MB · 저장점 1"
+  ],
+  "차이": []
+ },
+ "Sauerbraten": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"sdl.dll의 SDL_SetModuleHandle\"))] 명령 1161930 · 0.02초 · 초당 6602만 · 메모리 5MB · 저장점 3"
+  ],
+  "차이": []
+ },
+ "SQLite_Database_Browser": {
+  "Wine 창": 2,
+  "가짜 PC 창": 2,
+  "같은 창": 2,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 1818794005 · 47.18초 · 초당 3855만 · 메모리 217MB · 저장점 228"
+  ],
+  "차이": []
+ },
+ "Dont_Panic": {
+  "Wine 창": 4,
+  "가짜 PC 창": 4,
+  "같은 창": 4,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 35406983 · 0.57초 · 초당 6213만 · 메모리 20MB · 저장점 71"
+  ],
+  "차이": []
+ },
+ "WinMerge": {
+  "Wine 창": 9,
+  "가짜 PC 창": 8,
+  "같은 창": 7,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 18735901 · 0.30초 · 초당 6251만 · 메모리 18MB · 저장점 38"
+  ],
+  "차이": [
+   "-(2, 'systabcontrol32', '', 1, 1, -24918808)",
+   "-(3, 'msctls_updown32', '', 0, 1, 0)",
+   "+(2, 'systabcontrol32', '', 1, 1, -1)"
+  ]
+ },
+ "Domino-Chain": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 3999600000 · 56.34초 · 초당 7099만 · 메모리 237MB · 저장점 1000"
+  ],
+  "차이": []
+ },
+ "WinDirStat": {
+  "Wine 창": 67,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"cabinet.dll의 #20\"))] 명령 2555994 · 0.03초 · 초당 7923만 · 메모리 7MB · 저장점 6"
+  ],
+  "차이": [
+   "-(0, '#32770', 'WinDirStat - Select Drives', 1, 1, 0)",
+   "-(1, 'button', '&All Local Drives (C: Z:)', 1, 1, 1000)",
+   "-(1, 'button', '&Individual Drives', 1, 1, 1001)",
+   "-(1, 'button', 'Individual &Folder', 1, 1, 1002)",
+   "-(1, 'syslistview32', '&Individual Drives', 1, 1, 1003)",
+   "-(2, 'sysheader32', '', 1, 1, 0)",
+   "-(1, 'combobox', '', 1, 1, 1081)",
+   "-(2, 'edit', '', 1, 1, 1001)",
+   "-(1, 'static', '', 1, 1, 1109)",
+   "-(1, 'button', 'Scan for duplicate files (impacts performance)', 1, 1, 1083)",
+   "-(1, 'button', 'Use accelerated scanning', 1, 1, 1098)",
+   "-(1, 'static', '', 1, 1, 1122)",
+   "-(1, 'button', '&OK', 1, 1, 1)",
+   "-(1, 'button', '&Cancel', 1, 1, 2)",
+   "-(1, 'afx:0000000140000000:0:0000000000020050:0000000000000000:0000000000000000', '', 1, 1, 1065)",
+   "-(0, 'afx:0000000140000000:b:0000000000020050:0000000000000006:000000000002005e', 'WinDirStat (Administrator)', 1, 0, 0)",
+   "-(1, 'afx:statusbar:40000000:8:20050:10', '', 1, 1, 59393)",
+   "-(1, 'afx:toolbar:40000000:8:20050:10', '', 1, 1, 59392)",
+   "-(1, 'afx:0000000140000000:0', '_deadfocus', 0, 1, -24955248)",
+   "-(1, 'afxmdiframe140su', '', 1, 1, 59648)",
+   "-(2, 'windirstattreemapclass', '', 1, 1, 59664)",
+   "-(2, 'afxmdiframe140su', '', 1, 1, 59648)",
+   "-(3, 'afxwnd140su', '', 1, 1, 59649)",
+   "-(4, 'syslistview32', '', 1, 1, 4711)",
+   "-(5, 'sysheader32', '', 1, 1, 0)",
+   "-(3, 'afxwnd140su', '', 1, 1, 59648)",
+   "-(4, 'afx:tabwnd:40000000:8:20050:10', '', 1, 1, 4711)",
+   "-(5, 'button', '', 0, 0, -1)",
+   "-(5, 'button', '', 0, 1, -1)",
+   "-(5, 'button', '', 1, 1, -1)",
+   "-(5, 'afxwnd140su', 'All Files', 1, 1, 59648)",
+   "-(6, 'syslistview32', '', 1, 1, 4711)",
+   "-(7, 'sysheader32', '', 1, 1, 0)",
+   "-(5, 'afxwnd140su', 'Largest Files', 0, 1, 59649)",
+   "-(6, 'syslistview32', '', 1, 1, 4711)",
+   "-(7, 'sysheader32', '', 1, 1, 0)",
+   "-(5, 'afxwnd140su', 'Duplicate Files', 0, 1, 59650)",
+   "-(6, 'syslistview32', '', 1, 1, 4711)",
+   "-(7, 'sysheader32', '', 1, 1, 0)",
+   "-(5, 'afxwnd140su', 'Search Results', 0, 1, 59651)"
+  ]
+ },
+ "FontForge": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 4000000000 · 81.92초 · 초당 4883만 · 메모리 588MB · 저장점 251"
+  ],
+  "차이": [
+   "-(0, 'gdkwindowtoplevel', 'Open Font', 1, 1, 0)"
+  ]
+ },
+ "Audacity": {
+  "Wine 창": 4,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"ucrtbase.dll의 _wsopen_dispatch\"))] 명령 6584614 · 0.18초 · 초당 3668만 · 메모리 68MB · 저장점 14"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Audacity Project Files', 1, 1, 0)",
+   "-(1, 'static', 'Audacity project (.aup3) files are not currently  associated with Audacity.   Associate them, so they open on double-click?', 1, 1, 0)",
+   "-(1, 'button', '&Yes', 1, 1, 6)",
+   "-(1, 'button', '&No', 1, 1, 7)"
+  ]
+ },
+ "CudaText": {
+  "Wine 창": 22,
+  "가짜 PC 창": 22,
+  "같은 창": 22,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 1080996226 · 22.15초 · 초당 4881만 · 메모리 428MB · 저장점 136"
+  ],
+  "차이": []
+ },
+ "CrystalDiskInfo": {
+  "Wine 창": 54,
+  "가짜 PC 창": 54,
+  "같은 창": 54,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 1941175561 · 22.54초 · 초당 8611만 · 메모리 699MB · 저장점 971"
+  ],
+  "차이": []
+ },
+ "Avidemux": {
+  "Wine 창": 11,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 603655416 · 13.52초 · 초당 4465만 · 메모리 174MB · 저장점 604"
+  ],
+  "차이": [
+   "-(0, 'qt5qwindowicon', 'Avidemux', 1, 1, 0)",
+   "-(1, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)",
+   "-(1, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)",
+   "-(1, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)",
+   "-(1, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)",
+   "-(1, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)",
+   "-(1, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)",
+   "-(1, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)",
+   "-(1, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)",
+   "-(2, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)",
+   "-(3, 'qt5qwindowicon', 'avidemux_portable', 1, 1, 0)"
+  ]
+ },
+ "ExifToolGUI": {
+  "Wine 창": 52,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 27361303 · 0.32초 · 초당 8622만 · 메모리 28MB · 저장점 55"
+  ],
+  "차이": [
+   "-(0, 'tfmain', 'Administrator: ExifToolGui', 1, 1, 0)",
+   "-(1, 'tactionmainmenubar', 'ActionMainMenuBar', 1, 1, -1)",
+   "-(1, 'tpagecontrol', '', 1, 1, -1)",
+   "-(2, 'ttabsheet', 'File list', 1, 1, -1)",
+   "-(3, 'tscrollingstylehook.tscrollwindow', '', 0, 1, -1)",
+   "-(3, 'tpanel', '', 1, 1, -1)",
+   "-(4, 'tdirbreadcrumbbar', '', 1, 1, -1)",
+   "-(3, 'tscrollingstylehook.tscrollwindow', '', 1, 1, -1)",
+   "-(3, 'tshelllistview', '', 1, 1, -1)",
+   "-(4, 'sysheader32', '', 1, 1, 0)",
+   "-(3, 'tpanel', '', 1, 1, -1)",
+   "-(4, 'tlabelededit', '', 1, 1, -1)",
+   "-(4, 'tcombobox', '', 1, 0, -1)",
+   "-(4, 'tlabelededit', '', 1, 0, -1)",
+   "-(4, 'tcombobox', 'StayOpen', 1, 1, -1)",
+   "-(5, 'edit', '', 1, 1, 1001)",
+   "-(3, 'ttoolbar', '', 1, 1, -1)",
+   "-(1, 'tpagecontrol', '', 1, 1, -1)",
+   "-(2, 'ttabsheet', 'Metadata', 1, 1, -1)",
+   "-(3, 'tvaluelisteditor', '', 1, 1, -1)",
+   "-(3, 'tscrollingstylehook.tscrollwindow', '', 0, 1, -1)",
+   "-(3, 'tscrollingstylehook.tscrollwindow', '', 0, 1, -1)",
+   "-(3, 'tpanel', '', 1, 1, -1)",
+   "-(4, 'tedit', '', 1, 1, -1)",
+   "-(4, 'tmemo', '', 1, 1, -1)",
+   "-(4, 'tscrollingstylehook.tscrollwindow', '', 0, 1, -1)",
+   "-(4, 'tscrollingstylehook.tscrollwindow', '', 0, 1, -1)",
+   "-(3, 'tpanel', '', 1, 1, -1)",
+   "-(4, 'tlabelededit', '', 1, 1, -1)",
+   "-(1, 'tpanel', '', 1, 1, -1)",
+   "-(2, 'ttabcontrol', '', 1, 1, -1)",
+   "-(3, 'tpanel', '', 0, 1, -1)",
+   "-(4, 'tpanel', '', 1, 1, -1)",
+   "-(5, 'tlabelededit', '', 1, 1, -1)",
+   "-(5, 'tlabelededit', '', 1, 1, -1)",
+   "-(5, 'tcombobox', 'Face', 1, 1, -1)",
+   "-(4, 'tlistview', '', 1, 1, -1)",
+   "-(5, 'sysheader32', '', 0, 1, 0)",
+   "-(4, 'tpanel', '', 1, 1, -1)",
+   "-(4, 'tpanel', '', 1, 1, -1)"
+  ]
+ },
+ "PeaZip": {
+  "Wine 창": 3,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 1999582423 · 26.07초 · 초당 7671만 · 메모리 182MB · 저장점 1000"
+  ],
+  "차이": [
+   "-(0, 'window', 'PeaZip', 1, 1, 0)",
+   "-(1, 'button', '', 1, 1, -1)",
+   "-(1, 'button', '', 1, 1, -1)"
+  ]
+ },
+ "WhyNotWin11": {
+  "Wine 창": 4,
+  "가짜 PC 창": 92,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 1854387483 · 31.24초 · 초당 5936만 · 메모리 97MB · 저장점 465"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Not Supported', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', 'Not Supported', 1, 1, 65535)",
+   "+(0, 'autoit v3 gui', 'WhyNotWin11', 1, 1, 0)",
+   "+(1, 'static', '', 1, 1, 4)",
+   "+(1, 'static', '', 1, 1, 5)",
+   "+(1, 'static', '', 1, 1, 6)",
+   "+(1, 'static', '', 1, 1, 7)",
+   "+(1, 'static', '', 1, 1, 8)",
+   "+(1, 'static', '', 1, 1, 9)",
+   "+(1, 'static', '', 1, 1, 10)",
+   "+(1, 'static', '', 1, 1, 11)",
+   "+(1, 'static', '', 1, 1, 12)",
+   "+(1, 'static', '', 1, 1, 13)",
+   "+(1, 'static', '', 1, 1, 14)",
+   "+(1, 'static', '', 1, 1, 15)",
+   "+(1, 'static', '', 1, 1, 16)",
+   "+(1, 'static', 'WhyNotWin11', 1, 1, 17)",
+   "+(1, 'static', 'v 2.7.0.0', 1, 1, 18)",
+   "+(1, 'static', 'Check for Updates', 1, 1, 19)",
+   "+(1, 'static', '', 1, 1, 20)",
+   "+(1, 'static', '', 1, 1, 21)",
+   "+(1, 'static', '', 1, 1, 22)",
+   "+(1, 'static', 'ZERO-HOUR', 1, 1, 23)",
+   "+(1, 'static', '0 0 @ 0', 1, 1, 24)",
+   "+(1, 'static', '0', 1, 1, 25)",
+   "+(1, 'static', '0', 1, 1, 26)",
+   "+(1, 'static', '', 1, 1, 27)",
+   "+(1, 'static', '', 1, 1, 28)",
+   "+(1, 'static', '', 1, 1, 29)",
+   "+(1, 'static', '', 1, 1, 30)",
+   "+(1, 'static', '', 1, 1, 31)",
+   "+(1, 'static', '', 1, 1, 32)",
+   "+(1, 'static', '', 1, 1, 33)",
+   "+(1, 'static', '', 1, 1, 34)",
+   "+(1, 'static', '', 1, 1, 35)",
+   "+(1, 'static', '', 1, 1, 36)",
+   "+(1, 'static', '', 1, 1, 37)",
+   "+(1, 'static', 'Your Windows 11 Compatibility Results Are Below', 1, 1, 38)"
+  ]
+ },
+ "Golly": {
+  "Wine 창": 56,
+  "가짜 PC 창": 56,
+  "같은 창": 38,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 199803085 · 3.29초 · 초당 6082만 · 메모리 68MB · 저장점 400"
+  ],
+  "차이": [
+   "+(3, 'wxwindownr', 'panel', 0, 1, -31992)",
+   "+(4, 'button', '', 1, 1, 0)",
+   "+(4, 'button', '', 1, 1, 2)",
+   "+(4, 'button', '', 1, 1, 3)",
+   "+(4, 'msctls_trackbar32', '', 1, 1, 7)",
+   "+(4, 'scrollbar', '', 1, 1, 8)",
+   "+(4, 'button', '', 1, 1, 5)",
+   "+(3, 'wxwindownr', 'panel', 1, 1, -31993)",
+   "+(4, 'button', '', 1, 0, 0)",
+   "+(4, 'button', '', 1, 0, 1)",
+   "+(4, 'button', '', 1, 1, 2)",
+   "+(4, 'button', '', 1, 1, 3)",
+   "+(4, 'button', '', 1, 1, 4)",
+   "+(4, 'button', '', 1, 1, 5)",
+   "+(4, 'button', '', 1, 1, 6)",
+   "+(4, 'button', '', 1, 1, 7)",
+   "+(4, 'button', '', 1, 1, 8)",
+   "+(4, 'scrollbar', '', 1, 1, 10)",
+   "-(3, 'wxwindownr', 'panel', 1, 1, -31993)",
+   "-(4, 'button', '', 1, 0, 0)",
+   "-(4, 'button', '', 1, 0, 1)",
+   "-(4, 'button', '', 1, 1, 2)",
+   "-(4, 'button', '', 1, 1, 3)",
+   "-(4, 'button', '', 1, 1, 4)",
+   "-(4, 'button', '', 1, 1, 5)",
+   "-(4, 'button', '', 1, 1, 6)",
+   "-(4, 'button', '', 1, 1, 7)",
+   "-(4, 'button', '', 1, 1, 8)",
+   "-(4, 'scrollbar', '', 1, 1, 10)",
+   "-(3, 'wxwindownr', 'panel', 0, 1, -31992)",
+   "-(4, 'button', '', 1, 1, 0)",
+   "-(4, 'button', '', 1, 1, 2)",
+   "-(4, 'button', '', 1, 1, 3)",
+   "-(4, 'msctls_trackbar32', '', 1, 1, 7)",
+   "-(4, 'scrollbar', '', 1, 1, 8)",
+   "-(4, 'button', '', 1, 1, 5)"
+  ]
+ },
+ "RawTherapee": {
+  "Wine 창": 2,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 4000000000 · 83.68초 · 초당 4780만 · 메모리 270MB · 저장점 126"
+  ],
+  "차이": [
+   "-(0, 'gdkwindowtoplevel', 'About', 1, 1, 0)",
+   "-(0, 'gdkwindowtoplevel', 'RawTherapee 5.10', 1, 1, 0)"
+  ]
+ },
+ "Aegisub": {
+  "Wine 창": 70,
+  "가짜 PC 창": 70,
+  "같은 창": 70,
+  "완전히 같음": true,
+  "끝": [
+   "알림창: Do you want Aegisub to check for updates whenever it starts? You can still do it manually via the Help menu."
+  ],
+  "차이": []
+ },
+ "MilkyTracker": {
+  "Wine 창": 5,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"프로그램이 던진 오류를 아무도 받지 않았어요 (주소 0x77e03080)\"))] 명령 1028125800 · 11.63초 · 초당 8840만 · 메모리 84MB · 저장점 515"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', 'Sound driver initialization failed. Try different settings or driver.', 1, 1, 65535)",
+   "-(0, 'milkytrackermainclass', 'MilkyTracker - Untitled.xm', 1, 0, 0)"
+  ]
+ },
+ "RSS_Guard": {
+  "Wine 창": 2,
+  "가짜 PC 창": 2,
+  "같은 창": 2,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 412186799 · 9.94초 · 초당 4145만 · 메모리 507MB · 저장점 825"
+  ],
+  "차이": []
+ },
+ "RedNotebook": {
+  "Wine 창": 1,
+  "가짜 PC 창": 5,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 673265554 · 16.91초 · 초당 3981만 · 메모리 659MB · 저장점 674"
+  ],
+  "차이": [
+   "-(0, 'gdkwindowtoplevel', 'RedNotebook - Monday, 12/28/2026', 1, 1, 0)",
+   "+(0, '#32770', 'Unhandled exception in script', 1, 1, 0)",
+   "+(1, 'static', '', 1, 1, 0)",
+   "+(1, 'static', \"Failed to execute script 'journal' due to unhandled exception: [WinError 10045] The socket operation is not supported\", 1, 1, 0)",
+   "+(1, 'edit', '', 1, 1, 0)",
+   "+(1, 'button', 'Close', 1, 1, 1)"
+  ]
+ },
+ "QOwnNotes": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"msvcp140.dll의 _Query_perf_frequency\"))] 명령 1017804 · 0.02초 · 초당 5859만 · 메모리 59MB · 저장점 3"
+  ],
+  "차이": []
+ },
+ "ConvertAll": {
+  "Wine 창": 2,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"처리하지 못한 예외 0xc06d007f (주소 0x77e03080)\"))] 명령 26087258 · 0.37초 · 초당 6963만 · 메모리 50MB · 저장점 53"
+  ],
+  "차이": [
+   "-(0, 'flutter_runner_win32_window', 'ConvertAll', 1, 1, 0)",
+   "-(1, 'flutterview', 'FLUTTERVIEW', 1, 1, 0)"
+  ]
+ },
+ "Lagrange": {
+  "Wine 창": 7,
+  "가짜 PC 창": 1,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 1768284810 · 37.94초 · 초당 4661만 · 메모리 613MB · 저장점 222"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Program Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 100)",
+   "-(1, 'static', 'The program lagrange.exe has encountered a serious problem and needs to close. We are sorry for the inconvenience.', 1, 1, 101)",
+   "-(1, 'syslink', 'This can be caused by a problem in the program or a deficiency in Wine. You may want to check the <a href=\"https://appdb.winehq.org\">Application Database</a> for tips about running this application.', 1, 1, 102)",
+   "-(1, 'button', 'Close', 1, 1, 1)",
+   "-(1, 'button', 'Show &Details', 1, 1, 201)",
+   "-(0, 'wineconsoleclass', 'Wine Debugger', 1, 1, 0)",
+   "+(0, 'sdl_app', 'Help — Lagrange', 1, 1, 0)"
+  ]
+ },
+ "Daphne": {
+  "Wine 창": 7,
+  "가짜 PC 창": 22,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 1149921516 · 35.40초 · 초당 3249만 · 메모리 643MB · 저장점 288"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Program Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 100)",
+   "-(1, 'static', 'The program Daphne.exe has encountered a serious problem and needs to close. We are sorry for the inconvenience.', 1, 1, 101)",
+   "-(1, 'syslink', 'This can be caused by a problem in the program or a deficiency in Wine. You may want to check the <a href=\"https://appdb.winehq.org\">Application Database</a> for tips about running this application.', 1, 1, 102)",
+   "-(1, 'button', 'Close', 1, 1, 1)",
+   "-(1, 'button', 'Show &Details', 1, 1, 201)",
+   "-(0, 'wineconsoleclass', 'Wine Debugger', 1, 1, 0)",
+   "+(0, '#32770', 'Web updates', 1, 1, 0)",
+   "+(1, 'button', 'Yes', 1, 1, 1)",
+   "+(1, 'button', 'No', 1, 1, 2)",
+   "+(1, 'static', 'Daphne is about to check the web for updates. This is done without sending any personally identifiable information to the web site.', 1, 1, 1135)",
+   "+(1, 'static', 'Do you want to check for updates at internet?', 1, 1, 1136)",
+   "+(0, '#32770', '~ Daphne ~', 1, 0, 0)",
+   "+(1, 'syslistview32', 'List1', 1, 1, 1001)",
+   "+(2, 'sysheader32', '', 1, 1, 0)",
+   "+(1, 'button', 'Full path and arguments', 1, 1, 1003)",
+   "+(1, 'button', 'Always on top', 1, 1, 1033)",
+   "+(1, 'combobox', '', 1, 1, 1047)",
+   "+(1, 'button', 'Daphne >', 1, 1, 1022)",
+   "+(1, 'button', 'Settings...', 1, 1, 1019)",
+   "+(1, 'static', '', 1, 1, 1039)",
+   "+(1, 'static', 'CPU usage  21%', 1, 1, 1170)",
+   "+(1, 'static', 'Memory usage  25%', 1, 1, 1171)",
+   "+(1, 'static', 'Uptime: 0 days,  0 hours,  0 minutes,  0 seconds', 1, 1, 1172)",
+   "+(1, 'static', 'Free memory 768 MB', 1, 1, 1173)",
+   "+(1, 'static', 'Running processes:    3', 1, 1, 1262)",
+   "+(1, 'static', 'Login: ZERO-HOUR\\\\visitor', 1, 1, 1263)",
+   "+(1, 'static', 'Installed CPUs:  1', 1, 1, 1264)",
+   "+(1, 'static', 'AMD x86-64', 1, 1, 1265)"
+  ]
+ },
+ "qBittorrent_Enhanced": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"처리하지 못한 예외 0x40000015 (주소 0x4171017b)\"))] 명령 363847 · 0.01초 · 초당 4614만 · 메모리 45MB · 저장점 1"
+  ],
+  "차이": []
+ }
+}
