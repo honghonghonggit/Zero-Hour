@@ -206,14 +206,14 @@
  {
   "app": "cwebp/cwebp.exe",
   "args": "-quiet -lossless a.png -o o.webp",
-  "ok": false,
-  "why": "[Some(Exit(1))] 명령 144565 · 0.00초 · 초당 8713만 · 메모리 2MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "cwebp/cwebp.exe",
   "args": "-quiet -q 60 a.png -o o.webp",
-  "ok": false,
-  "why": "[Some(Exit(1))] 명령 144336 · 0.00초 · 초당 8796만 · 메모리 2MB · 저장점 1"
+  "ok": true,
+  "why": ""
  },
  {
   "app": "webpinfo/webpinfo.exe",

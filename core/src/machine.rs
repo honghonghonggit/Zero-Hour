@@ -408,6 +408,8 @@ impl Machine {
             Trap::Break => (0x8000_0003, vec![0]),
             Trap::Halt | Trap::Api(_) | Trap::Look => (0xc000_0096, vec![]),
             Trap::Unknown if bytes().starts_with(&[0x0f, 0x0b]) => (0xc000_001d, vec![]),
+            // SHA 명령. CPUID가 없다고 답한 것이라 진짜 CPU처럼 "잘못된 명령" 예외를 낸다. 일부러 한 번 해 보고 예외가 나면 접는 프로그램이 있다.
+            Trap::Unknown if { let b = bytes(); let b = &b[(b[0] & 0xf0 == 0x40) as usize..]; matches!(b[..3], [0x0f, 0x38, 0xc8..=0xcd] | [0x0f, 0x3a, 0xcc]) } => (0xc000_001d, vec![]),
             Trap::Unknown => {
                 let b: Vec<String> = bytes().iter().map(|x| format!("{x:02x}")).collect();
                 return Some(Stop::Missing(format!("CPU 명령 {} (주소 0x{e:08x})", b.join(" "))));

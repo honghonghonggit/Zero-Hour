@@ -123,7 +123,7 @@
   "app": "zpaq/zpaq.exe",
   "args": "add o.zpaq in.txt -m1 -to x -until 20260101000000",
   "ok": false,
-  "why": "[Some(Exit(0))] 명령 2810280 · 0.02초 · 초당 12178만 · 메모리 10MB · 저장점 6"
+  "why": "[Some(Exit(0))] 명령 2810280 · 0.03초 · 초당 8094만 · 메모리 10MB · 저장점 6"
  },
  {
   "app": "tetgen/tetgen.exe",
@@ -141,7 +141,7 @@
   "app": "qhull/qconvex.exe",
   "args": "s",
   "ok": false,
-  "why": "[Some(Exit(1))] 명령 63721 · 0.00초 · 초당 8095만 · 메모리 1MB · 저장점 1"
+  "why": "[Some(Exit(1))] 명령 63500 · 0.01초 · 초당 1215만 · 메모리 1MB · 저장점 1"
  },
  {
   "app": "qhull/rbox.exe",
@@ -177,7 +177,7 @@
   "app": "wabt/wasm-objdump.exe",
   "args": "-h hi.exe",
   "ok": false,
-  "why": "[Some(Exit(1))] 명령 93943 · 0.00초 · 초당 5959만 · 메모리 2MB · 저장점 1"
+  "why": "[Some(Exit(1))] 명령 93943 · 0.00초 · 초당 3677만 · 메모리 2MB · 저장점 1"
  },
  {
   "app": "thrift/thrift.exe",
@@ -219,7 +219,7 @@
   "app": "geosop/geosop.exe",
   "args": "-a \"LINESTRING(0 0,5 5,9 1)\" buffer 1",
   "ok": false,
-  "why": "[Some(Exit(0))] 명령 984938 · 0.02초 · 초당 6434만 · 메모리 5MB · 저장점 2"
+  "why": "[Some(Exit(0))] 명령 984938 · 0.02초 · 초당 5175만 · 메모리 5MB · 저장점 2"
  },
  {
   "app": "mkcert/mkcert.exe",
