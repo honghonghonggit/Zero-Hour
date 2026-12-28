@@ -83,7 +83,7 @@ for x in G: h[x["kind"]][0] += x["writes"]; h[x["kind"]][1] += x["framed"]
 table(["평범한 프로그램", "파일 쓰기", "누명"], [[a, *b] for a, b in h.items()])
 o += ["견본과 정답을 모두 이 프로젝트에서 만들었다. 실제 악성코드에서도 이만큼 맞는다는 뜻은 아니다."]
 y, first64, late, late0, late1 = load("checks64.json"), load("apps64-first.json"), load("apps64.json"), load("new64.json"), load("new64-now.json")
-o += ["## 7. 64비트", "", "64비트로 만든 명령, 시험 프로그램, 공개 프로그램으로 1~4의 채점을 되풀이했다. 막아 보기와 범인 찾기는 아직 채점하지 않았다.", ""]
+o += ["## 7. 64비트", "", "64비트로 만든 명령, 시험 프로그램, 공개 프로그램으로 1~6의 채점을 되풀이했다.", ""]
 table(["비교한 명령", "다른 것", "명령 종류"], [[f"{sum(x['같음'] + x['다름'] for x in y['cpu']):,}", sum(x["다름"] for x in y["cpu"]), max(x["명령 종류"] for x in y["cpu"])]])
 w = y["win"][0]
 o += [f"Wine과 견준 시험 프로그램 exe {w['같음'] + w['다름']}개 가운데 출력까지 같은 것이 {w['같음']}개다.", ""]
@@ -99,4 +99,24 @@ o += ["칸의 앞은 창이 뜬 개수, 뒤는 창 구성이 Wine과 완전히 �
 o += [f"가와 나 묶음에서 Wine과 다른 것: {', '.join(bad(w64['a']['뒤'] | w64['b']['뒤']))}.", ""]
 table(["되감기", "저장 간격", "실행한 명령", "되감은 시점", "완전히 같음", "되감기 중앙값", "가장 오래 걸린 것"],
       [[r["견본"], f"{r['간격']:,}", f"{r['명령']:,}", r["시점"], r["같음"], f"{r['되감기 중앙 ms']}ms", f"{r['되감기 최대 ms']}ms"] for r in y["rewind"]])
+table(["화면에 들어가는 본체", "실행한 명령", "되감은 시점", "완전히 같음", "되감기 중앙값", "범인 찾기 가장 오래 걸린 것"],
+      [[r["name"], f"{r['instructions']:,}", r["points"], r["same"], f"{r['rewind_median_ms']}ms", f"{r['investigate_max_ms']}ms" if r["verdicts"] else "파일에 쓰지 않음"] for r in y["wasm"]])
+f = y["whatif"]; u = load("unpack64.json"); q = u["공개"]
+o += [f"그때 막았다면: 견본 {len(f)}가지에서 {sum(r['moments'] for r in f)}번 막아 봤다. 막은 뒤로 원래 파일이 더 바뀌지 않은 것이 {sum(r['kept'] for r in f)}번, 따로 산 세상과 같은 것이 {sum(r['exact'] for r in f)}번, 원래 세상이 그대로인 것이 {sum(r['untouched'] for r in f)}번이다.", ""]
+c64, n64 = load("crypt64.json"), load("net64.json")
+o += [f"암호 함수를 OpenSSL과 맞춰 본 것은 {c64['same'] + len(c64['bad'])}가지 가운데 {c64['same']}가지가 같고, 가짜 인터넷에 말을 거는 프로그램은 {n64['줄']}줄 가운데 다른 것이 {n64['다름']}줄, 인터넷을 끊었을 때 나간 것이 {n64['끊었을 때 나간 것']}개다.", ""]
+o += [f"UPX로 압축한 견본 {len(u['견본'])}개 가운데 풀린 순간의 코드가 원본과 한 바이트까지 같은 것이 {sum(x['ok'] for x in u['견본'])}개, 범인 찾기의 답이 압축 전과 같은 것이 {sum(x['culprit'] for x in u['견본'])}개다. 공개 프로그램 {q['전체']}개 가운데 UPX가 압축했다고 답한 것은 {q['UPX']}개이고, 그 밖에 풀렸다고 한 것은 {len(q['UPX가아닌데풀림'])}개({', '.join(q['UPX가아닌데풀림'])})다. 이것은 누명이 아니었다. 이 프로그램이 꺼내 쓰는 bass.dll의 구역 이름이 petite이고, petite는 UPX와 다른 압축 프로그램이다. 돌면서 메모리에 코드를 만들었다고 한 것은 {len(q['메모리에만든코드'])}개다.", ""]
+o += ["범인 찾기는 6과 같은 견본을 64비트로 만들어 쟀다. 처음 점수를 먼저 적고 고쳤다.", ""]
+K = {"처음": load("culprit64-first.json"), "지금": load("culprit64.json")}
+names = {"lockers": "잠그는 견본", "threads": "스레드 여럿", "relay": "열쇠를 건네는 견본", "windows": "윈도우 암호 함수", "served": "서버에서 받은 열쇠"}
+sums = {w: {n: add(v[n], "writes", "verdict", "func", "keyok") for n in names} for w, v in K.items()}
+table(["견본", "파일 쓰기", "판정 맞음(처음 → 지금)", "함수 맞음", "열쇠 맞음", "32비트의 지금(판정, 함수, 열쇠)"],
+      [[t, sums["지금"][n][0], *(f"{sums['처음'][n][i]} → {sums['지금'][n][i]}" for i in (1, 2, 3)), ", ".join(map(str, add(k[n], "verdict", "func", "keyok"))) + f" / {add(k[n], 'writes')[0]}"] for n, t in names.items()])
+odd = {(x["key"], x["cipher"]) for n in ("lockers", "threads", "relay") for x in K["지금"][n] if min(x["verdict"], x["func"], x["keyok"]) < x["writes"]}
+o += [f"지금 놓친 것은 모두 {', '.join(' + '.join(a) for a in sorted(odd))}이다. 처음에는 이것을 컴파일 방식에 따라 \"내용이 뒤섞였다\"고도 하고 \"바뀌었다\"고도 했는데, 그렇게 말한 근거가 틀렸다. 컴파일러가 여러 칸을 한꺼번에 계산하려고 만들어 둔 상수를 박힌 열쇠로 잘못 본 것이다. 그것을 고치자 32비트와 똑같이 \"바뀌었다\"까지만 말하게 되어 점수는 내려갔다. 평범한 프로그램에 누명을 씌운 것도 같은 까닭이었다.", ""]
+fr = {w: (add(v["harmless"], "writes", "framed"), add(v["courier"], "sends", "file", "verdict", "talk", "framed")) for w, v in K.items()}
+o += [f"평범한 프로그램의 파일 쓰기 {fr['지금'][0][0]}번 가운데 누명은 처음에 {fr['처음'][0][1]}번이었고 지금은 {fr['지금'][0][1]}번이다. 내용을 밖으로 보내는 견본은 {fr['지금'][1][0]}번 가운데 파일이 맞은 것이 {fr['지금'][1][1]}번, 판정이 맞은 것이 {fr['지금'][1][2]}번이고, 인사말과 크기만 보낸 {fr['지금'][1][3]}번에 누명은 {fr['지금'][1][4]}번이다.", ""]
+d = load("disasm.json")
+o += ["### 화면에 보이는 명령 글자", "", "범인 화면에는 파일을 망가뜨린 명령이 글자로 나온다. 받아 둔 프로그램의 명령을 이 글자로 바꾸어 binutils의 objdump와 견줬다. 표기만 다른 것은 한 모양으로 맞췄다. 코드 사이에 섞인 자료도 명령으로 읽으므로 실제로는 실행되지 않는 것이 들어 있다.", ""]
+table(["", "프로그램", "견준 명령", "다른 것", "가짜 CPU가 모르는 명령"], [[a, x["프로그램"], f"{x['같음'] + x['다름']:,}", x["다름"], f"{x['모르는 명령']:,}"] for a, x in d.items()])
 (R / "docs/RESULTS.md").write_text("\n".join(o) + "\n")

@@ -1,6 +1,7 @@
 // 화면을 실제 브라우저로 눌러 본다. 먼저: cd web && npm run build && npx vite preview --port 4173
 // node score/web.cjs [그림을 둘 폴더]   (playwright 필요)
 const { chromium } = require('playwright');
+const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 const out = process.argv[2];
 let bad = 0;
 const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v; };
@@ -160,7 +161,32 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('풀린 순간에는 사진이 모두 멀쩡함', (await pixels(p)) === clean && (await p.locator('.locked').count()) === 0);
     await shot(p, '17-unpack');
   };
-  await Promise.all([locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed()]);
+  // 사용자가 넣은 64비트 exe: 같은 범인 화면이 나오고 명령이 64비트 이름으로 보인다
+  const long = async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zh')), src = path.join(__dirname, '../samples');
+    const cc = ['-Os', '-s', '-w', '-mwindows', '-finput-charset=UTF-8'];
+    try {
+      execFileSync('x86_64-w64-mingw32-gcc', [...cc, `${src}/locker.c`, '-o', `${dir}/locker64.exe`, '-ladvapi32']);
+      execFileSync('x86_64-w64-mingw32-gcc', [...cc, '-DWRAP', `${src}/winlock.c`, '-o', `${dir}/winlock64.exe`, '-ladvapi32', '-lbcrypt']);
+    } catch { return console.log('건너뜀 64비트(x86_64-w64-mingw32-gcc 없음)'); }
+    for (const [i, n] of ['locker64', 'winlock64'].entries()) {
+      const p = await open(1440, 900), clean = await pixels(p);
+      await p.setInputFiles('input[type=file]', `${dir}/${n}.exe`);
+      if (await p.locator('#fast').isVisible()) await p.click('#fast');
+      await p.waitForSelector('.sum .main', { timeout: 60000 });
+      await p.click('.sum .main');
+      await still(p);
+      const code = await p.locator('.code').first().textContent();
+      ok(`${n}: 범인을 짚고 64비트 이름으로 보임`, /잠근 순간을 찾았어요/.test(await p.textContent('#panel h2')) && (await p.locator('.code .hit').count()) === 1 && /\b(r[a-ds][xpi]|r\d+d?)\b/.test(code) && !/sse|x87/.test(code));
+      await shot(p, `${18 + i}-${n}`);
+      await p.click('.key .jump');
+      await still(p);
+      ok(`${n}: 열쇠가 태어난 때로 가면 모두 멀쩡함`, (await pixels(p)) === clean && (await p.locator('.locked').count()) === 0);
+      await p.close();
+    }
+    fs.rmSync(dir, { recursive: true });
+  };
+  await Promise.all([locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
   await b.close();
   process.exit(bad ? 1 : 0);
 })();
