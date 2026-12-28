@@ -5,8 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 T=$(mktemp -d); trap 'rm -rf $T' EXIT
 score/cpu/run.sh ${CPU:-500000} 4 64 | grep '^{' > $T/cpu
-# 창과 글꼴이 드는 시험 넷(t_window, t_font, t_shell, t_net)은 64비트 창 프로그램을 만들 때 넣는다
-BITS=64 score/win/run.sh $(cd score/win && ls t_*.c t_*.cpp | grep -v "t_window\|t_font\|t_shell\|t_net") > $T/win.txt || true
+BITS=64 score/win/run.sh > $T/win.txt || true
 grep '^{' $T/win.txt > $T/win
 # 받는 법: python3 -I score/apps/fetch64.py /tmp/apps64
 A=${APPS64:-/tmp/apps64}

@@ -45,7 +45,7 @@ pub const REG_MORE: &[Api] = apis! { "advapi32.dll";
     RegQueryInfoKeyA 12 key_info;
     RegQueryInfoKeyW 12 key_info;
     RegFlushKey 1 |_| Ok(0);
-    RegConnectRegistryW 3 |_| Ok(53);
+    RegConnectRegistryW 3 connect::<true>;
     RegLoadKeyW 3 |_| Ok(1314);
     RegUnLoadKeyW 2 |_| Ok(1314);
     RegSaveKeyW 3 |_| Ok(1314);
@@ -407,4 +407,15 @@ pub fn delete_key<const W: bool>(x: &mut Ctx) -> R {
     let before = x.k.reg.len();
     Rc::make_mut(&mut x.k.reg).retain(|k, _| !k.starts_with(&low));
     Ok(if x.k.reg.len() < before { 0 } else { 2 })
+}
+
+/// 다른 PC의 레지스트리 열기. 이름이 없거나 자기 이름이면 자기 것이고, 그 밖의 PC는 없다.
+pub fn connect<const W: bool>(x: &mut Ctx) -> R {
+    let (name, key, out) = (x.a(0)?, x.a(1)?, x.a(2)?);
+    let name = if name == 0 { String::new() } else { x.s::<W>(name)? };
+    if !matches!(name.trim_start_matches('\\').to_uppercase().as_str(), "" | "ZERO-HOUR") {
+        return Ok(53);
+    }
+    x.put_cell(out, x.k.widen(key))?;
+    Ok(0)
 }

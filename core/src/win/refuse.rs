@@ -23,7 +23,7 @@ pub const ACCOUNTS: &[Api] = apis! { "advapi32.dll";
     CreateProcessAsUserA 11 |x| Ok(x.err(NO_RIGHT));
     CreateProcessAsUserW 11 |x| Ok(x.err(NO_RIGHT));
     RegReplaceKeyW 4 |_| Ok(NO_RIGHT);
-    RegConnectRegistryA 3 |_| Ok(53);
+    RegConnectRegistryA 3 super::advapi::connect::<false>;
     SetSecurityInfo 7 |_| Ok(5);
     // 파일마다 누가 만질 수 있는지는 따지지 않는다. 주인도 목록도 적혀 있지 않은 것으로 답한다
     SetEntriesInAclA 4 |x| { zero(x, 3)?; Ok(0) };
