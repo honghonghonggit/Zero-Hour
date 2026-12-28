@@ -20,11 +20,13 @@ fn main() {
     m.seek(e.n);
     // 잡은 순간의 코드 구역이 원본의 코드 구역과 몇 바이트나 같은가
     let code = img.sections.iter().find(|s| img.entry.wrapping_sub(s.va) < s.vsize).unwrap();
-    let want = img.bytes(code);
+    // 원본은 파일이 아니라 막 올린 모습으로 본다. 64비트는 올리면서 코드에 적힌 주소를 고친다
+    let first = zero_hour::machine::Machine::new(&old, Default::default()).unwrap();
+    let want = first.mem.read_bytes(base + code.va, img.bytes(code).len() as u32).unwrap();
+    // 원본이 시작 함수보다 먼저 부르라고 적어 둔 함수(TLS)가 있으면 그것이 처음 실행된다
+    let tls = &first.k.modules[0].calls;
     let got = m.mem.read_bytes(base + code.va, want.len() as u32).unwrap_or_default();
     let same = want.iter().zip(&got).filter(|(a, b)| a == b).count();
-    // 원본이 시작 함수보다 먼저 부르라고 적어 둔 함수(TLS)가 있으면 그것이 처음 실행된다
-    let tls = zero_hour::machine::Machine::new(&old, Default::default()).map_or(vec![], |m| m.k.modules[0].calls.clone());
     let s = story(&mut m, e.n, &e.path, e.buf).unwrap();
     // 조사하고 돌아와도, 풀리는 순간 앞뒤를 오가도 끝은 같아야 한다
     let mut back = true;

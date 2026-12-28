@@ -97,6 +97,8 @@ def run(exe):
 
 
 def tried(p):
+    if p.stat().st_size > 6 << 20:  # objdump의 글이 수백 MB가 된다
+        return None
     try:
         return run(p)
     except (subprocess.CalledProcessError, IndexError):
@@ -124,8 +126,8 @@ with tempfile.TemporaryDirectory() as t:
             k = b[2].split(" ")[0] + "/" + b[1].split(" ")[0]
             kinds[k] += 1
             show.setdefault(k, b)
+if "--save" in sys.argv:
+    (R / "results/disasm.json").write_text(json.dumps(sums, ensure_ascii=False, indent=1) + "\n")
 print(json.dumps(sums, ensure_ascii=False))
 for k, n in kinds.most_common(40):
     print(n, *show[k], sep=" | ")
-if "--save" in sys.argv:
-    (R / "results/disasm.json").write_text(json.dumps(sums, ensure_ascii=False, indent=1) + "\n")

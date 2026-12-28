@@ -6,6 +6,7 @@ mkdir -p results; T=$(mktemp -d); trap 'rm -rf $T' EXIT
 score/cpu/run.sh ${CPU:-500000} 4 | grep '^{' > $T/cpu
 score/win/run.sh | grep '^{' > $T/win
 python3 score/culprit.py > /dev/null
+python3 -I score/disasm.py --save $([ -d ${APPS:-/tmp/apps}/x ] && echo ${APPS:-/tmp/apps}/x) $([ -d ${APPS64:-/tmp/apps64}/x ] && echo ${APPS64:-/tmp/apps64}/x) | head -1
 python3 score/crypt.py; python3 score/net/run.py
 (cd core && cargo build --release --bins -q)
 python3 score/image.py > $T/image

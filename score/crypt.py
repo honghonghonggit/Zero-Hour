@@ -1,6 +1,6 @@
 """Wine과 견줄 수 없는 암호를 파이썬 cryptography(OpenSSL)와 맞춰 본다.
-python score/crypt.py        # 결과는 results/crypt.json"""
-import json, pathlib, subprocess, sys, tempfile, warnings
+python score/crypt.py        # 결과는 results/crypt.json. BITS=64를 주면 64비트로 만들어 돌리고 crypt64.json에 적는다"""
+import json, os, pathlib, subprocess, sys, tempfile, warnings
 
 warnings.filterwarnings("ignore")
 from cryptography.hazmat.decrepit.ciphers import algorithms as old
@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESCCM
 
 HERE = pathlib.Path(__file__).resolve().parent
+LONG = os.environ.get("BITS") == "64"
 ok, bad = 0, []
 
 
@@ -28,7 +29,7 @@ def num(b, order="big"):
 
 with tempfile.TemporaryDirectory() as t:
     exe = f"{t}/crypt.exe"
-    subprocess.run(["i686-w64-mingw32-gcc", "-O2", "-w", str(HERE / "crypt.c"), "-o", exe, "-lbcrypt", "-lcrypt32"], check=True)
+    subprocess.run([("x86_64" if LONG else "i686") + "-w64-mingw32-gcc", "-O2", "-w", str(HERE / "crypt.c"), "-o", exe, "-lbcrypt", "-lcrypt32"], check=True)
     out = subprocess.run([str(HERE.parent / "core/target/release/zh"), "run", exe], capture_output=True, text=True).stdout
 rows = [r.split() for r in out.splitlines()]
 val = {}
@@ -87,5 +88,5 @@ for name in ("back", "any"):
     for i, v in enumerate(val[name]):
         check(f"{name} {i}", v == "1")
 print(f"맞음 {ok}, 틀림 {len(bad)} {bad}")
-(HERE.parent / "results/crypt.json").write_text(json.dumps({"same": ok, "bad": bad}, ensure_ascii=False) + "\n")
+(HERE.parent / f"results/crypt{'64' * LONG}.json").write_text(json.dumps({"same": ok, "bad": bad}, ensure_ascii=False) + "\n")
 sys.exit(bool(bad))

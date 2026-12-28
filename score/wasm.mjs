@@ -1,4 +1,4 @@
-// 화면에 들어가는 WebAssembly 본체를 그대로 불러 되감기를 확인한다. node score/wasm.mjs [견본] [시점 수]
+// 화면에 들어가는 WebAssembly 본체를 그대로 불러 되감기를 확인한다. node score/wasm.mjs [견본 이름이나 exe 경로] [시점 수]
 // 앞으로만 간 가짜 PC에서 적어 둔 상태(파일 내용, 설정, 시계)와, 끝까지 갔다가 무작위로 되감은 상태를 비교한다.
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -13,7 +13,7 @@ async function open(name) {
   const put = (b) => { const p = x.alloc(b.length); new Uint8Array(x.memory.buffer, p, b.length).set(b); return [p, b.length]; };
   const raw = (p) => new Uint8Array(x.memory.buffer, p, x.out_len());
   const js = (p) => JSON.parse(dec.decode(raw(p)));
-  const parts = [fs.readFileSync(new URL('samples/' + name, root)), enc.encode(H + 'Desktop\\a.exe'), new Uint8Array(new Uint32Array([files.length]).buffer), ...files.flatMap(([p, b]) => [enc.encode(p), b]), new Uint8Array(new Uint32Array([1024, 768]).buffer)];
+  const parts = [fs.readFileSync(name.includes('/') ? name : new URL('samples/' + name, root)), enc.encode(H + 'Desktop\\a.exe'), new Uint8Array(new Uint32Array([files.length]).buffer), ...files.flatMap(([p, b]) => [enc.encode(p), b]), new Uint8Array(new Uint32Array([1024, 768]).buffer)];
   const all = Buffer.concat(parts.flatMap((b) => { const n = Buffer.alloc(4); n.writeUInt32LE(b.length); return [n, b]; }));
   if (!js(x.boot(...put(all))).ok) throw new Error('켜지지 않음');
   const print = () => {
