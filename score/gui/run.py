@@ -72,6 +72,7 @@ def one(rel):
     if f.exists():
         f.unlink()
     out, err = run([ZH, "gui", src, T / "s.txt", T / name], timeout=600, env={**os.environ, **({"ZH_ROOT": str(ROOT / root)} if inner else {})})
+    shutil.rmtree(d, ignore_errors=True)  # 큰 프로그램은 사본 하나가 수백 MB라 두면 디스크가 찬다
     a, b = parse(raw), parse(out)
     (T / f"{name}.wine").write_text(raw)
     (T / f"{name}.zh").write_text(out + err)

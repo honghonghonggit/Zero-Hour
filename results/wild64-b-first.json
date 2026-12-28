@@ -1,0 +1,702 @@
+{
+ "RisohEditor": {
+  "Wine 창": 13,
+  "가짜 PC 창": 13,
+  "같은 창": 13,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 29114620 · 0.38초 · 초당 7708만 · 메모리 19MB · 저장점 59"
+  ],
+  "차이": []
+ },
+ "FileZilla": {
+  "Wine 창": 77,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"쓸 수 없는 주소 0xffffffff (주소 0x1a0c1a80)\"))] 명령 590964385 · 7.86초 · 초당 7520만 · 메모리 105MB · 저장점 591"
+  ],
+  "차이": [
+   "-(0, 'wxwindownr', 'FileZilla', 1, 1, 0)",
+   "-(1, 'wxwindownr', 'FileZilla process identificator 3919DB0A-082D-4560-8E2F-381A35969FB4', 0, 1, -31879)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, -31878)",
+   "-(2, 'wxwindownr', 'panel', 1, 1, -31877)",
+   "-(2, 'wxwindownr', 'panel', 1, 1, -31876)",
+   "-(2, 'static', '', 1, 1, -31875)",
+   "-(1, 'toolbarwindow32', '', 1, 1, 5999)",
+   "-(1, 'wxwindownr', 'panel', 1, 1, -31834)",
+   "-(2, 'static', '', 1, 1, -31833)",
+   "-(2, 'static', '&Host:', 1, 1, 5999)",
+   "-(2, 'edit', '', 1, 1, -31832)",
+   "-(2, 'static', '&Username:', 1, 1, 5999)",
+   "-(2, 'edit', '', 1, 1, -31831)",
+   "-(2, 'static', 'Pass&word:', 1, 1, 5999)",
+   "-(2, 'edit', '', 1, 1, 5999)",
+   "-(2, 'static', '&Port:', 1, 1, 5999)",
+   "-(2, 'edit', '', 1, 1, 5999)",
+   "-(2, 'button', '&Quickconnect', 1, 1, -31945)",
+   "-(2, 'button', '', 1, 1, -31944)",
+   "-(1, 'wxwindownr', 'splitterWindow', 1, 1, -31830)",
+   "-(2, 'wxwindownr', 'splitterWindow', 1, 1, -31829)",
+   "-(3, 'wxwindownr', 'splitterWindow', 1, 1, -31828)",
+   "-(4, 'wxwindownr', 'control', 1, 1, -31827)",
+   "-(5, 'wxwindownr', 'panel', 0, 1, -31826)",
+   "-(5, 'syslistview32', '', 1, 1, -31824)",
+   "-(6, 'sysheader32', '', 1, 1, 0)",
+   "-(5, 'syslistview32', '', 0, 1, -31823)",
+   "-(6, 'sysheader32', '', 1, 1, 0)",
+   "-(5, 'syslistview32', '', 0, 1, -31822)",
+   "-(6, 'sysheader32', '', 1, 1, 0)",
+   "-(5, 'wxwindownr', 'control', 1, 1, 5380)",
+   "-(3, 'wxwindownr', 'splitter', 1, 1, -31820)",
+   "-(4, 'wxwindownr', 'splitterWindow', 1, 1, -31819)",
+   "-(5, 'wxwindownr', 'splitterWindow', 1, 1, -31818)",
+   "-(6, 'wxwindownr', 'panel', 1, 1, -31816)",
+   "-(7, 'systreeview32', '', 1, 1, -31814)",
+   "-(7, 'wxwindownr', 'panel', 1, 1, -31792)",
+   "-(8, 'combobox', '', 1, 1, -31791)",
+   "-(9, 'edit', '', 1, 1, 1001)",
+   "-(8, 'static', 'Local site:', 1, 1, -31790)"
+  ]
+ },
+ "Process_Hacker": {
+  "Wine 창": 24,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 392945 · 0.00초 · 초당 8269만 · 메모리 3MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, 'processhacker', 'Process Hacker [ZERO-HOUR\\\\visitor]+ (Administrator)', 1, 1, 0)",
+   "-(1, 'phtreenew', '', 0, 1, 2003)",
+   "-(2, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'scrollbar', '', 0, 1, 0)",
+   "-(2, 'scrollbar', '', 1, 1, 0)",
+   "-(2, 'static', '', 0, 1, 0)",
+   "-(1, 'phtreenew', '', 0, 1, 2002)",
+   "-(2, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'scrollbar', '', 0, 1, 0)",
+   "-(2, 'scrollbar', '', 1, 1, 0)",
+   "-(2, 'static', '', 0, 1, 0)",
+   "-(1, 'phtreenew', '', 1, 1, 2001)",
+   "-(2, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'scrollbar', '', 0, 1, 0)",
+   "-(2, 'scrollbar', '', 0, 1, 0)",
+   "-(2, 'static', '', 0, 1, 0)",
+   "-(1, 'systabcontrol32', '', 1, 1, 0)",
+   "-(1, 'rebarwindow32', '', 1, 1, 0)",
+   "-(2, 'edit', '', 1, 1, 0)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 0)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 0)"
+  ]
+ },
+ "OpenMPT": {
+  "Wine 창": 38,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(0))] 명령 322189381 · 4.65초 · 초당 6923만 · 메모리 68MB · 저장점 645"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Welcome to OpenMPT!', 1, 1, 0)",
+   "-(1, 'button', '&OK', 1, 1, 1)",
+   "-(1, 'static', 'Please review the following settings before using this software:', 1, 1, -1)",
+   "-(1, 'button', '&Automatically check for new versions of OpenMPT', 1, 1, 1701)",
+   "-(1, 'button', 'Help OpenMPT development by providing basic s&tatistics', 1, 1, 1703)",
+   "-(1, 'static', 'When checking for updates, OpenMPT can additionally collect basic statistical information. A randomized user ID is sent alongside the update check. This ID and the transmitted statistics cannot be linked to you personally in any way. OpenMPT will use', 1, 1, 2511)",
+   "-(1, 'button', '&Use a big font in the pattern editor', 1, 1, 1702)",
+   "-(1, 'static', 'Use the following artist &name in modules by default (can be changed individually per module, not supported by all formats):', 1, 1, -1)",
+   "-(1, 'edit', '', 1, 1, 1102)",
+   "-(1, 'static', '&Default keyboard scheme:', 1, 1, -1)",
+   "-(1, 'combobox', '', 1, 1, 1201)",
+   "-(1, 'static', 'Scan for existing VST plugins in the following location:', 1, 1, -1)",
+   "-(1, 'button', '&Scan', 1, 0, 1002)",
+   "-(1, 'edit', '', 1, 1, 1101)",
+   "-(1, 'button', '&More Settings', 1, 1, 1001)",
+   "-(0, 'afx:0000000140000000:8:0000000000020050:0000000000000000:0000000000020062', 'OpenMPT 1.31.15.00', 1, 1, 0)",
+   "-(1, 'mdiclient', '', 1, 1, 59648)",
+   "-(1, 'afxcontrolbar140su', 'Main', 1, 1, 59419)",
+   "-(2, 'toolbarwindow32', 'Main', 1, 1, 59392)",
+   "-(3, 'static', 'Octave 4', 1, 1, 2070)",
+   "-(3, 'msctls_updown32', '', 1, 1, 2071)",
+   "-(3, 'static', 'Tempo:', 1, 1, 2019)",
+   "-(3, 'static', '---', 1, 1, 2015)",
+   "-(3, 'msctls_updown32', '', 1, 0, 2017)",
+   "-(3, 'static', 'Ticks/Row:', 1, 1, 2020)",
+   "-(3, 'static', '---', 1, 1, 2016)",
+   "-(3, 'msctls_updown32', '', 1, 0, 2018)",
+   "-(3, 'static', 'Rows/Beat:', 1, 1, 2301)",
+   "-(3, 'static', '---', 1, 1, 2303)",
+   "-(3, 'msctls_updown32', '', 1, 0, 2302)",
+   "-(3, 'static', '', 1, 1, 2456)",
+   "-(1, 'afxcontrolbar140su', '', 1, 1, 59422)",
+   "-(1, 'afxcontrolbar140su', '', 1, 1, 59420)",
+   "-(1, 'afxcontrolbar140su', '', 1, 1, 59421)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 59393)",
+   "-(1, '#32770', '', 1, 1, 409)",
+   "-(2, 'systreeview32', 'Tree1', 1, 1, 2081)",
+   "-(2, 'systreeview32', 'Tree1', 1, 1, 2082)"
+  ]
+ },
+ "LazPaint": {
+  "Wine 창": 98,
+  "가짜 PC 창": 98,
+  "같은 창": 98,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 2500000000 · 27.35초 · 초당 9141만 · 메모리 653MB · 저장점 626"
+  ],
+  "차이": []
+ },
+ "UltraDefrag": {
+  "Wine 창": 7,
+  "가짜 PC 창": 7,
+  "같은 창": 7,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 44210509 · 0.64초 · 초당 6895만 · 메모리 27MB · 저장점 89"
+  ],
+  "차이": []
+ },
+ "Checksum_Control": {
+  "Wine 창": 318,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(217))] 명령 3440171 · 0.04초 · 초당 7705만 · 메모리 9MB · 저장점 7"
+  ],
+  "차이": [
+   "-(0, 'window', 'Checksum Control 2', 1, 1, 0)",
+   "-(1, 'systabcontrol32', '', 1, 1, -1)",
+   "-(2, 'window', '', 1, 1, -1)",
+   "-(3, 'window', '', 1, 1, -1)",
+   "-(4, 'window', '', 1, 1, -1)",
+   "-(4, 'button', 'Select a Task :', 1, 1, -1)",
+   "-(5, 'button', 'SFV/MD5-5 Create', 1, 1, -1)",
+   "-(5, 'button', 'SFV/MD-5 Verify', 1, 1, -1)",
+   "-(5, 'button', 'HiddenRadioButton', 0, 1, -1)",
+   "-(3, 'window', '', 1, 1, -1)",
+   "-(2, 'window', '', 0, 1, -1)",
+   "-(3, 'systabcontrol32', '', 1, 1, -1)",
+   "-(4, 'window', '', 1, 1, -1)",
+   "-(5, 'button', 'Progress :', 1, 1, -1)",
+   "-(6, 'button', '', 1, 1, -1)",
+   "-(6, 'button', '', 1, 1, -1)",
+   "-(6, 'button', '', 1, 1, -1)",
+   "-(6, 'button', '', 1, 1, -1)",
+   "-(6, 'msctls_progress32', '', 1, 1, -1)",
+   "-(6, 'msctls_progress32', '', 1, 1, -1)",
+   "-(4, 'window', '', 0, 1, -1)",
+   "-(5, 'button', 'Confirm file delete', 0, 1, -1)",
+   "-(6, 'button', '', 0, 1, -1)",
+   "-(6, 'button', '', 0, 1, -1)",
+   "-(6, 'button', '', 0, 1, -1)",
+   "-(4, 'window', '', 0, 1, -1)",
+   "-(5, 'button', 'Error', 0, 1, -1)",
+   "-(6, 'button', '', 0, 1, -1)",
+   "-(6, 'button', '', 0, 1, -1)",
+   "-(6, 'button', '', 0, 1, -1)",
+   "-(6, 'button', '', 0, 1, -1)",
+   "-(3, 'systabcontrol32', '', 1, 1, -1)",
+   "-(4, 'window', '', 1, 1, -1)",
+   "-(5, 'window', '', 1, 1, -1)",
+   "-(4, 'window', '', 0, 1, -1)",
+   "-(5, 'syslistview32', '', 0, 1, -1)",
+   "-(6, 'sysheader32', '', 1, 1, 0)",
+   "-(3, 'button', 'Legend', 1, 1, -1)",
+   "-(2, 'window', '', 0, 1, -1)",
+   "-(2, 'window', '', 0, 1, -1)"
+  ]
+ },
+ "Notepad2-mod": {
+  "Wine 창": 8,
+  "가짜 PC 창": 9,
+  "같은 창": 6,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 55196075 · 0.94초 · 초당 5888만 · 메모리 39MB · 저장점 111"
+  ],
+  "차이": [
+   "-(0, 'notepad2u', 'Untitled - Notepad2-mod (Administrator)', 1, 1, 0)",
+   "+(0, 'notepad2', 'Untitled - Notepad2-mod', 1, 1, 0)",
+   "+(2, 'sysheader32', '', 0, 1, 0)",
+   "-(1, 'static', '4035953', 0, 1, 64262)",
+   "+(1, 'static', '3600261', 0, 1, 64262)"
+  ]
+ },
+ "SWI-Prolog": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(3))] 명령 286470787 · 6.47초 · 초당 4430만 · 메모리 232MB · 저장점 573"
+  ],
+  "차이": [
+   "-(0, 'sdl_app', 'SWI-Prolog console', 1, 1, 0)"
+  ]
+ },
+ "CamStudio_wcap": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"kernel32.dll의 RoInitialize\"))] 명령 136695 · 0.00초 · 초당 7470만 · 메모리 2MB · 저장점 1"
+  ],
+  "차이": []
+ },
+ "Shortcuts_Search_And_Replace": {
+  "Wine 창": 33,
+  "가짜 PC 창": 33,
+  "같은 창": 33,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 76998958 · 0.95초 · 초당 8101만 · 메모리 30MB · 저장점 154"
+  ],
+  "차이": []
+ },
+ "Caesium": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(3))] 명령 1546369 · 0.04초 · 초당 3498만 · 메모리 48MB · 저장점 4"
+  ],
+  "차이": [
+   "-(0, 'qt683qwindowicon', 'Caesium Image Compressor', 1, 1, 0)"
+  ]
+ },
+ "qBittorrent": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"처리하지 못한 예외 0x40000015 (주소 0x4164565f)\"))] 명령 375591 · 0.01초 · 초당 5501만 · 메모리 44MB · 저장점 1"
+  ],
+  "차이": []
+ },
+ "Angry_IP_Scanner": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 3148477 · 0.11초 · 초당 2925만 · 메모리 11MB · 저장점 7"
+  ],
+  "차이": []
+ },
+ "Greenfish_Icon_Editor_Pro": {
+  "Wine 창": 39,
+  "가짜 PC 창": 39,
+  "같은 창": 39,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 890686091 · 10.87초 · 초당 8194만 · 메모리 111MB · 저장점 891"
+  ],
+  "차이": []
+ },
+ "7-Zip": {
+  "Wine 창": 11,
+  "가짜 PC 창": 11,
+  "같은 창": 11,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 64867592 · 0.69초 · 초당 9335만 · 메모리 18MB · 저장점 130"
+  ],
+  "차이": []
+ },
+ "Cppcheck": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Missing(\"msvcp140_1.dll의 _Aligned_get_default_resource\"))] 명령 1097499 · 0.02초 · 초당 5368만 · 메모리 40MB · 저장점 3"
+  ],
+  "차이": []
+ },
+ "PWGen": {
+  "Wine 창": 36,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"쓸 수 없는 주소 0x000ffc20 (주소 0x00574d36)\"))] 명령 151351593 · 1.58초 · 초당 9553만 · 메모리 30MB · 저장점 303"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Info', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', 'If you like Password Tech, please consider making a donation. Thank you!', 1, 1, 65535)",
+   "-(0, 'tmainform', 'Password Tech', 1, 0, 0)",
+   "-(1, 'tcombobox', '', 1, 1, -1)",
+   "-(1, 'tstatusbar', 'Password Tech 3.6.0 (Community)', 1, 1, -1)",
+   "-(1, 'tgroupbox', 'Settings', 1, 1, -1)",
+   "-(2, 'tbutton', 'Build...', 1, 1, -1)",
+   "-(2, 'tcombobox', '', 1, 0, -1)",
+   "-(3, 'edit', '', 1, 0, 1001)",
+   "-(2, 'tcheckbox', 'Run script:', 1, 1, -1)",
+   "-(2, 'tcheckbox', 'Specify length*:', 1, 0, -1)",
+   "-(2, 'tedit', '', 1, 0, -1)",
+   "-(2, 'tbutton', 'Advanced', 1, 1, -1)",
+   "-(2, 'tbutton', 'Generate', 1, 1, -1)",
+   "-(2, 'tedit', '100', 1, 1, -1)",
+   "-(2, 'tcombobox', '10qs4d', 1, 0, -1)",
+   "-(3, 'edit', '', 1, 0, 1001)",
+   "-(2, 'tcheckbox', 'Format password:', 1, 1, -1)",
+   "-(2, 'tupdown', '', 1, 0, -1)",
+   "-(2, 'tedit', '8', 1, 0, -1)",
+   "-(2, 'tupdown', '', 1, 1, -1)",
+   "-(2, 'tedit', '16', 1, 1, -1)",
+   "-(2, 'tcombobox', '<default>', 1, 1, -1)",
+   "-(3, 'edit', '', 1, 1, 1001)",
+   "-(2, 'tcheckbox', 'Combine words with characters', 1, 0, -1)",
+   "-(2, 'tcombobox', '<AZ><az><09>', 1, 1, -1)",
+   "-(3, 'edit', '', 1, 1, 1001)",
+   "-(2, 'tcheckbox', 'Include words (pass*phrases*)', 1, 1, -1)",
+   "-(2, 'tcheckbox', 'Include characters (pass*words*)', 1, 1, -1)",
+   "-(1, 'tgroupbox', 'Generated password', 1, 1, -1)",
+   "-(2, 'tbutton', 'Generate', 1, 1, -1)",
+   "-(2, 'tedit', '', 1, 1, -1)",
+   "-(1, 'tpanel', '', 1, 1, -1)",
+   "-(0, 'tapplication', 'Password Tech', 1, 0, 0)"
+  ]
+ },
+ "CopyQ": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(3))] 명령 1008484 · 0.04초 · 초당 2699만 · 메모리 44MB · 저장점 3"
+  ],
+  "차이": []
+ },
+ "Mixxx": {
+  "Wine 창": 19,
+  "가짜 PC 창": 2,
+  "같은 창": 1,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 994932666 · 18.68초 · 초당 5325만 · 메모리 291MB · 저장점 126"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Select Folder', 1, 1, 0)",
+   "-(1, 'idlg_container_pane', '', 1, 1, 0)",
+   "-(1, 'static', 'File name:', 1, 1, 1090)",
+   "-(1, 'edit', '', 1, 1, 1152)",
+   "-(1, 'static', 'Files of type:', 0, 1, 1089)",
+   "-(1, 'combobox', '', 1, 1, 1136)",
+   "-(1, 'button', '&Open', 1, 1, 1)",
+   "-(1, 'button', '6', 0, 1, 1024)",
+   "-(1, 'button', 'Cancel', 1, 1, 2)",
+   "-(1, 'button', '&Help', 0, 1, 1038)",
+   "-(1, 'explorerbrowsercontrol', '', 1, 1, 0)",
+   "-(2, 'shelldll_defview', '', 1, 1, 0)",
+   "-(3, 'syslistview32', '', 1, 1, 1)",
+   "-(4, 'sysheader32', '', 1, 1, 0)",
+   "-(2, 'eb_navpane', '', 1, 1, 0)",
+   "-(2, 'namespacetreecontrol', '', 1, 1, 0)",
+   "-(3, 'systreeview32', '', 1, 1, 0)",
+   "-(1, 'toolbarwindow32', '', 1, 1, 200)",
+   "+(0, 'qt5158qwindowicon', 'Choose music library directory', 1, 1, 0)"
+  ]
+ },
+ "WinMerge_2011": {
+  "Wine 창": 7,
+  "가짜 PC 창": 6,
+  "같은 창": 6,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 21352791 · 0.22초 · 초당 9677만 · 메모리 15MB · 저장점 43"
+  ],
+  "차이": [
+   "-(2, 'msctls_updown32', '', 0, 1, 0)"
+  ]
+ },
+ "BOINC": {
+  "Wine 창": 163,
+  "가짜 PC 창": 25,
+  "같은 창": 13,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 651932382 · 8.58초 · 초당 7599만 · 메모리 267MB · 저장점 652"
+  ],
+  "차이": [
+   "-(0, '#32770', 'BOINC Manager', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, -31972)",
+   "-(1, 'button', '&Next >', 1, 1, 5106)",
+   "-(1, 'button', 'Cancel', 1, 1, 5101)",
+   "-(1, 'button', '< &Back', 1, 0, 5107)",
+   "-(1, 'wxwindow', 'panel', 0, 1, 10300)",
+   "-(2, 'static', '', 1, 1, 5105)",
+   "-(2, 'static', '', 1, 1, 5105)",
+   "-(2, 'listbox', '', 1, 1, 11201)",
+   "-(2, 'static', '', 1, 1, -31971)",
+   "-(2, 'edit', '', 1, 1, 11202)",
+   "-(2, 'button', '', 1, 1, 11206)",
+   "-(2, 'static', '', 1, 1, 11204)",
+   "-(2, 'edit', '', 1, 1, 11205)",
+   "-(1, 'wxwindow', 'panel', 0, 1, 10301)",
+   "-(2, 'static', '', 1, 1, 5105)",
+   "-(2, 'static', '', 1, 1, 5105)",
+   "-(2, 'static', '', 1, 1, 11000)",
+   "-(1, 'wxwindow', 'panel', 0, 1, 10302)",
+   "-(2, 'static', '', 1, 1, 5105)",
+   "-(2, 'static', '', 1, 1, 5105)",
+   "-(2, 'static', '', 1, 1, 11000)",
+   "-(1, 'wxwindow', 'panel', 1, 1, 10200)",
+   "-(2, 'static', 'Choose a project', 1, 1, 5105)",
+   "-(2, 'static', 'To choose a project, click its name or type its URL below.', 1, 1, 5105)",
+   "-(2, 'static', 'Categories:', 1, 1, 5105)",
+   "-(2, 'combobox', '', 1, 1, 11200)",
+   "-(2, 'static', 'Projects:', 1, 1, 5105)",
+   "-(2, 'syslistview32', '', 1, 1, 11201)",
+   "-(3, 'sysheader32', '', 0, 1, 0)",
+   "-(2, 'button', 'Project details', 1, 1, -31968)",
+   "-(2, 'edit', '', 1, 1, 11202)",
+   "-(2, 'static', 'Research area:', 1, 1, 5105)",
+   "-(2, 'static', '', 1, 1, 5105)",
+   "-(2, 'static', 'Organization:', 1, 1, 5105)",
+   "-(2, 'static', '', 1, 1, 5105)",
+   "-(2, 'static', 'Web site:', 1, 1, 5105)",
+   "-(2, 'syslink', '<A HREF=\"https://boinc.berkeley.edu/\">BOINC</A>', 1, 1, 5105)",
+   "-(2, 'static', 'Supported systems:', 1, 1, 5105)",
+   "-(2, 'static', '', 1, 1, 5105)"
+  ]
+ },
+ "grepWin": {
+  "Wine 창": 68,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0xfffffa39 (주소 0x400506f1)\"))] 명령 16425339 · 0.19초 · 초당 8603만 · 메모리 15MB · 저장점 33"
+  ],
+  "차이": [
+   "-(0, '#32770', 'grepWin :', 1, 1, 0)",
+   "-(1, 'static', 'Press F1 for help', 1, 1, 1065)",
+   "-(1, 'syslink', '', 0, 1, 1087)",
+   "-(1, 'syslink', '<a>about grepWin</a>', 1, 1, 1052)",
+   "-(1, 'button', '|', 1, 1, 1064)",
+   "-(1, 'edit', '', 1, 1, 1012)",
+   "-(1, 'button', '\\\\', 1, 1, 1025)",
+   "-(1, 'button', '...', 1, 1, 1013)",
+   "-(1, 'button', '⑂', 1, 1, 1024)",
+   "-(1, 'button', 'Search in', 1, 1, 1015)",
+   "-(1, 'button', 'Regex search', 1, 1, 1001)",
+   "-(1, 'button', 'Text search', 1, 1, 1002)",
+   "-(1, 'button', '&Whole word', 1, 0, 1003)",
+   "-(1, 'static', '', 1, 1, 1004)",
+   "-(1, 'static', 'Search &for:', 1, 1, 1026)",
+   "-(1, 'edit', '', 1, 1, 1000)",
+   "-(1, 'button', '/', 1, 1, 1061)",
+   "-(1, 'static', 'Replace with/ Capture format:', 1, 1, 1027)",
+   "-(1, 'edit', '', 1, 1, 1023)",
+   "-(1, 'button', '/', 1, 1, 1063)",
+   "-(1, 'button', 'Search case-sensitive', 1, 1, 1042)",
+   "-(1, 'button', 'Dot matches newline', 1, 1, 1051)",
+   "-(1, 'button', 'Create backup files', 1, 1, 1029)",
+   "-(1, 'button', 'Treat files as UTF8', 1, 1, 1053)",
+   "-(1, 'button', 'Test regex', 1, 1, 1028)",
+   "-(1, 'button', 'Add to Presets', 1, 0, 1021)",
+   "-(1, 'button', 'Presets', 1, 1, 1022)",
+   "-(1, 'button', 'Treat files as binary', 1, 1, 1054)",
+   "-(1, 'button', 'Keep file date when replacing', 1, 1, 1062)",
+   "-(1, 'button', 'Search', 1, 1, 1016)",
+   "-(1, 'button', 'All sizes', 1, 0, 1005)",
+   "-(1, 'button', 'Size is', 1, 0, 1006)",
+   "-(1, 'combobox', '', 1, 0, 1007)",
+   "-(1, 'edit', '', 1, 0, 1008)",
+   "-(1, 'static', 'KB', 1, 1, 1019)",
+   "-(1, 'button', 'Include system items', 1, 0, 1009)",
+   "-(1, 'button', 'Include hidden items', 1, 0, 1010)",
+   "-(1, 'button', 'Include subfolders', 1, 0, 1011)",
+   "-(1, 'button', 'Include binary files', 1, 0, 1050)",
+   "-(1, 'button', 'Include symbolic links', 1, 0, 1092)"
+  ]
+ },
+ "System_Informer": {
+  "Wine 창": 7,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(1))] 명령 380090 · 0.00초 · 초당 7908만 · 메모리 4MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, '#32770', 'Program Error', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 100)",
+   "-(1, 'static', 'The program SystemInformer.exe has encountered a serious problem and needs to close. We are sorry for the inconvenience.', 1, 1, 101)",
+   "-(1, 'syslink', 'This can be caused by a problem in the program or a deficiency in Wine. You may want to check the <a href=\"https://appdb.winehq.org\">Application Database</a> for tips about running this application.', 1, 1, 102)",
+   "-(1, 'button', 'Close', 1, 1, 1)",
+   "-(1, 'button', 'Show &Details', 1, 1, 201)",
+   "-(0, 'wineconsoleclass', 'Wine Debugger', 1, 1, 0)"
+  ]
+ },
+ "KeePassXC": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x00000001 (주소 0x7a0025f0)\"))] 명령 276732 · 0.01초 · 초당 5022만 · 메모리 45MB · 저장점 1"
+  ],
+  "차이": []
+ },
+ "Transmission": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"읽을 수 없는 주소 0x00000001 (주소 0x7a0025f0)\"))] 명령 3478262 · 0.04초 · 초당 8875만 · 메모리 41MB · 저장점 7"
+  ],
+  "차이": []
+ },
+ "Geany": {
+  "Wine 창": 1,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Exit(3))] 명령 20166263 · 0.24초 · 초당 8425만 · 메모리 47MB · 저장점 41"
+  ],
+  "차이": [
+   "-(0, 'gdkwindowtoplevel', 'untitled - Geany', 1, 1, 0)"
+  ]
+ },
+ "AutoDrum": {
+  "Wine 창": 4,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"쓸 수 없는 주소 0x00000024 (주소 0x77c37cfa)\"))] 명령 331026 · 0.01초 · 초당 6339만 · 메모리 2MB · 저장점 1"
+  ],
+  "차이": [
+   "-(0, '#32770', '自動どらむ8.1', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 1088)",
+   "-(1, 'button', 'OK', 1, 1, 1)",
+   "-(1, 'static', 'MIDI出力デバイスが開けません。 MIDI Mapper', 1, 1, 65535)"
+  ]
+ },
+ "KVIrc": {
+  "Wine 창": 1,
+  "가짜 PC 창": 1,
+  "같은 창": 1,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 131350741 · 2.13초 · 초당 6161만 · 메모리 86MB · 저장점 263"
+  ],
+  "차이": []
+ },
+ "PngOptimizer": {
+  "Wine 창": 2,
+  "가짜 PC 창": 2,
+  "같은 창": 2,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 1651151 · 0.02초 · 초당 7773만 · 메모리 3MB · 저장점 4"
+  ],
+  "차이": []
+ },
+ "Picard": {
+  "Wine 창": 2,
+  "가짜 PC 창": 1,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 506006563 · 9.45초 · 초당 5357만 · 메모리 601MB · 저장점 1013"
+  ],
+  "차이": [
+   "-(0, 'qt5152qwindowicon', 'New User Warning', 1, 1, 0)",
+   "-(0, 'qt5152qwindowicon', 'MusicBrainz Picard', 1, 0, 0)",
+   "+(0, 'qt5152qwindowicon', 'Picard terminated unexpectedly', 1, 1, 0)"
+  ]
+ },
+ "Ditto": {
+  "Wine 창": 0,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[None] 명령 9781910 · 0.18초 · 초당 5405만 · 메모리 17MB · 저장점 20"
+  ],
+  "차이": []
+ },
+ "Rapid_CRC_Unicode": {
+  "Wine 창": 53,
+  "가짜 PC 창": 53,
+  "같은 창": 53,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 12753203 · 0.18초 · 초당 7170만 · 메모리 16MB · 저장점 26"
+  ],
+  "차이": []
+ },
+ "Mumble": {
+  "Wine 창": 2,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"서로를 기다리다 멈췄어요. 깨워 줄 것이 없어요\"))] 명령 1066087371 · 21.06초 · 초당 5062만 · 메모리 101MB · 저장점 534"
+  ],
+  "차이": [
+   "-(0, 'qt51517qwindowicon', 'Audio Tuning Wizard', 1, 1, 0)",
+   "-(0, 'qt51517qwindowicon', 'Mumble', 1, 0, 0)"
+  ]
+ },
+ "VirtualDub": {
+  "Wine 창": 9,
+  "가짜 PC 창": 9,
+  "같은 창": 9,
+  "완전히 같음": true,
+  "끝": [
+   "[None] 명령 7215906 · 0.08초 · 초당 9167만 · 메모리 8MB · 저장점 15"
+  ],
+  "차이": []
+ },
+ "Explorer++": {
+  "Wine 창": 20,
+  "가짜 PC 창": 0,
+  "같은 창": 0,
+  "완전히 같음": false,
+  "끝": [
+   "[Some(Crash(\"쓸 수 없는 주소 0xfffffa98 (주소 0x40194957)\"))] 명령 65981718 · 0.67초 · 초당 9877만 · 메모리 15MB · 저장점 132"
+  ],
+  "차이": [
+   "-(0, 'explorer++', 'My Computer - Explorer++', 1, 1, 0)",
+   "-(1, 'msctls_statusbar32', '', 1, 1, 0)",
+   "-(1, 'rebarwindow32', '', 1, 1, 0)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 0)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 0)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 0)",
+   "-(2, 'comboboxex32', '', 1, 1, 0)",
+   "-(3, 'combobox', '', 1, 1, 0)",
+   "-(4, 'edit', '', 1, 1, 0)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 0)",
+   "-(1, 'displaywindow', '', 1, 1, 0)",
+   "-(1, 'static', '', 1, 1, 0)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 0)",
+   "-(2, 'systabcontrol32', '', 1, 1, 0)",
+   "-(3, 'msctls_updown32', '', 0, 1, 0)",
+   "-(1, 'holder', 'Folders', 1, 1, 0)",
+   "-(2, 'systreeview32', '', 1, 1, 0)",
+   "-(2, 'toolbarwindow32', '', 1, 1, 0)",
+   "-(1, 'syslistview32', '', 1, 1, 0)",
+   "-(2, 'sysheader32', '', 0, 1, 0)"
+  ]
+ }
+}
