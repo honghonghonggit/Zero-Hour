@@ -1,6 +1,6 @@
 // 창 갈아끼우기, 속성 시트, 배열 도우미, 나머지 부품
 
-typedef u32 (STD *SubProc)(u32, u32, u32, u32, u32, u32);
+typedef uptr (STD *SubProc)(u32, u32, uptr, uptr, uptr, uptr); // 다섯째부터는 스택으로 가니, 폭을 맞춰야 위쪽 절반에 찌꺼기가 안 남는다
 typedef struct SubItem { struct SubItem *next; SubProc f; uptr id, data; int dead; } SubItem;
 typedef struct { u32 old; SubItem *v; SubItem *at; int depth; } Subs;
 static uptr STD sub_main(u32 h, u32 m, uptr a, uptr b) {
@@ -58,7 +58,7 @@ typedef struct { u32 magic, dlg, own; int changed, made; u32 raw[20]; RAW full[2
 typedef struct { Page_ *v[64]; int n, cur, wizard, done, result, modal, uni; u32 h, tab, flags, parent, inst; Rect area; void *cb; wch *cap; int start; u32 btn[5]; } Sheet;
 #define PAGE 0x50414745
 #define PROPPAGE "#dppppppppppppp"
-#define PROPHEAD "#dppppddpppppp"
+#define PROPHEAD "#dppppdppppppp"
 static Page_ *page_of(const u32 *p, int uni) { Page_ *g = alloc(sizeof *g); KEEP(g->full, p); NARROW(p, PROPPAGE); g->magic = PAGE; g->uni = uni; memcpy(g->raw, p, MIN(p[0], sizeof g->raw)); if (p[1] & 8 && p[5]) { if (IS_ID(p[5])) { wch t[128] = {0}; LoadStringW(p[2], p[5], t, 128); g->title = copy_of(t); } else g->title = take_text((void *)p[5], uni); } if (!(p[1] & 1) && !uni && !IS_ID(p[3])) g->own = g->raw[3] = (u32)wide((char *)p[3]); return g; }
 u32 API CreatePropertySheetPageW(const u32 *p) { return (u32)page_of(p, 1); }
 u32 API CreatePropertySheetPageA(const u32 *p) { return (u32)page_of(p, 0); }

@@ -143,15 +143,18 @@ u32 API CoGetClassObject(const Guid *g, u32 where, void *server, const Guid *fac
   wch k[40], path[261];
   StringFromGUID2(g, k, 40);
   int sound = g->a == 0x47d4d946 || g->a == 0x3901cc3f; // DirectSound, DirectSound8
-  int own = !sound && !reg_text(L"CLSID\\", k, L"\\InprocServer32", path); // 등록된 적이 없으면 셸이 늘 가지고 있는 것인지 본다
+  int wic = g->a == 0xcacaf262 || g->a == 0x317d06e8; // 그림 읽기
+  int own = !sound && !wic && !reg_text(L"CLSID\\", k, L"\\InprocServer32", path); // 등록된 적이 없으면 셸이 늘 가지고 있는 것인지 본다
   if (own && g->a != 0x21401 && g->a != 0x21400 && g->a != 0x56fdf344 && g->a != 0x4657278a && g->a != 0xbb2763) return NO_CLASS;
   if (own) memcpy(path, L"shell32.dll", 24);
   if (sound) memcpy(path, L"dsound.dll", 22);
+  if (wic) memcpy(path, L"windowscodecs.dll", 36);
   u32 lib = LoadLibraryW(path), get = lib ? GetProcAddress(lib, "DllGetClassObject") : 0;
   return get ? ((u32 (STD *)())get)(g, face, o) : NO_CLASS;
 }
 static const Guid UNKNOWN_ = OLE_GUID(0);
 #include "ole_audio.h"
+#include "ole_winrt.h"
 u32 API CoCreateInstance(const Guid *g, void *outer, u32 where, const Guid *face, void **o) {
   void *f; Guid make = OLE_GUID(1);
   if (!o) return BAD_POINTER;

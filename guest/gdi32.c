@@ -210,6 +210,8 @@ static int near(const Bitmap *b, u32 c) { // 색표에서 가장 가까운 색
   who = b; what = c; ans = k; sum = b->pal[k] & 0xffffff;
   return k;
 }
+/** 넷째 바이트까지 읽는다. 32비트 그림끼리 옮길 때 GDI는 투명도 자리를 모른 채 그대로 실어 나르고, 프로그램은 그것을 믿는다. */
+static u32 full(const Bitmap *b, int x, int y) { return b->bpp == 32 && !b->mask[0] && (u32)x < (u32)b->w && (u32)y < (u32)b->h ? ((u32 *)row(b, y))[x] : rd(b, x, y); }
 static u32 fit(u32 v, u32 m) { int s = __builtin_ctz(m), n = __builtin_popcount(m); return (n >= 8 ? v << (n - 8) : v >> (8 - n)) << s; }
 static void wr(Bitmap *b, int x, int y, u32 c) {
   u8 *p = row(b, y);
@@ -683,7 +685,7 @@ static void fill_clip(Bitmap *b, const Rect *r, const Paint *p, u32 code) {
   for (int y = r->t; y < r->b; y++) for (int x = r->l; x < r->r; x++) {
     u32 c;
     if (!paint_at(p, x, y, &c)) continue;
-    wr(b, x, y, code == 0xf0 ? c : rop3(code, c, 0, rd(b, x, y)) & 0xffffff);
+    wr(b, x, y, code == 0xf0 ? c : rop3(code, c, 0, full(b, x, y)));
   }
 }
 static void fill(Dc *d, Rect r, const Paint *p, u32 code) {
@@ -693,7 +695,7 @@ static void fill(Dc *d, Rect r, const Paint *p, u32 code) {
   for (int i = 0; i < g->n; i++) if (cross(&x, &r, &g->r[i])) fill_clip(d->bm, &x, p, code);
 }
 static int in_clip(Dc *d, int x, int y) { Rgn *g = eff(d); for (int i = 0; i < g->n; i++) if (x >= g->r[i].l && x < g->r[i].r && y >= g->r[i].t && y < g->r[i].b) return 1; return 0; }
-static void dot(Dc *d, int x, int y, u32 c, u32 code) { if (in_clip(d, x, y)) wr(d->bm, x, y, code == 0xf0 ? c : rop3(code, c, 0, rd(d->bm, x, y)) & 0xffffff); }
+static void dot(Dc *d, int x, int y, u32 c, u32 code) { if (in_clip(d, x, y)) wr(d->bm, x, y, code == 0xf0 ? c : rop3(code, c, 0, full(d->bm, x, y))); }
 
 u32 API GetPixel(u32 h, int x, int y) { GET(d, Dc, h, DC, ~0u); x = X_(d, x) + d->ox; y = Y_(d, y) + d->oy; return in_clip(d, x, y) ? swap_rb(rd(d->bm, x, y)) : ~0u; }
 static int set_pixel(u32 h, int x, int y, u32 *c) {
@@ -753,7 +755,7 @@ void API ZhScreen(void *w, void *f) { screen_wnd = w; screen_sync = f; }
 
 typedef struct { Bitmap *b; u32 text, back; int mono, tomono; u32 key; } From;
 static inline u32 color_from(const From *f, int x, int y) {
-  u32 c = rd(f->b, x, y);
+  u32 c = f->mono || f->tomono ? rd(f->b, x, y) : full(f->b, x, y);
   if (f->mono) return c ? f->back : f->text;      // 흑백 → 색: 받는 쪽의 글자색과 바탕색
   if (f->tomono) return c == f->key ? 0xffffff : 0; // 색 → 흑백: 바탕색이면 흰색
   return c;
@@ -768,7 +770,7 @@ static void copy(Dc *d, Rect to, Bitmap *src, Rect from, int flipx, int flipy, u
     Rect o;
     if (cross(&o, &to, &from)) {
       tmp = bmp_new(sw, sh, 32);
-      for (int y = 0; y < sh; y++) for (int i = 0; i < sw; i++) if ((u32)(from.l + i) < (u32)src->w && (u32)(from.t + y) < (u32)src->h) ((u32 *)row(tmp, y))[i] = rd(src, from.l + i, from.t + y);
+      for (int y = 0; y < sh; y++) for (int i = 0; i < sw; i++) if ((u32)(from.l + i) < (u32)src->w && (u32)(from.t + y) < (u32)src->h) ((u32 *)row(tmp, y))[i] = full(src, from.l + i, from.t + y);
       f->b = src = tmp; from = (Rect){0, 0, sw, sh};
     }
   }
@@ -794,19 +796,19 @@ static void copy(Dc *d, Rect to, Bitmap *src, Rect from, int flipx, int flipy, u
         if (flipx) u = w - 1 - u;
         int sx = from.l + (same ? u : (int)((i64)u * sw / w));
         u32 s = color_from(f, sx, sy), q = 0;
-        if (trans != ~0u && s == trans) continue;
+        if (trans != ~0u && (s & 0xffffff) == trans) continue;
         if (alpha >= 0) {
-          u32 o = rd(b, c, y), a = alpha & 255;
+          u32 o = full(b, c, y), a = alpha & 255;
           if (alpha & 256) { // 점마다 투명도(이미 곱해져 있다)
             u32 raw = (u32)sx < (u32)src->w && (u32)sy < (u32)src->h ? ((u32 *)row(src, sy))[sx] : 0, k = (raw >> 24) * a / 255, z = 0;
-            for (int j = 0; j < 24; j += 8) { u32 t = (raw >> j & 255) * a / 255 + (o >> j & 255) * (255 - k) / 255; z |= MIN(t, 255) << j; }
+            for (int j = 0; j < 32; j += 8) { u32 t = (raw >> j & 255) * a / 255 + (o >> j & 255) * (255 - k) / 255; z |= MIN(t, 255) << j; }
             wr(b, c, y, z);
-          } else { u32 z = 0; for (int j = 0; j < 24; j += 8) z |= (((s >> j & 255) * a + (o >> j & 255) * (255 - a)) / 255) << j; wr(b, c, y, z); }
+          } else { u32 z = 0; for (int j = 0; j < 32; j += 8) z |= (((s >> j & 255) * a + (o >> j & 255) * (255 - a)) / 255) << j; wr(b, c, y, z); }
           continue;
         }
         if (code == 0xcc) { wr(b, c, y, s); continue; }
         if (p) paint_at(p, c, y, &q);
-        wr(b, c, y, rop3(code, q, s, rd(b, c, y)) & 0xffffff);
+        wr(b, c, y, rop3(code, q, s, full(b, c, y)));
       }
     }
   }
@@ -890,7 +892,8 @@ int API SetDIBits(u32 dc, u32 h, u32 first, u32 lines, const void *bits, const u
     int y = b.up ? full - 1 - (int)(first + i) : (int)(first + i);
     if (y < 0 || y >= d->h) continue;
     int from = b.up ? (int)lines - 1 - (int)i : (int)i;
-    if (d->bpp == 32 && !d->mask[0]) rd_row(&b, 0, from, MIN(b.w, d->w), (u32 *)row(d, y));
+    if (d->bpp == 32 && b.bpp == 32 && !d->mask[0] && !b.mask[0]) memcpy(row(d, y), row(&b, from), 4 * MIN(b.w, d->w));
+    else if (d->bpp == 32 && !d->mask[0]) rd_row(&b, 0, from, MIN(b.w, d->w), (u32 *)row(d, y));
     else for (int x = 0; x < MIN(b.w, d->w); x++) wr(d, x, y, rd(&b, x, from));
   }
   if (b.own) release(b.bits);
@@ -931,7 +934,8 @@ int API GetDIBits(u32 dc, u32 h, u32 first, u32 lines, u8 *bits, u32 *bi, u32 us
     int y = b.up ? s->h - 1 - (int)(first + i) : (int)(first + i);
     if (y < 0 || y >= s->h) continue;
     int to = b.up ? (int)lines - 1 - (int)i : (int)i;
-    if (b.bpp == 32 && !b.mask[0]) rd_row(s, 0, y, MIN(b.w, s->w), (u32 *)row(&b, to));
+    if (b.bpp == 32 && s->bpp == 32 && !b.mask[0] && !s->mask[0]) memcpy(row(&b, to), row(s, y), 4 * MIN(b.w, s->w)); // 넷째 바이트(투명도)까지 그대로 간다
+    else if (b.bpp == 32 && !b.mask[0]) rd_row(s, 0, y, MIN(b.w, s->w), (u32 *)row(&b, to));
     else for (int x = 0; x < MIN(b.w, s->w); x++) wr(&b, x, to, rd(s, x, y));
     done++;
   }

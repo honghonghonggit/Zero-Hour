@@ -131,7 +131,7 @@ int API GetIconInfo(u32 h, IconInfo *p) {
   Icon *i = icon_of(h); if (!i) return 0;
   p->icon = !i->cursor; p->x = i->x; p->y = i->y; p->mask = mono(i, 0, i->w, i->h);
   u32 *t = alloc(4 * i->w * i->h); for (int k = 0; k < i->w * i->h; k++) t[k] = i->px[k] >> 24 == 1 ? i->px[k] & 0xffffff : i->px[k] >> 24 ? i->px[k] : 0;
-  u32 bi[11] = {40, i->w, -i->h, 1 | 32 << 16}; void *bits; p->color = CreateDIBSection(0, bi, 0, &bits, 0, 0); memcpy(bits, t, 4 * i->w * i->h); release(t);
+  p->color = CreateBitmap(i->w, i->h, 1, 32, t); release(t); // DIB 구역이 아니라 화면용 비트맵이다. wxWidgets는 DIB 구역이면 제 것으로 삼은 뒤 원래 것을 지운다
   return 1;
 }
 u32 API CreateIcon(u32 inst, int w, int h, u8 planes, u8 bpp, const u8 *and, const u8 *xor) { IconInfo p = {1, 0, 0, CreateBitmap(w, h, 1, 1, and), CreateBitmap(w, h, planes, bpp, xor)}; u32 r = CreateIconIndirect(&p); DeleteObject(p.mask); DeleteObject(p.color); return r; }
@@ -202,7 +202,8 @@ u32 API CopyImage(u32 h, u32 type, int cx, int cy, u32 f) {
   int w = cx ? cx : bm[1], hh = cy ? cy : bm[2]; u32 r;
   if (f & 0x2000) { u32 bi[11] = {40, w, hh, 1 | ((u32)bm[4] >> 16 < 16 ? 24 : (u32)bm[4] >> 16) << 16}; r = CreateDIBSection(0, bi, 0, NULL, 0, 0); } else r = CreateBitmap(w, hh, 1, (u32)bm[4] >> 16 == 1 || f & 1 ? 1 : 32, NULL);
   u32 a = CreateCompatibleDC(0), b = CreateCompatibleDC(0), x = SelectObject(a, h), y = SelectObject(b, r);
-  StretchBlt(b, 0, 0, w, hh, a, 0, 0, bm[1], bm[2], 0xcc0020);
+  if (!x) { u32 bi[266] = {40, w, -hh, 1 | 32 << 16}; if (w == bm[1] && hh == bm[2]) { u32 *px = alloc(4 * w * hh); GetDIBits(a, h, 0, hh, px, bi, 0); SetDIBits(a, r, 0, hh, px, bi, 0); release(px); } } // 다른 DC가 물고 있는 그림
+  else StretchBlt(b, 0, 0, w, hh, a, 0, 0, bm[1], bm[2], 0xcc0020);
   SelectObject(a, x); SelectObject(b, y); DeleteDC(a); DeleteDC(b);
   if (f & 8) DeleteObject(h);
   return r;

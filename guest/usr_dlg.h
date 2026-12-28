@@ -1,7 +1,7 @@
 // 대화상자
 
 typedef struct { u32 focus; int end; int result; u32 font; int ux, uy; int ansi, def, ownfont; u32 off; } Dlg; // off: 이 창이 떠 있는 동안 막아 둔 주인
-static Dlg *D(Wnd *w) { return w && w->cls->wx >= PICK(30, 48) && w->isdlg ? *(Dlg **)(w->extra + PICK(12, 24)) : NULL; }
+static Dlg *D(Wnd *w) { return w && w->isdlg ? *(Dlg **)(w->extra + PICK(12, 24)) : NULL; }
 #define DWL(w, i) (*(uptr *)((w)->extra + PICK(1, 2) * (i))) // 답 0, 창 함수 4, 프로그램의 값 8, 우리 것 12. 64비트에서는 자리가 두 배다
 
 static int units(u32 font, int *uy) { u32 dc = CreateCompatibleDC(0), o = SelectObject(dc, font); int tm[15]; GetTextMetricsW(dc, tm); int x = width(dc, L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 52); *uy = tm[0]; SelectObject(dc, o); DeleteDC(dc); return (x / 26 + 1) / 2; }
@@ -35,9 +35,9 @@ static u32 def_dlg(Wnd *w, u32 m, u32 a, u32 b) {
   }
   return def_proc(w, m, a, b);
 }
-static uptr dlg_proc(u32 h, u32 m, u32 a, u32 b, int uni) {
+static uptr dlg_proc(u32 h, u32 m, uptr a, uptr b, int uni) {
   Wnd *w = W(h); if (!w) return 0;
-  if (w->cls->wx < PICK(30, 48)) return def_proc(w, m, a, b);
+  if (w->cls->wx < PICK(30, 48) && !w->isdlg) return def_proc(w, m, a, b);
   if (!w->isdlg) { w->isdlg = 1; Dlg *d = alloc(sizeof *d); d->ux = 6; d->uy = 13; DWL(w, 12) = (u32)d; }
   u32 p = DWL(w, 4); uptr r = 0;
   DWL(w, 0) = 0;
@@ -105,7 +105,7 @@ static u32 create_dlg(u32 inst, const void *t, u32 owner, void *proc, u32 param,
     if (font) SendMessageW(k2, 0x30, font, 0);
     if (W(k2) && SendMessageW(k2, 0x87, 0, 0) & 0x10 && !d->def) d->def = id;
   }
-  if (proc) DWL(w, 4) = (u32)proc;
+  if (proc && !font) DWL(w, 4) = (u32)proc; // 글꼴을 알릴 때 이미 넣었다. 그사이 프로그램이 제 함수로 바꿔 놓았을 수 있다(ATL)
   if (proc) {
     u32 first = GetNextDlgTabItem(h, 0, 0); if (!first) first = GetNextDlgTabItem(h, 0, 0);
     Dlg *dd = D(w); dd->focus = TOPMOST;

@@ -121,7 +121,19 @@ impl<'a> Image<'a> {
     /// 아래 32비트만 보면 0번지가 된다. 64비트 코드는 자기 자리에서 얼마나 떨어졌는지로 자료를 가리키므로, 온전한 주소가
     /// 적힌 곳은 자료와 `mov 레지스터, 8바이트` 명령뿐이다. 위쪽 절반이 1이고 아래쪽이 exe 안인 값은 주소로 본다.
     fn guess(&self, m: &mut Mem, base: u32, want: u64) {
-        let inside = |v: u64| self.sections.iter().any(|s| v.wrapping_sub(want + s.va as u64) < s.vsize.max(s.rsize) as u64);
+        // 자리(i)가 8로 나누어떨어지지 않는 주소는 형 설명표와 번호표에 있다. 거기서 가리키는 것은 함수의 첫머리(16의 배수)나
+        // 8의 배수에 놓인 다른 설명표고, 4의 배수에 놓인 표만 아무 글자나 빈 자리를 가리킨다. 실제 프로그램에서 세어 정했다.
+        let odd = |v: u64, i: usize| {
+            self.sections.iter().find(|s| v.wrapping_sub(want + s.va as u64) < s.vsize.max(s.rsize) as u64).is_some_and(|s| match s.flags & 0x2000_0000 {
+                0 if s.rsize == 0 => v % 8 == 0 && i % 4 == 0,
+                0 => v % 8 == 0 || i % 4 == 0,
+                _ => v % 16 == 0,
+            })
+        };
+        // 창의 설계도(TabOrder에 1 같은 글)도 자료 사이에 들어 있다. "der"와 2, 1을 붙여 읽으면 빈 구역을 가리키는 주소처럼 보인다.
+        let word = |v: u64| v.to_le_bytes()[..3].iter().all(|c| c.is_ascii_alphabetic());
+        let text = |v: u64| word(v) && self.sections.iter().any(|s| s.rsize == 0 && v.wrapping_sub(want + s.va as u64) < s.vsize as u64);
+        let inside = |v: u64| !text(v) && self.sections.iter().any(|s| v.wrapping_sub(want + s.va as u64) < s.vsize.max(s.rsize) as u64);
         // 자원, 함수 표, 함수마다 딸린 되돌리기 정보에는 온전한 주소가 없고 주소처럼 보이는 숫자만 있다.
         // 되돌리기 정보는 자료 사이에 끼어 있기도 해서 하나씩 찾아 비켜 간다: 머리 4바이트, 2바이트짜리 줄들, 있으면 처리 함수와 구역 표.
         let undo: std::collections::HashSet<u32> = (0..self.dirs[3].1 / 12)
@@ -139,7 +151,11 @@ impl<'a> Image<'a> {
             let fix = |m: &mut Mem, i: usize| {
                 let v = u64::from_le_bytes(b[i..i + 8].try_into().unwrap());
                 // 파스칼 글자 상수의 머리(코드 쪽 0, 칸 크기 1, 참조 수 -1)도 앞의 두 글자와 붙여 읽으면 주소처럼 보인다
-                let hit = inside(v) && b.get(i + 10..i + 18) != Some(&[0xff; 8]);
+                // 클래스 표의 머리는 물건의 크기와 그 음수가 잇달아 놓인다. 크기 앞의 글자와 붙여 읽어 크기를 망가뜨리지 않는다.
+                let at = |j: usize| b.get(j..j + 8).map_or(0, |v| u64::from_le_bytes(v.try_into().unwrap()));
+                // 앞의 빈 바이트까지 붙여 읽어도 같은 모양이 되므로 가장 뒤의 것을 참된 자리로 친다.
+                let sizes = || (1..12).rev().find(|k| (1..1 << 24).contains(&at(i + k)) && at(i + k + 8) == at(i + k).wrapping_neg()).is_some_and(|k| k < 8);
+                let hit = inside(v) && (s.flags & 0x2000_0000 != 0 || i % 8 == 0 || odd(v, i)) && b.get(i + 10..i + 18) != Some(&[0xff; 8]) && !sizes();
                 if hit {
                     m.poke(base + s.va + i as u32, &(v - want + base as u64).to_le_bytes());
                 }
@@ -349,6 +365,7 @@ const BUILTIN: &Files = &[
     ("winhttp.dll", include_bytes!("../assets/winhttp.dll")),
     ("urlmon.dll", include_bytes!("../assets/urlmon.dll")),
     ("dsound.dll", include_bytes!("../assets/dsound.dll")),
+    ("windowscodecs.dll", include_bytes!("../assets/windowscodecs.dll")),
     ("winmm.dll", include_bytes!("../assets/winmm.dll")),
     ("ole32.dll", include_bytes!("../assets/ole32.dll")),
     ("gdiplus.dll", include_bytes!("../assets/gdiplus.dll")),

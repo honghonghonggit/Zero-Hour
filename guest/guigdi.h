@@ -18,6 +18,7 @@ u32 K CreateCompatibleDC(u32);
 u32 K CreateDIBitmap(u32, const int *, u32, const void *, const void *, u32);
 u32 K CreateDIBSection(u32, const void *, u32, void **, void *, u32);
 int K GetDIBits(u32, u32, u32, u32, void *, void *, u32);
+int K SetDIBits(u32, u32, u32, u32, const void *, const void *, u32);
 u32 K SelectObject(u32, u32);
 int K DeleteObject(u32);
 u32 K GetStockObject(int);

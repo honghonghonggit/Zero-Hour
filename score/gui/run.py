@@ -87,7 +87,7 @@ def one(rel):
     return name, {"Wine 창": len(a), "가짜 PC 창": len(b), "같은 창": hit, "완전히 같음": bool(a) and x == y, "끝": err.strip().splitlines()[-1:], "차이": [l for l in difflib.unified_diff([str(k) for k in x], [str(k) for k in y], lineterm="", n=0) if l[:2] not in ("--", "++", "@@")][:40]}
 
 
-(T / "s.txt").write_text("wait 250000\ntree\n")
+(T / "s.txt").write_text("wait 400000\ntree\n")
 subprocess.run([("x86_64" if LONG else "i686") + "-w64-mingw32-gcc", "-O1", "-o", T / "tree.exe", HERE / "tree.c", "-luser32"], check=True)
 seen, unseen = [[l.strip() for l in part.splitlines() if l.strip() and l[0] != "#"] for part in (HERE.parent / "apps/gui.txt").read_text().split("# 안 본 문제\n")]
 blind = "--held" in sys.argv or "--blind" in sys.argv

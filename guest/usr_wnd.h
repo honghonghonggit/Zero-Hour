@@ -415,7 +415,7 @@ static u32 create(u32 ex, const wch *cn, const wch *name, u32 st, int x, int y, 
   Wnd *p = par == (u32)-3 ? hidden : par ? W(par) : NULL;
   if (par && !p) { SetLastError(1400); return 0; }
   if ((st & (S_CHILD | S_POPUP)) == S_CHILD && !p) { SetLastError(1406); return 0; }
-  Wnd *w = alloc(sizeof *w + c->wx + 8);
+  Wnd *w = alloc(sizeof *w + MAX(c->wx, PICK(30, 48)) + 8); // 대화 상자용 자리를 안 잡은 클래스로도 대화 상자를 만들 수 있으니 늘 그만큼은 둔다
   static u32 last = 16;
   int i = 0;
   for (int k = 0; k < 4096; k++) { last = (last + 1) & 4095; if (last > 9 && !wnds[last]) { i = last; break; } }

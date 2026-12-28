@@ -156,7 +156,7 @@ macro_rules! apis {
 pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
-        kernel::K32, sched::SCHED, os::OS, pipes::PIPES, process::PROCESS, psapi::K32, psapi::PSAPI, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, net::HOST, net::WS2, net::PING, net::PING_OLD, SENSAPI, SECUR32,
+        kernel::K32, sched::SCHED, os::OS, pipes::PIPES, process::PROCESS, psapi::K32, psapi::PSAPI, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, SHCORE, net::HOST, net::WS2, net::PING, net::PING_OLD, SENSAPI, SECUR32,
         CRYPT32, watch::WATCH, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::URLS, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::OLEDLG, refuse::ACCOUNTS, refuse::KERNEL, refuse::CERTS, refuse::ROUTES, refuse::TERMINAL, refuse::ETC, absent::DOWNLOAD, refuse::SHARES, refuse::SOUND, refuse::CODECS, refuse::FILMS, refuse::NAMES, refuse::INSTALLED,
     ]
 }
@@ -214,6 +214,12 @@ pub fn fake(name: &str) -> Option<u32> {
 pub fn dll_name(s: &str) -> String {
     let s = s.rsplit(['\\', '/']).next().unwrap_or(s).to_lowercase();
     let s = if s.contains('.') { s } else { s + ".dll" };
+    // 여러 DLL의 함수가 섞인 이름은 실제로 든 곳으로 보낸다
+    for (head, to) in [("core-winrt", "ole32"), ("core-com", "ole32"), ("core-registry", "advapi32"), ("security", "advapi32"), ("shcore", "shcore"), ("core-version", "version"), ("ntuser", "user32"), ("gdi", "gdi32")] {
+        if s.strip_prefix("api-ms-win-").is_some_and(|r| r.starts_with(head)) {
+            return format!("{to}.dll");
+        }
+    }
     if s == "kernelbase.dll" || s.starts_with("api-ms-win-core") {
         "kernel32.dll".into()
     } else if s.starts_with("api-ms-win-crt") || s == "ucrtbase.dll" {

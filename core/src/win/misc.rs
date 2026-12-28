@@ -184,6 +184,14 @@ pub const CRYPT32: &[Api] = apis! { "crypt32.dll";
     CertOpenStore 5 |x| Ok(x.err(2));
 };
 pub const WINTRUST: &[Api] = apis! { "wintrust.dll"; WinVerifyTrust 3 |_| Ok(0x800b_0100); };
+/// 화면 배율. 이 PC의 화면은 하나고 배율은 100%다.
+pub const SHCORE: &[Api] = apis! { "shcore.dll";
+    GetDpiForMonitor 4 |x| { let (a, b) = (x.a(2)?, x.a(3)?); if a == 0 || b == 0 { return Ok(0x8007_0057); } x.put32(a, 96)?; x.put32(b, 96)?; Ok(0) };
+    SetProcessDpiAwareness 1 |x| Ok(if x.a(0)? > 2 { 0x8007_0057 } else { 0 });
+    GetProcessDpiAwareness 2 |x| { let o = x.a(1)?; if o == 0 { return Ok(0x8007_0057); } x.put32(o, 1)?; Ok(0) };
+    GetScaleFactorForMonitor 2 |x| { x.put32(x.a(1)?, 100)?; Ok(0) };
+    GetScaleFactorForDevice 1 |_| Ok(100);
+};
 pub const PRNG: &[Api] = apis! { "bcryptprimitives.dll";
     ProcessPrng 2 |x| { let (p, n) = (x.a(0)?, x.a(1)?); advapi::random(x, p, n)?; Ok(TRUE) };
 };

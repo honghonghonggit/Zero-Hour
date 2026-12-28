@@ -10,6 +10,19 @@ use zero_hour::machine::*;
 use zero_hour::win::{Input, Stop};
 
 /// 진짜 폴더의 내용을 가짜 PC에 넣을 모양으로 읽는다.
+/// ebp를 따라 올라가며 읽은 되돌아갈 자리들. 틀 포인터를 쓰는 프로그램에서만 맞는다.
+fn frames(m: &Machine) -> Vec<u32> {
+    let step = if m.cpu.long { 8 } else { 4 };
+    let mut bp = m.cpu.r32(5);
+    let mut out = vec![];
+    while out.len() < 6 {
+        let (Ok(up), Ok(ret)) = (m.mem.read(bp, 4), m.mem.read(bp.wrapping_add(step), 4)) else { break };
+        out.push(ret);
+        if up <= bp { break }
+        bp = up;
+    }
+    out
+}
 fn read_dir(d: &Path, to: &str, deep: bool, files: &mut Vec<(String, Vec<u8>)>, dirs: &mut Vec<String>) {
     let mut v: Vec<_> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().path()).collect();
     v.sort();
@@ -85,7 +98,8 @@ fn trace(m: &mut Machine, limit: u64) {
 
 /// 멈춘 자리에서 back개 명령만큼 되감아, 거기서부터 누가 어느 함수를 불렀는지와 멈춘 순간의 스택을 적는다.
 fn why(m: &mut Machine, back: u64) {
-    let end = m.n;
+    // ZH_END=번호: 멈춘 자리 대신 그 명령에서 멈춘 셈 친다
+    let end = std::env::var("ZH_END").ok().and_then(|v| v.parse().ok()).unwrap_or(m.n);
     // ZH_DUMP="시작,길이,파일": 압축이 풀린 뒤의 메모리를 파일로 꺼내 역어셈블러로 본다
     if let Some((a, r)) = std::env::var("ZH_DUMP").ok().as_deref().and_then(|v| v.split_once(',')) {
         let (n, f) = r.split_once(',').expect("ZH_DUMP=시작,길이,파일");
@@ -111,7 +125,7 @@ fn why(m: &mut Machine, back: u64) {
     while m.n < end {
         let (eip, esp) = (m.cpu.eip, m.cpu.r32(4));
         if at.contains(&eip) {
-            println!("{:>9} @{eip:x} {:x?} [ebp-4]={:x}", m.n, m.cpu.r, m.mem.read(m.cpu.r32(5).wrapping_sub(4), 4).unwrap_or(0));
+            println!("{:>9} @{eip:x} {:x?} [ebp-4]={:x} 틀 {:x?}", m.n, m.cpu.r, m.mem.read(m.cpu.r32(5).wrapping_sub(4), 4).unwrap_or(0), frames(m));
         }
         if let Some(i) = open.iter().rposition(|o| o.0 == eip) {
             println!("{:>9} {}= {:x}  {}", m.n, "  ".repeat(i.min(20)), m.cpu.r[0], open[i].1);

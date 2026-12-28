@@ -163,6 +163,16 @@ pub fn factory() -> BTreeMap<String, (String, u32, Vec<u8>)> {
     put(NT, "CurrentBuildNumber", "7601");
     put(NT, "CSDVersion", "Service Pack 1");
     put(NT, "SystemRoot", "C:\\Windows");
+    // 시간대. 이름표(TZI)는 분 단위 차이 셋과 여름 시간의 시작과 끝이다. 한국은 여름 시간이 없다.
+    const ZONES: [(&str, &str, i32); 2] = [("Korea Standard Time", "(UTC+09:00) Seoul", -540), ("UTC", "(UTC) Coordinated Universal Time", 0)];
+    for (n, show, _) in ZONES {
+        let dir = format!("{NT}Time Zones\\{n}\\");
+        for (k, v) in [("Display", show), ("Std", n), ("Dlt", n), ("TZI", "")] {
+            put(&dir, k, v);
+        }
+    }
+    put("HKLM\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation\\", "TimeZoneKeyName", "Korea Standard Time");
+    put("HKLM\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation\\", "StandardName", "Korea Standard Time");
     for (n, v) in [("AppData", "AppData"), ("Local AppData", "AppData"), ("Desktop", "Desktop"), ("Personal", "Documents"), ("My Pictures", "Photos")] {
         put(&format!("{USER}Explorer\\Shell Folders\\"), n, &format!("C:\\Zero-Hour\\{v}"));
     }
@@ -177,6 +187,7 @@ pub fn factory() -> BTreeMap<String, (String, u32, Vec<u8>)> {
     ] {
         put(INTL, n, v);
     }
+    put("HKCU\\Control Panel\\International\\User Profile\\", "Languages", "en-US\0"); // 고른 말의 목록(아래에서 갈래를 7로 바꾼다)
     const DESK: &str = "HKCU\\Control Panel\\Desktop\\";
     for (n, v) in [("DragFullWindows", "1"), ("FontSmoothing", "2"), ("ScreenSaveActive", "0"), ("WheelScrollLines", "3"), ("CursorBlinkRate", "530"), ("MenuShowDelay", "400"), ("Wallpaper", "")] {
         put(DESK, n, v);
@@ -184,6 +195,14 @@ pub fn factory() -> BTreeMap<String, (String, u32, Vec<u8>)> {
     for d in ["Run\\", "RunOnce\\", "Uninstall\\"] {
         put(&format!("{WIN}{d}"), "", "");
         put(&format!("{USER}{d}"), "", "");
+    }
+    if let Some(v) = out.get_mut("hkcu\\control panel\\international\\user profile\\languages") {
+        v.1 = 7;
+    }
+    for (n, _, bias) in ZONES {
+        if let Some(v) = out.get_mut(&format!("{NT}Time Zones\\{n}\\TZI").to_lowercase()) {
+            (v.1, v.2) = (3, [bias, 0, -60].iter().flat_map(|b| b.to_le_bytes()).chain([0; 32]).collect());
+        }
     }
     out
 }
