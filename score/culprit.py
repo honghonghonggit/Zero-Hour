@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """범인 찾기 채점. 정답을 아는 견본을 여러 방식으로 컴파일해 지목한 함수와 열쇠가 맞는지 센다.
-정답은 심볼 표에서 온다. 가짜 PC에는 심볼을 지운 exe를 넣는다. 필요: gcc-mingw-w64-i686"""
-import json, pathlib, re, subprocess, sys, tempfile
+정답은 심볼 표에서 온다. 가짜 PC에는 심볼을 지운 exe를 넣는다. 필요: gcc-mingw-w64-i686
+BITS=64를 앞에 붙이면 같은 견본을 64비트로 만들어 채점하고 results/culprit64.json에 적는다."""
+import json, os, pathlib, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 R = pathlib.Path(__file__).resolve().parent.parent
-CC, NM, STRIP = ("i686-w64-mingw32-" + x for x in ("gcc", "nm", "strip"))
+W64 = os.environ.get("BITS") == "64"
+CC, NM, STRIP = (("x86_64" if W64 else "i686") + "-w64-mingw32-" + x for x in ("gcc", "nm", "strip"))
 subprocess.run(["cargo", "build", "--release", "--bins", "-q"], cwd=R / "core", check=True)
 ZH = R / "core/target/release/judge"
 
 def build(d, src, name, opt, defs, libs=()):
     e = d / f"{name}.exe"
     subprocess.run([CC, *opt.split(), "-w", "-mwindows", "-finput-charset=UTF-8", *defs, str(R / "samples" / src), "-o", str(e), "-ladvapi32", *libs], check=True)
-    syms = sorted((int(a, 16), n) for a, _, n in re.findall(r"^([0-9a-f]+) (\w) (\S+)$", subprocess.run([NM, str(e)], capture_output=True, text=True, check=True).stdout, re.M))
+    # 64비트는 이름 앞에 밑줄이 없고, 가짜 PC는 주소의 아래쪽 32비트 자리에 올린다
+    syms = sorted((int(a, 16) & 0xffffffff, "_" * W64 + n) for a, _, n in re.findall(r"^([0-9a-f]+) (\w) (\S+)$", subprocess.run([NM, str(e)], capture_output=True, text=True, check=True).stdout, re.M))
     subprocess.run([STRIP, str(e)], check=True)
     return e, syms
 
@@ -24,7 +27,7 @@ def spans(syms, name):
 CIPHER = ["더하고 돌리는 흐름 암호", "반복 xor", "XTEA", "RC4(표)", "바이트 더하기", "이어지는 블록"]
 KEY = ["난수", "시계", "박힌 값"]
 KIND = ["색 뒤집기", "표로 밝기", "대문자", "합치기(시각·난수 이름표)", "16진수로", "간단한 압축", "파일 지문(SHA-256)", "설정 지키기(DPAPI)", "받은 소식 붙이기"]
-OPTS = ["-O0", "-O1", "-O2", "-Os", "-O3 -funroll-loops", "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer"]
+OPTS = ["-O0", "-O1", "-O2", "-Os", "-O3 -funroll-loops", "-O2 -march=nehalem -fomit-frame-pointer" if W64 else "-O2 -march=pentium4 -mno-sse -fomit-frame-pointer"]
 
 def bad(job):
     d, c, k, oi, th = job
@@ -135,7 +138,7 @@ with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(4) as ex:
 out = dict(lockers=B, threads=P, relay=L, windows=W, courier=C, served=S, harmless=G)
 (R / "results").mkdir(exist_ok=True)
 if not ONLY:
-    (R / "results/culprit.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
+    (R / f"results/culprit{'64' * W64}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
 for key in KEY:
     for c in CIPHER:
         s = [x for x in B if x["key"] == key and x["cipher"] == c]
