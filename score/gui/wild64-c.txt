@@ -1,0 +1,38 @@
+# 고치는 동안 열어 보지 않은 64비트 묶음. --blind로 합계만 본다
+# 폴더|그 안의 프로그램 <탭> SourceForge portableapps 프로젝트의 파일 <탭> 크기 <탭> 프로그램의 SHA-256
+Kanri/App/Kanri|kanri.exe	/Kanri Portable/KanriPortable_0.8.2_English.paf.exe	4944072	b6f4e0efcbc0207d362ca17fad2968c9177daed26bc8af0302a2c491c410f997
+FastCopy/App/FastCopy|FastCopy64.exe	/FastCopy Portable/FastCopyPortable_3.63.paf.exe	966264	7de4f180f839c04a9e0b1e97bb8c9152c38bbcf7d4addffd9e0fafffe20dd180
+Ventoy/App/Ventoy|Ventoy2Disk_X64.exe	/Ventoy Portable/VentoyPortable_1.1.16.paf.exe	16672608	c459f07605e3e727cbaa7829d3118db6a03f035647ec0e6d7aa470ce46497288
+Zim/App/Zim|zim.exe	/Zim Portable/ZimPortable_0.76.3.paf.exe	26621160	7032bd0cb50a7f21f43b805018b11edbc128c1b489ed27ea00d657d2dfaf0239
+Rufus/App/Rufus|rufusp.exe	/Rufus Portable/RufusPortable_4.15.paf.exe	2427736	84c8a437f8af89257524478489e5c85f1edf25f761d299e2bcde46ac0afbe106
+JkDefrag/App/JkDefrag|JkDefrag64.exe	/JkDefrag Portable/JkDefragPortable_3.36_Rev_2.paf.exe	935312	47fab30f793eaa283bb9a447be861af8fedc503e5d83c8e6820392187c9b515f
+Bitcoin/App/Bitcoin|bin/bitcoin-qt.exe	/Bitcoin Portable/BitcoinPortable_32.1_English.paf.exe	24797896	9e4de906b83ec00b1d8d518de4689fd01c2c3a94abd5e73440836132a68044de
+Notepad2/App/Notepad2|Notepad2x64.exe	/Notepad2 Portable/Notepad2Portable_4.2.25_Rev_2_English.paf.exe	900728	c6086336a827a9852ee5cf6f46ffb7b1fccf82f194132a0c8a217d1240654f9f
+Notepad++/App/Notepad++64|notepad++.exe	/Notepad++ Portable/NotepadPlusPlusPortable_8.9.9.1.paf.exe	11500216	5518ad65f576b993c48da1878bda83a62f7a101d246aefab472379ca8800390c
+PDF_Arranger/App/PDFArranger|pdfarranger.exe	/PDF Arranger Portable/PDFArrangerPortable_1.12.1.paf.exe	31037144	f037e7ab319bd2df9bbced4a3781dc84badef5c0ea6b4a204695b1b20808e862
+FoldingAtHome/App/FAHClient|HideConsole.exe	/FoldingAtHome Portable/FoldingAtHomePortable_8.5.5.paf.exe	3279864	950a3798a8cb0b6b60f2d4232593af4873ecccda3ec74e6c88ee6f62d209a83d
+Sauerbraten/App/Sauerbraten|bin64/sauerbraten.exe	/Sauerbraten Portable/SauerbratenPortable_2013.02.03_Collect_Edition_English_UpdateFrom_2013.01.07_ONLY.paf.exe	17616808	332f0feebc42881dc91ebec98bd1e2e5a164506133f8c5ad4a4c8c967ed18d1b
+SQLite_Database_Browser/App/SQLiteDatabaseBrowser64|DB Browser for SQLCipher.exe	/SQLite Database Browser Portable/SQLiteDatabaseBrowserPortable_3.13.1.paf.exe	27094952	7fb13edab4367b5c3df7df9bad9c750df3433d6baceafcabefb3b23c83b73ba1
+Dont_Panic/App/DontPanic|DontPanic64.exe	/Dont Panic Portable/DontPanicPortable_3.1.0.paf.exe	2143136	d55831294e1f122ff4137ba8e45593f10ea70ffc29bc0f06609e1fd847a81d9f
+WinMerge/App/WinMerge64|WinMergeU.exe	/WinMerge Portable/WinMergePortable_2.16.56.2.paf.exe	19288552	3fa643594c724269f66969601cc681450a4a7d34bb01f3363037cb377e96763b
+Domino-Chain/App/DominoChain|Domino-Chain.exe	/Domino-Chain Portable/DominoChainPortable_1.1.paf.exe	40199080	4974c91beeb5832ef633cf17c8db6eb41175688bdd6c2094d0d66ea2a8c625de
+WinDirStat/App/WinDirStat|x64/WinDirStat.exe	/WinDirStat Portable/WinDirStatPortable_2.7.0.paf.exe	4670352	6a5621fee99af3e763e0a41642d38f32c7627d29bf263673acef095e29651a29
+FontForge/App/FontForge|run_fontforge.exe	/FontForge Portable/FontForgePortable_2025-10-09.paf.exe	31034432	fb5bd5634547fc8dcf07dca4bee0f9710cfdaebd49c7e12ab283b5f9652c926c
+Audacity/App/Audacity64|Audacity.exe	/Audacity Portable/AudacityPortable_3.7.8.paf.exe	33998552	276a69dda048b64ff4ce152a5fd0c72cfaaa215573e6004a6093d422ba19d183
+CudaText/App/CudaText|cudatext.exe	/CudaText Portable/CudaTextPortable_1.235.1.0.paf.exe	18579536	00a17af01cfc98590841e0c41f26bf812c8ccd33de3cadeb22dcc3522f2392e3
+CrystalDiskInfo/App/CrystalDiskInfo|DiskInfo64.exe	/CrystalDiskInfo Portable/CrystalDiskInfoPortable_9.9.1.paf.exe	4898824	2d4dd90dcee4f4e4c3d684e50cef5124d969d05667be9b63b3d6e5adb85a7169
+Avidemux/App/Avidemux64|avidemux_portable.exe	/Avidemux Portable/AvidemuxPortable_2.7.4-5.paf.exe	40877624	6ec064c04f26060224bba6bf90db2892172a57533973fc68d44467318a12f66d
+ExifToolGUI/App/ExifToolGUI64|ExifToolGui_X64.exe	/ExifToolGUI Portable/ExifToolGUIPortable_6.3.12.paf.exe	29726888	6c872bd6434dd00ccf6885ed330b9be7c3fa746b55e0f36ccec2c4925a644bff
+PeaZip/App/PeaZip64|peazip.exe	/PeaZip Portable/PeaZipPortable_11.2.0.paf.exe	15116952	9b1567ca2b4ade5d96d428ef379e29a652594d2117813fc642135726bc95d559
+WhyNotWin11/App/WhyNotWin11|WhyNotWin11x64.exe	/WhyNotWin11 Portable/WhyNotWin11Portable_2.7.0.0_Rev_2.paf.exe	1669488	433bca5da906c35029a7cdf55f0739553602649f58acd2b9cdebafdeaba23edb
+Golly/App/Golly|Golly.exe	/Golly Portable/GollyPortable_4.3_English.paf.exe	16297384	5ea76049803b3c2372043d8059a8ad3228398282d199d761062e5955c957d2be
+RawTherapee/App/RawTherapee|x64/rawtherapee.exe	/RawTherapee Portable/RawTherapeePortable_5.10.paf.exe	38044368	2819ddae0b92c90f6ad4a3c917aad9fe921a8782cab583ad3c030b3515af31b5
+Aegisub/App/Aegisub|aegisub.exe	/Aegisub Portable/AegisubPortable_3.4.2.paf.exe	34412376	e6ccd95bd470fc05d482ec08c3eac7ce2e2e46cad9dea21c8adf2bb428b5a92f
+MilkyTracker/App/MilkyTracker|MilkyTracker.exe	/MilkyTracker Portable/MilkyTrackerPortable_1.05.01_English.paf.exe	2034776	3f27cc5e88466038ee42fc4d7b35bdc3842073bc199e25d19b7a3a86207c44d0
+RSS_Guard/App/RSSGuard|rssguard.exe	/RSS Guard Portable/RSSGuardPortable_4.2.3.paf.exe	25012384	fccabef5df6397af6ca98a4de1165e792e08ad4d471dcaefd8296fde57fda7ac
+RedNotebook/App/Rednotebook|rednotebook.exe	/RedNotebook Portable/RedNotebookPortable_2.42.paf.exe	25421032	13261eca5f875dc6319d87dc7d183f3706ed56e98fa4c082287a43b02ba22114
+QOwnNotes/App/QOwnNotes|QOwnNotes.exe	/QOwnNotes Portable/QOwnNotesPortable_26.12.10.paf.exe	35660312	aee7d41b669e2033014c92f2c27f88066e509edc63f678c2f6c303aac68613e8
+ConvertAll/App/ConvertAll|convertall.exe	/ConvertAll Portable/ConvertAllPortable_1.0.3.paf.exe	10787072	b6178ff703c4b91a2c61db9db168f8639b3873b5cf40210888a93a13e82c746e
+Lagrange/App/Lagrange|lagrange.exe	/Lagrange Portable/LagrangePortable_2.0.6.paf.exe	12706264	47d98e469eb4f4dbc2d4a6ba601495dbb9059461d82319a2a7a03821f77694cc
+Daphne/App/Daphne64|Daphne.exe	/Daphne Portable/DaphnePortable_2.04.paf.exe	6363808	86cb17dfa3d79f85e97090594940f6e5f5a688d38e8dc3b5b94f7777d1f82d42
+qBittorrent_Enhanced/App/qBittorrent64|qbittorrent.exe	/qBittorrent Enhanced Portable/qBittorrentEnhancedPortable_5.3.1.10.paf.exe	20646840	06bb3c81ff0b8be9c41aa4e579c3015662579e94459096b2874b1d1707c142ac

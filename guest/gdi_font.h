@@ -202,7 +202,7 @@ static Glyph *glyph(Font *f, u32 c) {
   int lo = 0, hi = f->nmore;
   while (lo < hi) { int m = (lo + hi) / 2; if (f->more[m].c < c) lo = m + 1; else hi = m; }
   if (lo < f->nmore && f->more[lo].c == c) return f->more[lo].g;
-  if (!(f->nmore & 63)) f->more = f->more ? HeapReAlloc(NULL, 0, f->more, (f->nmore + 64) * 8) : alloc(512);
+  if (!(f->nmore & 63)) f->more = f->more ? HeapReAlloc(NULL, 0, f->more, (f->nmore + 64) * sizeof *f->more) : alloc(64 * sizeof *f->more);
   for (int i = f->nmore; i > lo; i--) f->more[i] = f->more[i - 1];
   f->nmore++;
   f->more[lo].c = c; f->more[lo].g = load(f, c);

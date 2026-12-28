@@ -114,8 +114,8 @@ static int bar_insert(Bar *t, int at, const Tbb *b, int uni) {
 static int bar_strings(Bar *t, u32 inst, u32 p, int uni) {
   int at = t->nstrs; wch buf[1024], *s = buf;
   if (inst) { int n = LoadStringW(inst, p, buf, 1023); if (!n) return -1; wch sep = buf[0]; buf[n] = buf[n + 1] = 0; if (sep < 0x80 && !(low(sep) >= 'a' && low(sep) <= 'z')) { s++; for (wch *q = s; *q; q++) if (*q == sep) *q = 0; } }
-  else if (uni) s = (wch *)p; else { char *q = (char *)p; while (*q) { t->strs = resize(t->strs, 4 * (t->nstrs + 1)); t->strs[t->nstrs++] = wide(q); q += lena(q) + 1; } return at; }
-  while (*s) { t->strs = resize(t->strs, 4 * (t->nstrs + 1)); t->strs[t->nstrs++] = copy_of(s); s += lenw(s) + 1; }
+  else if (uni) s = (wch *)p; else { char *q = (char *)p; while (*q) { t->strs = resize(t->strs, sizeof *t->strs * (t->nstrs + 1)); t->strs[t->nstrs++] = wide(q); q += lena(q) + 1; } return at; }
+  while (*s) { t->strs = resize(t->strs, sizeof *t->strs * (t->nstrs + 1)); t->strs[t->nstrs++] = copy_of(s); s += lenw(s) + 1; }
   return at;
 }
 static void bar_hot(Bar *t, int i) { if (t->hot == i) return; int o = t->hot; t->hot = i; if (o >= 0 && o < t->n) InvalidateRect(t->b.h, &t->v[o].r, 0); if (i >= 0) InvalidateRect(t->b.h, &t->v[i].r, 0); }
@@ -137,7 +137,7 @@ static u32 STD bar_proc(u32 h, u32 m, u32 a, u32 b) {
     case 5: if (!(style(h) & 0xc)) bar_fit(t); else { bar_layout(t); dirty(h); } return 0;
     case 0x30: t->b.font = a ? a : face; bar_layout(t); dirty(h); return 0; case 0x31: return t->b.font;
     case 0xa: dirty(h); return 0;
-    case 0x200: { int k = bar_at(t, LO(b), HI(b)); if (t->down >= 0 && k != t->down) k = -1; if (k >= 0 && !(t->v[k].b.state & TB_ENABLED)) k = -1; if (k != t->hot) { u32 n[7] = {0, 0, 0, t->hot >= 0 ? t->v[t->hot].b.id : 0, k >= 0 ? t->v[k].b.id : 0, 1 | (t->hot < 0 ? 0x10 : 0) | (k < 0 ? 0x20 : 0)}; tell(t, -713, n); bar_hot(t, k); } if (!t->tracking) { u32 e[4] = {16, 2, h, 0}; TrackMouseEvent(e); t->tracking = 1; } return 0; }
+    case 0x200: { int k = bar_at(t, LO(b), HI(b)); if (t->down >= 0 && k != t->down) k = -1; if (k >= 0 && !(t->v[k].b.state & TB_ENABLED)) k = -1; if (k != t->hot) { u32 n[7] = {0, 0, 0, t->hot >= 0 ? t->v[t->hot].b.id : 0, k >= 0 ? t->v[k].b.id : 0, 1 | (t->hot < 0 ? 0x10 : 0) | (k < 0 ? 0x20 : 0)}; tell(t, -713, n); bar_hot(t, k); } if (!t->tracking) { Track e = {sizeof e, 2, h}; TrackMouseEvent(&e); t->tracking = 1; } return 0; }
     case 0x2a3: t->tracking = 0; if (t->down < 0) bar_hot(t, -1); return 0;
     case 0x201: case 0x203: {
       i = bar_at(t, LO(b), HI(b)); if (i < 0 || !(t->v[i].b.state & TB_ENABLED)) return 0; Btn *q = &t->v[i];
@@ -184,9 +184,9 @@ static u32 STD bar_proc(u32 h, u32 m, u32 a, u32 b) {
     case 0x400 + 71: return t->hot; case 0x400 + 72: { int o = t->hot; bar_hot(t, (int)a < t->n ? (int)a : -1); return o; } case 0x400 + 83: { Pt *p = (Pt *)b; bar_layout(t); int x = 0, y = 0; for (i = 0; i < t->n; i++) { x = MAX(x, t->v[i].r.r); y = MAX(y, t->v[i].r.b); } *p = (Pt){x, y}; return 1; }
     case 0x400 + 84: { u32 o = t->ex; t->ex = a ? (t->ex & ~a) | (b & a) : b; bar_layout(t); dirty(h); return o; } case 0x400 + 85: return t->ex; case 0x400 + 86: return PACK(t->padx, t->pady); case 0x400 + 87: { u32 o = PACK(t->padx, t->pady); t->padx = LO(b); t->pady = HI(b); bar_layout(t); return o; }
     case 0x2005: { int o = t->b.uni; t->b.uni = a; return o; } case 0x2006: return t->b.uni;
-    case 0x4e: { Notify *n = (Notify *)b; if (n->code == -530 || n->code == -520) { u32 *p = (u32 *)b; i = bar_find(t, n->id); if (i >= 0) { const wch *s = btn_text(t, &t->v[i]); if (s && *s && (style(h) & 0x1000 && t->ex & 8)) { p[3] = (u32)s; return 0; } u32 g[8] = {0}; wch bf[256] = {0}; g[3] = (u32)bf; g[4] = 256; g[5] = n->id; g[6] = t->v[i].b.data; tell(t, t->b.uni ? -719 : -718, g); if (g[3] && *(wch *)g[3]) { static wch keep[256]; if (t->b.uni) put_text(keep, (wch *)g[3], 256); else { wch *w = wide((char *)g[3]); put_text(keep, w, 256); release(w); } p[3] = (u32)keep; return 0; } }
-      if (t->b.uni || n->code == -520) return SendMessageW(t->b.parent, m, a, b);
-      u32 d[90] = {0}; static wch got[256]; memcpy(d, n, 12); d[1] = n->id; ((Notify *)d)->code = -520; d[3] = (u32)(d + 4); SendMessageW(t->b.parent, m, a, (u32)d); if (d[3] && IS_ID(d[3])) { p[3] = d[3]; p[44] = d[24]; } else if (d[3]) { wch *w = wide((char *)d[3]); put_text(got, w, 256); release(w); p[3] = (u32)got; } return 0; } break; }
+    case 0x4e: { if (((u32 *)b)[2] == -530u || ((u32 *)b)[2] == -520u) { u32 *n = (u32 *)b, *p = n; i = bar_find(t, n[1]); if (i >= 0) { const wch *s = btn_text(t, &t->v[i]); if (s && *s && (style(h) & 0x1000 && t->ex & 8)) { p[3] = (u32)s; return 0; } u32 g[8] = {0}; wch bf[256] = {0}; g[3] = (u32)bf; g[4] = 256; g[5] = n[1]; g[6] = t->v[i].b.data; tell(t, t->b.uni ? -719 : -718, g); if (g[3] && *(wch *)g[3]) { static wch keep[256]; if (t->b.uni) put_text(keep, (wch *)g[3], 256); else { wch *w = wide((char *)g[3]); put_text(keep, w, 256); release(w); } p[3] = (u32)keep; return 0; } }
+      if (t->b.uni || ((u32 *)b)[2] == -520u) return say(t->b.parent, m, a, b);
+      u32 d[90] = {0}; static wch got[256]; memcpy(d, n, 12); d[1] = n[1]; d[2] = -520; d[3] = (u32)(d + 4); say(t->b.parent, m, a, (u32)d); if (d[3] && IS_ID(d[3])) { p[3] = d[3]; p[44] = d[24]; } else if (d[3]) { wch *w = wide((char *)d[3]); put_text(got, w, 256); release(w); p[3] = (u32)got; } return 0; } break; }
     case 0x111: case 0x2b: case 0x2c: case 0x134: case 0x133: return SendMessageW(t->b.parent, m, a, b);
   }
   return DefWindowProcW(h, m, a, b);
@@ -194,7 +194,7 @@ static u32 STD bar_proc(u32 h, u32 m, u32 a, u32 b) {
 u32 API CreateToolbarEx(u32 p, u32 st, u32 id, int nb, u32 inst, u32 bm, const Tbb *v, int n, int dx, int dy, int bx, int by, u32 size) {
   u32 h = CreateWindowExW(0, L"ToolbarWindow32", NULL, st | CHILD, 0, 0, 0, 0, p, id, 0, NULL); if (!h) return 0;
   if (bx > 0 && by > 0) SendMessageW(h, 0x400 + 32, 0, PACK(bx, by)); if (dx > 0 && dy > 0) SendMessageW(h, 0x400 + 31, 0, PACK(dx, dy));
-  if (nb || inst == ~0u) { u32 a[2] = {inst, bm}; SendMessageW(h, 0x400 + 19, nb, (u32)a); } if (n) SendMessageW(h, 0x400 + 68, n, (u32)v); SendMessageW(h, 0x400 + 33, 0, 0); return h;
+  if (nb || inst == ~0u) { uptr a[2] = {inst, bm}; SendMessageW(h, 0x400 + 19, nb, (u32)a); } if (n) SendMessageW(h, 0x400 + 68, n, (u32)v); SendMessageW(h, 0x400 + 33, 0, 0); return h;
 }
 u32 API CreateToolbar(u32 p, u32 st, u16 id, int nb, u32 inst, u16 bm, const Tbb *v, int n) { return CreateToolbarEx(p, st | 0x40, id, nb, inst, bm, v, n, 0, 0, 0, 0, 20); }
 u32 API CreateMappedBitmap(u32 inst, int id, u32 f, void *m, int n) { return LoadImageW(inst, (wch *)(id & 0xffff), 0, 0, 0, 0x2000); }
@@ -287,7 +287,7 @@ static u32 STD tab_proc(u32 h, u32 m, u32 a, u32 b) {
         if (p->s) text(dc, t->b.font, st & OFF ? 0xa3a9b4 : on ? 0x1f2937 : 0x5b6472, p->s, q, 0x8025);
       }
       buf_end(&B, h); return 0; }
-    case 0x200: { int k = tab_at(t, LO(b), HI(b)); if (k != t->hot) { t->hot = k; dirty(h); } if (!t->tracking) { u32 e[4] = {16, 2, h, 0}; TrackMouseEvent(e); t->tracking = 1; } if (t->tip) tip_feed(t->tip, h, m, a, b); return 0; } case 0x2a3: t->tracking = 0; if (t->hot >= 0) { t->hot = -1; dirty(h); } return 0;
+    case 0x200: { int k = tab_at(t, LO(b), HI(b)); if (k != t->hot) { t->hot = k; dirty(h); } if (!t->tracking) { Track e = {sizeof e, 2, h}; TrackMouseEvent(&e); t->tracking = 1; } if (t->tip) tip_feed(t->tip, h, m, a, b); return 0; } case 0x2a3: t->tracking = 0; if (t->hot >= 0) { t->hot = -1; dirty(h); } return 0;
     case 0x201: { int k = tab_at(t, LO(b), HI(b)); if (!(style(h) & 0x8000) && k >= 0) if (k == t->cur) SetFocus(h); if (k >= 0) tab_pick(t, k); return 0; }
     case 0x202: tell(t, -2, NULL); return 0; case 0x205: tell(t, -5, NULL); break;
     case 0x100: { u32 n[5] = {0}; n[3] = a; tell(t, -550, n); int k = t->cur; if (a == 0x25 || a == 0x26) k--; else if (a == 0x27 || a == 0x28) k++; else if (a == 0x24) k = 0; else if (a == 0x23) k = t->n - 1; if (k >= 0 && k < t->n) tab_pick(t, k); return 0; }
@@ -330,7 +330,7 @@ static u32 STD head_proc(u32 h, u32 m, u32 a, u32 b) {
       }
       buf_end(&B, h); return 0; }
     case 0x20: { Pt p; GetCursorPos(&p); ScreenToClient(h, &p); head_at(t, p.x, &e); if (e || t->drag >= 0) { SetCursor(LoadCursorW(0, (wch *)32644)); return 1; } break; }
-    case 0x200: if (t->drag >= 0) { int w = MAX(0, LO(b) - t->dx); if (w != t->v[t->drag].cx) { u32 it[12] = {1, w}, n[6] = {0}; n[3] = t->drag; n[5] = (u32)it; if (tell(t, t->b.uni ? -320 : -300, n)) return 0; t->v[t->drag].cx = it[1]; dirty(h); head_tell(t, -301, t->drag); head_tell(t, -308, t->drag); } return 0; } i = head_at(t, LO(b), &e); if (e) i = -1; if (t->hot != i) { t->hot = i; dirty(h); } if (!t->tracking) { u32 v[4] = {16, 2, h, 0}; TrackMouseEvent(v); t->tracking = 1; } return 0;
+    case 0x200: if (t->drag >= 0) { int w = MAX(0, LO(b) - t->dx); if (w != t->v[t->drag].cx) { u32 it[12] = {1, w}, n[6] = {0}; n[3] = t->drag; n[5] = (u32)it; if (tell(t, t->b.uni ? -320 : -300, n)) return 0; t->v[t->drag].cx = it[1]; dirty(h); head_tell(t, -301, t->drag); head_tell(t, -308, t->drag); } return 0; } i = head_at(t, LO(b), &e); if (e) i = -1; if (t->hot != i) { t->hot = i; dirty(h); } if (!t->tracking) { Track v = {sizeof v, 2, h}; TrackMouseEvent(&v); t->tracking = 1; } return 0;
     case 0x2a3: t->tracking = 0; t->hot = -1; dirty(h); return 0;
     case 0x203: i = head_at(t, LO(b), &e); if (i >= 0) head_tell(t, e ? -305 : -303, i); if (e) return 0;
     case 0x201: i = head_at(t, LO(b), &e); if (i < 0) return 0; if (e) { if (head_tell(t, -306, i)) return 0; t->drag = i; t->dx = head_x(t, i); } else if (style(h) & 2) t->down = i; SetCapture(h); dirty(h); return 0;
@@ -426,7 +426,7 @@ static int tip_find(Tip *t, u32 h, u32 id) { for (int i = 0; i < t->n; i++) if (
 static void tip_hide(Tip *t) { KillTimer(t->b.h, 1); KillTimer(t->b.h, 2); t->armed = -1; if (t->cur < 0) return; int c = t->cur; t->cur = -1; if (c < t->n) { Notify n = {t->b.h, t->v[c].id, -522}; SendMessageW(t->v[c].h, 0x4e, n.id, (u32)&n); } ShowWindow(t->b.h, 0); }
 static void tip_show(Tip *t, int i, int x, int y) {
   Tool *q = &t->v[i]; wch buf[512]; const wch *s = q->s; wch *own = NULL;
-  if (s == CALL) { u32 d[90] = {0}; Notify *n = (Notify *)d; n->from = t->b.h; n->id = q->id; int uni = SendMessageW(q->h, 0x55, t->b.h, 3) == 2; n->code = uni ? -530 : -520; d[3] = (u32)(d + 4); SendMessageW(q->h, 0x4e, q->id, (u32)d); u32 inst = d[4 + (uni ? 40 : 20)]; if (d[3] && IS_ID(d[3])) { LoadStringW(inst, d[3], buf, 512); s = buf; } else if (!d[3]) return; else if (uni) { put_text(buf, (wch *)d[3], 512); s = buf; } else s = own = wide((char *)d[3]); }
+  if (s == CALL) { u32 d[90] = {t->b.h, q->id}; int uni = SendMessageW(q->h, 0x55, t->b.h, 3) == 2; d[2] = uni ? -530 : -520; d[3] = (u32)(d + 4); say(q->h, 0x4e, q->id, (u32)d); u32 inst = d[4 + (uni ? 40 : 20)]; if (d[3] && IS_ID(d[3])) { LoadStringW(inst, d[3], buf, 512); s = buf; } else if (!d[3]) return; else if (uni) { put_text(buf, (wch *)d[3], 512); s = buf; } else s = own = wide((char *)d[3]); }
   else if (s && IS_ID(s)) { LoadStringW(q->inst, (u32)s, buf, 512); s = buf; }
   if (!s || !*s) { release(own); return; }
   release(t->shown); t->shown = copy_of(s); release(own);

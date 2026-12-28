@@ -1,6 +1,6 @@
 // 그림 모음: 같은 크기의 작은 그림들을 세로로 이어 붙인 한 장(32비트, 투명도 포함)
 
-typedef struct { u32 magic; int cx, cy, n, cap; u32 bk, bmp, *px, flags; int over[16]; int dx, dy; } Images;
+typedef struct { uptr magic; int cx, cy, n, cap; u32 bk, bmp, *px, flags; int over[16]; int dx, dy; } Images;
 static void *IMG_VT[]; // 이 자리의 주소가 그림 모음이라는 표시이면서, IImageList로 부르는 프로그램을 위한 함수 표다
 #define IMG ((u32)IMG_VT)
 static Images *IL(u32 h) { Images *i = (Images *)h; return h > 0x10000 && i->magic == IMG ? i : NULL; }
@@ -75,14 +75,16 @@ static int img_draw(Images *i, int k, u32 dc, int x, int y, int cx, int cy, u32 
 }
 int API ImageList_Draw(u32 h, int k, u32 dc, int x, int y, u32 f) { return img_draw(IL(h), k, dc, x, y, 0, 0, f, 0xff000000, 0); }
 int API ImageList_DrawEx(u32 h, int k, u32 dc, int x, int y, int cx, int cy, u32 bk, u32 fg, u32 f) { return img_draw(IL(h), k, dc, x, y, cx, cy, f, bk, 0); }
-int API ImageList_DrawIndirect(const u32 *p) { return img_draw(IL(p[1]), p[2], p[3], p[4], p[5], p[6], p[7], p[12], p[10], p[0] > 56 && p[14] & 4); }
+static int draw_thin(const u32 *p) { return img_draw(IL(p[1]), p[2], p[3], p[4], p[5], p[6], p[7], p[12], p[10], p[0] > 56 && p[14] & 4); }
+int API ImageList_DrawIndirect(const u32 *p) { NARROW(p, "#pdpdddddddddddd"); return draw_thin(p); }
 u32 API ImageList_GetIcon(u32 h, int k, u32 f) {
   Images *i = IL(h); if (!i || k < 0 || k >= i->n) return 0;
   int n = i->cx * i->cy; u32 *p, b = dib(i->cx, i->cy, &p); memcpy(p, i->px + k * n, n * 4); for (int j = 0; j < n; j++) { u32 t = p[j] >> 24; if (t && t < 255) p[j] = t << 24 | (p[j] >> 16 & 255) * 255 / t << 16 | (p[j] >> 8 & 255) * 255 / t << 8 | (p[j] & 255) * 255 / t; }
   int st = (i->cx + 15) / 16 * 2; u8 *m = alloc(st * i->cy); for (int y = 0; y < i->cy; y++) for (int x = 0; x < i->cx; x++) if (!(p[y * i->cx + x] >> 24)) m[y * st + x / 8] |= 0x80 >> (x & 7);
-  u32 mb = CreateBitmap(i->cx, i->cy, 1, 1, m), v[5] = {1, 0, 0, mb, b}, r = CreateIconIndirect(v); DeleteObject(b); DeleteObject(mb); release(m); return r;
+  u32 mb = CreateBitmap(i->cx, i->cy, 1, 1, m), r = CreateIconIndirect(&(IconInfo){1, 0, 0, mb, b}); DeleteObject(b); DeleteObject(mb); release(m); return r;
 }
-int API ImageList_GetImageInfo(u32 h, int k, u32 *p) { Images *i = IL(h); if (!i || k < 0 || k >= i->n) return 0; p[0] = i->bmp; p[1] = 0; p[2] = p[3] = 0; *(Rect *)(p + 4) = (Rect){0, k * i->cy, i->cx, (k + 1) * i->cy}; return 1; }
+typedef struct { uptr image, mask; int unused[2]; Rect r; } ImageInfo;
+int API ImageList_GetImageInfo(u32 h, int k, ImageInfo *p) { Images *i = IL(h); if (!i || k < 0 || k >= i->n) return 0; p->image = i->bmp; p->mask = 0; p->unused[0] = p->unused[1] = 0; p->r = (Rect){0, k * i->cy, i->cx, (k + 1) * i->cy}; return 1; }
 int API ImageList_GetImageRect(u32 h, int k, Rect *r) { Images *i = IL(h); if (!i || k < 0 || k >= i->n) return 0; *r = (Rect){0, k * i->cy, i->cx, (k + 1) * i->cy}; return 1; }
 u32 API ImageList_LoadImageW(u32 inst, const wch *n, int cx, int g, u32 key, u32 type, u32 f) {
   u32 b = LoadImageW(inst, n, type, 0, 0, f); if (!b) return 0; int bm[6] = {0}; if (type == 1) { u32 r = ImageList_Create(32, 32, 32, 1, 0); ImageList_ReplaceIcon(r, -1, b); return r; }
@@ -156,10 +158,10 @@ static u32 STD ic_icon(u32 h, int k, u32 i, int *o) { *o = ImageList_ReplaceIcon
 static u32 STD ic_over(u32 h, int k, int o) { return yes(ImageList_SetOverlayImage(h, k, o)); }
 static u32 STD ic_put(u32 h, int k, u32 b, u32 m) { return yes(ImageList_Replace(h, k, b, m)); }
 static u32 STD ic_masked(u32 h, u32 b, u32 c, int *o) { *o = ImageList_AddMasked(h, b, c); return yes(*o >= 0); }
-static u32 STD ic_draw(u32 h, u32 *p) { p[1] = h; return yes(ImageList_DrawIndirect(p)); }
+static u32 STD ic_draw(u32 h, u32 *p) { NARROW(p, "#pdpdddddddddddd"); p[1] = h; return yes(draw_thin(p)); }
 static u32 STD ic_remove(u32 h, int k) { return yes(ImageList_Remove(h, k)); }
-static u32 STD ic_get(u32 h, int k, u32 f, u32 *o) { *o = ImageList_GetIcon(h, k, f); return yes(*o); }
-static u32 STD ic_info(u32 h, int k, u32 *p) { return yes(ImageList_GetImageInfo(h, k, p)); }
+static u32 STD ic_get(u32 h, int k, u32 f, uptr *o) { *o = ImageList_GetIcon(h, k, f); return yes(*o); }
+static u32 STD ic_info(u32 h, int k, ImageInfo *p) { return yes(ImageList_GetImageInfo(h, k, p)); }
 static u32 STD ic_no4(u32 h, u32 a, u32 b, u32 c, u32 d) { return 0x80004001; }
 static u32 STD ic_no7(u32 h, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 *o) { *o = 0; return 0x80004001; }
 static u32 STD ic_clone(u32 h, void *g, u32 *o) { *o = ImageList_Duplicate(h); return yes(*o); }

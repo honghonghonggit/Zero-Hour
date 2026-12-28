@@ -43,8 +43,10 @@ static int lb_insert(Wnd *w, int at, u32 v) {
   if (l->cur >= at && l->cur >= 0) l->cur++;
   lb_update(w); return at;
 }
-static int lb_sorted(Wnd *w, u32 v) { List *l = LB(w); int lo = 0, hi = l->n; while (lo < hi) { int m = (lo + hi) / 2, c; if (has_str(w)) c = lstrcmpiW(l->v[m].t, (wch *)v); else { Wnd *o = l->combo ? w->owner : w; u32 z[8] = {l->combo ? 3 : 2, o->id, w->h, m, l->v[m].data, -1, v, 0x409}; c = SendMessageW(o->parent->h, 0x39, o->id, (u32)z); } if (c <= 0) lo = m + 1; else hi = m; } return lo; }
-static void lb_del(Wnd *w, int i) { List *l = LB(w); if (!has_str(w) || l->v[i].data && w->style & (LBS_FIXED | LBS_VAR)) { Wnd *o = l->combo ? w->owner : w; u32 z[5] = {l->combo ? 3 : 2, o->id, i, w->h, l->v[i].data}; SendMessageW(o->parent->h, 0x2d, o->id, (u32)z); } release(l->v[i].t); }
+typedef struct { u32 type, id; uptr h; u32 i; uptr a; u32 j; uptr b; u32 locale; } Compare; // COMPAREITEMSTRUCT
+typedef struct { u32 type, id, item; uptr h, data; } Deleted; // DELETEITEMSTRUCT
+static int lb_sorted(Wnd *w, u32 v) { List *l = LB(w); int lo = 0, hi = l->n; while (lo < hi) { int m = (lo + hi) / 2, c; if (has_str(w)) c = lstrcmpiW(l->v[m].t, (wch *)v); else { Wnd *o = l->combo ? w->owner : w; Compare z = {l->combo ? 3 : 2, o->id, w->h, m, l->v[m].data, -1, v, 0x409}; c = SendMessageW(o->parent->h, 0x39, o->id, (u32)&z); } if (c <= 0) lo = m + 1; else hi = m; } return lo; }
+static void lb_del(Wnd *w, int i) { List *l = LB(w); if (!has_str(w) || l->v[i].data && w->style & (LBS_FIXED | LBS_VAR)) { Wnd *o = l->combo ? w->owner : w; Deleted z = {l->combo ? 3 : 2, o->id, i, w->h, l->v[i].data}; SendMessageW(o->parent->h, 0x2d, o->id, (u32)&z); } release(l->v[i].t); }
 static void lb_pick(Wnd *w, int i, int tell) { List *l = LB(w); int o = l->cur; if (i == o) return; l->cur = i; if (o >= 0 && o < l->n) lb_dirty(w, o); if (i >= 0) { lb_dirty(w, i); lb_see(w, i); } if (tell) lb_tell(w, 1); }
 static void lb_click(Wnd *w, int i, int mod, int drag) {
   List *l = LB(w); if (i < 0) return;
@@ -105,7 +107,7 @@ static u32 STD list_proc(u32 h, u32 m, u32 a, u32 b) {
     case 0x186: if (is_multi(w)) return -1; if (i == -1) { lb_pick(w, -1, 0); return -1; } if (BAD(i)) return -1; lb_pick(w, i, 0); lb_see(w, i); return i;
     case 0x187: if (BAD(i)) return -1; return is_multi(w) ? l->v[i].sel : l->cur == i;
     case 0x188: return l->cur;
-    case 0x189: if (BAD(i)) return -1; if (!has_str(w)) { *(u32 *)b = l->v[i].data; return 4; } { int n = lenw(l->v[i].t); memcpy((void *)b, l->v[i].t, 2 * n + 2); return n; }
+    case 0x189: if (BAD(i)) return -1; if (!has_str(w)) { *(uptr *)b = WIDE(l->v[i].data); return sizeof(uptr); } { int n = lenw(l->v[i].t); memcpy((void *)b, l->v[i].t, 2 * n + 2); return n; }
     case 0x18a: if (BAD(i)) return -1; return has_str(w) ? lenw(l->v[i].t) : 4;
     case 0x18b: return l->n;
     case 0x18c: i = lb_find(w, a, (wch *)b, 0); if (i >= 0) lb_pick(w, i, 0); return i;
@@ -212,7 +214,7 @@ static u32 STD combo_proc(u32 h, u32 m, u32 a, u32 b) {
     case 0x14f: if (a) cb_open(w); else cb_close(w, 0); return 1; case 0x157: return c->drop;
     case 0x150: return SendMessageW(c->list, 0x199, a, 0); case 0x151: return SendMessageW(c->list, 0x19a, a, b); case 0x152: { Wnd *l = W(c->list); *(Rect *)b = c->drop ? l->win : (Rect){w->win.l, w->win.t, w->win.r, w->win.t + c->droph}; return 1; }
     case 0x153: if ((int)a == -1) { c->h = b + 8; c->hot |= 4; cb_layout(w); } else SendMessageW(c->list, 0x1a0, a, b); return 0; case 0x154: return (int)a == -1 ? c->h - 6 : SendMessageW(c->list, 0x1a1, a, 0); case 0x155: case 0x156: return m == 0x156 && 0;
-    case 0x159: case 0x15a: return 0x409; case 0x15b: return SendMessageW(c->list, 0x18e, 0, 0); case 0x15c: return SendMessageW(c->list, 0x197, a, 0); case 0x15f: return MAX(c->dropw, w->win.r - w->win.l); case 0x160: c->dropw = a; return a; case 0x164: { u32 *p = (u32 *)b; Rect r = {0, 0, w->cli.r - w->cli.l - 18, c->h}, q = cb_btn(w); memcpy(p + 1, &r, 16); memcpy(p + 5, &q, 16); p[9] = 0; p[10] = h; p[11] = c->edit; p[12] = c->list; return 1; }
+    case 0x159: case 0x15a: return 0x409; case 0x15b: return SendMessageW(c->list, 0x18e, 0, 0); case 0x15c: return SendMessageW(c->list, 0x197, a, 0); case 0x15f: return MAX(c->dropw, w->win.r - w->win.l); case 0x160: c->dropw = a; return a; case 0x164: { u32 *p = (u32 *)b; Rect r = {0, 0, w->cli.r - w->cli.l - 18, c->h}, q = cb_btn(w); memcpy(p + 1, &r, 16); memcpy(p + 5, &q, 16); p[9] = 0; uptr *q2 = (uptr *)(p + 10); q2[0] = h; q2[1] = c->edit; q2[2] = c->list; return 1; }
   }
   return DefWindowProcW(h, m, a, b);
 }

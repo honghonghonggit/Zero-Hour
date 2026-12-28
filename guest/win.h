@@ -16,6 +16,7 @@ typedef unsigned int uptr;
 #define PICK(a, b) (a)
 #endif
 typedef __PTRDIFF_TYPE__ iptr;
+#define WIDE(v) ((uptr)(iptr)(int)(v)) // 부호를 살려 한 칸으로 넓힌다. 64비트에서 -1을 돌려줄 때 윗자리까지 채워야 한다
 typedef __builtin_va_list va_list;
 #define va_arg __builtin_va_arg
 #define va_start __builtin_va_start

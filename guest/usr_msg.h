@@ -2,7 +2,10 @@
 
 // ---- 창 함수 부르기. 한 글자 체계(A)와 두 글자 체계(W) 사이를 옮긴다 ----
 
-static u32 raw_call(u32 p, u32 h, u32 m, u32 a, u32 b) { return p ? ((Proc)p)(h, m, a, b) : 0; }
+static uptr raw_call(u32 p, u32 h, u32 m, uptr a, uptr b) {
+  uptr r = p ? ((Proc)p)(h, m, a, b) : 0;
+  return p >= 0x70000000 ? WIDE(r) : r; // 우리 DLL의 창 함수는 u32로 답한다
+}
 enum { T_NO, T_IN, T_OUT, T_LEN, T_CREATE, T_CHAR, T_LINE, T_ITEM, T_ITEMLEN };
 static int text_kind(Wnd *w, u32 m) {
   switch (m) {
@@ -29,9 +32,9 @@ static int text_kind(Wnd *w, u32 m) {
   return T_NO;
 }
 /** from과 to는 두 글자 체계인가 */
-static u32 convert_call(Wnd *w, u32 p, int from, int to, u32 h, u32 m, u32 a, u32 b) {
+static uptr convert_call(Wnd *w, u32 p, int from, int to, u32 h, u32 m, uptr a, uptr b) {
   int k = from == to ? T_NO : text_kind(w, m);
-  u32 r;
+  uptr r;
   switch (k) {
     case T_IN: { void *t = to ? (void *)wide((char *)b) : (void *)narrow((wch *)b); r = raw_call(p, h, m, a, (u32)t); release(t); return r; }
     case T_OUT: {
@@ -62,19 +65,19 @@ static u32 convert_call(Wnd *w, u32 p, int from, int to, u32 h, u32 m, u32 a, u3
   }
   return raw_call(p, h, m, a, b);
 }
-static u32 call_wnd(Wnd *w, u32 m, u32 a, u32 b, int ansi) {
-  if (hooks) { u32 s[4] = {b, a, m, w->h}; call_hooks(4, 0, 0, (u32)s); }
-  u32 h = w->h, r = convert_call(w, w->proc, !ansi, w->uni, h, m, a, b);
-  if (hooks) { u32 s[5] = {r, b, a, m, h}; call_hooks(12, 0, 0, (u32)s); }
+static uptr call_wnd(Wnd *w, u32 m, uptr a, uptr b, int ansi) {
+  if (hooks) { struct { uptr l, w; u32 m; uptr h; } s = {b, a, m, w->h}; call_hooks(4, 0, 0, (u32)&s); }
+  u32 h = w->h; uptr r = convert_call(w, w->proc, !ansi, w->uni, h, m, a, b);
+  if (hooks) { struct { uptr r, l, w; u32 m; uptr h; } s = {r, b, a, m, h}; call_hooks(12, 0, 0, (u32)&s); }
   return r;
 }
-static u32 call_proc(u32 p, u32 h, u32 m, u32 a, u32 b, int uni) {
+static uptr call_proc(u32 p, u32 h, u32 m, uptr a, uptr b, int uni) {
   int u = uni; p = proc_in(p, &u);
   Wnd *w = W(h);
   return w ? convert_call(w, p, uni, u, h, m, a, b) : raw_call(p, h, m, a, b);
 }
-u32 API CallWindowProcW(u32 p, u32 h, u32 m, u32 a, u32 b) { return call_proc(p, h, m, a, b, 1); }
-u32 API CallWindowProcA(u32 p, u32 h, u32 m, u32 a, u32 b) { return call_proc(p, h, m, a, b, 0); }
+uptr API (CallWindowProcW)(u32 p, u32 h, u32 m, uptr a, uptr b) { return call_proc(p, h, m, a, b, 1); }
+uptr API CallWindowProcA(u32 p, u32 h, u32 m, uptr a, uptr b) { return call_proc(p, h, m, a, b, 0); }
 
 // ---- 보내기 ----
 
@@ -87,13 +90,13 @@ static int run_sent(Queue *q) {
     n++;
     Sent *was = q->now; q->now = s;
     Wnd *w = W(s->m.h);
-    u32 r = w ? call_wnd(w, s->m.m, s->m.w, s->m.l, s->ansi) : 0;
+    uptr r = w ? call_wnd(w, s->m.m, s->m.w, s->m.l, s->ansi) : 0;
     q->now = was;
-    if (s->notify) { if (s->back) ((void (STD *)(u32, u32, u32, u32))s->back)(s->m.h, s->m.m, s->data, r); release(s); }
+    if (s->notify) { if (s->back) ((void (STD *)(u32, u32, uptr, uptr))s->back)(s->m.h, s->m.m, s->data, r); release(s); }
     else if (!s->done) { s->result = r; s->done = 1; ZhPoke(s->from); }
   }
 }
-static u32 send(u32 h, u32 m, u32 a, u32 b, int ansi, u32 timeout, int *ok) {
+static uptr send(u32 h, u32 m, uptr a, uptr b, int ansi, u32 timeout, int *ok) {
   if (ok) *ok = 1;
   if (h == 0xffff || h == TOPMOST) { // 모두에게
     u32 l[256]; int n = 0;
@@ -103,7 +106,7 @@ static u32 send(u32 h, u32 m, u32 a, u32 b, int ansi, u32 timeout, int *ok) {
   }
   Wnd *w = WE(h);
   if (!w) { if (ok) *ok = 0; return 0; }
-  u32 me = fs_get(0x24);
+  u32 me = fs_get(TID);
   if (!w->tid) return w->pid && (m == 0xd || m == 0xe) ? call_wnd(w, m, a, b, ansi) : 0; // 바탕 창. 탐색기의 창은 제목만 알려 준다
   if (w->tid == me) return call_wnd(w, m, a, b, ansi);
   Sent s = {NULL, {h, m, a, b}, ansi, me};
@@ -120,42 +123,42 @@ static u32 send(u32 h, u32 m, u32 a, u32 b, int ansi, u32 timeout, int *ok) {
   }
   return s.result;
 }
-u32 API SendMessageW(u32 h, u32 m, u32 a, u32 b) { return send(h, m, a, b, 0, TOPMOST, NULL); }
-u32 API SendMessageA(u32 h, u32 m, u32 a, u32 b) { return send(h, m, a, b, 1, TOPMOST, NULL); }
-u32 API SendMessageTimeoutW(u32 h, u32 m, u32 a, u32 b, u32 f, u32 t, u32 *r) { int ok; u32 v = send(h, m, a, b, 0, t, &ok); if (r) *r = v; return ok; }
-u32 API SendMessageTimeoutA(u32 h, u32 m, u32 a, u32 b, u32 f, u32 t, u32 *r) { int ok; u32 v = send(h, m, a, b, 1, t, &ok); if (r) *r = v; return ok; }
-static int notify(u32 h, u32 m, u32 a, u32 b, void *back, u32 data, int ansi) {
+uptr API (SendMessageW)(u32 h, u32 m, uptr a, uptr b) { return send(h, m, a, b, 0, TOPMOST, NULL); }
+uptr API (SendMessageA)(u32 h, u32 m, uptr a, uptr b) { return send(h, m, a, b, 1, TOPMOST, NULL); }
+u32 API SendMessageTimeoutW(u32 h, u32 m, uptr a, uptr b, u32 f, u32 t, uptr *r) { int ok; uptr v = send(h, m, a, b, 0, t, &ok); if (r) *r = v; return ok; }
+u32 API SendMessageTimeoutA(u32 h, u32 m, uptr a, uptr b, u32 f, u32 t, uptr *r) { int ok; uptr v = send(h, m, a, b, 1, t, &ok); if (r) *r = v; return ok; }
+static int notify(u32 h, u32 m, uptr a, uptr b, void *back, uptr data, int ansi) {
   WND(w, h, 0);
-  if (w->tid == fs_get(0x24)) { u32 r = call_wnd(w, m, a, b, ansi); if (back) ((void (STD *)(u32, u32, u32, u32))back)(h, m, data, r); return 1; }
-  Sent *s = alloc(sizeof *s); *s = (Sent){NULL, {h, m, a, b}, ansi, fs_get(0x24), 0, 0, 1, NULL, data};
+  if (w->tid == fs_get(TID)) { uptr r = call_wnd(w, m, a, b, ansi); if (back) ((void (STD *)(u32, u32, uptr, uptr))back)(h, m, data, r); return 1; }
+  Sent *s = alloc(sizeof *s); *s = (Sent){NULL, {h, m, a, b}, ansi, fs_get(TID), 0, 0, 1, NULL, data};
   push_sent(queue_of(w->tid), s); return 1;
 }
-int API SendNotifyMessageW(u32 h, u32 m, u32 a, u32 b) { return h == 0xffff ? send(h, m, a, b, 0, 1000, NULL), 1 : notify(h, m, a, b, NULL, 0, 0); }
-int API SendNotifyMessageA(u32 h, u32 m, u32 a, u32 b) { return h == 0xffff ? send(h, m, a, b, 1, 1000, NULL), 1 : notify(h, m, a, b, NULL, 0, 1); }
-int API SendMessageCallbackW(u32 h, u32 m, u32 a, u32 b, void *f, u32 d) { return notify(h, m, a, b, f, d, 0); }
-int API ReplyMessage(u32 r) { Sent *s = mine()->now; if (!s || s->notify || s->done) return 0; s->result = r; s->done = 1; ZhPoke(s->from); return 1; }
+int API SendNotifyMessageW(u32 h, u32 m, uptr a, uptr b) { return h == 0xffff ? send(h, m, a, b, 0, 1000, NULL), 1 : notify(h, m, a, b, NULL, 0, 0); }
+int API SendNotifyMessageA(u32 h, u32 m, uptr a, uptr b) { return h == 0xffff ? send(h, m, a, b, 1, 1000, NULL), 1 : notify(h, m, a, b, NULL, 0, 1); }
+int API SendMessageCallbackW(u32 h, u32 m, uptr a, uptr b, void *f, uptr d) { return notify(h, m, a, b, f, d, 0); }
+int API ReplyMessage(uptr r) { Sent *s = mine()->now; if (!s || s->notify || s->done) return 0; s->result = r; s->done = 1; ZhPoke(s->from); return 1; }
 int API InSendMessage(void) { return mine()->now != NULL; }
 u32 API InSendMessageEx(void *p) { Sent *s = mine()->now; return !s ? 0 : s->notify ? 2 : s->done ? 9 : 1; }
 
-static int post(u32 tid, u32 h, u32 m, u32 a, u32 b) {
+static int post(u32 tid, u32 h, u32 m, uptr a, uptr b) {
   Queue *q = queue_of(tid);
   ENTER;
   if (q->np >= 10000) { LEAVE; return 0; }
   if (q->np == q->cap) q->post = resize(q->post, (q->cap += 32) * sizeof(Msg));
   q->post[q->np++] = (Msg){h, m, a, b, ZhMs(), mouse};
   LEAVE;
-  if (tid != fs_get(0x24)) ZhPoke(tid);
+  if (tid != fs_get(TID)) ZhPoke(tid);
   return 1;
 }
-int API PostMessageW(u32 h, u32 m, u32 a, u32 b) {
-  if (!h) return post(fs_get(0x24), 0, m, a, b);
+int API PostMessageW(u32 h, u32 m, uptr a, uptr b) {
+  if (!h) return post(fs_get(TID), 0, m, a, b);
   if (h == 0xffff) { for (Wnd *w = desk->child; w; w = w->next) post(w->tid, w->h, m, a, b); return 1; }
   WND(w, h, 0);
   return post(w->tid, h, m, a, b);
 }
-int API PostMessageA(u32 h, u32 m, u32 a, u32 b) { Wnd *w = W(h); if (w && w->uni && text_kind(w, m) == T_CHAR) { wch u = a; char c = a; MultiByteToWideChar(0, 0, &c, 1, &u, 1); a = u; } return PostMessageW(h, m, a, b); }
-int API PostThreadMessageW(u32 t, u32 m, u32 a, u32 b) { return post(t, 0, m, a, b); }
-int API PostThreadMessageA(u32 t, u32 m, u32 a, u32 b) { return post(t, 0, m, a, b); }
+int API PostMessageA(u32 h, u32 m, uptr a, uptr b) { Wnd *w = W(h); if (w && w->uni && text_kind(w, m) == T_CHAR) { wch u = a; char c = a; MultiByteToWideChar(0, 0, &c, 1, &u, 1); a = u; } return PostMessageW(h, m, a, b); }
+int API PostThreadMessageW(u32 t, u32 m, uptr a, uptr b) { return post(t, 0, m, a, b); }
+int API PostThreadMessageA(u32 t, u32 m, uptr a, uptr b) { return post(t, 0, m, a, b); }
 void API PostQuitMessage(int c) { Queue *q = mine(); q->quit = 1; q->code = c; }
 
 // ---- 활성 창과 초점 ----
@@ -214,7 +217,8 @@ u32 API GetFocus(void) { return mine()->focus; }
 u32 API GetCapture(void) { return mine()->capture; }
 u32 API SetCapture(u32 h) { Queue *q = mine(); u32 o = q->capture; if (h && !W(h)) return 0; q->capture = h; if (o && W(o)) SendMessageW(o, 0x215, 0, h); return o; }
 int API ReleaseCapture(void) { SetCapture(0); return 1; }
-int API GetGUIThreadInfo(u32 t, u32 *p) { Queue *q = t ? queue_of(t) : front && W(front) ? queue_of(W(front)->tid) : mine(); p[1] = 0; p[2] = q->active; p[3] = q->focus; p[4] = q->capture; memset(p + 5, 0, 28); return 1; }
+typedef struct { u32 size, flags; uptr active, focus, capture, menu, moving, caret; Rect rc; } GuiInfo;
+int API GetGUIThreadInfo(u32 t, GuiInfo *p) { Queue *q = t ? queue_of(t) : front && W(front) ? queue_of(W(front)->tid) : mine(); p->flags = 0; p->active = q->active; p->focus = q->focus; p->capture = q->capture; memset(&p->menu, 0, sizeof *p - ((u8 *)&p->menu - (u8 *)p)); return 1; }
 
 // ---- 타이머 ----
 
@@ -225,7 +229,7 @@ static u32 add_timer(u32 h, u32 id, u32 ms, u32 proc, int sys) {
   Timer *t = timers;
   for (; t; t = t->next) if (t->h == h && t->id == id && t->sys == sys && (h || id)) break;
   if (!t) { t = alloc(sizeof *t); t->next = timers; timers = t; if (!h) id = next--; }
-  *t = (Timer){t->next, h, id, ms, ZhMs() + ms, proc, h ? W(h)->tid : fs_get(0x24), sys};
+  *t = (Timer){t->next, h, id, ms, ZhMs() + ms, proc, h ? W(h)->tid : fs_get(TID), sys};
   return h && !id ? 1 : id;
 }
 u32 API SetTimer(u32 h, u32 id, u32 ms, void *f) { return add_timer(h, id, ms, (u32)f, 0); }
@@ -235,9 +239,9 @@ int API KillTimer(u32 h, u32 id) { return kill(h, id, 0); }
 
 // ---- 갈고리 ----
 
-static u32 run_hook(Hook *k, int code, u32 a, u32 b) { return k ? ((u32 (STD *)(int, u32, u32))k->proc)(code, a, b) : 0; }
-static u32 call_hooks(int kind, int code, u32 a, u32 b) {
-  u32 me = fs_get(0x24);
+static uptr run_hook(Hook *k, int code, uptr a, uptr b) { return k ? ((uptr (STD *)(int, uptr, uptr))k->proc)(code, a, b) : 0; }
+static u32 call_hooks(int kind, int code, uptr a, uptr b) {
+  u32 me = fs_get(TID);
   for (Hook *k = hooks; k; k = k->next) if (k->kind == kind && (!k->tid || k->tid == me)) {
     Queue *q = mine();
     if (q->hookn >= 16) return 0;
@@ -250,13 +254,13 @@ static u32 call_hooks(int kind, int code, u32 a, u32 b) {
 }
 u32 API SetWindowsHookExW(int kind, u32 f, u32 inst, u32 tid) { Hook *k = alloc(sizeof *k); *k = (Hook){hooks, kind, f, tid}; hooks = k; return (u32)k; }
 u32 API SetWindowsHookExA(int kind, u32 f, u32 inst, u32 tid) { return SetWindowsHookExW(kind, f, inst, tid); }
-u32 API SetWindowsHookW(int kind, u32 f) { return SetWindowsHookExW(kind, f, 0, fs_get(0x24)); }
+u32 API SetWindowsHookW(int kind, u32 f) { return SetWindowsHookExW(kind, f, 0, fs_get(TID)); }
 int API UnhookWindowsHookEx(u32 h) { for (Hook **p = &hooks; *p; p = &(*p)->next) if ((u32)*p == h) { *p = (*p)->next; return 1; } return 0; }
-u32 API CallNextHookEx(u32 h, int code, u32 a, u32 b) {
+uptr API CallNextHookEx(u32 h, int code, uptr a, uptr b) {
   Queue *q = mine();
   if (!q->hookn) return 0;
   Hook *me = (Hook *)q->hooks[q->hookn - 1];
-  for (Hook *k = me->next; k; k = k->next) if (k->kind == me->kind && (!k->tid || k->tid == q->tid)) { q->hooks[q->hookn - 1] = (u32)k; u32 r = run_hook(k, code, a, b); q->hooks[q->hookn - 1] = (u32)me; return r; }
+  for (Hook *k = me->next; k; k = k->next) if (k->kind == me->kind && (!k->tid || k->tid == q->tid)) { q->hooks[q->hookn - 1] = (u32)k; uptr r = run_hook(k, code, a, b); q->hooks[q->hookn - 1] = (u32)me; return r; }
   return 0;
 }
 u32 API SetWinEventHook(u32 a, u32 b, u32 c, void *d, u32 e, u32 f, u32 g) { return 0; }
@@ -401,7 +405,7 @@ static int peek(Queue *q, Msg *m, u32 h, u32 lo, u32 hi, int take) {
     if (!wanted(&q->ready, h, lo, hi)) break;
     *m = q->ready;
     if (take) q->has = 0;
-    if (hooks) { if (m->m < 0x200 ? call_hooks(2, take ? 0 : 3, m->w, m->l) : 0) { q->has = 0; continue; } if (m->m >= 0x200 || m->m < 0x100) { u32 s[5] = {m->pt.x, m->pt.y, m->h, 1, 0}; if (call_hooks(7, take ? 0 : 3, m->m, (u32)s)) { q->has = 0; continue; } } }
+    if (hooks) { if (m->m < 0x200 ? call_hooks(2, take ? 0 : 3, m->w, m->l) : 0) { q->has = 0; continue; } if (m->m >= 0x200 || m->m < 0x100) { struct { Pt at; uptr h; u32 where; uptr more; } s = {m->pt, m->h, 1, 0}; if (call_hooks(7, take ? 0 : 3, m->m, (u32)&s)) { q->has = 0; continue; } } }
     return 1;
   }
   if (q->np) for (int i = 0; i < q->np; i++) if (wanted(&q->post[i], h, lo, hi)) return peek(q, m, h, lo, hi, take);
@@ -446,7 +450,7 @@ int API PeekMessageA(Msg *m, u32 h, u32 lo, u32 hi, u32 f) { int r = PeekMessage
 int API WaitMessage(void) { Queue *q = mine(); Msg m; while (!peek(q, &m, 0, 0, 0, 0)) wait_input(q); return 1; }
 u32 API GetQueueStatus(u32 f) { Queue *q = mine(); Msg m; while (fetch(q, 0)); u32 s = (q->np ? 8 : 0) | (q->nr || q->has ? 7 : 0) | (to_paint(desk, q->tid, 0) ? 0x20 : 0) | (q->sent ? 0x40 : 0); if (!next_due(q)) s |= 0x10; s &= f; return s | s << 16; }
 int API GetInputState(void) { return (GetQueueStatus(7) & 7) != 0; }
-u32 API MsgWaitForMultipleObjects(u32 n, const u32 *h, int all, u32 ms, u32 mask) {
+u32 API MsgWaitForMultipleObjects(u32 n, const uptr *h, int all, u32 ms, u32 mask) {
   Queue *q = mine(); Msg m; u32 end = ZhMs() + ms;
   for (;;) {
     if (GetQueueStatus(mask) >> 16) return n;
@@ -458,7 +462,7 @@ u32 API MsgWaitForMultipleObjects(u32 n, const u32 *h, int all, u32 ms, u32 mask
     ZhInput(NULL, left == 0x7fffffff ? -1 : MAX(1, left), 2);
   }
 }
-u32 API MsgWaitForMultipleObjectsEx(u32 n, const u32 *h, u32 ms, u32 mask, u32 f) { return MsgWaitForMultipleObjects(n, h, f & 1, ms, mask); }
+u32 API MsgWaitForMultipleObjectsEx(u32 n, const uptr *h, u32 ms, u32 mask, u32 f) { return MsgWaitForMultipleObjects(n, h, f & 1, ms, mask); }
 u32 API WaitForInputIdle(u32 p, u32 ms) { return 0; }
 
 static wch key_char(u32 vk) { // 미국 자판
@@ -477,16 +481,16 @@ int API TranslateMessage(const Msg *m) {
   if (m->m != 0x100 && m->m != 0x104) return m->m == 0x101 || m->m == 0x105;
   if (m->l & 1 << 25) return 1; // 바깥에서 글자를 따로 준다(한글처럼)
   wch c = key_char(m->w);
-  if (c) { Queue *q = queue_of(fs_get(0x24)); post(q->tid, m->h, m->m == 0x100 ? 0x102 : 0x106, c, m->l); ENTER; Msg t = q->post[q->np - 1]; memmove(q->post + 1, q->post, (q->np - 1) * sizeof(Msg)); q->post[0] = t; LEAVE; }
+  if (c) { Queue *q = queue_of(fs_get(TID)); post(q->tid, m->h, m->m == 0x100 ? 0x102 : 0x106, c, m->l); ENTER; Msg t = q->post[q->np - 1]; memmove(q->post + 1, q->post, (q->np - 1) * sizeof(Msg)); q->post[0] = t; LEAVE; }
   return 1;
 }
-static u32 dispatch(const Msg *m, int ansi) {
+static uptr dispatch(const Msg *m, int ansi) {
   if ((m->m == 0x113 || m->m == 0x118) && m->l) return ((Proc)m->l)(m->h, m->m, m->w, ZhMs());
   Wnd *w = W(m->h);
   return w ? call_wnd(w, m->m, m->w, m->l, ansi) : 0;
 }
-u32 API DispatchMessageW(const Msg *m) { return dispatch(m, 0); }
-u32 API DispatchMessageA(const Msg *m) { return dispatch(m, 1); }
+uptr API (DispatchMessageW)(const Msg *m) { return dispatch(m, 0); }
+uptr API DispatchMessageA(const Msg *m) { return dispatch(m, 1); }
 u32 API GetMessagePos(void) { Pt p = mine()->last.pt; return PACK(p.x, p.y); }
 int API GetMessageTime(void) { return mine()->last.time; }
 u32 API GetMessageExtraInfo(void) { return 0; }
@@ -497,14 +501,14 @@ int API GetKeyboardState(u8 *p) { memcpy(p, keys, 256); return 1; }
 int API SetKeyboardState(const u8 *p) { memcpy(keys, p, 256); return 1; }
 int API GetCursorPos(Pt *p) { *p = mouse; return 1; }
 int API SetCursorPos(int x, int y) { mouse = (Pt){x, y}; return 1; }
-int API GetCursorInfo(u32 *p) { p[1] = 1; p[2] = cursor_now; p[3] = mouse.x; p[4] = mouse.y; return 1; }
-int API TrackMouseEvent(u32 *p) {
+int API GetCursorInfo(struct { u32 size, flags; uptr shape; Pt at; } *p) { p->flags = 1; p->shape = cursor_now; p->at = mouse; return 1; }
+int API TrackMouseEvent(Track *p) {
   Queue *q = mine();
-  if (p[1] & 0x40000000) { p[1] = (q->hover ? 1 : 0) | (q->track ? 2 : 0); p[2] = q->track; return 1; }
-  if (p[1] & 0x80000000) { if (q->track == p[2]) { q->track = 0; q->hoverat = 0; } return 1; }
+  if (p->flags & 0x40000000) { p->flags = (q->hover ? 1 : 0) | (q->track ? 2 : 0); p->h = q->track; return 1; }
+  if (p->flags & 0x80000000) { if (q->track == p->h) { q->track = 0; q->hoverat = 0; } return 1; }
   int c; Wnd *w = at_point(mouse, &c);
-  if (HW(w) != p[2] && q->capture != p[2]) { if (p[1] & 2) PostMessageW(p[2], 0x2a3, 0, 0); return 1; }
-  q->track = p[2]; q->hover = p[1] & 1; q->hoverat = p[1] & 1 ? ZhMs() + (p[3] && p[3] != TOPMOST ? p[3] : 400) : 0;
+  if (HW(w) != p->h && q->capture != p->h) { if (p->flags & 2) PostMessageW(p->h, 0x2a3, 0, 0); return 1; }
+  q->track = p->h; q->hover = p->flags & 1; q->hoverat = p->flags & 1 ? ZhMs() + (p->wait && p->wait != TOPMOST ? p->wait : 400) : 0;
   return 1;
 }
 int API DragDetect(u32 h, Pt p) {
@@ -541,10 +545,11 @@ int API GetKeyNameTextW(int l, wch *p, int n) {
   put_text(p, s, n); return lenw(p);
 }
 u32 API GetKeyboardLayout(u32 t) { return 0x04090409; }
-int API GetKeyboardLayoutList(int n, u32 *p) { if (p && n) p[0] = 0x04090409; return 1; }
+int API GetKeyboardLayoutList(int n, uptr *p) { if (p && n) p[0] = 0x04090409; return 1; }
 int API GetKeyboardLayoutNameA(char *p) { memcpy(p, "00000409", 9); return 1; }
 int API GetKeyboardLayoutNameW(wch *p) { put_text(p, L"00000409", 9); return 1; }
 u32 API ActivateKeyboardLayout(u32 l, u32 f) { return 0x04090409; }
+u32 API LoadKeyboardLayoutA(const char *n, u32 f) { return 0x04090409; }
 u32 API LoadKeyboardLayoutW(const wch *n, u32 f) { return 0x04090409; }
 int API GetKeyboardType(int t) { return t == 0 ? 4 : t == 1 ? 0 : 12; }
 /** 프로그램이 스스로 만들어 넣는 입력. 남의 PC를 조종하는 흔한 방법이라 바깥에서 사건으로 볼 수 있다 */
@@ -557,7 +562,7 @@ void API mouse_event(u32 f, int dx, int dy, u32 d, u32 x) {
   if (f & 1) inject(0x200, 0, l);
   if (f & 2) inject(0x201, 0, l); if (f & 4) inject(0x202, 0, l); if (f & 8) inject(0x204, 0, l); if (f & 16) inject(0x205, 0, l); if (f & 0x800) inject(0x20a, d << 16, l);
 }
-u32 API SendInput(u32 n, const u32 *p, int size) { for (u32 i = 0; i < n; i++, p += 7) { if (p[0] == 0) mouse_event(p[4], p[1], p[2], p[3], 0); else if (p[0] == 1) { if (p[2] & 4) { if (!(p[2] & 2)) inject(0x102, p[1] >> 16, 0); } else keybd_event(p[1], 0, p[2], 0); } } return n; }
+u32 API SendInput(u32 n, const u8 *at, int size) { for (u32 i = 0; i < n; i++, at += PICK(28, 40)) { u32 kind = *(u32 *)at; const u32 *p = (u32 *)(at + sizeof(void *)); if (kind == 0) mouse_event(p[3], p[0], p[1], p[2], 0); else if (kind == 1) { if (p[1] & 4) { if (!(p[1] & 2)) inject(0x102, p[0] >> 16, 0); } else keybd_event(p[0], 0, p[1], 0); } } return n; }
 int API BlockInput(int b) { return 1; }
 int API GetLastInputInfo(u32 *p) { p[1] = ZhMs(); return 1; }
 u32 API GetDoubleClickTime(void) { return 500; }

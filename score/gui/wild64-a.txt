@@ -1,0 +1,26 @@
+# 고치면서 본 64비트 묶음. 처음 돌린 결과는 results/wild64-a-first.json
+# 폴더|그 안의 프로그램 <탭> SourceForge portableapps 프로젝트의 파일 <탭> 크기 <탭> 프로그램의 SHA-256
+Litecoin/App/Litecoin64|litecoin-qt.exe	/Litecoin Portable/LitecoinPortable_0.21.4_English.paf.exe	25403232	70d33110f8178822159e18c9ebd9f9b745dcc328f9260209616ca4b443c6a344
+Dogecoin/App/Dogecoin64|dogecoin-qt.exe	/Dogecoin Portable/DogecoinPortable_1.14.3_Dev_Test_1_English.paf.exe	28183056	12d80901869a166d082f375a68768ad00b286161db79b5c20c9f9a622ae6ce1d
+FreeFileSync/App/FreeFileSync|Bin/FreeFileSync_x64.exe	/FreeFileSync Portable/FreeFileSyncPortable_7.9_Dev_Test_4.paf.exe	10129056	798622ac4d704ce3f53a36b6f811489cbd59434420d1949d8c770d7bd0e77520
+Stella/App/Stella|64-bit/Stella.exe	/Stella Portable/StellaPortable_7.0c_English.paf.exe	3909528	5780b6d10830f41d851318a8f4ffd30edced1579e141fefb2cd00feb1f9143ce
+Money_Manager_Ex/App/MoneyManagerEx|bin/mmex.exe	/Money Manager Ex Portable/MoneyManagerExPortable_1.9.2_Rev_2.paf.exe	30923648	62218f9bdd0e49c4ec99196e9e2866cd945abc5ed161f9e1f82a71775ee05185
+RBTray/App/RBTray|64bit/RBTray.exe	/RBTray Portable/RBTrayPortable_4.14_English.paf.exe	494256	66abb19ac6f0737006e50cae898c2e103411dc41903f54416e530f2f52e61251
+CrystalDiskMark/App/CrystalDiskMark|DiskMark64.exe	/CrystalDiskMark Portable/CrystalDiskMarkPortable_9.0.3.paf.exe	3270680	4ac51fcd01866696b41d2894227557941b272ffa2d685837a22862eb61fa0f33
+Workrave/App/Workrave|lib/WorkraveHelper.exe	/Workrave Portable/WorkravePortableLegacy32bit_1.10.54.paf.exe	16438216	fa801a0e678673335fa61477401d70f66c322944fd6615aa3a1ce6bec461ebbd
+Sumatra_PDF/App/sumatrapdf|SumatraPDF64.exe	/Sumatra PDF Portable/SumatraPDFPortable_3.6.1.paf.exe	16502424	719f689b34f47be8ca105ce8484948474dafde0e106bab599e4a89326070c3d0
+Puzzle_Collection/App/Puzzles|mines.exe	/Puzzle Collection Portable/PuzzleCollectionPortable_2026.07.20_English.paf.exe	3253232	9f3426695c35d6d499bf223317a19dd4678028440f5777ca9601c9981d353222
+Powder_Toy/App/PowderToy|Powder.exe	/Powder Toy Portable/PowderToyPortable_100.1.400_English.paf.exe	6933016	df32b616b31dabae10b82028731ebdfd6867c872198b81f29d418cbafbf460c3
+WinFile/App/WinFile64|Winfile.exe	/WinFile Portable/WinFilePortable_10.3.paf.exe	7239144	6965f3c52949378748312079b246dfc7eb03e397a134c2a642fe1a7974be6ca7
+Detect_It_Easy/App/DetectItEasy64|die.exe	/Detect It Easy Portable/DetectItEasyPortable_3.21.paf.exe	29955048	fef9c2d49bd377190145dcb7e37d3a589b6e0e7149c4de68d1c9b3a22815426a
+PeerBlock/App/PeerBlock|Modern64/peerblock.exe	/PeerBlock Portable/PeerBlockPortable_1.2.0.1_English.paf.exe	3673664	9167a4f2a601571cc4a946c3261ccf340228c2bb1394520a1c40f41ff01e7af7
+WinMTR/App/WinMTR64|WinMTR.exe	/WinMTR Portable/WinMTRPortable_0.92_Rev_2_English.paf.exe	1849152	9ad74a0f18ce39a0d92a9dabc6ef7ebb2aebf1471ed868f14e183faf0123eb87
+Regshot/App/regshot|regshot_x64.exe	/Regshot Portable/RegshotPortable_1.9.0.paf.exe	566008	299702f56210ab1860ad4b6ad7611e22abcb048114a52f15a04c896bd33cd2d9
+JPEGView/App/JPEGView|JPEGView.exe	/JPEGView Portable/JPEGViewPortableLegacyWinXP_1.3.46_Rev_2.paf.exe	4618040	59cf443bd42a6643319898c1f30a6a1355b56281fa6aa5c9c4472fbb81bc8d0f
+VeraCrypt/App/VeraCrypt|VeraCrypt-x64.exe	/VeraCrypt Portable/VeraCryptPortable_1.26.29.paf.exe	19278608	7760dbefdef9bc3401803af20ef8aec4af3ccc9b37b554bf11b98ae780bd6dce
+AkelPad/App/AkelPadx64|AkelPad.exe	/AkelPad Portable/AkelPadPortable_4.9.9.paf.exe	2275640	37a5929ffd2023f70df8c65e324075df540afe6714be81ac1fb24daaace85a5f
+WaveShop/App/WaveShop64|WaveShop.exe	/WaveShop Portable/WaveShopPortable_1.0.14_English.paf.exe	3314664	157d463e805ab34b1aecff2d56fda6acc2dad6a065fe26cc57aaa2cd407698b0
+On-Screen_Keyboard/App/osk|OSKLauncher64.exe	/On-Screen Keyboard Portable/On-ScreenKeyboardPortable_2.1.paf.exe	550640	73a5c36248789013a825aa9fc3ee0f383b90477d5e348611b7bfd7b717baac50
+LBreakout2/App/lbreakout264|lbreakout2.exe	/LBreakout2 Portable/LBreakout2Portable_2.6.5_English.paf.exe	3781504	013690b3f750f7a0641affc5addd3c409a32126c0e05c7df9f1971054d87330f
+StreamWriter/App/StreamWriter64|streamwriter.exe	/StreamWriter Portable/StreamWriterPortable_6.0.1.paf.exe	11269264	f023034a141b64415e0b12d49607323d8d10653b7ed20d12f3d33924efcc5b7f
+CrystalMark_Retro/App/CrystalMarkRetro|CrystalMarkRetro64.exe	/CrystalMark Retro Portable/CrystalMarkRetroPortable_2.1.0.paf.exe	12520984	3d8953633655c4e0892cce423ca84a8ff9524aad5025a381e1112c4c9728301c

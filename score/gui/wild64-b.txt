@@ -1,0 +1,38 @@
+# 두 번째 64비트 묶음. 처음 돌린 결과(results/wild64-b-first.json)를 적은 다음 고칠 때 보았다
+# 폴더|그 안의 프로그램 <탭> SourceForge portableapps 프로젝트의 파일 <탭> 크기 <탭> 프로그램의 SHA-256
+RisohEditor/App/RisohEditor|RisohEditorP.exe	/RisohEditor Portable/RisohEditorPortable_6.0.5.paf.exe	4497416	baceecd1ec72c4faf480c4a7ba9169f6b9bb3473d40e4c95ee98a0c8d6989d23
+FileZilla/App/Filezilla64|filezilla.exe	/FileZilla Portable/FileZillaPortable_3.72.1.paf.exe	24192448	bb5bc155da329683a1948efdbb486dead294ffa2bda87ed82ae36e03f978d436
+Process_Hacker/App/ProcessHacker|x64/ProcessHacker.exe	/Process Hacker Portable/ProcessHackerPortable_2.39_English.paf.exe	2146232	bd2c2cf0631d881ed382817afcce2b093f4e412ffb170a719e2762f250abfea4
+OpenMPT/App/OpenMPT|OpenMPT.exe	/OpenMPT Portable/OpenMPTPortable_1.31.15_English.paf.exe	14430952	c941480caa24b518ef147de5f5387f7d3cea8d858412ce29b8b0d262b0f0337f
+LazPaint/App/LazPaint|lazpaint.exe	/LazPaint Portable/LazPaintPortable_7.3.paf.exe	15030952	a59b76180412579bef367e1f678680067912a155b16c00649c86f9e6746592d6
+UltraDefrag/App/UltraDefrag|x64/ultradefrag.exe	/UltraDefrag Portable/UltraDefragPortable_7.1.4.paf.exe	3705312	e3eb80a72e7cd76dc24afd78a890e4d51ce0cb68586156167c9aba096b3fc75f
+Checksum_Control/App/ChecksumControl|ChecksumControl64.exe	/Checksum Control Portable/ChecksumControlPortable_2.4.4.paf.exe	2825344	13e7b89f350cf1b84ae051b2b8b086f76e65aec7d245d7cb6588f91d8015946d
+Notepad2-mod/App/Notepad2-mod|Notepad2x64.exe	/Notepad2-mod Portable/Notepad2-modPortable_4.2.25.998_English.paf.exe	1515320	52d427d24308e95cd20e23c8b980a3f874f74d6ab0ef31627e482b1011d55163
+SWI-Prolog/App/SWI-Prolog|bin/swipl-win.exe	/SWI-Prolog Portable/SWI-PrologPortable_10.0.2-1_English.paf.exe	31931144	3df7709da90045b590ef24830002b917f440fdd1ba726f8e8aebe7ec70c427ee
+CamStudio_wcap/App/CamStudiowcap|CamStudio-x64.exe	/CamStudio wcap Portable/CamStudiowcapPortable_3.3.0_English.paf.exe	410336	f548fe82953c3285ede67d99b8f3c20d59372ae6f70bec1a4865ed291ce5e395
+Shortcuts_Search_And_Replace/App/ShortcutsSearchAndReplace|ShortcutsSearchAndReplace64.exe	/Shortcuts Search And Replace Portable/ShortcutsSearchAndReplacePortable_2.7.2_English.paf.exe	1434368	57ba0920325a8b3f6fc1f72add5217feacfb73d4794d77a48495cfbd7a201760
+Caesium/App/Caesium|Caesium.exe	/Caesium Portable/CaesiumPortable_2.8.5.paf.exe	22243792	79650d72ce610796b0d56976cca52a45465dbf3cbcef726d9f09ef99eb42d796
+qBittorrent/App/qBittorrent|qbittorrent.exe	/qBittorrent Portable/qBittorrentPortable_5.3.1.paf.exe	20099704	80acee721ae6124595c1a8d5920a22df27295b54145e99998ea4bde995e852c7
+Angry_IP_Scanner/App/AngryIPScanner|jre/bin/javaw.exe	/Angry IP Scanner Portable/AngryIPScannerPortable_3.9.3.paf.exe	22508856	5db1b28ed24e92e74d87ea6de6e6670b112e8897ac4f5ab66eb2d6f23701332a
+Greenfish_Icon_Editor_Pro/App/GreenfishIconEditorPro|gfie64.exe	/Greenfish Icon Editor Pro/GreenfishIconEditorProPortable_3.6.paf.exe	4294512	bae4d17b89e6434320b67565c69e3aa0c19d318767bff4a343fac6972278dfda
+7-Zip/App/7-Zip64|7zFM.exe	/7-Zip Portable/7-ZipPortable_26.06.paf.exe	4168384	a12710799d5cb9b3076b86dd0f92d4a503b7062bc3efac62b7f4cb8a74e05931
+Cppcheck/App/Cppcheck64|cppcheckgui.exe	/Cppcheck Portable/CppcheckPortable_2.21.0.paf.exe	16083912	c3a4dd31d6d3a80a82a27a6ef7a67971f40e22a2b0a214e4ba5dd3a33a923c13
+PWGen/App/PWTech|PwTech.exe	/PWGen Portable/PWGenPortable_3.6.0.paf.exe	8001808	996f84068e65c44bc1d03c09727c3bc9b785dea43a11eb3f038f49b9fd82f9eb
+CopyQ/App/CopyQ|copyq.exe	/CopyQ Portable/CopyQPortable_16.0.0.paf.exe	18412592	1397ff0120d72e7cd1221c55a1d99465abbfff87039319a5780c2bfe25852afb
+Mixxx/App/Mixxx64|mixxx.exe	/Mixxx Portable/MixxxPortable_2.4.1.paf.exe	36464800	bd6786f199dff837678f57bad07712d039a39d2550df340f11c93d1495149a35
+WinMerge_2011/App/WinMerge64|WinMergeU.exe	/WinMerge 2011 Portable/WinMerge2011Portable_2011.211.170.paf.exe	16966352	50554f89eee27225d41743fa8e620f35fe434d050d0e0e16a3cd31703af4a61a
+BOINC/App/BOINC64|boincmgr.exe	/BOINC Portable/BOINCPortable_8.2.11.paf.exe	7118496	3099bf56d583f6b3250dfe7d4a182cc4c6a4cb37cffe29cba9852645bd17ac88
+grepWin/App/GrepWin|grepWin64.exe	/grepWin Portable/grepWinPortable_2.1.12.paf.exe	1450336	1b7dae60a0650b9bc1332e89a5fa8e9d32bc791a3fd95e96cd612919c5b6606f
+System_Informer/App/SystemInformer|amd64/SystemInformer.exe	/System Informer Portable/SystemInformerPortable_3.2.25011_English.paf.exe	12733152	0684d5382c346850eb2378caaa73606671ca579dda624c3d4d042ad514a50b32
+KeePassXC/App/KeePassXC|KeePassXC.exe	/KeePassXC Portable/KeePassXCPortable_2.8.0.paf.exe	39022560	72200bfe1a6c59162bee904832f3b292ede45325effcef54060c6aff836dd28d
+Transmission/App/Transmission|transmission-qt.exe	/Transmission Portable/TransmissionPortable_4.1.4.paf.exe	28589800	37b1a0490893e432af27667743c61a254e8d0453c6a6d4796f213b92771c2801
+Geany/App/Geany64|bin/geany.exe	/Geany Portable/GeanyPortable_2.1.0.paf.exe	41118720	6d65730f15e1dc425046412ac243e492467499d41647bc15090e93fe3768f016
+AutoDrum/App/AutoDrum|AutoDrum.exe	/AutoDrum Portable/AutoDrumPortable_8.1.paf.exe	2645432	f11aeac6b27050c732dc10c65f76691f69f49b50afc6ad239826db49b730656b
+KVIrc/App/KVIrc|kvirc.exe	/KVIrc Portable/KVIrcPortable_5.2.10.paf.exe	32374904	828ca78d7eec76596004c433abc1fad90e850c7fd9ee382edd4d7b33a30976a5
+PngOptimizer/App/PngOptimizer|PngOptimizer64.exe	/PngOptimizer Portable/PngOptimizerPortable_2.7.paf.exe	743624	6c950640365eb8d664ce56c1ffd49add26b8473e6d7c27d8ba556e18d7f93edc
+Picard/App/Picard64|picard.exe	/Picard Portable/PicardPortable_2.13.3.paf.exe	32762904	9b28e22d1625949aba549b82464eaf261b75d828d9a94f432ab5bd1597159e5d
+Ditto/App/Ditto|Ditto.exe	/Ditto Portable/DittoPortable_3.25.113.paf.exe	4438592	d187eb96e7c0fb15b8e2aaa38b70f10ff8aae9a4fdee3b0499b0ff0844dd7377
+Rapid_CRC_Unicode/App/RapidCRC64|RapidCRC.exe	/Rapid CRC Unicode Portable/RapidCRCUnicodePortable_0.3.41_English.paf.exe	917208	a117e6773f747043283596f0c3333d126fe16cc4048a4af7b4b1190778af21a5
+Mumble/App/Mumble|mumble.exe	/Mumble Portable/MumblePortable_1.5.915.paf.exe	21815368	36a78db065a8e7a921d63472d8873d9590ac98d303ec9cf131605662fcadf68a
+VirtualDub/App/VirtualDub64|Veedub64.exe	/VirtualDub Portable/VirtualDubPortable_1.10.4_English.paf.exe	3209352	66ed3b7d432d810cfea225f75b059e4e4d0f12e3be3a9c3bd36720c2012223aa
+Explorer++/App/Explorer++|Explorer++.exe	/Explorer++ Portable/ExplorerPlusPlusPortable_1.4.0.paf.exe	3678344	09dc460130d465587b3ffff93f8d43a67ffa54e6391dd020b4fecafa6e4b1c1b

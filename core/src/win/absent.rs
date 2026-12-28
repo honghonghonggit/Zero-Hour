@@ -68,6 +68,10 @@ fn url<const W: bool>(x: &mut Ctx) -> R {
 }
 
 pub const DISKS: &[Api] = apis! { "kernel32.dll";
+    WTSGetActiveConsoleSessionId 0 |_| Ok(1);
+    SetProcessDEPPolicy 1 |_| Ok(TRUE);
+    GetSystemDEPPolicy 0 |_| Ok(3);
+    IsValidLanguageGroup 2 |x| Ok((1..=17).contains(&x.a(0)?) as u32);
     DefineDosDeviceA 3 |x| Ok(x.err(5));
     DefineDosDeviceW 3 |x| Ok(x.err(5));
     DeleteVolumeMountPointA 1 |x| Ok(x.err(5));
@@ -185,6 +189,11 @@ pub const SHELL_REST: &[Api] = apis! { "shell32.dll";
     SHChangeNotifyDeregister 1 |_| Ok(TRUE);
     SHCreateDirectoryExA 3 |x| { let p = x.path::<false>(x.a(1)?)?; x.k.mkdirs(&p); Ok(0) };
     DragQueryFileA 4 |_| Ok(0);
+    SHOpenFolderAndSelectItems 4 |_| Ok(0);
+    SetCurrentProcessExplicitAppUserModelID 1 |_| Ok(0);
+    SHFormatDrive 4 |_| Ok(-1i32 as u32);
+    IsLFNDriveW 1 |_| Ok(TRUE);
+    IsNetDrive 1 |_| Ok(0);
     SHEmptyRecycleBinA 3 |x| { x.event("휴지통 비우기", "", String::new()); Ok(0) };
 };
 /// 보안 정책은 관리자만 만진다.
@@ -199,8 +208,9 @@ pub const POLICY: &[Api] = apis! { "advapi32.dll";
 };
 pub const COM: &[Api] = apis! { "ole32.dll";
     CoRegisterMessageFilter 2 |x| none_at(x, 1, Ok(0));
+    OleLockRunning 3 |_| Ok(0);
+    OleSetContainedObject 2 |_| Ok(0);
     CoLockObjectExternal 3 |_| Ok(0);
-    OleIsCurrentClipboard 1 |_| Ok(1);
     CoGetObject 4 |x| none_at(x, 3, Ok(0x8000_4001));
 };
 

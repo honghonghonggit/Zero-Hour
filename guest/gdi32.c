@@ -313,7 +313,7 @@ u32 API CreateBitmap(int w, int h, u32 planes, u32 bpp, const u8 *bits) {
   }
   return handle(b);
 }
-u32 API CreateBitmapIndirect(const int *p) { return CreateBitmap(p[1], p[2], (u16)p[4], (u32)p[4] >> 16, (u8 *)p[5]); }
+u32 API CreateBitmapIndirect(const int *p) { return CreateBitmap(p[1], p[2], (u16)p[4], (u32)p[4] >> 16, (u8 *)p[PICK(5, 6)]); }
 u32 API CreateCompatibleBitmap(u32 dc, int w, int h) { GET(d, Dc, dc, DC, 0); return CreateBitmap(w, h, 1, d->bm && d->type == MEM_DC && d->bm->bpp == 1 ? 1 : 32, NULL); }
 u32 API CreateDiscardableBitmap(u32 dc, int w, int h) { return CreateCompatibleBitmap(dc, w, h); }
 
@@ -468,9 +468,15 @@ static int get_object(u32 h, int n, void *p, int wide) {
     int s = b->section ? b->stride : (b->w * b->bpp + 15) / 16 * 2;
     u32 t[] = {0, b->w, b->h, s, 1 | b->bpp << 16, b->section ? (u32)b->bits : 0};
     memcpy(v, t, 24); k = 24;
+#ifdef _WIN64
+    // 64비트의 BITMAP은 그림 주소 앞에 빈 4바이트가 있어 32바이트다. 24는 우리 DLL끼리만 쓰는 짧은 모양이다(프로그램이 24를 주면 진짜는 실패한다).
+    if (!p || n >= 32) { v[5] = 0; v[6] = t[5]; v[7] = 0; k = 32; }
+    if (b->section && n >= 104) { u32 e[] = {40, b->w, b->up ? b->h : -b->h, 1 | b->bpp << 16, b->mask[0] ? 3 : 0, b->stride * b->h, 0, 0, b->colors, 0, b->mask[0], b->mask[1], b->mask[2], 0, 0, 0, 0, 0}; memcpy(v + 8, e, 72); k = 104; }
+#else
     if (b->section && n >= 84) { u32 e[] = {40, b->w, b->up ? b->h : -b->h, 1 | b->bpp << 16, b->mask[0] ? 3 : 0, b->stride * b->h, 0, 0, b->colors, 0, b->mask[0], b->mask[1], b->mask[2], 0, 0}; memcpy(v + 6, e, 60); k = 84; }
+#endif
   } else if (o->type == PEN) { Pen *e = (Pen *)o; v[0] = e->style; v[1] = e->width; v[2] = 0; v[3] = swap_rb(e->color); k = 16; }
-  else if (o->type == BRUSH) { Brush *b = (Brush *)o; v[0] = b->style; v[1] = swap_rb(b->color); v[2] = b->hatch; k = 12; }
+  else if (o->type == BRUSH) { Brush *b = (Brush *)o; v[0] = b->style; v[1] = swap_rb(b->color); v[2] = b->hatch; v[3] = 0; k = PICK(12, 16); }
   else if (o->type == PAL) { v[0] = 256; k = 2; }
   else if (o->type == FONT) {
     Font *f = (Font *)o;

@@ -59,7 +59,7 @@ static void to_rtf(Rich *r, Bytes *b, const wch *s) {
 
 // ---- 흘려 넣기와 빼기 ----
 
-typedef u32 (STD *Pump)(u32, void *, int, int *);
+typedef u32 (STD *Pump)(uptr, void *, int, int *);
 static int is_rtf(const char *s, int n) { return n > 5 && s[0] == '{' && s[1] == '\\' && s[2] == 'r' && s[3] == 't' && s[4] == 'f'; }
 static void size_all(Rich *r, int half) { if (half > 0) { r->cf[3] = half * 10; } }
 static void refont(Rich *r) {
@@ -70,20 +70,22 @@ static void load(Rich *r, const char *s, int n, int uni, int rtf, int sel) {
   wch *w; int half = 0; if (rtf || is_rtf(s, n)) { w = from_rtf(s, &half); if (!sel && half) { size_all(r, half); refont(r); } } else if (uni) { const wch *p = (wch *)s; if (*p == 0xfeff) p++; w = copy_of(p); } else w = wide(s);
   wch *t = full(w); if (sel) ed(r, 0xc2, 1, (u32)t); else ed(r, 0xc, 0, (u32)t); release(t); release(w);
 }
+#define FAIL PICK(1, 2) // EDITSTREAM은 64비트에서도 4바이트씩 붙어 있다
+#define PUMP PICK(2, 3)
 static u32 stream_in(Rich *r, u32 f, u32 *es) {
-  Bytes b = {0}; for (;;) { char t[4096]; int got = 0; es[1] = ((Pump)es[2])(es[0], t, sizeof t, &got); if (es[1] || got <= 0) break; put(&b, t, got); if (b.n == got && f & 2 && !is_rtf(b.s, b.n)) { es[1] = -16; break; } }
-  put(&b, "\0", 2); if (es[1] != (u32)-16) load(r, b.s, b.n - 2, f & 16, f & 2, f & 0x8000); release(b.s); return b.n - 2;
+  Bytes b = {0}; for (;;) { char t[4096]; int got = 0; es[FAIL] = ((Pump)es[PUMP])(*(uptr *)es, t, sizeof t, &got); if (es[FAIL] || got <= 0) break; put(&b, t, got); if (b.n == got && f & 2 && !is_rtf(b.s, b.n)) { es[FAIL] = -16; break; } }
+  put(&b, "\0", 2); if (es[FAIL] != (u32)-16) load(r, b.s, b.n - 2, f & 16, f & 2, f & 0x8000); release(b.s); return b.n - 2;
 }
 static u32 stream_out(Rich *r, u32 f, u32 *es) {
   wch *s = all(r), *cut = s; Bytes b = {0}; if (f & 0x8000) { u32 x, y; ed(r, 0xb0, (u32)&x, (u32)&y); s[y] = 0; cut = s + x; }
   if (f & 2) to_rtf(r, &b, cut); else if (f & 16) put(&b, cut, 2 * lenw(cut)); else { char *a = narrow(cut); puts8(&b, a); release(a); }
-  int at = 0; es[1] = 0; while (at < b.n) { int n = MIN(4096, b.n - at), did = 0; es[1] = ((Pump)es[2])(es[0], b.s + at, n, &did); if (es[1] || did <= 0) break; at += did; } release(b.s); release(s); return at;
+  int at = 0; es[FAIL] = 0; while (at < b.n) { int n = MIN(4096, b.n - at), did = 0; es[FAIL] = ((Pump)es[PUMP])(*(uptr *)es, b.s + at, n, &did); if (es[FAIL] || did <= 0) break; at += did; } release(b.s); release(s); return at;
 }
 
 // ---- 자잘한 것 ----
 
 static int give(void *d, const wch *s, int cap, int uni) { if (uni) { put_text(d, s, cap); return MIN((int)lenw(s), cap - 1); } int n = WideCharToMultiByte(0, 0, s, -1, d, cap, NULL, NULL); return MAX(0, n - 1); }
-static void sel_changed(Rich *r) { if (!(r->mask & 0x80000)) return; u32 n[6] = {r->h, GetDlgCtrlID(r->h), 0x702}, a, b; wch *s = all(r); ed(r, 0xb0, (u32)&a, (u32)&b); n[3] = out(s, a); n[4] = out(s, b); n[5] = a != b; release(s); SendMessageW(GetParent(r->h), 0x4e, n[1], (u32)n); }
+static void sel_changed(Rich *r) { if (!(r->mask & 0x80000)) return; struct { Notify n; int a, b; u32 kind; } n = {{r->h, GetDlgCtrlID(r->h), 0x702}}; u32 a, b; wch *s = all(r); ed(r, 0xb0, (u32)&a, (u32)&b); n.a = out(s, a); n.b = out(s, b); n.kind = a != b; release(s); SendMessageW(GetParent(r->h), 0x4e, n.n.id, (u32)&n); }
 static int find(Rich *r, u32 f, int *rng, const void *what, int uni, int *hit) {
   wch *s = all(r), *w = uni ? copy_of(what) : wide(what); int n = lenw(w), len = lenw(s), a = in(s, rng[0]), b = in(s, rng[1]), got = -1; int down = f & 1 || r->opt & 0x80000000;
   if (!down && a < b) { int t = a; a = b; b = t; }
@@ -121,12 +123,12 @@ static u32 STD proc(u32 h, u32 m, u32 a, u32 b) {
     case 0x436: { wch *s = all(r); u32 v = ed(r, 0xc9, b == ~0u ? b : in(s, b), 0); release(s); return v; }
     case 0x437: { int *p = (int *)b; wch *s = all(r); int x = in(s, p[0]), y = in(s, p[1]); if (p[0] == 0 && p[1] == -1) ed(r, 0xb1, 0, -1); else ed(r, 0xb1, x, y); y = out(s, y); release(s); sel_changed(r); return y; }
     case 0x438: case 0x47b: return find(r, a, (int *)b, (void *)((u32 *)b)[2], m == 0x47b || r->uni, NULL);
-    case 0x44f: case 0x47c: return find(r, a, (int *)b, (void *)((u32 *)b)[2], m == 0x47c || r->uni, (int *)b + 3);
+    case 0x44f: case 0x47c: return find(r, a, (int *)b, (void *)((u32 *)b)[2], m == 0x47c || r->uni, (int *)b + PICK(3, 4));
     case 0x439: return b ? ((int *)b)[11] : 0;
     case 0x43a: { u32 *c = (u32 *)b; u32 z = c[0]; memcpy(c + 1, r->cf + 1, 22); if (z == 60) { char *n = narrow((wch *)((u8 *)r->cf + 26)); int i = 0; for (; n[i] && i < 31; i++) ((char *)c)[26 + i] = n[i]; ((char *)c)[26 + i] = 0; release(n); } else if (z >= 92) memcpy((u8 *)c + 26, (u8 *)r->cf + 26, 64); return c[1]; }
     case 0x444: { if (a & 1 && !(a & 4)) { u32 x, y; ed(r, 0xb0, (u32)&x, (u32)&y); int n = ed(r, 0xe, 0, 0); if (n && (x != 0 || y < (u32)n)) return 1; } return set_format(r, (u32 *)b, 1); }
     case 0x43b: return r->mask; case 0x445: { u32 o = r->mask; r->mask = b; return o; }
-    case 0x43c: if (b) *(u32 *)b = 0; return 0; case 0x43d: { u32 *p = (u32 *)b, z = p[0]; if (z > 188) z = 188; memcpy(p + 1, r->pf + 1, z - 4); return p[1]; } case 0x447: { u32 *p = (u32 *)b; memcpy(r->pf + 1, p + 1, MIN(p[0], 188) - 4); return 1; }
+    case 0x43c: if (b) *(uptr *)b = 0; return 0; case 0x43d: { u32 *p = (u32 *)b, z = p[0]; if (z > 188) z = 188; memcpy(p + 1, r->pf + 1, z - 4); return p[1]; } case 0x447: { u32 *p = (u32 *)b; memcpy(r->pf + 1, p + 1, MIN(p[0], 188) - 4); return 1; }
     case 0x43e: { u32 x, y; ed(r, 0xb0, (u32)&x, (u32)&y); wch *s = all(r), *t = lean(s, x, y); int n = give((void *)b, t, 1 << 28, r->uni); release(t); release(s); return n; }
     case 0x442: { u32 x, y; ed(r, 0xb0, (u32)&x, (u32)&y); return x == y ? 0 : y - x > 1 ? 5 : 1; }
     case 0x443: { u32 o = r->back == ~0u ? GetSysColor(5) : r->back; r->back = a ? ~0u : b; if (r->brush) DeleteObject(r->brush); r->brush = a ? 0 : CreateSolidBrush(b); InvalidateRect(h, NULL, 1); return o; }

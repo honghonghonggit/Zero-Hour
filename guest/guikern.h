@@ -19,6 +19,7 @@ void *K LoadResource(u32, void *);
 u32 K SizeofResource(u32, void *);
 u32 K GetModuleHandleW(const wch *);
 u32 K GetProcAddress(u32, const char *);
+u32 K LoadLibraryA(const char *);
 u32 K LoadLibraryW(const wch *);
 int K FreeLibrary(u32);
 int K MultiByteToWideChar(u32, u32, const char *, int, wch *, int);

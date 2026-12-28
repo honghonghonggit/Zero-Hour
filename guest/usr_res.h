@@ -112,12 +112,12 @@ static u32 read_bmp(u32 h, int *w, int *hh, u32 **px) {
   u32 dc = CreateCompatibleDC(0); GetDIBits(dc, h, 0, bm[2], *px, bi, 0); DeleteDC(dc);
   return (u32)bm[4] >> 16;
 }
-u32 API CreateIconIndirect(const u32 *p) { // ICONINFO: 아이콘인가, x, y, 가리개, 색
+u32 API CreateIconIndirect(const IconInfo *p) {
   int w, h, w2, h2; u32 *m, *c = NULL, bpp;
-  if (!read_bmp(p[3], &w, &h, &m)) return 0;
-  if (p[4]) bpp = read_bmp(p[4], &w2, &h2, &c); else h /= 2;
-  Icon *o = icon_new(w, h); o->cursor = !p[0]; if (!p[0]) { o->x = p[1]; o->y = p[2]; }
-  int alpha = 0; if (c && bpp == 32) { int bm[6]; GetObjectW(p[4], 24, bm); if (bm[5]) for (int i = 0; i < w * h; i++) if (((u32 *)c)[i] >> 24) alpha = 1; }
+  if (!read_bmp(p->mask, &w, &h, &m)) return 0;
+  if (p->color) bpp = read_bmp(p->color, &w2, &h2, &c); else h /= 2;
+  Icon *o = icon_new(w, h); o->cursor = !p->icon; if (!p->icon) { o->x = p->x; o->y = p->y; }
+  int alpha = 0; if (c && bpp == 32) { int bm[6]; GetObjectW(p->color, 24, bm); if (bm[5]) for (int i = 0; i < w * h; i++) if (((u32 *)c)[i] >> 24) alpha = 1; }
   for (int i = 0; i < w * h; i++) { u32 a = m[i] & 0xffffff, x = c ? (i % w < w2 && i / w < h2 ? c[i / w * w2 + i % w] : 0) : m[w * h + i]; o->px[i] = alpha ? x : a ? x & 0xffffff ? 0x01000000 | x & 0xffffff : 0 : 0xff000000 | x & 0xffffff; }
   release(m); release(c);
   return (u32)o;
@@ -127,15 +127,15 @@ static u32 mono(const Icon *i, int what, int cx, int cy) { // 0: 가리개, 1: �
   for (int y = 0; y < cy; y++) for (int x = 0; x < cx; x++) { u32 c = i->px[(y * i->h / cy) * i->w + x * i->w / cx]; if (c >> 24 < 128) b[y * st + x / 8] |= 0x80 >> x % 8; if (what && c & 0xffffff) b[(cy + y) * st + x / 8] |= 0x80 >> x % 8; }
   u32 r = CreateBitmap(cx, what ? cy * 2 : cy, 1, 1, b); release(b); return r;
 }
-int API GetIconInfo(u32 h, u32 *p) {
+int API GetIconInfo(u32 h, IconInfo *p) {
   Icon *i = icon_of(h); if (!i) return 0;
-  p[0] = !i->cursor; p[1] = i->x; p[2] = i->y; p[3] = mono(i, 0, i->w, i->h);
+  p->icon = !i->cursor; p->x = i->x; p->y = i->y; p->mask = mono(i, 0, i->w, i->h);
   u32 *t = alloc(4 * i->w * i->h); for (int k = 0; k < i->w * i->h; k++) t[k] = i->px[k] >> 24 == 1 ? i->px[k] & 0xffffff : i->px[k] >> 24 ? i->px[k] : 0;
-  u32 bi[11] = {40, i->w, -i->h, 1 | 32 << 16}; void *bits; p[4] = CreateDIBSection(0, bi, 0, &bits, 0, 0); memcpy(bits, t, 4 * i->w * i->h); release(t);
+  u32 bi[11] = {40, i->w, -i->h, 1 | 32 << 16}; void *bits; p->color = CreateDIBSection(0, bi, 0, &bits, 0, 0); memcpy(bits, t, 4 * i->w * i->h); release(t);
   return 1;
 }
-u32 API CreateIcon(u32 inst, int w, int h, u8 planes, u8 bpp, const u8 *and, const u8 *xor) { u32 p[5] = {1, 0, 0, CreateBitmap(w, h, 1, 1, and), CreateBitmap(w, h, planes, bpp, xor)}; u32 r = CreateIconIndirect(p); DeleteObject(p[3]); DeleteObject(p[4]); return r; }
-u32 API CreateCursor(u32 inst, int x, int y, int w, int h, const u8 *and, const u8 *xor) { int st = (w + 15) / 16 * 2; u8 *b = alloc(st * h * 2); memcpy(b, and, st * h); memcpy(b + st * h, xor, st * h); u32 p[5] = {0, x, y, CreateBitmap(w, h * 2, 1, 1, b), 0}; u32 r = CreateIconIndirect(p); release(b); DeleteObject(p[3]); return r; }
+u32 API CreateIcon(u32 inst, int w, int h, u8 planes, u8 bpp, const u8 *and, const u8 *xor) { IconInfo p = {1, 0, 0, CreateBitmap(w, h, 1, 1, and), CreateBitmap(w, h, planes, bpp, xor)}; u32 r = CreateIconIndirect(&p); DeleteObject(p.mask); DeleteObject(p.color); return r; }
+u32 API CreateCursor(u32 inst, int x, int y, int w, int h, const u8 *and, const u8 *xor) { int st = (w + 15) / 16 * 2; u8 *b = alloc(st * h * 2); memcpy(b, and, st * h); memcpy(b + st * h, xor, st * h); IconInfo p = {0, x, y, CreateBitmap(w, h * 2, 1, 1, b), 0}; u32 r = CreateIconIndirect(&p); release(b); DeleteObject(p.mask); return r; }
 int API DrawIconEx(u32 dc, int x, int y, u32 h, int cx, int cy, u32 step, u32 br, u32 f) {
   Icon *i = icon_of(h); if (!i) return 0;
   if (!cx) cx = f & 8 ? 32 : i->w; if (!cy) cy = f & 8 ? 32 : i->h;
@@ -224,6 +224,7 @@ u32 API LoadAcceleratorsW(u32 m, const wch *n) {
 u32 API LoadAcceleratorsA(u32 m, const char *n) { wch *w = wide_id(n); u32 r = LoadAcceleratorsW(m, w); free_id(w); return r; }
 int API DestroyAcceleratorTable(u32 h) { if (h) { ((Accels *)h)->magic = 0; release((void *)h); } return 1; }
 int API CopyAcceleratorTableW(u32 h, Accel *v, int n) { Accels *a = (Accels *)h; if (!v) return a->n; n = MIN(n, a->n); memcpy(v, a->v, 6 * n); return n; }
+int API CopyAcceleratorTableA(u32 h, Accel *v, int n) { return CopyAcceleratorTableW(h, v, n); }
 extern u32 API GetMenuState(u32, u32, u32);
 int API TranslateAcceleratorW(u32 h, u32 t, Msg *m) {
   Accels *a = (Accels *)t;
@@ -245,7 +246,7 @@ int API TranslateAcceleratorA(u32 h, u32 t, Msg *m) { return TranslateAccelerato
 // ---- 클립보드 ----
 
 static struct { u32 f, h; int made; } clip[64]; static int nclip; static u32 clip_owner, clip_open, clip_by, clip_view, clip_seq, clip_told;
-int API OpenClipboard(u32 h) { if (clip_open && clip_open != fs_get(0x24)) return 0; clip_open = fs_get(0x24); clip_by = h; return 1; }
+int API OpenClipboard(u32 h) { if (clip_open && clip_open != fs_get(TID)) return 0; clip_open = fs_get(TID); clip_by = h; return 1; }
 int API CloseClipboard(void) { if (!clip_open) return 0; clip_open = 0; if (clip_told != clip_seq && (clip_told = clip_seq, clip_view) && W(clip_view)) SendMessageW(clip_view, 0x308, clip_owner, 0); return 1; }
 int API EmptyClipboard(void) { if (!clip_open) return 0; if (clip_owner && W(clip_owner)) SendMessageW(clip_owner, 0x307, 0, 0); for (int i = 0; i < nclip; i++) if (clip[i].h) { u32 f = clip[i].f; if (f == 2 || f == 9) DeleteObject(clip[i].h); else if (f != 3 && f != 14) GlobalFree((void *)clip[i].h); } nclip = 0; clip_owner = clip_by; clip_seq++; return 1; }
 u32 API SetClipboardData(u32 f, u32 h) { int i = 0; while (i < nclip && clip[i].f != f) i++; if (i == 64) return 0; if (i == nclip) nclip++; clip[i].f = f; clip[i].h = h; clip[i].made = 0; clip_seq++; return h; }

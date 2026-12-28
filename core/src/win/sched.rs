@@ -340,7 +340,10 @@ pub fn create_thread(x: &mut Ctx, size: u32, f: u32, arg: u64, flags: u32) -> Re
 }
 /// 새 스레드의 자리: 스택, TEB, 스레드 저장소. 돌려주는 것은 기다릴 물건과 스레드 번호
 pub fn spawn(x: &mut Ctx, size: u32, f: u32, arg: u64, flags: u32) -> Result<Option<(u32, u32)>, Stop> {
-    let size = size.clamp(0x40000, 0x100000).div_ceil(0x10000) * 0x10000;
+    let base = x.k.modules[0].base;
+    let own = super::process::stack_size(|a| x.m.read(base + a, 4).ok());
+    // 크기를 적지 않으면 실행 파일에 적힌 크기다. 보통의 1MB일 때는 자리를 아낀다
+    let size = if own > 0x100000 && size <= own { own } else { size.clamp(0x40000, 0x100000).div_ceil(0x10000) * 0x10000 };
     let Some(stack) = x.m.find_free(0x0800_0000, size) else { return Ok(None) };
     x.m.map(stack, size, mem::R | mem::W);
     let room = x.k.pick((0x1000, 0x2000));

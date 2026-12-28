@@ -32,8 +32,11 @@ static u16 reg_class(const ClassW *c, int uni) {
 }
 u16 API RegisterClassExW(const ClassW *c) { return reg_class(c, 1); }
 u16 API RegisterClassExA(const ClassW *c) { ClassW t = *c; t.name = wide_id((char *)c->name); t.menu = wide_id((char *)c->menu); u16 r = reg_class(&t, 0); free_id((void *)t.name); free_id((void *)t.menu); return r; }
-u16 API RegisterClassW(const u32 *c) { ClassW t = {sizeof t}; memcpy(&t.style, c, 40); return reg_class(&t, 1); }
-u16 API RegisterClassA(const u32 *c) { ClassW t = {sizeof t}; memcpy(&t.style, c, 40); return RegisterClassExA(&t); }
+#define PLAIN PICK(36, 64) // 크기 칸이 없는 옛 모양(WNDCLASS)은 첫 칸이 style이고, 창 함수부터는 새 모양과 같다
+static ClassW class_in(const u8 *c) { ClassW t = {sizeof t}; t.style = *(u32 *)c; memcpy(&t.proc, c + sizeof(void *), PLAIN); return t; }
+static void class_out(u8 *o, const ClassW *t) { *(u32 *)o = t->style; memcpy(o + sizeof(void *), &t->proc, PLAIN); }
+u16 API RegisterClassW(const void *c) { ClassW t = class_in(c); return reg_class(&t, 1); }
+u16 API RegisterClassA(const void *c) { ClassW t = class_in(c); return RegisterClassExA(&t); }
 int API UnregisterClassW(const wch *n, u32 inst) {
   for (Class **p = &classes; *p; p = &(*p)->next) if (!(*p)->own && (IS_ID(n) ? (*p)->atom == (u16)(u32)n : same((*p)->name, n))) {
     for (int i = 0; i < 4096; i++) if (wnds[i] && wnds[i]->cls == *p) { SetLastError(1412); return 0; }
@@ -47,13 +50,13 @@ static u32 class_info(u32 inst, const wch *n, ClassW *o, int uni) {
   Class *c = class_find(n, inst);
   if (!c) { SetLastError(1411); return 0; }
   int u = c->uni;
-  *o = (ClassW){48, c->style, (void *)proc_out(c->proc, u, uni), c->cx, c->wx, inst, c->icon, c->cursor, c->brush, c->menu, n, c->small};
+  *o = (ClassW){sizeof(ClassW), c->style, (void *)proc_out(c->proc, u, uni), c->cx, c->wx, inst, c->icon, c->cursor, c->brush, c->menu, n, c->small};
   return c->atom;
 }
 int API GetClassInfoExW(u32 i, const wch *n, ClassW *o) { return class_info(i, n, o, 1); }
-int API GetClassInfoW(u32 i, const wch *n, u32 *o) { ClassW t; int r = class_info(i, n, &t, 1); if (r) memcpy(o, &t.style, 40); return r; }
+int API GetClassInfoW(u32 i, const wch *n, void *o) { ClassW t; int r = class_info(i, n, &t, 1); if (r) class_out(o, &t); return r; }
 int API GetClassInfoExA(u32 i, const char *n, ClassW *o) { wch *w = wide_id(n); int r = class_info(i, w, o, 0); o->name = (wch *)n; free_id(w); return r; }
-int API GetClassInfoA(u32 i, const char *n, u32 *o) { ClassW t; int r = GetClassInfoExA(i, n, &t); if (r) memcpy(o, &t.style, 40); return r; }
+int API GetClassInfoA(u32 i, const char *n, void *o) { ClassW t; int r = GetClassInfoExA(i, n, &t); if (r) class_out(o, &t); return r; }
 int API GetClassNameW(u32 h, wch *p, int n) { WND(w, h, 0); put_text(p, w->cls->name, n); return lenw(p); }
 int API GetClassNameA(u32 h, char *p, int n) { WND(w, h, 0); int i = 0; for (; w->cls->name[i] && i < n - 1; i++) p[i] = w->cls->name[i]; if (n) p[i] = 0; return i; }
 u32 API RealGetWindowClassW(u32 h, wch *p, u32 n) { return GetClassNameW(h, p, n); }
@@ -75,6 +78,19 @@ u32 API GetClassLongW(u32 h, int i) { return class_long(h, i, NULL, 1); }
 u32 API GetClassLongA(u32 h, int i) { return class_long(h, i, NULL, 0); }
 u32 API SetClassLongW(u32 h, int i, u32 v) { return class_long(h, i, &v, 1); }
 u32 API SetClassLongA(u32 h, int i, u32 v) { return class_long(h, i, &v, 0); }
+#ifdef _WIN64
+// 주소가 들어가는 칸은 이 이름으로 읽고 쓴다. 정해진 칸은 앞 4바이트만 뜻이 있고, 프로그램이 덤으로 잡은 자리는 8바이트를 다 쓴다.
+static uptr class_ptr(u32 h, int i, uptr *set, int uni) {
+  if (i < 0) { u32 v = set ? *set : 0; return class_long(h, i, set ? &v : NULL, uni); }
+  WND(w, h, 0);
+  if (i + 8 > w->cls->cx) { SetLastError(1413); return 0; }
+  uptr *p = (uptr *)((u8 *)w->cls->extra + i), old = *p; if (set) *p = *set; return old;
+}
+uptr API GetClassLongPtrW(u32 h, int i) { return class_ptr(h, i, NULL, 1); }
+uptr API GetClassLongPtrA(u32 h, int i) { return class_ptr(h, i, NULL, 0); }
+uptr API SetClassLongPtrW(u32 h, int i, uptr v) { return class_ptr(h, i, &v, 1); }
+uptr API SetClassLongPtrA(u32 h, int i, uptr v) { return class_ptr(h, i, &v, 0); }
+#endif
 u16 API GetClassWord(u32 h, int i) { return class_long(h, i, NULL, 1); }
 
 // ---- 창이 가진 값 ----
@@ -111,6 +127,18 @@ u32 API GetWindowLongW(u32 h, int i) { return wnd_long(h, i, NULL, 1); }
 u32 API GetWindowLongA(u32 h, int i) { return wnd_long(h, i, NULL, 0); }
 u32 API SetWindowLongW(u32 h, int i, u32 v) { return wnd_long(h, i, &v, 1); }
 u32 API SetWindowLongA(u32 h, int i, u32 v) { return wnd_long(h, i, &v, 0); }
+#ifdef _WIN64
+static uptr wnd_ptr(u32 h, int i, uptr *set, int uni) {
+  if (i < 0 && i != -21) { u32 v = set ? *set : 0; return wnd_long(h, i, set ? &v : NULL, uni); }
+  WND(w, h, 0);
+  if (i >= 0 && i + 8 > w->cls->wx) { SetLastError(1413); return 0; }
+  uptr *p = i < 0 ? &w->user : (uptr *)(w->extra + i), old = *p; if (set) *p = *set; return old;
+}
+uptr API GetWindowLongPtrW(u32 h, int i) { return wnd_ptr(h, i, NULL, 1); }
+uptr API GetWindowLongPtrA(u32 h, int i) { return wnd_ptr(h, i, NULL, 0); }
+uptr API SetWindowLongPtrW(u32 h, int i, uptr v) { return wnd_ptr(h, i, &v, 1); }
+uptr API SetWindowLongPtrA(u32 h, int i, uptr v) { return wnd_ptr(h, i, &v, 0); }
+#endif
 u16 API GetWindowWord(u32 h, int i) { WND(w, h, 0); return i >= 0 && i + 2 <= w->cls->wx ? *(u16 *)(w->extra + i) : i == -6 ? w->inst : i == -12 ? w->id : i == -8 ? HW(w->parent) : 0; }
 u16 API SetWindowWord(u32 h, int i, u16 v) { WND(w, h, 0); u16 o = 0; if (i >= 0 && i + 2 <= w->cls->wx) { o = *(u16 *)(w->extra + i); *(u16 *)(w->extra + i) = v; } return o; }
 int API IsWindowUnicode(u32 h) { WND(w, h, 0); return w->uni; }
@@ -395,7 +423,7 @@ static u32 create(u32 ex, const wch *cn, const wch *name, u32 st, int x, int y, 
   wnds[i] = w;
   static u32 gen = 2;
   w->h = 0x10000 * gen | i << 1;
-  w->tid = fs_get(0x24); w->pid = GetCurrentProcessId();
+  w->tid = fs_get(TID); w->pid = GetCurrentProcessId();
   w->cls = c; w->proc = c->proc; w->uni = c->uni; w->inst = inst;
   if (c->style & 0x40 && (st & S_CHILD) == 0) ;
   int child = (st & (S_CHILD | S_POPUP)) == S_CHILD;
@@ -425,13 +453,13 @@ static u32 create(u32 ex, const wch *cn, const wch *name, u32 st, int x, int y, 
   w->cli = w->win; w->normal = w->win;
   Create cs = {(u32)param, inst, menu, par, cy, cx, y, x, st, cs_name, cs_cls, ex};
   u32 h = w->h;
-  if (hooks) { u32 cbt[2] = {(u32)&cs, 0}; if (call_hooks(5, 3, h, (u32)cbt)) goto fail; }
+  if (hooks) { uptr cbt[2] = {(u32)&cs, 0}; if (call_hooks(5, 3, h, (u32)cbt)) goto fail; }
   if (!call_wnd(w, 0x81, 0, (u32)&cs, !uni)) goto fail;
   if (W(h) != w) return 0;
   // 부모의 자식 목록에는 이제야 들어간다. MFC의 나눔창은 이 앞의 메시지에서 부모를 다시 배치하므로, 먼저 넣으면 덜 만든 자기를 건드린다
   { Wnd *q = w->parent->child; while (q && q != w) q = q->next; if (!q) link_wnd(w, child ? 1 : 0); }
   { Rect r = w->win; shift(&r, -pp->cli.l, -pp->cli.t); struct { Rect r[3]; Pos *p; } nc = {{r}}; call_wnd(w, 0x83, 0, (u32)&nc, 0); w->cli = nc.r[0]; shift(&w->cli, pp->cli.l, pp->cli.t); }
-  if (call_wnd(w, 1, 0, (u32)&cs, !uni) == (u32)-1) { if (W(h) == w) goto fail; return 0; }
+  if ((u32)call_wnd(w, 1, 0, (u32)&cs, !uni) == (u32)-1) { if (W(h) == w) goto fail; return 0; }
   if (W(h) != w) return 0;
   w->made = 1;
   if (child || st & S_POPUP) { // 자식과 팝업은 만들자마자 크기를 알려 준다
@@ -552,13 +580,13 @@ static Wnd *at_point(Pt p, int *code) {
     for (; c; c = c->next) {
       if (!in_rect(&c->win, p.x, p.y) || (c->style & (S_VIS | S_OFF)) != S_VIS) continue;
       if (c->rgn && !PtInRegion(c->rgn, p.x - c->win.l, p.y - c->win.t)) continue;
-      if (!(in_rect(&c->cli, p.x, p.y) && hit(c, p.x, p.y, 3)) && c->tid == fs_get(0x24) && (int)SendMessageW(c->h, 0x84, 0, PACK(p.x, p.y)) == -1) continue;
+      if (!(in_rect(&c->cli, p.x, p.y) && hit(c, p.x, p.y, 3)) && c->tid == fs_get(TID) && (int)SendMessageW(c->h, 0x84, 0, PACK(p.x, p.y)) == -1) continue;
       break;
     }
     if (!c) break;
     w = c;
   }
-  if (w->tid == fs_get(0x24)) *code = SendMessageW(w->h, 0x84, 0, PACK(p.x, p.y));
+  if (w->tid == fs_get(TID)) *code = SendMessageW(w->h, 0x84, 0, PACK(p.x, p.y));
   return w;
 }
 u32 API WindowFromPoint(Pt p) { int c; return HW(at_point(p, &c)); }

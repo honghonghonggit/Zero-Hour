@@ -18,6 +18,10 @@ pub const ADVAPI32: &[Api] = apis! { "advapi32.dll";
     RegSetValueExW 6 set_value::<true>;
     RegQueryValueExA 6 query_value::<false>;
     RegQueryValueExW 6 query_value::<true>;
+    RegGetValueA 7 get_value::<false>;
+    RegGetValueW 7 get_value::<true>;
+    RegGetKeySecurity 4 |_| Ok(5);
+    RegSetKeySecurity 3 |_| Ok(0);
     RegDeleteKeyA 2 delete_key::<false>;
     RegDeleteKeyW 2 delete_key::<true>;
     RegDeleteValueA 2 delete_value::<false>;
@@ -295,6 +299,44 @@ fn query_value<const W: bool>(x: &mut Ctx) -> R {
     let Some(p) = value_path::<W>(x, 1)? else { return Ok(6) };
     let Some((_, ty, b)) = x.k.reg.get(&p.to_lowercase()).cloned() else { return Ok(2) };
     give::<W>(x, 3, ty, b, &p)
+}
+/// %이름%을 환경 변수의 값으로 바꾼다. 없는 이름은 그대로 둔다.
+pub fn unfold(x: &Ctx, s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some((a, b)) = rest.split_once('%') {
+        out.push_str(a);
+        let hit = b.split_once('%').and_then(|(n, r)| x.k.env.iter().find(|e| e.0.eq_ignore_ascii_case(n)).map(|e| (e.1.clone(), r)));
+        rest = match hit {
+            Some((v, r)) => { out.push_str(&v); r }
+            None => { out.push('%'); b }
+        };
+    }
+    out + rest
+}
+/// 열쇠 열기와 값 읽기를 한 번에 한다. 바라는 종류(flags의 아래 16비트)가 아니면 돌려주지 않는다.
+fn get_value<const W: bool>(x: &mut Ctx) -> R {
+    let Some(mut p) = root(x, x.a(0)?) else { return Ok(6) };
+    for i in [1, 2] {
+        let s = if x.a(i)? == 0 { String::new() } else { x.s::<W>(x.a(i)?)? };
+        if i == 2 || !s.is_empty() {
+            p = format!("{p}\\{}", if i == 1 { s.trim_matches('\\') } else if s.is_empty() { "@" } else { &s });
+        }
+    }
+    let Some((_, ty, b)) = x.k.reg.get(&p.to_lowercase()).cloned() else { return Ok(2) };
+    // 값의 종류마다 허락하는 비트. 늘어나는 글자(2)는 펼쳐서 보통 글자(1)로 돌려주는 것이 기본이다
+    let want = x.a(3)?;
+    let bit = match ty { 0 => 1, 1 | 2 => 2, 3 => 8, 4 => 0x10, 7 => 0x20, 11 => 0x40, _ => 0xffff };
+    if want & 0xffff & bit == 0 {
+        return Ok(1630);
+    }
+    let (ty, b) = if ty == 2 && want & 0x1000_0000 == 0 {
+        let s = String::from_utf16_lossy(&b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>());
+        (1, unfold(x, &s).encode_utf16().flat_map(|c| c.to_le_bytes()).collect())
+    } else {
+        (ty, b)
+    };
+    give::<W>(x, 4, ty, b, &p)
 }
 /// i번째 인자부터 종류, 내용 자리, 크기 자리가 이어지는 약속
 fn give<const W: bool>(x: &mut Ctx, i: u32, ty: u32, mut b: Vec<u8>, path: &str) -> R {

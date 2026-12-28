@@ -77,10 +77,19 @@ const char *API wglGetExtensionsStringEXT(void) { return "WGL_ARB_extensions_str
 const char *API wglGetExtensionsStringARB(u32 dc) { return wglGetExtensionsStringEXT(); }
 int API wglSwapIntervalEXT(int n) { if (n < 0) { SetLastError(13); return 0; } turns = n; return 1; }
 int API wglGetSwapIntervalEXT(void) { return turns; }
+// 그림을 여러 겹 붙이는 기능. 겹은 하나뿐이라고 답하지만(규격이 허락한다) 함수는 있어야 한다. 있는지 보지 않고 부르는 SDL 판이 있다.
+#define UNIT(u) if ((u) != 0x84C0) { err(E_ENUM); return; }
+void API glActiveTexture(u32 u) { UNIT(u) }
+void API glClientActiveTexture(u32 u) { UNIT(u) }
+void API glMultiTexCoord2f(u32 u, float s, float t) { UNIT(u) glTexCoord4f(s, t, 0, 1); }
+void API glMultiTexCoord2fv(u32 u, const float *v) { UNIT(u) glTexCoord4f(v[0], v[1], 0, 1); }
+void API glMultiTexCoord4f(u32 u, float s, float t, float r, float q) { UNIT(u) glTexCoord4f(s, t, r, q); }
 u32 API wglGetProcAddress(const char *n) {
+  #define BOTH(f) {#f, f}, {#f "ARB", f}
   static const struct { const char *name; void *f; } LATER[] = {
     {"glAddSwapHintRectWIN", glAddSwapHintRectWIN}, {"glBlendEquation", glBlendEquation}, {"glBlendEquationEXT", glBlendEquation},
     {"glBlendFuncSeparate", glBlendFuncSeparate}, {"glBlendFuncSeparateEXT", glBlendFuncSeparate}, {"glBlendEquationSeparate", glBlendEquationSeparate}, {"glBlendEquationSeparateEXT", glBlendEquationSeparate},
+    BOTH(glActiveTexture), BOTH(glClientActiveTexture), BOTH(glMultiTexCoord2f), BOTH(glMultiTexCoord2fv), BOTH(glMultiTexCoord4f),
     {"wglGetExtensionsStringARB", wglGetExtensionsStringARB}, {"wglGetExtensionsStringEXT", wglGetExtensionsStringEXT}, {"wglSwapIntervalEXT", wglSwapIntervalEXT}, {"wglGetSwapIntervalEXT", wglGetSwapIntervalEXT},
   };
   for (u32 i = 0; n && i < sizeof LATER / sizeof *LATER; i++) if (!lstrcmpA(n, LATER[i].name)) return (u32)LATER[i].f;

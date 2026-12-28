@@ -285,6 +285,9 @@ fn capture(x: &mut Ctx) -> R {
     let a = x.a(0)?;
     let mut c = x.c.clone();
     leave(x, &mut c, 1)?;
-    x.m.write_bytes(a, &save(&c))?;
+    let b = save(&c);
+    // 64비트는 xmm까지만 적는다. 실제 윈도우도 그래서, 뒤쪽이 짧은 묶음을 건네는 프로그램이 있다(프리 파스칼).
+    let n = if x.k.long { 0x300 } else { b.len() };
+    x.m.write_bytes(a, &b[..n])?;
     Ok(0)
 }

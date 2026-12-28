@@ -24,6 +24,15 @@ fn read_dir(d: &Path, to: &str, deep: bool, files: &mut Vec<(String, Vec<u8>)>, 
     }
 }
 
+/// 방금 불린 함수의 i번째 인자(1부터). 64비트는 앞의 넷을 레지스터로 받고, 다섯째부터 스택의 0x28 자리에 놓인다.
+fn arg(m: &Machine, i: u32) -> u32 {
+    match (m.k.long, i) {
+        (true, 1..=4) => m.cpu.r32([1, 2, 8, 9][i as usize - 1]),
+        (true, _) => m.mem.read(m.cpu.r32(4) + 8 * i, 4).unwrap_or(0),
+        _ => m.mem.read(m.cpu.r32(4) + 4 * i, 4).unwrap_or(0),
+    }
+}
+
 /// 한 명령씩 가며, 프로그램이 제 모듈 바깥의 함수를 부르고 돌아오는 순간을 적는다.
 fn trace(m: &mut Machine, limit: u64) {
     let mut names = std::collections::HashMap::new();
@@ -68,7 +77,7 @@ fn trace(m: &mut Machine, limit: u64) {
         if back.wrapping_sub(exe.base) >= exe.size {
             continue;
         }
-        let args: Vec<String> = (1..7).map(|i| show(m, m.mem.read(esp + 4 * i, 4).unwrap_or(0))).collect();
+        let args: Vec<String> = (1..7).map(|i| show(m, arg(m, i))).collect();
         println!("{:>9} {}{} {:x}: {}", m.n, "  ".repeat(open.len() + 1), name, back, args.join(" "));
         open.push((back, esp, name));
     }
@@ -112,12 +121,36 @@ fn why(m: &mut Machine, back: u64) {
         let name = if eip % 16 != 0 || eip < 0x7a00_0000 { names.get(&eip).cloned() } else if api < zero_hour::win::api_count() { zero_hour::win::api(api).map(|f| f.name.to_string()) } else { m.k.missing.get((api - zero_hour::win::api_count()) as usize).map(|f| f.text() + " (없음)") };
         if let Some(name) = name {
             let from = m.mem.read(esp, 4).unwrap_or(0);
-            let args: Vec<String> = (1..7).map(|i| show(m, m.mem.read(esp + 4 * i, 4).unwrap_or(0))).collect();
+            let args: Vec<String> = (1..7).map(|i| show(m, arg(m, i))).collect();
             println!("{:>9} {}{name}({}) ← {}", m.n, "  ".repeat(open.len().min(20)), args.join(", "), place(m, from).unwrap_or(format!("{from:x}")));
             open.push((from, name));
         }
         let n = m.n + 1;
         m.seek(n);
+    }
+    // ZH_WHO=주소: 그 네 바이트를 마지막으로 바꾼 명령을 되감아 찾는다(값이 도로 같아진 적이 있으면 그 앞은 못 본다)
+    if let Some(w) = std::env::var("ZH_WHO").ok().and_then(|v| u32::from_str_radix(&v, 16).ok()) {
+        let last = m.mem.read(w, 4).ok();
+        let mut step = 1000;
+        let mut lo = end;
+        while lo > 0 && m.mem.read(w, 4).ok() == last {
+            lo = lo.saturating_sub(step);
+            step *= 2;
+            m.seek(lo);
+        }
+        let mut hi = lo + step / 2;
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            m.seek(mid);
+            if m.mem.read(w, 4).ok() == last { hi = mid } else { lo = mid }
+        }
+        m.seek(lo);
+        println!("바꾼 명령 {lo} 자리 {:x} {} 앞의 값 {:x?} 뒤의 값 {last:x?} 레지스터 {:x?}", m.cpu.eip, place(m, m.cpu.eip).unwrap_or_default(), m.mem.read(w, 4).ok(), m.cpu.r);
+        m.seek(end);
+    }
+    // ZH_MODS: 무엇이 어디에 올라와 있는지
+    if std::env::var("ZH_MODS").is_ok() {
+        m.k.modules.iter().for_each(|d| println!("{:x} {:x} {}", d.base, d.size, d.path));
     }
     // ZH_MEM=주소:길이,…  멈춘 순간의 메모리를 적는다
     for s in std::env::var("ZH_MEM").unwrap_or_default().split(',') {

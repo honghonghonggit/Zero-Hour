@@ -343,9 +343,9 @@ static u32 def_proc(Wnd *w, u32 m, u32 a, u32 b) {
   }
   return 0;
 }
-u32 API DefWindowProcW(u32 h, u32 m, u32 a, u32 b) { Wnd *w = W(h); return w ? def_proc(w, m, a, b) : 0; }
+uptr API (DefWindowProcW)(u32 h, u32 m, uptr a, uptr b) { Wnd *w = W(h); return w ? WIDE(def_proc(w, m, a, b)) : 0; }
 static u32 STD def_w(u32 h, u32 m, u32 a, u32 b) { Wnd *w = W(h); return w ? def_proc(w, m, a, b) : 0; }
-u32 API DefWindowProcA(u32 h, u32 m, u32 a, u32 b) { Wnd *w = W(h); return w ? convert_call(w, (u32)def_w, 0, 1, h, m, a, b) : 0; }
+uptr API (DefWindowProcA)(u32 h, u32 m, uptr a, uptr b) { Wnd *w = W(h); return w ? convert_call(w, (u32)def_w, 0, 1, h, m, a, b) : 0; }
 
 // ---- 창 글자 ----
 

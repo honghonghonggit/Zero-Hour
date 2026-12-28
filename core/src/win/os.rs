@@ -679,6 +679,12 @@ pub fn system_information(x: &mut Ctx) -> R {
                 b.resize(start + head + 256, 0);
             }
         }
+        // 열려 있는 손잡이 목록. 이 프로그램의 것만 적는다. 커널 속 주소는 비우고(요즘 윈도우도 관리자가 아니면 비운다) 권한은 모두로 적는다
+        0x40 => {
+            let v: Vec<u32> = x.k.handles.keys().copied().collect();
+            b = x.k.laid("pp", &[v.len() as u32, 0]);
+            v.iter().for_each(|h| b.extend(x.k.laid("pppdddd", &[0, x.k.pid(), *h, 0x1f_ffff, 0, 0, 0])));
+        }
         0x15 => b = vec![0; 36],
         0x23 => b = vec![0, 1], // 커널 디버거 없음
         0x67 => words(&mut b, &[8, 1]), // 드라이버 서명 확인 켜짐

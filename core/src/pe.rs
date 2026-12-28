@@ -42,17 +42,20 @@ impl<'a> Image<'a> {
         let n = if s.vsize == 0 { s.rsize } else { s.rsize.min(s.vsize) } as usize;
         &self.b[from..(from + n).min(self.b.len())]
     }
+    /// 올렸을 때의 자리가 파일의 어디인가
+    fn at(&self, va: u32) -> Option<usize> {
+        self.sections.iter().find(|s| va.wrapping_sub(s.va) < s.rsize).map(|s| (s.raw + va - s.va) as usize)
+    }
     /// 파일에서 그 종류의 첫 자원을 꺼낸다(16은 버전 정보).
     pub fn resource(&self, kind: u32) -> Option<&'a [u8]> {
-        let file = |va: u32| self.sections.iter().find(|s| (s.va..s.va + s.rsize).contains(&va)).map(|s| (s.raw + va - s.va) as usize);
-        let top = file(self.dirs[2].0)?;
+        let top = self.at(self.dirs[2].0)?;
         let mut at = top;
         for level in 0..3 {
             let n = rd(self.b, at + 12, 2).ok()? + rd(self.b, at + 14, 2).ok()?;
             let e = (0..n as usize).map(|i| at + 16 + 8 * i).find(|e| level > 0 || rd(self.b, *e, 4) == Ok(kind))?;
             at = top + (rd(self.b, e + 4, 4).ok()? & 0x7fff_ffff) as usize;
         }
-        let (a, n) = (file(rd(self.b, at, 4).ok()?)?, rd(self.b, at + 4, 4).ok()? as usize);
+        let (a, n) = (self.at(rd(self.b, at, 4).ok()?)?, rd(self.b, at + 4, 4).ok()? as usize);
         self.b.get(a..a + n)
     }
     pub fn parse(b: &'a [u8]) -> Result<Self, String> {
@@ -114,12 +117,52 @@ impl<'a> Image<'a> {
     fn stuck(&self) -> bool {
         self.fixed || self.dirs[5].1 == 0 && !self.dll
     }
+    /// 옮길 자리를 적은 표가 없는 64비트 exe를 옮긴다. 프리 파스칼(라자루스)이 만든 exe가 그런데, 바라는 자리가 딱 4GB라
+    /// 아래 32비트만 보면 0번지가 된다. 64비트 코드는 자기 자리에서 얼마나 떨어졌는지로 자료를 가리키므로, 온전한 주소가
+    /// 적힌 곳은 자료와 `mov 레지스터, 8바이트` 명령뿐이다. 위쪽 절반이 1이고 아래쪽이 exe 안인 값은 주소로 본다.
+    fn guess(&self, m: &mut Mem, base: u32, want: u64) {
+        let inside = |v: u64| self.sections.iter().any(|s| v.wrapping_sub(want + s.va as u64) < s.vsize.max(s.rsize) as u64);
+        // 자원, 함수 표, 함수마다 딸린 되돌리기 정보에는 온전한 주소가 없고 주소처럼 보이는 숫자만 있다.
+        // 되돌리기 정보는 자료 사이에 끼어 있기도 해서 하나씩 찾아 비켜 간다: 머리 4바이트, 2바이트짜리 줄들, 있으면 처리 함수와 구역 표.
+        let undo: std::collections::HashSet<u32> = (0..self.dirs[3].1 / 12)
+            .filter_map(|i| {
+                let u = rd(self.b, self.at(self.dirs[3].0 + 12 * i + 8)?, 4).ok()?;
+                let head = rd(self.b, self.at(u)?, 4).ok()?;
+                let code = 4 + (head >> 16 & 0xff).div_ceil(2) * 4;
+                let rows = if head >> 3 & 3 == 0 { 0 } else { rd(self.b, self.at(u + code + 4)?, 4).ok()? };
+                Some(u..u + code + if rows == 0 { 0 } else { 8 + 16 * rows.min(1000) })
+            })
+            .flatten()
+            .collect();
+        for s in self.sections.iter().filter(|s| s.va != self.dirs[2].0 && s.va != self.dirs[3].0) {
+            let b = self.bytes(s);
+            let fix = |m: &mut Mem, i: usize| {
+                let v = u64::from_le_bytes(b[i..i + 8].try_into().unwrap());
+                // 파스칼 글자 상수의 머리(코드 쪽 0, 칸 크기 1, 참조 수 -1)도 앞의 두 글자와 붙여 읽으면 주소처럼 보인다
+                let hit = inside(v) && b.get(i + 10..i + 18) != Some(&[0xff; 8]);
+                if hit {
+                    m.poke(base + s.va + i as u32, &(v - want + base as u64).to_le_bytes());
+                }
+                hit
+            };
+            let mut i = 0;
+            while i + 8 <= b.len() {
+                // 코드 속에서는 `mov [자리], 1` 같은 명령의 숫자가 주소처럼 보일 수 있다. 8바이트를 담는 명령과 주소가 잇따르는 표만 고친다.
+                let table = |j: usize| j % 8 == 0 && b.get(j..j + 8).is_some_and(|v| inside(u64::from_le_bytes(v.try_into().unwrap())));
+                let ok = s.flags & 0x2000_0000 == 0
+                    || i >= 2 && matches!(b[i - 2], 0x48 | 0x49) && b[i - 1] & 0xf8 == 0xb8
+                    || table(i) && (table(i + 8) || i >= 8 && table(i - 8));
+                i += if ok && !undo.contains(&(s.va + i as u32)) && fix(m, i) { 8 } else { 1 };
+            }
+        }
+        m.poke(base + rd(self.b, 0x3c, 4).unwrap_or(0) + 0x30, &(base as u64).to_le_bytes());
+    }
     /// 메모리에 올리고 모듈 정보를 돌려준다. 가져오기 연결과 쪽 보호는 `link`가 한다.
     pub fn load(&self, m: &mut Mem, path: &str) -> Result<Module, String> {
         let mut base = self.base;
         let busy = |m: &Mem, a: u32| (0..self.size.div_ceil(4096)).any(|i| m.prot(a.wrapping_add(i * 4096)).is_some());
         if base < 0x10000 || base.checked_add(self.size).is_none_or(|e| e > API_BASE) || busy(m, base) {
-            if self.stuck() {
+            if self.stuck() && self.high == 0 {
                 return Err("정해진 주소에 올릴 수 없는 프로그램이에요".into());
             }
             base = m.find_free(0x1000_0000, self.size).ok_or("메모리가 모자라요")?;
@@ -137,8 +180,11 @@ impl<'a> Image<'a> {
         let g = |m: &Mem, a: u32| m.read(base.wrapping_add(a), 4).map_err(|_| "실행 파일 안의 주소가 이상해요".to_string());
         // 4GB 밖을 바라던 파일도 아래로 옮긴다. 옮길 수 없는 exe만 위쪽 주소를 그대로 쓴다(Kernel::far).
         let want = (self.high as u64) << 32 | self.base as u64;
-        let delta = if self.stuck() { 0 } else { (base as u64).wrapping_sub(want) };
-        if delta != 0 {
+        let stay = self.stuck() && base == self.base;
+        let delta = if stay { 0 } else { (base as u64).wrapping_sub(want) };
+        if delta != 0 && self.stuck() {
+            self.guess(m, base, want);
+        } else if delta != 0 {
             let (mut p, end) = (self.dirs[5].0, self.dirs[5].0 + self.dirs[5].1);
             while p + 8 <= end {
                 let (page, n) = (g(m, p)?, g(m, p + 4)?);
@@ -452,7 +498,7 @@ pub fn add(m: &mut Mem, k: &mut Kernel, b: &[u8], path: &str, inits: &mut Vec<(u
         return Err(if img.long { "64비트 DLL이라 32비트 프로그램에 올릴 수 없어요" } else { "32비트 DLL이라 64비트 프로그램에 올릴 수 없어요" }.into());
     }
     let mut md = img.load(m, path)?;
-    if img.long && img.high != 0 && img.stuck() {
+    if img.long && img.high != 0 && img.stuck() && md.base == img.base {
         k.far = (img.high, md.base, md.size);
     }
     if let Some(t) = &mut md.tls {

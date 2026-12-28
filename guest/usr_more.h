@@ -23,7 +23,7 @@ u32 API GetRawInputDeviceInfoW(u32 d, u32 k, void *p, u32 *n) { return ~0u; }
 // 큰 값 둘을 메시지 하나에 실어 보내는 약속. 확인(0x3e4)과 자료(0x3e5), 알림(0x3e2), 실행(0x3e8)만 상자에 담는다
 static int boxed(u32 m) { return m == 0x3e2 || m == 0x3e4 || m == 0x3e5 || m == 0x3e7; }
 u32 API PackDDElParam(u32 m, u32 lo, u32 hi) { if (m == 0x3e8) return hi; if (!boxed(m)) return hi << 16 | LO(lo); u32 *p = GlobalAlloc(2, 8); p[0] = lo; p[1] = hi; return (u32)p; }
-int API UnpackDDElParam(u32 m, u32 v, u32 *lo, u32 *hi) { u32 a = LO(v), b = v >> 16; if (m == 0x3e8) { a = 0; b = v; } else if (boxed(m)) { if (!v) return 0; a = ((u32 *)v)[0]; b = ((u32 *)v)[1]; } if (lo) *lo = a; if (hi) *hi = b; return 1; }
+int API UnpackDDElParam(u32 m, u32 v, uptr *lo, uptr *hi) { u32 a = LO(v), b = v >> 16; if (m == 0x3e8) { a = 0; b = v; } else if (boxed(m)) { if (!v) return 0; a = ((u32 *)v)[0]; b = ((u32 *)v)[1]; } if (lo) *lo = a; if (hi) *hi = b; return 1; }
 int API FreeDDElParam(u32 m, u32 v) { if (boxed(m)) GlobalFree((void *)v); return 1; }
 u32 API ReuseDDElParam(u32 v, u32 from, u32 to, u32 lo, u32 hi) { FreeDDElParam(from, v); return PackDDElParam(to, lo, hi); }
 

@@ -18,16 +18,17 @@ int API SetCaretBlinkTime(u32 t) { return 1; }
 
 typedef struct { u32 active, winmenu, first; int count, next; } Mdi;
 #define MD(w) (*(Mdi **)(w)->extra)
+typedef struct { uptr cls, name, inst; int x, y, cx, cy; u32 style; uptr more; } MdiNew; // MDICREATESTRUCT
 static void mdi_activate(Wnd *w, u32 to) { Mdi *d = MD(w); u32 o = d->active; if (o == to) return; d->active = to; if (o && W(o)) { SendMessageW(o, 0x86, 0, 0); SendMessageW(o, 0x222, o, to); } if (to && W(to)) { SetWindowPos(to, 0, 0, 0, 0, 0, 0x13); SendMessageW(to, 0x86, 1, 0); SendMessageW(to, 0x222, o, to); if (o && W(o) && W(o)->style & S_MAX && !(W(to)->style & S_MAX)) ShowWindow(to, 3); SetFocus(w->h); } }
 static u32 STD mdi_proc(u32 h, u32 m, u32 a, u32 b) {
   Wnd *w = W(h); if (!w) return 0; Mdi *d = MD(w); if (!d && m != 0x81) return DefWindowProcW(h, m, a, b);
   switch (m) {
     case 0x81: d = MD(w) = alloc(sizeof *d); return DefWindowProcW(h, m, a, b);
-    case 1: { u32 *cc = *(u32 **)b; if (cc) { d->winmenu = cc[0]; d->first = cc[1]; } d->next = d->first; w->style |= S_KIDS; return 0; }
+    case 1: { struct { uptr menu; u32 first; } *cc = (void *)((Create *)b)->param; if (cc) { d->winmenu = cc->menu; d->first = cc->first; } d->next = d->first; w->style |= S_KIDS; return 0; }
     case 0x82: release(d); MD(w) = NULL; break;
     case 7: if (d->active) SetFocus(d->active); return 0;
-    case 0x220: { u32 *c = (u32 *)b; int k = d->count++ % 8, cw = w->cli.r - w->cli.l, ch = w->cli.b - w->cli.t; int x = c[3], y = c[4], cx = c[5], cy = c[6]; if (x == (int)0x80000000) { x = k * 24; y = k * 24; } if (cx == (int)0x80000000 || !cx) cx = cw * 3 / 4; if (cy == (int)0x80000000 || !cy) cy = ch * 3 / 4; int big = d->active && W(d->active) && W(d->active)->style & S_MAX || c[7] & S_MAX;
-      u32 n = CreateWindowExW(E_MDI, (wch *)c[0], (wch *)c[1], (c[7] | S_CHILD | S_CAP | S_SYS | S_THICK | S_MINBOX | S_MAXBOX | S_SIBS) & ~(S_MAX | S_VIS), x, y, cx, cy, h, d->next++, c[2], (void *)b); if (n) { ShowWindow(n, big ? 3 : 5); mdi_activate(w, n); } return n; }
+    case 0x220: { MdiNew *c = (MdiNew *)b; int k = d->count++ % 8, cw = w->cli.r - w->cli.l, ch = w->cli.b - w->cli.t; int x = c->x, y = c->y, cx = c->cx, cy = c->cy; if (x == (int)0x80000000) { x = k * 24; y = k * 24; } if (cx == (int)0x80000000 || !cx) cx = cw * 3 / 4; if (cy == (int)0x80000000 || !cy) cy = ch * 3 / 4; int big = d->active && W(d->active) && W(d->active)->style & S_MAX || c->style & S_MAX;
+      u32 n = CreateWindowExW(E_MDI, (wch *)c->cls, (wch *)c->name, (c->style | S_CHILD | S_CAP | S_SYS | S_THICK | S_MINBOX | S_MAXBOX | S_SIBS) & ~(S_MAX | S_VIS), x, y, cx, cy, h, d->next++, c->inst, (void *)b); if (n) { ShowWindow(n, big ? 3 : 5); mdi_activate(w, n); } return n; }
     case 0x221: if (W(a)) { u32 n = 0; for (Wnd *c = w->child; c; c = c->next) if (c->h != a && c->style & S_VIS) { n = c->h; break; } if (d->active == a) mdi_activate(w, n); DestroyWindow(a); } return 0;
     case 0x222: mdi_activate(w, a); return 0;
     case 0x223: ShowWindow(a, 9); return 0; case 0x225: ShowWindow(a, 3); return 0;
@@ -44,16 +45,16 @@ static u32 mdi_child(Wnd *w, u32 m, u32 a, u32 b) {
   switch (m) { case 0x10: SendMessageW(c->h, 0x221, w->h, 0); return 0; case 0x21: case 7: if (MD(c)) mdi_activate(c, w->h); break; case 0x112: if ((a & 0xfff0) == 0xf060) { SendMessageW(w->h, 0x10, 0, 0); return 0; } break; case 0x24: { int *v = (int *)b; int f = frame(w->style, w->ex); v[2] = c->cli.r - c->cli.l + 2 * f; v[3] = c->cli.b - c->cli.t + 2 * f; v[4] = v[5] = -f; return 0; } }
   return def_proc(w, m, a, b);
 }
-u32 API DefMDIChildProcW(u32 h, u32 m, u32 a, u32 b) { Wnd *w = W(h); return w ? mdi_child(w, m, a, b) : 0; }
+uptr API DefMDIChildProcW(u32 h, u32 m, uptr a, uptr b) { Wnd *w = W(h); return w ? WIDE(mdi_child(w, m, a, b)) : 0; }
 static u32 STD mdi_w(u32 h, u32 m, u32 a, u32 b) { Wnd *w = W(h); return w ? mdi_child(w, m, a, b) : 0; }
-u32 API DefMDIChildProcA(u32 h, u32 m, u32 a, u32 b) { Wnd *w = W(h); return w ? convert_call(w, (u32)mdi_w, 0, 1, h, m, a, b) : 0; }
-u32 API DefFrameProcW(u32 h, u32 cl, u32 m, u32 a, u32 b) {
+uptr API DefMDIChildProcA(u32 h, u32 m, uptr a, uptr b) { Wnd *w = W(h); return w ? convert_call(w, (u32)mdi_w, 0, 1, h, m, a, b) : 0; }
+uptr API DefFrameProcW(u32 h, u32 cl, u32 m, uptr a, uptr b) {
   Wnd *w = W(h), *c = cl ? W(cl) : NULL; if (!w) return 0;
   if (c) switch (m) { case 5: { u32 r = def_proc(w, m, a, b); MoveWindow(cl, 0, 0, LO(b), HI(b), 1); return r; } case 7: SetFocus(cl); return 0; case 0x86: if (MD(c)->active) SendMessageW(MD(c)->active, 0x86, a, 0); break; case 0x111: { int id = LO(a); if (id >= (int)MD(c)->first && !b) for (Wnd *k = c->child; k; k = k->next) if (k->id == (u32)id) { mdi_activate(c, k->h); return 0; } break; } }
   return def_proc(w, m, a, b);
 }
-u32 API DefFrameProcA(u32 h, u32 cl, u32 m, u32 a, u32 b) { return m == 0xc ? SetWindowTextA(h, (char *)b) : m == 0x81 ? DefWindowProcA(h, m, a, b) : DefFrameProcW(h, cl, m, a, b); }
-u32 API CreateMDIWindowW(const wch *c, const wch *n, u32 st, int x, int y, int cx, int cy, u32 cl, u32 inst, u32 p) { u32 v[9] = {(u32)c, (u32)n, inst, x, y, cx, cy, st, p}; return SendMessageW(cl, 0x220, 0, (u32)v); }
+uptr API DefFrameProcA(u32 h, u32 cl, u32 m, uptr a, uptr b) { return m == 0xc ? SetWindowTextA(h, (char *)b) : m == 0x81 ? DefWindowProcA(h, m, a, b) : DefFrameProcW(h, cl, m, a, b); }
+u32 API CreateMDIWindowW(const wch *c, const wch *n, u32 st, int x, int y, int cx, int cy, u32 cl, u32 inst, u32 p) { MdiNew v = {(u32)c, (u32)n, inst, x, y, cx, cy, st, p}; return SendMessageW(cl, 0x220, 0, (u32)&v); }
 int API TranslateMDISysAccel(u32 cl, Msg *m) { if (!W(cl) || m->m != 0x100 || !(keys[17] & 0x80)) return 0; if (m->w == 9 || m->w == 0x75) { SendMessageW(cl, 0x224, 0, keys[16] >> 7); return 1; } if (m->w == 0x73 && MD(W(cl))->active) { SendMessageW(MD(W(cl))->active, 0x112, 0xf060, 0); return 1; } return 0; }
 u16 API TileWindows(u32 h, u32 how, const Rect *r, u32 n, const u32 *k) { return 0; }
 u16 API CascadeWindows(u32 h, u32 how, const Rect *r, u32 n, const u32 *k) { return 0; }
@@ -102,8 +103,9 @@ int X wsprintfA(char *d, const char *f, ...) { va_list v; va_start(v, f); int n 
 
 // ---- 나머지 ----
 
-int API MessageBoxIndirectW(const u32 *p) { wch t[512], c[128]; if (IS_ID(p[3])) LoadStringW(p[2], p[3], t, 512); if (p[4] && IS_ID(p[4])) LoadStringW(p[2], p[4], c, 128); return MessageBoxW(p[1], IS_ID(p[3]) ? t : (wch *)p[3], !p[4] ? L"Error" : IS_ID(p[4]) ? c : (wch *)p[4], p[5]); }
-int API MessageBoxIndirectA(const u32 *p) { wch t[512], c[128], *x = t, *y = c; if (IS_ID(p[3])) LoadStringW(p[2], p[3], t, 512); else x = wide((char *)p[3]); if (!p[4]) y = L"Error"; else if (IS_ID(p[4])) LoadStringW(p[2], p[4], c, 128); else y = wide((char *)p[4]); return MessageBoxW(p[1], x, y, p[5]); }
+// MSGBOXPARAMS는 모든 칸이 한 칸(uptr)씩 차지해서 두 비트 수의 순서가 같다
+int API MessageBoxIndirectW(const uptr *p) { wch t[512], c[128]; if (IS_ID((u32)p[3])) LoadStringW(p[2], p[3], t, 512); if (p[4] && IS_ID((u32)p[4])) LoadStringW(p[2], p[4], c, 128); return MessageBoxW(p[1], IS_ID((u32)p[3]) ? t : (wch *)(u32)p[3], !p[4] ? L"Error" : IS_ID((u32)p[4]) ? c : (wch *)(u32)p[4], p[5]); }
+int API MessageBoxIndirectA(const uptr *p) { wch t[512], c[128], *x = t, *y = c; if (IS_ID((u32)p[3])) LoadStringW(p[2], p[3], t, 512); else x = wide((char *)(u32)p[3]); if (!p[4]) y = L"Error"; else if (IS_ID((u32)p[4])) LoadStringW(p[2], p[4], c, 128); else y = wide((char *)(u32)p[4]); return MessageBoxW(p[1], x, y, p[5]); }
 u32 API GetProcessWindowStation(void) { return 0x3c; }
 u32 API GetThreadDesktop(u32 t) { return 0x40; }
 u32 API OpenInputDesktop(u32 f, int i, u32 a) { return 0x40; }

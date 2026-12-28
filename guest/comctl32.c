@@ -3,13 +3,14 @@
 #include "guikern.h"
 #include "guigdi.h"
 #include "gui.h"
+#include "shape.h"
 #include "draw.h"
 enum { CHILD = 0x40000000, VISIBLE = 0x10000000, OFF = 0x08000000, TABSTOP = 0x10000, BORDER = 0x800000 };
 
 static u32 self;
 static u32 face;     // 기본 글꼴
 static u32 bold;
-static wch *const CALL = (wch *)-1; // 글자를 그때그때 물어보라는 표시
+static wch *const CALL = (wch *)(uptr)~0u; // 글자를 그때그때 물어보라는 표시
 
 /** 모든 부품의 앞부분 */
 typedef struct { u32 h, parent, font; int uni, quiet; } Base;
@@ -23,7 +24,18 @@ static void *begin(u32 h, u32 b, u32 size) {
   return p;
 }
 static void dirty(u32 h) { InvalidateRect(h, NULL, 0); }
-static u32 tell(void *p, int code, void *n) { Base *b = p; Notify *t = n; Notify own; if (!t) t = &own; t->from = b->h; t->id = GetWindowLongW(b->h, -12); t->code = code; return SendMessageW(b->parent, 0x4e, t->id, (u32)t); }
+#ifdef _WIN64
+#include "cc_wide.h"
+#else
+#define DOOR(f) f
+#define NOTE_AS(s)
+#define say SendMessageW // 우리 부품의 메시지를 구조체와 함께 보낼 때
+#define KEEP(to, p)
+#define FULL(g) (g)->raw
+#define RAW struct {} // 자리를 차지하지 않는다
+#define note(to, id, n, bare) SendMessageW(to, 0x4e, id, (u32)(n))
+#endif
+static u32 tell(void *p, int code, void *n) { Base *b = p; u32 *t = n, own[3]; if (!t) t = own; t[0] = b->h; t[1] = GetWindowLongW(b->h, -12); t[2] = code; return note(b->parent, t[1], t, !n); }
 /** 바뀐 글자나 A 글자를 언제나 새로 만든 W 글자로 */
 static wch *take_text(const void *p, int uni) { return !p ? NULL : p == CALL ? CALL : uni ? copy_of(p) : wide(p); }
 static void drop(wch *s) { if (s != CALL) release(s); }
@@ -44,9 +56,9 @@ static void buf_end(Buf *b, u32 h) { SetViewportOrgEx(b->dc, 0, 0, NULL); BitBlt
 static u32 parent_fill(Base *p, u32 dc, Rect r) { u32 b = SendMessageW(p->parent, 0x138, dc, p->h); if (GetObjectType(b) != 2) b = GetSysColorBrush(15); FillRect(dc, &r, b); return b; }
 static void reg(const wch *n, void *proc, u32 st, int cur) { ClassW c = {sizeof c, st | 0x4008, proc, 0, 16, self, 0, LoadCursorW(0, (wch *)cur), 0, NULL, n, 0}; RegisterClassExW(&c); }
 
-typedef u32 (STD *SubFn)(u32, u32, u32, u32, u32, u32);
-u32 API DefSubclassProc(u32 h, u32 m, u32 a, u32 b);
-int API SetWindowSubclass(u32 h, void *f, u32 id, u32 data);
+typedef uptr (STD *SubFn)(u32, u32, uptr, uptr, uptr, uptr);
+uptr API DefSubclassProc(u32 h, u32 m, uptr a, uptr b);
+int API SetWindowSubclass(u32 h, void *f, u32 id, uptr data);
 int API RemoveWindowSubclass(u32 h, void *f, u32 id);
 #include "cc_image.h"
 #include "cc_bars.h"
@@ -61,11 +73,11 @@ int API DllMain(u32 h, u32 why, void *r) {
   self = h;
   struct { int h, w, e, o, wt; u8 b[8]; wch f[32]; } lf = {-12, 0, 0, 0, 400, {0}, L"Tahoma"};
   face = CreateFontIndirectW(&lf); lf.wt = 700; bold = CreateFontIndirectW(&lf);
-  reg(L"ToolbarWindow32", bar_proc, 0, 32512); reg(L"msctls_statusbar32", status_proc, 3, 32512); reg(L"SysTabControl32", tab_proc, 3, 32512);
-  reg(L"SysHeader32", head_proc, 0, 32512); reg(L"msctls_updown32", updown_proc, 3, 32512); reg(L"msctls_progress32", progress_proc, 3, 32512);
-  reg(L"msctls_trackbar32", track_proc, 3, 32512); reg(L"tooltips_class32", tip_proc, 0x800, 32512); reg(L"ReBarWindow32", rebar_proc, 0, 32512);
-  reg(L"SysListView32", lv_proc, 0, 32512); reg(L"SysTreeView32", tv_proc, 0, 32512);
-  reg(L"ComboBoxEx32", comboex_proc, 0, 32512); reg(L"SysPager", pager_proc, 0, 32512); reg(L"SysLink", link_proc, 3, 32649); reg(L"SysAnimate32", plain_proc, 3, 32512);
+  reg(L"ToolbarWindow32", DOOR(bar_proc), 0, 32512); reg(L"msctls_statusbar32", status_proc, 3, 32512); reg(L"SysTabControl32", DOOR(tab_proc), 3, 32512);
+  reg(L"SysHeader32", DOOR(head_proc), 0, 32512); reg(L"msctls_updown32", updown_proc, 3, 32512); reg(L"msctls_progress32", progress_proc, 3, 32512);
+  reg(L"msctls_trackbar32", track_proc, 3, 32512); reg(L"tooltips_class32", DOOR(tip_proc), 0x800, 32512); reg(L"ReBarWindow32", DOOR(rebar_proc), 0, 32512);
+  reg(L"SysListView32", DOOR(lv_proc), 0, 32512); reg(L"SysTreeView32", DOOR(tv_proc), 0, 32512);
+  reg(L"ComboBoxEx32", DOOR(comboex_proc), 0, 32512); reg(L"SysPager", pager_proc, 0, 32512); reg(L"SysLink", link_proc, 3, 32649); reg(L"SysAnimate32", plain_proc, 3, 32512);
   reg(L"msctls_hotkey32", hotkey_proc, 3, 32512); reg(L"SysIPAddress32", ip_proc, 3, 32513); reg(L"SysDateTimePick32", date_proc, 3, 32512); reg(L"SysMonthCal32", month_proc, 3, 32512); reg(L"NativeFontCtl", plain_proc, 3, 32512);
   return 1;
 }

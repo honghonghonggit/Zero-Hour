@@ -52,17 +52,30 @@ fn wide(m: &View, a: u32) -> Result<String, Fault> {
     }
     Ok(String::from_utf16_lossy(&v))
 }
-fn walk(m: &View, w: u32, depth: u32, out: &mut Vec<Node>) -> Result<(), Fault> {
-    let mut c = m.read(w + 24, 4)?;
+/// guest/user32.c의 Wnd에서 읽을 칸의 자리. 주소가 8바이트인 64비트에서는 자리가 다르다
+struct Spots {
+    child: u32,
+    next: u32,
+    class: u32,
+    name: u32,
+    style: u32,
+    id: u32,
+    rect: u32,
+    text: u32,
+}
+const SHORT: Spots = Spots { child: 24, next: 28, class: 12, name: 4, style: 32, id: 40, rect: 68, text: 160 };
+const LONG: Spots = Spots { child: 40, next: 48, class: 16, name: 8, style: 56, id: 64, rect: 96, text: 200 };
+fn walk(m: &View, p: &Spots, w: u32, depth: u32, out: &mut Vec<Node>) -> Result<(), Fault> {
+    let mut c = m.read(w + p.child, 4)?;
     while c != 0 && out.len() < 5000 {
         let at = |k: u32| m.read(c + k, 4);
-        let style = at(32)?;
+        let style = at(p.style)?;
         if depth > 0 || style >> 28 & 1 != 0 {
-            let r = [at(68)?, at(72)?, at(76)?, at(80)?].map(|v| v as i32);
-            out.push(Node { depth, class: wide(m, at(12)? + 4)?, text: wide(m, at(160)?)?, visible: style >> 28 & 1 != 0, enabled: style >> 27 & 1 == 0, id: if depth > 0 { at(40)? } else { 0 }, rect: r });
-            walk(m, c, depth + 1, out)?;
+            let r = [at(p.rect)?, at(p.rect + 4)?, at(p.rect + 8)?, at(p.rect + 12)?].map(|v| v as i32);
+            out.push(Node { depth, class: wide(m, at(p.class)? + p.name)?, text: wide(m, at(p.text)?)?, visible: style >> 28 & 1 != 0, enabled: style >> 27 & 1 == 0, id: if depth > 0 { at(p.id)? } else { 0 }, rect: r });
+            walk(m, p, c, depth + 1, out)?;
         }
-        c = at(28)?;
+        c = at(p.next)?;
     }
     Ok(())
 }
@@ -73,7 +86,9 @@ impl Machine {
         let mut v = vec![];
         for i in self.fronts() {
             let m = self.mem.view(i as u32);
-            let _ = m.read(self.desk(i) + 12 + 36 * 64, 4).and_then(|d| walk(&m, d, 0, &mut v));
+            let long = if i == self.k.proc { self.k.long } else { self.k.procs[i].own.long };
+            let (p, all) = if long { (&LONG, 2320) } else { (&SHORT, 2316) }; // 뿌리의 주소는 창 목록(12 + 36 * 64) 바로 뒤에 있다
+            let _ = m.read(self.desk(i) + all, 4).and_then(|d| walk(&m, p, d, 0, &mut v));
         }
         v
     }

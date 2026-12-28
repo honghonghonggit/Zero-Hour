@@ -75,8 +75,9 @@ static int get_info(u32 h, u32 id, int pos, Item *p, int w) {
 }
 int API GetMenuItemInfoW(u32 h, u32 id, int pos, Item *p) { return get_info(h, id, pos, p, 1); }
 int API GetMenuItemInfoA(u32 h, u32 id, int pos, Item *p) { return get_info(h, id, pos, p, 0); }
-int API GetMenuInfo(u32 h, u32 *p) { MNU(m, h, 0); if (p[1] & 0x10) p[2] = m->style; if (p[1] & 2) p[4] = m->brush; if (p[1] & 8) p[6] = m->data; return 1; }
-int API SetMenuInfo(u32 h, const u32 *p) { MNU(m, h, 0); if (p[1] & 0x10) m->style = p[2]; if (p[1] & 2) m->brush = p[4]; if (p[1] & 8) m->data = p[6]; return 1; }
+typedef struct { u32 size, mask, style, tall; uptr brush; u32 help; uptr data; } MenuInfo;
+int API GetMenuInfo(u32 h, MenuInfo *p) { MNU(m, h, 0); if (p->mask & 0x10) p->style = m->style; if (p->mask & 2) p->brush = m->brush; if (p->mask & 8) p->data = m->data; return 1; }
+int API SetMenuInfo(u32 h, const MenuInfo *p) { MNU(m, h, 0); if (p->mask & 0x10) m->style = p->style; if (p->mask & 2) m->brush = p->brush; if (p->mask & 8) m->data = p->data; return 1; }
 u32 API GetMenuContextHelpId(u32 h) { return 0; }
 int API SetMenuContextHelpId(u32 h, u32 i) { return 1; }
 u32 API GetMenuCheckMarkDimensions(void) { return PACK(16, 16); }

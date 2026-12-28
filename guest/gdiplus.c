@@ -11,9 +11,9 @@ int K DrawTextW(u32, const wch *, int, Rect *, u32);
 
 // ---- 켜고 끄기 ----
 
-static u32 STD hook_on(u32 *t) { *t = 1; return OK; }
+static u32 STD hook_on(uptr *t) { *t = 1; return OK; }
 static void STD hook_off(u32 t) {}
-G GdiplusStartup(u32 *t, const u32 *in, u32 *out) { if (!t || !in) return BAD_PARAM; if (in[0] < 1 || in[0] > 3) return BAD_VERSION; if (in[2]) { if (!out) return BAD_PARAM; out[0] = (u32)hook_on; out[1] = (u32)hook_off; } *t = 1; return OK; }
+G GdiplusStartup(uptr *t, const u32 *in, void **out) { if (!t || !in) return BAD_PARAM; if (in[0] < 1 || in[0] > 3) return BAD_VERSION; if (in[PICK(2, 4)]) { if (!out) return BAD_PARAM; out[0] = hook_on; out[1] = hook_off; } *t = 1; return OK; }
 void API GdiplusShutdown(u32 t) {}
 void *API GdipAlloc(u32 n) { return alloc(n); }
 void API GdipFree(void *p) { release(p); }
@@ -264,7 +264,7 @@ G GdipCombineRegionRegion(Reg *r, const Reg *b, int k) { if (!r) return BAD_PARA
 G GdipCombineRegionPath(Reg *r, const Path *p, int k) { if (!r) return BAD_PARAM; join(r, path_rgn(p, &SAME), k); return OK; }
 G GdipTranslateRegion(Reg *r, float x, float y) { if (!r) return BAD_PARAM; if (r->h) OffsetRgn(r->h, near(x), near(y)); return OK; }
 G GdipTranslateRegionI(Reg *r, int x, int y) { if (!r) return BAD_PARAM; if (r->h) OffsetRgn(r->h, x, y); return OK; }
-G GdipGetRegionHRgn(Reg *r, void *g, u32 *o) { if (!r) return BAD_PARAM; *o = r->h ? reg_copy(r) : 0; return OK; }
+G GdipGetRegionHRgn(Reg *r, void *g, uptr *o) { if (!r) return BAD_PARAM; *o = r->h ? reg_copy(r) : 0; return OK; }
 G GdipIsInfiniteRegion(Reg *r, void *g, int *o) { if (!r) return BAD_PARAM; *o = !r->h; return OK; }
 G GdipIsEmptyRegion(Reg *r, void *g, int *o) { if (!r) return BAD_PARAM; Rect b; *o = r->h && GetRgnBox(r->h, &b) == 1; return OK; }
 G GdipGetRegionBoundsI(Reg *r, void *g, Rect *o) { if (!r) return BAD_PARAM; Rect b = {-FAR, -FAR, FAR, FAR}; if (r->h) GetRgnBox(r->h, &b); *o = (Rect){b.l, b.t, b.r - b.l, b.b - b.t}; return OK; }
@@ -503,7 +503,7 @@ G GdipRestoreGraphics(Gr *g, u32 id) { if (!g) return BAD_PARAM;
 G GdipBeginContainer2(Gr *g, u32 *o) { if (!g) return BAD_PARAM; GdipSaveGraphics(g, o); return OK; }
 G GdipEndContainer(Gr *g, u32 id) { if (!g) return BAD_PARAM; return GdipRestoreGraphics(g, id); }
 /** 그림 위에 GDI로 그리게 해 준다. 잠깐 베껴 두었다가 ReleaseDC에서 되돌려 적는다. */
-G GdipGetDC(Gr *g, u32 *o) { if (!g) return BAD_PARAM;
+G GdipGetDC(Gr *g, uptr *o) { if (!g) return BAD_PARAM;
   if (g->mem) return BUSY;
   if (!g->img) { g->mem = *o = g->dc; return OK; }
   Img *p = g->img; int info[10] = {40, p->w, -p->h, 1 | 32 << 16};
@@ -569,36 +569,36 @@ G GdipCreateBitmapFromGdiDib(const int *info, void *bits, Img **o) {
   return e;
 }
 G GdipCreateBitmapFromHICON(u32 icon, Img **o) {
-  u32 i[5]; Img *m; *o = NULL;
-  if (!GetIconInfo(icon, i)) return BAD_PARAM;
-  u32 e = i[4] ? GdipCreateBitmapFromHBITMAP(i[4], 0, o) : BAD_PARAM;
+  IconInfo i; Img *m; *o = NULL;
+  if (!GetIconInfo(icon, &i)) return BAD_PARAM;
+  u32 e = i.color ? GdipCreateBitmapFromHBITMAP(i.color, 0, o) : BAD_PARAM;
   if (!e) {
     Img *p = *o; int any = 0;
     for (int k = 0; k < p->w * p->h; k++) any |= ((u32 *)p->px)[k] >> 24;
     p->fmt = FARGB;
-    if (!any && !GdipCreateBitmapFromHBITMAP(i[3], 0, &m)) { for (int k = 0; k < p->w * p->h && k < m->w * m->h; k++) ((u32 *)p->px)[k] = ((u32 *)m->px)[k] & 0xffffff ? 0 : ((u32 *)p->px)[k] | 0xff000000; img_free(m); }
+    if (!any && !GdipCreateBitmapFromHBITMAP(i.mask, 0, &m)) { for (int k = 0; k < p->w * p->h && k < m->w * m->h; k++) ((u32 *)p->px)[k] = ((u32 *)m->px)[k] & 0xffffff ? 0 : ((u32 *)p->px)[k] | 0xff000000; img_free(m); }
   }
-  if (i[4]) DeleteObject(i[4]);
-  DeleteObject(i[3]);
+  if (i.color) DeleteObject(i.color);
+  DeleteObject(i.mask);
   return e;
 }
 G GdipCreateBitmapFromResource(u32 mod, const wch *name, Img **o) { void *r = FindResourceW(mod, name, (wch *)2); *o = NULL; if (!r) return BAD_PARAM; const int *i = LoadResource(mod, r); int n = i[8] ? i[8] : (i[3] >> 16) <= 8 ? 1 << (i[3] >> 16) : 0; return GdipCreateBitmapFromGdiDib(i, (u8 *)i + i[0] + 4 * n, o); }
 G GdipCreateBitmapFromGraphics(int w, int h, Gr *g, Img **o) { *o = img_new(w, h, FPARGB, NULL, 0); return *o ? OK : BAD_PARAM; }
-G GdipCreateHBITMAPFromBitmap(Img *p, u32 *o, u32 back) { if (!p) return BAD_PARAM;
+G GdipCreateHBITMAPFromBitmap(Img *p, uptr *o, u32 back) { if (!p) return BAD_PARAM;
   int info[10] = {40, p->w, -p->h, 1 | 32 << 16}; u32 *b;
   *o = CreateDIBSection(0, info, 0, (void **)&b, NULL, 0);
   if (!*o) return GENERIC;
   for (int y = 0; y < p->h; y++) for (int x = 0; x < p->w; x++) { u32 c = img_get(p, x, y); *b++ = back >> 24 ? over(back, c, 256, 0) : blend_in(c); }
   return OK;
 }
-G GdipCreateHICONFromBitmap(Img *p, u32 *o) { if (!p) return BAD_PARAM;
-  u32 i[5] = {1}; int n = (p->w + 15) / 16 * 2; u8 *m = alloc(n * p->h + 1);
+G GdipCreateHICONFromBitmap(Img *p, uptr *o) { if (!p) return BAD_PARAM;
+  IconInfo i = {1}; int n = (p->w + 15) / 16 * 2; u8 *m = alloc(n * p->h + 1);
   for (int y = 0; y < p->h; y++) for (int x = 0; x < p->w; x++) if (img_get(p, x, y) >> 24 < 128) m[y * n + x / 8] |= 0x80 >> (x & 7);
   int info[10] = {40, p->w, -p->h, 1 | 32 << 16}; u32 *b;
-  i[4] = CreateDIBSection(0, info, 0, (void **)&b, NULL, 0); i[3] = CreateBitmap(p->w, p->h, 1, 1, m);
+  i.color = CreateDIBSection(0, info, 0, (void **)&b, NULL, 0); i.mask = CreateBitmap(p->w, p->h, 1, 1, m);
   for (int y = 0; y < p->h; y++) for (int x = 0; x < p->w; x++) *b++ = img_get(p, x, y);
-  *o = CreateIconIndirect(i);
-  DeleteObject(i[3]); DeleteObject(i[4]); release(m);
+  *o = CreateIconIndirect(&i);
+  DeleteObject(i.mask); DeleteObject(i.color); release(m);
   return *o ? OK : GENERIC;
 }
 G GdipCloneBitmapArea(float x, float y, float w, float h, u32 fmt, Img *p, Img **o) {

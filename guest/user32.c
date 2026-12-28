@@ -30,7 +30,7 @@ typedef struct Wnd {
   u32 h, tid, pid;
   Class *cls;
   struct Wnd *parent, *owner, *child, *next; // child: 맨 위에 있는 자식부터
-  u32 style, ex, id, menu, user, inst, proc; u8 uni, dead, ncdirty, erase, made, shown, isdlg, ncactive;
+  u32 style, ex, id, menu, inst, proc; uptr user; u8 uni, dead, ncdirty, erase, made, shown, isdlg, ncactive;
   Rect win, cli, normal; // 모두 화면 좌표
   u8 wasmax;
   Rgn *upd; u32 updh;
@@ -46,7 +46,7 @@ typedef struct Wnd {
   u8 told; // 일지에 적은 창
   u8 extra[];
 } Wnd;
-typedef struct Sent { struct Sent *next; Msg m; int ansi; u32 from; volatile int done; u32 result; int notify; void *back; u32 data; } Sent;
+typedef struct Sent { struct Sent *next; Msg m; int ansi; u32 from; volatile int done; uptr result; int notify; void *back; uptr data; } Sent;
 typedef struct Raw { u32 m, w, l; } Raw;
 typedef struct Queue {
   u32 tid; struct Queue *next;
@@ -101,14 +101,14 @@ static Queue *queue_of(u32 tid) {
   ENTER; q->next = queues; queues = q; LEAVE;
   return q;
 }
-static Queue *mine(void) { return queue_of(fs_get(0x24)); }
+static Queue *mine(void) { return queue_of(fs_get(TID)); }
 
 static u32 ncpaint(Wnd *w);
 static void change_pos(Wnd *w, Pos *p);
-static u32 call_wnd(Wnd *w, u32 m, u32 a, u32 b, int ansi);
+static uptr call_wnd(Wnd *w, u32 m, uptr a, uptr b, int ansi);
 static int run_sent(Queue *q);
 static void set_active(Wnd *w, int click);
-static u32 call_hooks(int kind, int code, u32 a, u32 b);
+static u32 call_hooks(int kind, int code, uptr a, uptr b);
 static void end_menu(void);
 static void menu_free(u32 h);
 static int menu_layout(Wnd *w, int width, Rect *out);
@@ -152,6 +152,7 @@ static void builtin(const wch *n, void *proc, u32 style, int wx, u32 brush) {
   ClassW c = {sizeof c, style | 0x4000, proc, 0, wx, self, 0, LoadCursorW(0, (wch *)(same(n, L"Edit") ? 32513 : 32512)), brush, NULL, n, 0};
   RegisterClassExW(&c);
 }
+int API SetWindowCompositionAttribute(u32 h, void *p) { return 1; } // 창 바탕을 흐리게 비치게 하는 이름 없는 기능. 화면에는 아무 일도 없다
 int API DllMain(u32 h, u32 why, void *r) {
   if (why == 3) { caret_gone(NULL); return 1; }
   if (why != 1) return 1;
@@ -160,11 +161,11 @@ int API DllMain(u32 h, u32 why, void *r) {
   desk = alloc(sizeof *desk + 64); desk->h = 0x10010; desk->style = S_VIS | S_POPUP; desk->win = desk->cli = (Rect){0, 0, SCREEN_W, SCREEN_H}; wnds[8] = desk;
   hidden = alloc(sizeof *desk + 64); hidden->h = 0x10012; hidden->style = S_POPUP; wnds[9] = hidden;
   static Class dc = {.name = L"#32769"}, hc = {.name = L"Message"};
-  desk->cls = &dc; hidden->cls = &hc; desk->proc = hidden->proc = (u32)DefWindowProcW; desk->uni = hidden->uni = 1;
+  desk->cls = &dc; hidden->cls = &hc; desk->proc = hidden->proc = (u32)(DefWindowProcW); desk->uni = hidden->uni = 1;
   static Class tc = {.name = L"Shell_TrayWnd"}, pc = {.name = L"Progman"};
   for (int i = 0; i < 2; i++) {
     Wnd *w = shell[i] = alloc(sizeof *w + 64);
-    w->h = 0x10014 + 2 * i; w->style = S_VIS | S_POPUP; w->pid = EXPLORER; w->parent = desk; w->uni = 1; w->proc = (u32)DefWindowProcW;
+    w->h = 0x10014 + 2 * i; w->style = S_VIS | S_POPUP; w->pid = EXPLORER; w->parent = desk; w->uni = 1; w->proc = (u32)(DefWindowProcW);
     w->cls = i ? &pc : &tc; w->win = w->cli = w->normal = i ? desk->win : (Rect){0, SCREEN_H, SCREEN_W, SCREEN_H + 30};
     w->text = i ? copy_of(L"Program Manager") : copy_of(L""); w->ex = 0x80;
     wnds[10 + i] = w;
@@ -181,7 +182,7 @@ int API DllMain(u32 h, u32 why, void *r) {
   builtin(L"ComboLBox", list_proc, 0x80b, 16, 0);
   builtin(L"ComboBox", combo_proc, 0x8b, 16, 0);
   builtin(L"ScrollBar", scroll_proc, 0x8b, 16, 0);
-  builtin(L"#32770", DefDlgProcW, 0x808, 30, 0);
+  builtin(L"#32770", (DefDlgProcW), 0x808, PICK(30, 48), 0);
   builtin(L"#32768", popup_proc, 0x808, 4, 5);
   builtin(L"MDIClient", mdi_proc, 0, 16, 13);
   return 1;

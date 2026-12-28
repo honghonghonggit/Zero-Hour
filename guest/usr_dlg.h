@@ -1,8 +1,8 @@
 // 대화상자
 
 typedef struct { u32 focus; int end; int result; u32 font; int ux, uy; int ansi, def, ownfont; u32 off; } Dlg; // off: 이 창이 떠 있는 동안 막아 둔 주인
-static Dlg *D(Wnd *w) { return w && w->cls->wx >= 30 && w->isdlg ? *(Dlg **)(w->extra + 12) : NULL; }
-#define DWL(w, i) (*(u32 *)((w)->extra + (i)))
+static Dlg *D(Wnd *w) { return w && w->cls->wx >= PICK(30, 48) && w->isdlg ? *(Dlg **)(w->extra + PICK(12, 24)) : NULL; }
+#define DWL(w, i) (*(uptr *)((w)->extra + PICK(1, 2) * (i))) // 답 0, 창 함수 4, 프로그램의 값 8, 우리 것 12. 64비트에서는 자리가 두 배다
 
 static int units(u32 font, int *uy) { u32 dc = CreateCompatibleDC(0), o = SelectObject(dc, font); int tm[15]; GetTextMetricsW(dc, tm); int x = width(dc, L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 52); *uy = tm[0]; SelectObject(dc, o); DeleteDC(dc); return (x / 26 + 1) / 2; }
 int API GetDialogBaseUnits(void) { return PACK(8, 16); }
@@ -35,18 +35,18 @@ static u32 def_dlg(Wnd *w, u32 m, u32 a, u32 b) {
   }
   return def_proc(w, m, a, b);
 }
-static u32 dlg_proc(u32 h, u32 m, u32 a, u32 b, int uni) {
+static uptr dlg_proc(u32 h, u32 m, u32 a, u32 b, int uni) {
   Wnd *w = W(h); if (!w) return 0;
-  if (w->cls->wx < 30) return def_proc(w, m, a, b);
+  if (w->cls->wx < PICK(30, 48)) return def_proc(w, m, a, b);
   if (!w->isdlg) { w->isdlg = 1; Dlg *d = alloc(sizeof *d); d->ux = 6; d->uy = 13; DWL(w, 12) = (u32)d; }
-  u32 p = DWL(w, 4), r = 0;
+  u32 p = DWL(w, 4); uptr r = 0;
   DWL(w, 0) = 0;
-  if (p) { int u = *(u8 *)(w->extra + 16) ? 0 : 1; p = proc_in(p, &u); r = convert_call(w, p, uni, u, h, m, a, b); if (W(h) != w) return r; }
+  if (p) { int u = *(u8 *)(w->extra + PICK(16, 32)) ? 0 : 1; p = proc_in(p, &u); r = convert_call(w, p, uni, u, h, m, a, b); if (W(h) != w) return r; }
   if (r) { if (m >= 0x132 && m <= 0x138 || m == 0x39 || m == 0x2e || m == 0x2f || m == 0x37 || m == 0x110) return r; return DWL(w, 0); }
-  return uni ? def_dlg(w, m, a, b) : def_dlg(w, m, a, b);
+  return WIDE(def_dlg(w, m, a, b));
 }
-u32 API DefDlgProcW(u32 h, u32 m, u32 a, u32 b) { return dlg_proc(h, m, a, b, 1); }
-u32 API DefDlgProcA(u32 h, u32 m, u32 a, u32 b) { return dlg_proc(h, m, a, b, 0); }
+uptr API (DefDlgProcW)(u32 h, u32 m, uptr a, uptr b) { return dlg_proc(h, m, a, b, 1); }
+uptr API DefDlgProcA(u32 h, u32 m, uptr a, uptr b) { return dlg_proc(h, m, a, b, 0); }
 
 static const u16 *word(const u16 *p, const wch **o) { if (*p == 0) { *o = NULL; return p + 1; } if (*p == 0xffff) { *o = (wch *)(u32)p[1]; return p + 2; } *o = p; return p + lenw(p) + 1; }
 static u32 create_dlg(u32 inst, const void *t, u32 owner, void *proc, u32 param, int ansi, int modal) {
@@ -85,7 +85,7 @@ static u32 create_dlg(u32 inst, const void *t, u32 owner, void *proc, u32 param,
   if (!h) { if (off) EnableWindow(off, 1); if (font) DeleteObject(font); return 0; }
   Wnd *w = W(h);
   if (!D(w)) { w->isdlg = 1; DWL(w, 12) = (u32)alloc(sizeof(Dlg)); }
-  Dlg *d = D(w); d->off = off; d->font = font; d->ownfont = 1; d->ux = ux; d->uy = uy; w->extra[16] = ansi;
+  Dlg *d = D(w); d->off = off; d->font = font; d->ownfont = 1; d->ux = ux; d->uy = uy; w->extra[PICK(16, 32)] = ansi;
   if (font && proc) { DWL(w, 4) = (u32)proc; SendMessageW(h, 0x30, font, 0); } else if (font) SendMessageW(h, 0x30, font, 0);
   for (int i = 0; i < n; i++) {
     p = (u16 *)(((u32)p + 3) & ~3);
@@ -149,10 +149,10 @@ u32 API CreateDialogIndirectParamA(u32 i, const void *t, u32 o, void *p, u32 v) 
 u32 API CreateDialogParamW(u32 i, const wch *n, u32 o, void *p, u32 v) { const void *t = dlg_res(i, n); return t ? create_dlg(i, t, o, p, v, 0, 0) : 0; }
 u32 API CreateDialogParamA(u32 i, const char *n, u32 o, void *p, u32 v) { wch *w = wide_id(n); const void *t = dlg_res(i, w); free_id(w); return t ? create_dlg(i, t, o, p, v, 1, 0) : 0; }
 static int box_dlg(u32 i, const void *t, u32 o, void *p, u32 v, int ansi) { if (!t) return -1; if (o && !W(o)) return 0; u32 h = create_dlg(i, t, o, p, v, ansi, 1); return h ? dlg_loop(h, o) : -1; }
-int API DialogBoxIndirectParamW(u32 i, const void *t, u32 o, void *p, u32 v) { return box_dlg(i, t, o, p, v, 0); }
-int API DialogBoxIndirectParamA(u32 i, const void *t, u32 o, void *p, u32 v) { return box_dlg(i, t, o, p, v, 1); }
-int API DialogBoxParamW(u32 i, const wch *n, u32 o, void *p, u32 v) { return box_dlg(i, dlg_res(i, n), o, p, v, 0); }
-int API DialogBoxParamA(u32 i, const char *n, u32 o, void *p, u32 v) { wch *w = wide_id(n); const void *t = dlg_res(i, w); free_id(w); return box_dlg(i, t, o, p, v, 1); }
+iptr API DialogBoxIndirectParamW(u32 i, const void *t, u32 o, void *p, u32 v) { return box_dlg(i, t, o, p, v, 0); }
+iptr API DialogBoxIndirectParamA(u32 i, const void *t, u32 o, void *p, u32 v) { return box_dlg(i, t, o, p, v, 1); }
+iptr API DialogBoxParamW(u32 i, const wch *n, u32 o, void *p, u32 v) { return box_dlg(i, dlg_res(i, n), o, p, v, 0); }
+iptr API DialogBoxParamA(u32 i, const char *n, u32 o, void *p, u32 v) { wch *w = wide_id(n); const void *t = dlg_res(i, w); free_id(w); return box_dlg(i, t, o, p, v, 1); }
 
 // ---- 칸 찾기 ----
 
@@ -162,8 +162,8 @@ int API SetDlgItemTextW(u32 h, int id, const wch *s) { u32 c = GetDlgItem(h, id)
 int API SetDlgItemTextA(u32 h, int id, const char *s) { u32 c = GetDlgItem(h, id); return c && SetWindowTextA(c, s); }
 u32 API GetDlgItemTextW(u32 h, int id, wch *s, int n) { u32 c = GetDlgItem(h, id); if (c) return GetWindowTextW(c, s, n); if (n) *s = 0; return 0; }
 u32 API GetDlgItemTextA(u32 h, int id, char *s, int n) { u32 c = GetDlgItem(h, id); if (c) return GetWindowTextA(c, s, n); if (n) *s = 0; return 0; }
-u32 API SendDlgItemMessageW(u32 h, int id, u32 m, u32 a, u32 b) { u32 c = GetDlgItem(h, id); return c ? SendMessageW(c, m, a, b) : 0; }
-u32 API SendDlgItemMessageA(u32 h, int id, u32 m, u32 a, u32 b) { u32 c = GetDlgItem(h, id); return c ? SendMessageA(c, m, a, b) : 0; }
+uptr API (SendDlgItemMessageW)(u32 h, int id, u32 m, uptr a, uptr b) { u32 c = GetDlgItem(h, id); return c ? (SendMessageW)(c, m, a, b) : 0; }
+uptr API SendDlgItemMessageA(u32 h, int id, u32 m, uptr a, uptr b) { u32 c = GetDlgItem(h, id); return c ? (SendMessageA)(c, m, a, b) : 0; }
 int API SetDlgItemInt(u32 h, int id, u32 v, int sig) { wch t[16], *p = t + 15; *p = 0; int neg = sig && (int)v < 0; if (neg) v = -v; do *--p = '0' + v % 10; while (v /= 10); if (neg) *--p = '-'; return SetDlgItemTextW(h, id, p); }
 u32 API GetDlgItemInt(u32 h, int id, int *ok, int sig) { wch t[40]; GetDlgItemTextW(h, id, t, 40); wch *p = t; while (*p == ' ') p++; int neg = sig && *p == '-', n = 0; if (neg) p++; u32 v = 0; for (; *p >= '0' && *p <= '9'; p++, n++) v = v * 10 + *p - '0'; if (ok) *ok = n && !*p; return n && !*p ? neg ? -v : v : 0; }
 int API CheckDlgButton(u32 h, int id, u32 v) { SendDlgItemMessageW(h, id, 0xf1, v, 0); return 1; }

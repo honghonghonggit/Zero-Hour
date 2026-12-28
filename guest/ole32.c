@@ -150,10 +150,13 @@ u32 API CoGetClassObject(const Guid *g, u32 where, void *server, const Guid *fac
   u32 lib = LoadLibraryW(path), get = lib ? GetProcAddress(lib, "DllGetClassObject") : 0;
   return get ? ((u32 (STD *)())get)(g, face, o) : NO_CLASS;
 }
+static const Guid UNKNOWN_ = OLE_GUID(0);
+#include "ole_audio.h"
 u32 API CoCreateInstance(const Guid *g, void *outer, u32 where, const Guid *face, void **o) {
   void *f; Guid make = OLE_GUID(1);
   if (!o) return BAD_POINTER;
   *o = NULL;
+  if (guid_eq(g, &AUDIO)) return audio_new(face, o);
   u32 e = CoGetClassObject(g, where, NULL, &make, &f);
   if (e) return e;
   e = CALL_(f, 3, outer, face, o);
@@ -211,4 +214,5 @@ u32 API StgCreateStorageEx(const wch *n, u32 m, u32 f, u32 a, void *op, void *sd
 u32 API StgCreateDocfile(const wch *n, u32 m, u32 r, void **o) { *o = NULL; return NOT_IMPL; }
 u32 API StgOpenStorageEx(const wch *n, u32 m, u32 f, u32 a, void *op, void *sd, const Guid *g, void **o) { *o = NULL; return NOT_FOUND_; }
 u32 API StgIsStorageFile(const wch *n) { return GetFileAttributesW(n) == ~0u ? NOT_FOUND_ : S_FALSE; }
+#include "ole_clip.h"
 int API DllMain(void *h, u32 why, void *r) { return 1; }

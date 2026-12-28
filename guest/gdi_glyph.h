@@ -106,7 +106,7 @@ static u32 outline_metrics(u32 h, u32 cap, u8 *to, int wide) {
   if (f->own) t = *f->own; else if (!ZhFont((void *)f->face, 0, 0, &t)) return 0;
   const wch *name[4] = {f->own ? t.name : f->lf.face[0] ? f->lf.face : L"System", f->own ? t.full : NULL, f->own ? t.style : f->lf.weight >= 600 ? L"Bold" : L"Regular", f->own ? t.full : NULL};
   if (!name[1]) name[1] = name[3] = name[0];
-  u32 head = wide ? 216 : 212, n = head;
+  u32 names = wide || sizeof(void *) == 8 ? 200 : 196, head = names + 4 * sizeof(void *), n = head;
   for (int i = 0; i < 4; i++) n += (lenw(name[i]) + 1) << wide;
   if (!to) return n;
   if (cap < head) return 0;
@@ -126,7 +126,7 @@ static u32 outline_metrics(u32 h, u32 cap, u8 *to, int wide) {
   v[27] = v[29] = MAX(1, UNIT(t.ul_size)); v[28] = f->em * 26 / 100; v[30] = MIN(-1, UNIT(t.ul_at));
   u32 at = head;
   for (int i = 0; i < 4; i++) {
-    v[31 + i] = at;
+    ((uptr *)(b + names))[i] = at;
     for (u32 k = 0; k <= lenw(name[i]); k++, at += 1 << wide) if (wide) *(wch *)(b + at) = name[i][k]; else b[at] = name[i][k];
   }
   memcpy(to, b, MIN(n, cap));

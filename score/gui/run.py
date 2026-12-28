@@ -2,6 +2,7 @@
 필요: wine, xvfb, gcc-mingw-w64-i686. 프로그램은 저장소에 없다(score/apps/gui.txt에 적힌 자리에 받아 둔 폴더를 준다).
 python3 score/gui/run.py /tmp/apps/x 결과.json [--held | 이름…]
 --from 목록은 score/gui/wild-*.txt 같은 다른 목록을 쓴다(프로그램은 score/gui/fetch.py가 받아 온다). --blind를 붙이면 합계만 보여 준다.
+BITS=64를 앞에 붙이면 64비트 Wine으로 견준다(목록은 score/gui/wild64-*.txt).
 --held는 만드는 동안 보지 않는 '안 본 문제'만 돌리고 합계만 보여 준다."""
 import concurrent.futures as cf, difflib, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
@@ -10,7 +11,8 @@ ROOT = pathlib.Path(sys.argv[1])
 ZH = os.environ.get("ZH") or HERE.parent.parent / "core/target/release/zh"  # 옛 본체와 견줄 때 ZH에 그 자리를 준다
 ENV = {"HOME": os.environ["HOME"], "PATH": os.environ["PATH"], "LANG": "C.UTF-8", "WINEDEBUG": "-all", "DISPLAY": ":97"}
 T = pathlib.Path(tempfile.mkdtemp())
-BASE = pathlib.Path(os.environ.get("ZH_WINE_CLEAN", "/tmp/zh-wine-clean"))  # 아무 프로그램도 켜 본 적 없는 Wine
+LONG = os.environ.get("BITS") == "64"
+BASE = pathlib.Path(os.environ.get("ZH_WINE_CLEAN", "/tmp/zh-wine-clean" + "64" * LONG))  # 아무 프로그램도 켜 본 적 없는 Wine
 NOTEXT = ("edit", "richedit", "combobox", "msctls_statusbar32")  # 글을 창이 아니라 안쪽에 따로 들고 있는 것들
 
 
@@ -85,7 +87,7 @@ def one(rel):
 
 
 (T / "s.txt").write_text("wait 250000\ntree\n")
-subprocess.run(["i686-w64-mingw32-gcc", "-O1", "-o", T / "tree.exe", HERE / "tree.c", "-luser32"], check=True)
+subprocess.run([("x86_64" if LONG else "i686") + "-w64-mingw32-gcc", "-O1", "-o", T / "tree.exe", HERE / "tree.c", "-luser32"], check=True)
 seen, unseen = [[l.strip() for l in part.splitlines() if l.strip() and l[0] != "#"] for part in (HERE.parent / "apps/gui.txt").read_text().split("# 안 본 문제\n")]
 blind = "--held" in sys.argv or "--blind" in sys.argv
 if "--blind" in sys.argv:

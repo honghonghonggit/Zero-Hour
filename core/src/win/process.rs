@@ -13,6 +13,12 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 const STACK: (u32, u32) = (0x0010_0000, 0x000f_0000);
+/// 스택을 1MB보다 넉넉히 달라고 적어 둔 exe의 스택이 끝나는 자리. 함수 하나가 512KB를 쓰는 프로그램도 있다.
+const DEEP: u32 = 0x3000_0000;
+/// 실행 파일이 바라는 스택의 크기. 앞부분만 있으면 읽을 수 있다.
+pub fn stack_size(head: impl Fn(u32) -> Option<u32>) -> u32 {
+    head(0x3c).and_then(|pe| head(pe + 24 + 72)).unwrap_or(0).min(0x0200_0000).next_multiple_of(0x10000)
+}
 const START_CODE: u32 = 0x0020_0000;
 const ENV: u32 = 0x0021_0000;
 /// 64비트의 TEB는 두 쪽을 차지한다
@@ -139,7 +145,9 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
     held.into_iter().for_each(|o| k.grab(o));
 
     const RW: u8 = mem::R | mem::W;
-    m.map(STACK.0, STACK.1, RW);
+    let want = stack_size(|a| Some(u32::from_le_bytes(s.exe.get(a as usize..a as usize + 4)?.try_into().unwrap())));
+    let stack = if want > 0x0010_0000 { (DEEP - want, want) } else { STACK };
+    m.map(stack.0, stack.1, RW);
     m.map(teb, PEB + 0x1000 - teb, RW);
     // 윈도우 함수의 첫 다섯 바이트를 옮겨 두고 그 자리에 자기 코드로 가는 jmp를 심는(후킹) 프로그램이 있다.
     // 그래서 자리마다 "mov eax, 번호; ret 인자"처럼 보이는 바이트를 깔아 둔다. 해독기가 이 자리들을 알아본다(decode.rs).
@@ -169,7 +177,7 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
     (k.cmd_a, k.cmd_w, k.env_a, k.env_w) = (a, b, c, d);
 
     let w = |m: &mut Mem, a: u32, v: u32| m.poke(a, &v.to_le_bytes());
-    k.fill_teb(m, teb, STACK, tid, PEB);
+    k.fill_teb(m, teb, stack, tid, PEB);
     // 주소가 들어가는 칸. 64비트에서는 여덟 바이트다
     let cell = |k: &Kernel, m: &mut Mem, a: u32, v: u32| m.poke(a, &k.cell_bytes(v));
     cell(k, m, PEB + k.pick(at::HEAP), 0x0030_0000);
@@ -205,7 +213,7 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
 
     // 실행 파일을 먼저 올려야 원하는 주소를 차지한다. 기대는 DLL은 따라 올라온다.
     let mut inits = vec![];
-    k.threads.push(Thread::new(k.proc, tid, teb, STACK, obj));
+    k.threads.push(Thread::new(k.proc, tid, teb, stack, obj));
     let base = pe::add(m, k, exe, &s.path, &mut inits)?;
     let entry = k.modules[0].entry;
     k.procs[k.proc].image = (base, k.modules[0].size);
@@ -261,7 +269,7 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
 
     let mut cpu = k.new_cpu(teb);
     cpu.eip = START_CODE;
-    cpu.r[ESP] = (STACK.0 + STACK.1 - 0x100) as u64;
+    cpu.r[ESP] = (stack.0 + stack.1 - 0x100) as u64;
     cpu.r[EBP] = cpu.r[ESP];
     cpu.r[EBX] = PEB as u64; // 잠든 채로 켠 프로그램의 PEB를 여기서 찾는 코드가 있다
     cpu.r[EAX] = k.widen(entry);
@@ -811,6 +819,17 @@ fn process32<const W: bool, const FIRST: bool>(x: &mut Ctx) -> R {
     x.out_s::<W>(a + b.len() as u32, 260, &p.2)?;
     Ok(TRUE)
 }
+/// 스레드 목록. 이 PC에서 도는 프로그램의 것만 적는다.
+fn thread32<const FIRST: bool>(x: &mut Ctx) -> R {
+    let a = x.a(1)?;
+    let last = x.m.read(a + 8, 4)?;
+    let v: Vec<(u32, u32)> = x.k.threads.iter().filter(|t| t.state != TState::Dead).map(|t| (t.id, x.k.procs[t.proc].pid)).collect();
+    let at = if FIRST { 0 } else { v.iter().position(|t| t.0 == last).map_or(v.len(), |i| i + 1) };
+    let Some(&(id, pid)) = v.get(at) else { return Ok(x.err(18)) };
+    let size = x.m.read(a, 4)?;
+    x.lay(a, "ddddddd", &[size, 0, id, pid, 8, 0, 0])?;
+    Ok(TRUE)
+}
 /// 불러온 DLL 목록. 앞서 어디까지 봤는지는 받은 칸에 적힌 주소로 안다.
 fn module32<const W: bool, const FIRST: bool>(x: &mut Ctx) -> R {
     let a = x.a(1)?;
@@ -909,6 +928,13 @@ pub const PROCESS: &[Api] = apis! { "kernel32.dll";
     Process32NextW 2 process32::<true, false>;
     Process32First 2 process32::<false, true>;
     Process32Next 2 process32::<false, false>;
+    Thread32First 2 thread32::<true>;
+    Thread32Next 2 thread32::<false>;
+    // 힙은 하나이고 속은 보여 주지 않는다
+    Heap32ListFirst 2 |x| { let a = x.a(1)?; let v = [x.m.read(a, 4)?, x.k.pid(), 0x0030_0000, 1]; x.lay(a, "pdpd", &v)?; Ok(TRUE) };
+    Heap32ListNext 2 |x| Ok(x.err(18));
+    Heap32First 3 |x| Ok(x.err(18));
+    Heap32Next 1 |x| Ok(x.err(18));
     Module32FirstW 2 module32::<true, true>;
     Module32NextW 2 module32::<true, false>;
     Module32First 2 module32::<false, true>;

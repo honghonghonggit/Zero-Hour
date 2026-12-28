@@ -12,9 +12,9 @@ int K SHCreateDirectoryExW(u32, const wch *, void *);
 typedef struct { const wch *head, *name, *more; u32 icon; } About;
 static int STD about_proc(u32 h, u32 m, u32 a, u32 b) {
   static u32 big;
-  About *t = (About *)GetWindowLongW(h, 8);
+  About *t = (About *)GetWindowLongW(h, DLG_USER);
   switch (m) {
-    case 0x110: t = (About *)b; SetWindowLongW(h, 8, b); { u32 f[23] = {-26, 0, 0, 0, 700}; put_text((wch *)(f + 7), L"Tahoma", 32); big = CreateFontIndirectW(f); } return 1;
+    case 0x110: t = (About *)b; SetWindowLongW(h, DLG_USER, b); { u32 f[23] = {-26, 0, 0, 0, 700}; put_text((wch *)(f + 7), L"Tahoma", 32); big = CreateFontIndirectW(f); } return 1;
     case 0xf: {
       Paint p; u32 dc = BeginPaint(h, &p), f = SendMessageW(h, 0x31, 0, 0); Rect c; GetClientRect(h, &c); Rect top = {0, 0, c.r, 76}; fill(dc, top, 0x14233f); Rect r = {24, 0, c.r, 76}; text(dc, big, 0xffffff, L"Zero-Hour PC", r, 0x24); r = (Rect){0, 0, c.r - 24, 76}; text(dc, f, 0x9fb4dd, L"가짜 윈도우", r, 0x26);
       if (t->icon) DrawIconEx(dc, 24, 96, t->icon, 32, 32, 0, 0, 3);

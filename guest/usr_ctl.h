@@ -68,7 +68,7 @@ static u32 STD button_proc(u32 h, u32 m, u32 a, u32 b) {
     case 0x14: return 1;
     case 0x84: if (t == 7) return -1; break;
     case 0x201: case 0x203: if (t == 7) return 0; SetFocus(h); if (W(h) != w) return 0; SetCapture(h); BS(w) |= 4 | 0x20; InvalidateRect(h, NULL, 0); if (m == 0x203 && (t == 11 || t == 8 || t == 4 || w->style & 0x4000)) command(w, 5); return 0;
-    case 0x200: if (!(BS(w) & 0x10) && t != 7) { BS(w) |= 0x10; u32 e[4] = {16, 2, h}; TrackMouseEvent(e); InvalidateRect(h, NULL, 0); } if (GetCapture() == h && BS(w) & 0x20) { Rect r; GetClientRect(h, &r); int in = in_rect(&r, LO(b), HI(b)); if (in != !!(BS(w) & 4)) { BS(w) ^= 4; InvalidateRect(h, NULL, 0); } } return 0;
+    case 0x200: if (!(BS(w) & 0x10) && t != 7) { BS(w) |= 0x10; Track e = {sizeof e, 2, h}; TrackMouseEvent(&e); InvalidateRect(h, NULL, 0); } if (GetCapture() == h && BS(w) & 0x20) { Rect r; GetClientRect(h, &r); int in = in_rect(&r, LO(b), HI(b)); if (in != !!(BS(w) & 4)) { BS(w) ^= 4; InvalidateRect(h, NULL, 0); } } return 0;
     case 0x2a3: BS(w) &= ~0x10; InvalidateRect(h, NULL, 0); return 0;
     case 0x202: if (BS(w) & 0x20) { int in = BS(w) & 4; BS(w) &= ~0x24; ReleaseCapture(); InvalidateRect(h, NULL, 0); if (in && W(h) == w) click(w); } return 0;
     case 0x100: if (a == 32 && !(BS(w) & 4)) { BS(w) |= 4; InvalidateRect(h, NULL, 0); } return 0;

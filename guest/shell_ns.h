@@ -116,12 +116,12 @@ static u32 STD list_drop(List *l) { u32 n = --l->refs; if (!n) { for (u32 i = 0;
 static u32 STD list_next(List *l, u32 n, u16 **o, u32 *got) { u32 k = 0; while (k < n && l->i < l->n) o[k++] = il_dup(l->v[l->i++]); if (got) *got = k; return k == n ? 0 : 1; }
 static u32 STD list_skip(List *l, u32 n) { l->i += n; if (l->i > l->n) { l->i = l->n; return 1; } return 0; }
 static u32 STD list_reset(List *l) { l->i = 0; return 0; }
-static u32 STD list_clone(List *l, List **o) { *o = alloc(sizeof(List) + 4 * l->n); **o = *l; (*o)->refs = 1; for (u32 i = 0; i < l->n; i++) (*o)->v[i] = il_dup(l->v[i]); return 0; }
+static u32 STD list_clone(List *l, List **o) { *o = alloc(sizeof(List) + sizeof *l->v * l->n); **o = *l; (*o)->refs = 1; for (u32 i = 0; i < l->n; i++) (*o)->v[i] = il_dup(l->v[i]); return 0; }
 static void *LIST[] = {list_query, com_add, list_drop, list_next, list_skip, list_reset, list_clone};
 static int bigger(const u16 *a, const u16 *b) { return il_cmp(a, b) > 0; }
 static u32 STD dir_enum(Dir *d, u32 h, u32 flags, List **o) {
-  u32 cap = 16; List *l = alloc(sizeof *l + 4 * cap); l->vt = LIST; l->refs = 1; wch p[320]; Found f; int nfolder = 0;
-  #define ADD_(x) do { if (l->n == cap) l = resize(l, sizeof *l + 4 * (cap *= 2)); l->v[l->n++] = x; } while (0)
+  u32 cap = 16; List *l = alloc(sizeof *l + sizeof *l->v * cap); l->vt = LIST; l->refs = 1; wch p[320]; Found f; int nfolder = 0;
+  #define ADD_(x) do { if (l->n == cap) l = resize(l, sizeof *l + sizeof *l->v * (cap *= 2)); l->v[l->n++] = x; } while (0)
   if (!*d->at && flags & 0x20) ADD_(il_item(K_PC, L"", 0));
   if (*d->at && !il_path(d->at, p)) { if (flags & 0x20) ADD_(il_item(K_NAME, L"C:\\", 3)); }
   else if (il_path(d->at, p)) {
@@ -333,6 +333,15 @@ u32 API ExtractAssociatedIconA(u32 inst, char *p, u16 *i) { wch *w = wide(p); u3
 u32 API DuplicateIcon(u32 inst, u32 h) { return CopyIcon(h); }
 static u32 STD pull_icons(Pull *p, const void *f, int i, uptr *big, uptr *small, u32 size) { int b = LO(size) ? LO(size) : 32, s = size >> 16 ? size >> 16 : 16; if (big) *big = p->path[0] ? file_icon(p->path, I_APP, b) : own_icon(p->idx, b); if (small) *small = p->path[0] ? file_icon(p->path, I_APP, s) : own_icon(p->idx, s); return 0; }
 int API Shell_GetImageLists(uptr *big, uptr *small) { if (big) *big = image_list(0); if (small) *small = image_list(1); return 1; }
+/** 정해진 그림 하나. 번호는 SIID_…이고 우리에게 없는 것은 보통 문서 그림으로 준다. */
+typedef struct { u32 size; uptr icon; int index, id; wch path[260]; } Stock;
+u32 API SHGetStockIconInfo(u32 id, u32 f, Stock *o) {
+  int k = id == 2 || id == 137 ? I_APP : id == 3 ? I_DIR : id == 4 ? I_OPEN : id >= 7 && id <= 11 ? I_DISK : id == 15 ? I_PC : I_DOC;
+  if (id > 180 || o->size != sizeof *o) return 0x80070057;
+  put_text(o->path, L"C:\\Windows\\System32\\shell32.dll", 260); o->id = -(k + 1); o->index = f & 0x4000 ? k : 0; o->icon = 0;
+  if (f & 0x100) o->icon = id >= 77 && id <= 80 ? LoadIconW(0, (wch *)(id == 78 ? 32515 : id == 79 ? 32516 : id == 80 ? 32513 : 32518)) : own_icon(k, f & 1 ? 16 : 32); // 방패, 경고, 알림, 오류
+  return 0;
+}
 u32 API SHGetImageList(int size, const void *g, uptr *o) { *o = image_list(size == 1); return *o ? 0 : FAILED_; }
 int API SHMapPIDLToSystemImageListIndex(Dir *d, const u16 *p, int *open) { u16 *q = d ? il_join(d->at, p) : il_dup(p); int i = icon_index(q, 0); if (open) *open = icon_index(q, 1); release(q); return i; }
 
@@ -385,9 +394,9 @@ static void tv_open(Pick *k, u32 item) { // 처음 펼칠 때 채운다
   list_drop(l); dir_drop(d);
 }
 static int STD pick_proc(u32 h, u32 m, u32 a, u32 b) {
-  Pick *k = (Pick *)GetWindowLongW(h, 8);
+  Pick *k = (Pick *)GetWindowLongW(h, DLG_USER);
   if (m == 0x110) {
-    k = (Pick *)b; SetWindowLongW(h, 8, b); k->tree = GetDlgItem(h, 100); SendMessageW(k->tree, 0x1109, 0, image_list(1));
+    k = (Pick *)b; SetWindowLongW(h, DLG_USER, b); k->tree = GetDlgItem(h, 100); SendMessageW(k->tree, 0x1109, 0, image_list(1));
     u16 *top = k->b->root ? il_dup(k->b->root) : il_item(K_PC, L"", 0); u32 r = tv_put(k, 0xffff0000, top); SendMessageW(k->tree, 0x1102, 2, r); SendMessageW(k->tree, 0x110b, 9, r);
     if (k->b->tell) k->b->tell(h, 1, 0, k->b->arg);
     return 1;

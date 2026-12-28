@@ -48,7 +48,7 @@ u32 API GetThemeDocumentationProperty(const wch *f, const wch *k, wch *o, int n)
 typedef struct { u32 dc, mem, bmp, old, *bits; Rect r; } Buf;
 u32 API BufferedPaintInit(void) { return 0; }
 u32 API BufferedPaintUnInit(void) { return 0; }
-Buf *API BeginBufferedPaint(u32 dc, const Rect *r, u32 k, const void *p, u32 *o) {
+Buf *API BeginBufferedPaint(u32 dc, const Rect *r, u32 k, const void *p, uptr *o) {
   int w = r->r - r->l, h = r->b - r->t, info[10] = {40, w, -h, 1 | 32 << 16}; Buf *b = alloc(sizeof *b);
   *o = 0;
   if (w <= 0 || h <= 0) { release(b); return NULL; }
@@ -65,4 +65,17 @@ u32 API BufferedPaintSetAlpha(Buf *b, const Rect *r, u8 a) { Rect all = b->r, c 
 u32 API BufferedPaintClear(Buf *b, const Rect *r) { Rect all = b->r, c = r ? *r : all; if (cross(&c, &c, &all)) for (int y = c.t; y < c.b; y++) memset(&b->bits[(y - all.t) * (all.r - all.l) + c.l - all.l], 0, 4 * (c.r - c.l)); return 0; }
 int API BufferedPaintRenderAnimation(u32 h, u32 dc) { return 0; }
 u32 API BufferedPaintStopAllAnimations(u32 h) { return 0; }
+// ---- 번호로만 부르는 어두운 화면 함수 (uxtheme.def) ----
+// 밝은 화면으로 고른 윈도우처럼 답한다.
+u32 API OpenNcThemeData(u32 h, const wch *c) { return 0; }
+void API RefreshImmersiveColorPolicyState(void) {}
+int API GetIsImmersiveColorUsingHighContrast(u32 k) { return 0; }
+int API ShouldAppsUseDarkMode(void) { return 0; }
+int API ShouldSystemUseDarkMode(void) { return 0; }
+int API AllowDarkModeForWindow(u32 h, int on) { return 0; }
+int API IsDarkModeAllowedForWindow(u32 h) { return 0; }
+static u32 dark_mode;
+u32 API SetPreferredAppMode(u32 k) { u32 was = dark_mode; dark_mode = k; return was; }
+int API IsDarkModeAllowedForApp(void) { return dark_mode == 1 || dark_mode == 2; }
+void API FlushMenuThemes(void) {}
 int API DllMain(void *h, u32 why, void *r) { return 1; }

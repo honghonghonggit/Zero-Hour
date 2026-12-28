@@ -211,7 +211,7 @@ void API RtlUnwindEx(uptr to, uptr target, Rec *r, uptr ret, Context *c, void *h
       ((Handler)h)(r, d.frame, c, &d);
     }
     if (d.frame == to) break;
-    *c = next;
+    memcpy(c, &next, 0x300); // 실제 윈도우도 xmm까지만 적는다. 프리 파스칼은 그 뒤가 짧은 묶음을 건넨다
   }
   c->rax = ret; c->rip = target;
   RtlRestoreContext(c, r);

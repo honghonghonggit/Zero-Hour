@@ -142,6 +142,8 @@ int API TabbedTextOutW(u32 dc, int x, int y, const wch *s, int n, int nt, const 
 u32 API GetTabbedTextExtentW(u32 dc, const wch *s, int n, int nt, const int *t) { return tabbed(dc, 0, 0, s, n, nt, t, 0, 0); }
 int API TabbedTextOutA(u32 dc, int x, int y, const char *s, int n, int nt, const int *t, int org) { wch *w = alloc(2 * n + 2); n = MultiByteToWideChar(0, 0, s, n, w, n); int r = tabbed(dc, x, y, w, n, nt, t, org, 1); release(w); return r; }
 u32 API GetTabbedTextExtentA(u32 dc, const char *s, int n, int nt, const int *t) { wch *w = alloc(2 * n + 2); n = MultiByteToWideChar(0, 0, s, n, w, n); int r = tabbed(dc, 0, 0, w, n, nt, t, 0, 0); release(w); return r; }
+int API GrayStringW(u32, u32, void *, u32, int, int, int, int, int);
+int API GrayStringA(u32 dc, u32 br, void *f, uptr l, int n, int x, int y, int w, int h) { wch *t = wide((char *)l); GrayStringW(dc, br, f, (u32)t, 0, x, y, w, h); release(t); return 1; }
 int API GrayStringW(u32 dc, u32 br, void *f, u32 l, int n, int x, int y, int w, int h) { u32 o = SetTextColor(dc, rgb(C_DIM)); ExtTextOutW(dc, x, y, 0, NULL, (wch *)l, n ? n : lenw((wch *)l), NULL); SetTextColor(dc, o); return 1; }
 int API DrawStateW(u32 dc, u32 br, void *f, u32 l, u32 n, int x, int y, int w, int h, u32 k) {
   int t = k & 15, off = k & 0x20;

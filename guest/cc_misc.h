@@ -1,19 +1,19 @@
 // 창 갈아끼우기, 속성 시트, 배열 도우미, 나머지 부품
 
 typedef u32 (STD *SubProc)(u32, u32, u32, u32, u32, u32);
-typedef struct SubItem { struct SubItem *next; SubProc f; u32 id, data; int dead; } SubItem;
+typedef struct SubItem { struct SubItem *next; SubProc f; uptr id, data; int dead; } SubItem;
 typedef struct { u32 old; SubItem *v; SubItem *at; int depth; } Subs;
-static u32 STD sub_main(u32 h, u32 m, u32 a, u32 b) {
+static uptr STD sub_main(u32 h, u32 m, uptr a, uptr b) {
   Subs *s = (Subs *)GetPropW(h, L"ZhSubclass"); if (!s) return DefWindowProcW(h, m, a, b);
-  SubItem *was = s->at, *f = s->v; while (f && f->dead) f = f->next; s->at = f; s->depth++; u32 old = s->old, r = f ? f->f(h, m, a, b, f->id, f->data) : CallWindowProcW(old, h, m, a, b);
+  SubItem *was = s->at, *f = s->v; while (f && f->dead) f = f->next; s->at = f; s->depth++; u32 old = s->old; uptr r = f ? f->f(h, m, a, b, f->id, f->data) : (CallWindowProcW)(old, h, m, a, b);
   if (m == 0x82) return r; if (GetPropW(h, L"ZhSubclass") != (u32)s) return r; s->at = was; s->depth--;
   if (!s->depth) for (SubItem **p = &s->v; *p; ) if ((*p)->dead) { SubItem *d = *p; *p = d->next; release(d); } else p = &(*p)->next; return r;
 }
-u32 API DefSubclassProc(u32 h, u32 m, u32 a, u32 b) { Subs *s = (Subs *)GetPropW(h, L"ZhSubclass"); if (!s) return DefWindowProcW(h, m, a, b); SubItem *was = s->at, *f = was ? was->next : NULL; while (f && f->dead) f = f->next; u32 r; if (f) { s->at = f; r = f->f(h, m, a, b, f->id, f->data); } else r = CallWindowProcW(s->old, h, m, a, b); if (m != 0x82) s->at = was; return r; }
-int API SetWindowSubclass(u32 h, void *f, u32 id, u32 data) { Subs *s = (Subs *)GetPropW(h, L"ZhSubclass"); if (!s) { s = alloc(sizeof *s); SetPropW(h, L"ZhSubclass", (u32)s); s->old = SetWindowLongW(h, -4, (u32)sub_main); } for (SubItem *i = s->v; i; i = i->next) if (i->f == f && i->id == id && !i->dead) { i->data = data; return 1; } SubItem *n = alloc(sizeof *n); *n = (SubItem){s->v, f, id, data}; s->v = n; return 1; }
-int API GetWindowSubclass(u32 h, void *f, u32 id, u32 *data) { Subs *s = (Subs *)GetPropW(h, L"ZhSubclass"); for (SubItem *i = s ? s->v : NULL; i; i = i->next) if (i->f == f && i->id == id && !i->dead) { if (data) *data = i->data; return 1; } if (data) *data = 0; return 0; }
+uptr API DefSubclassProc(u32 h, u32 m, uptr a, uptr b) { Subs *s = (Subs *)GetPropW(h, L"ZhSubclass"); if (!s) return DefWindowProcW(h, m, a, b); SubItem *was = s->at, *f = was ? was->next : NULL; while (f && f->dead) f = f->next; uptr r; if (f) { s->at = f; r = f->f(h, m, a, b, f->id, f->data); } else r = (CallWindowProcW)(s->old, h, m, a, b); if (m != 0x82) s->at = was; return r; }
+int API SetWindowSubclass(u32 h, void *f, u32 id, uptr data) { Subs *s = (Subs *)GetPropW(h, L"ZhSubclass"); if (!s) { s = alloc(sizeof *s); SetPropW(h, L"ZhSubclass", (u32)s); s->old = SetWindowLongW(h, -4, (u32)sub_main); } for (SubItem *i = s->v; i; i = i->next) if (i->f == f && i->id == id && !i->dead) { i->data = data; return 1; } SubItem *n = alloc(sizeof *n); *n = (SubItem){s->v, f, id, data}; s->v = n; return 1; }
+int API GetWindowSubclass(u32 h, void *f, u32 id, uptr *data) { Subs *s = (Subs *)GetPropW(h, L"ZhSubclass"); for (SubItem *i = s ? s->v : NULL; i; i = i->next) if (i->f == f && i->id == id && !i->dead) { if (data) *data = i->data; return 1; } if (data) *data = 0; return 0; }
 int API RemoveWindowSubclass(u32 h, void *f, u32 id) { Subs *s = (Subs *)GetPropW(h, L"ZhSubclass"); for (SubItem *i = s ? s->v : NULL; i; i = i->next) if (i->f == f && i->id == id && !i->dead) { i->dead = 1; return 1; } return 0; }
-int API _TrackMouseEvent(u32 *p) { return TrackMouseEvent(p); }
+int API _TrackMouseEvent(Track *p) { return TrackMouseEvent(p); }
 
 // ---- 늘어나는 배열 ----
 
@@ -22,17 +22,17 @@ typedef struct { int n; u8 *v; int cap, size, step; } Dsa;
 Dpa *API DPA_Create(int g) { Dpa *d = alloc(sizeof *d); d->step = g; return d; }
 Dpa *API DPA_CreateEx(int g, void *h) { return DPA_Create(g); }
 int API DPA_Destroy(Dpa *d) { if (d) { release(d->v); release(d); } return 1; }
-int API DPA_Grow(Dpa *d, int n) { if (n > d->cap) { d->cap = MAX(n, d->cap * 2 + 8); d->v = resize(d->v, 4 * d->cap); } return 1; }
-int API DPA_InsertPtr(Dpa *d, int i, void *p) { if (!d || i < 0) return -1; if (i > d->n) i = d->n; DPA_Grow(d, d->n + 1); memmove(d->v + i + 1, d->v + i, 4 * (d->n - i)); d->v[i] = p; d->n++; return i; }
+int API DPA_Grow(Dpa *d, int n) { if (n > d->cap) { d->cap = MAX(n, d->cap * 2 + 8); d->v = resize(d->v, sizeof *d->v * d->cap); } return 1; }
+int API DPA_InsertPtr(Dpa *d, int i, void *p) { if (!d || i < 0) return -1; if (i > d->n) i = d->n; DPA_Grow(d, d->n + 1); memmove(d->v + i + 1, d->v + i, sizeof *d->v * (d->n - i)); d->v[i] = p; d->n++; return i; }
 int API DPA_SetPtr(Dpa *d, int i, void *p) { if (!d || i < 0) return 0; DPA_Grow(d, i + 1); d->v[i] = p; if (i >= d->n) d->n = i + 1; return 1; }
 void *API DPA_GetPtr(Dpa *d, int i) { return d && i >= 0 && i < d->n ? d->v[i] : NULL; }
 int API DPA_GetPtrIndex(Dpa *d, void *p) { for (int i = 0; d && i < d->n; i++) if (d->v[i] == p) return i; return -1; }
-void *API DPA_DeletePtr(Dpa *d, int i) { if (!d || i < 0 || i >= d->n) return NULL; void *p = d->v[i]; d->n--; memmove(d->v + i, d->v + i + 1, 4 * (d->n - i)); return p; }
+void *API DPA_DeletePtr(Dpa *d, int i) { if (!d || i < 0 || i >= d->n) return NULL; void *p = d->v[i]; d->n--; memmove(d->v + i, d->v + i + 1, sizeof *d->v * (d->n - i)); return p; }
 int API DPA_DeleteAllPtrs(Dpa *d) { if (d) d->n = 0; return 1; }
-Dpa *API DPA_Clone(Dpa *s, Dpa *d) { if (!d) d = DPA_Create(s->step); DPA_Grow(d, s->n); memcpy(d->v, s->v, 4 * s->n); d->n = s->n; return d; }
+Dpa *API DPA_Clone(Dpa *s, Dpa *d) { if (!d) d = DPA_Create(s->step); DPA_Grow(d, s->n); memcpy(d->v, s->v, sizeof *d->v * s->n); d->n = s->n; return d; }
 void API DPA_EnumCallback(Dpa *d, void *f, void *p) { for (int i = 0; d && i < d->n; i++) if (!((int(STD *)(void *, void *))f)(d->v[i], p)) return; }
 void API DPA_DestroyCallback(Dpa *d, void *f, void *p) { DPA_EnumCallback(d, f, p); DPA_Destroy(d); }
-static void dpa_sort(void **v, void **t, int n, void *cb, u32 p) { if (n < 2) return; int m = n / 2, i = 0, j = m, k = 0; dpa_sort(v, t, m, cb, p); dpa_sort(v + m, t, n - m, cb, p); while (i < m && j < n) t[k++] = ((int(STD *)(void *, void *, u32))cb)(v[i], v[j], p) <= 0 ? v[i++] : v[j++]; while (i < m) t[k++] = v[i++]; while (j < n) t[k++] = v[j++]; memcpy(v, t, 4 * n); }
+static void dpa_sort(void **v, void **t, int n, void *cb, u32 p) { if (n < 2) return; int m = n / 2, i = 0, j = m, k = 0; dpa_sort(v, t, m, cb, p); dpa_sort(v + m, t, n - m, cb, p); while (i < m && j < n) t[k++] = ((int(STD *)(void *, void *, u32))cb)(v[i], v[j], p) <= 0 ? v[i++] : v[j++]; while (i < m) t[k++] = v[i++]; while (j < n) t[k++] = v[j++]; memcpy(v, t, sizeof *v * n); }
 int API DPA_Sort(Dpa *d, void *cb, u32 p) { if (!d) return 0; void **t = alloc(sizeof *t * (d->n + 1)); dpa_sort(d->v, t, d->n, cb, p); release(t); return 1; }
 int API DPA_Search(Dpa *d, void *q, int from, void *cb, u32 p, u32 f) { if (!d) return -1; int (STD *c)(void *, void *, u32) = cb; if (f & 1) { int lo = 0, hi = d->n; while (lo < hi) { int m = (lo + hi) / 2; if (c(q, d->v[m], p) > 0) lo = m + 1; else hi = m; } if (lo < d->n && !c(q, d->v[lo], p)) return lo; return f & 6 ? lo : -1; } for (int i = MAX(0, from); i < d->n; i++) if (!c(q, d->v[i], p)) return i; return -1; }
 Dsa *API DSA_Create(int size, int g) { Dsa *d = alloc(sizeof *d); d->size = size; d->step = g; return d; }
@@ -54,19 +54,21 @@ int API Str_GetPtrW(const wch *s, wch *d, int n) { if (!d) return lenw(s) + 1; p
 
 // ---- 속성 시트 ----
 
-typedef struct { u32 magic, dlg, own; int changed, made; u32 raw[20]; wch *title; int uni, cx, cy; } Page_;
+typedef struct { u32 magic, dlg, own; int changed, made; u32 raw[20]; RAW full[20]; wch *title; int uni, cx, cy; } Page_; // full은 64비트 프로그램에 돌려줄 원래 모양
 typedef struct { Page_ *v[64]; int n, cur, wizard, done, result, modal, uni; u32 h, tab, flags, parent, inst; Rect area; void *cb; wch *cap; int start; u32 btn[5]; } Sheet;
 #define PAGE 0x50414745
-static Page_ *page_of(const u32 *p, int uni) { Page_ *g = alloc(sizeof *g); g->magic = PAGE; g->uni = uni; memcpy(g->raw, p, MIN(p[0], sizeof g->raw)); if (p[1] & 8 && p[5]) { if (IS_ID(p[5])) { wch t[128] = {0}; LoadStringW(p[2], p[5], t, 128); g->title = copy_of(t); } else g->title = take_text((void *)p[5], uni); } if (!(p[1] & 1) && !uni && !IS_ID(p[3])) g->own = g->raw[3] = (u32)wide((char *)p[3]); return g; }
+#define PROPPAGE "#dppppppppppppp"
+#define PROPHEAD "#dppppddpppppp"
+static Page_ *page_of(const u32 *p, int uni) { Page_ *g = alloc(sizeof *g); KEEP(g->full, p); NARROW(p, PROPPAGE); g->magic = PAGE; g->uni = uni; memcpy(g->raw, p, MIN(p[0], sizeof g->raw)); if (p[1] & 8 && p[5]) { if (IS_ID(p[5])) { wch t[128] = {0}; LoadStringW(p[2], p[5], t, 128); g->title = copy_of(t); } else g->title = take_text((void *)p[5], uni); } if (!(p[1] & 1) && !uni && !IS_ID(p[3])) g->own = g->raw[3] = (u32)wide((char *)p[3]); return g; }
 u32 API CreatePropertySheetPageW(const u32 *p) { return (u32)page_of(p, 1); }
 u32 API CreatePropertySheetPageA(const u32 *p) { return (u32)page_of(p, 0); }
 int API DestroyPropertySheetPage(u32 h) { Page_ *g = (Page_ *)h; if (g && g->magic == PAGE) { release(g->title); release((void *)g->own); release(g); } return 1; }
 static const u32 *page_tpl(Page_ *g, u32 *size) { if (g->raw[1] & 1) { *size = 0; return (u32 *)g->raw[3]; } void *r = FindResourceW(g->raw[2], (wch *)g->raw[3], (wch *)5); if (!r) return NULL; *size = SizeofResource(g->raw[2], r); return LoadResource(g->raw[2], r); }
-static u32 sheet_say(Sheet *s, int i, int code, u32 l) { if (i < 0 || i >= s->n || !s->v[i]->dlg) return 0; u32 n[4] = {s->h, 0, code, l}; SetWindowLongW(s->v[i]->dlg, 0, 0); SendMessageW(s->v[i]->dlg, 0x4e, 0, (u32)n); return GetWindowLongW(s->v[i]->dlg, 0); }
+static u32 sheet_say(Sheet *s, int i, int code, u32 l) { if (i < 0 || i >= s->n || !s->v[i]->dlg) return 0; struct { Notify n; uptr l; } n = {{s->h, 0, code}, l}; SetWindowLongW(s->v[i]->dlg, 0, 0); SendMessageW(s->v[i]->dlg, 0x4e, 0, (u32)&n); return GetWindowLongW(s->v[i]->dlg, 0); }
 static void sheet_make(Sheet *s, int i) {
   Page_ *g = s->v[i]; if (g->dlg) return; u32 size; const u16 *t = (u16 *)page_tpl(g, &size); if (!t) return; if (!size) size = 8192; u16 *c = alloc(size + 64); memcpy(c, t, size); int ex = c[0] == 1 && c[1] == 0xffff; u32 *st = (u32 *)(ex ? (u8 *)c + 12 : (u8 *)c), *xs = (u32 *)(ex ? (u8 *)c + 8 : (u8 *)c + 4); *st = *st & ~(0x80000000 | 0xc00000 | 0x80000 | 0x40000 | 0x30000 | VISIBLE | 0x80) | CHILD | 0x400; *xs |= 0x10000;
-  if (g->raw[1] & 0x80 && g->raw[8]) ((u32(STD *)(u32, u32, u32 *))g->raw[8])(0, 2, g->raw);
-  g->dlg = CreateDialogIndirectParamW(g->raw[2], c, s->h, (void *)g->raw[6], (u32)g->raw); release(c); if (!g->dlg) return; SetWindowPos(g->dlg, 0, s->area.l, s->area.t, s->area.r - s->area.l, s->area.b - s->area.t, 0x14);
+  if (g->raw[1] & 0x80 && g->raw[8]) ((u32(STD *)(u32, u32, void *))g->raw[8])(0, 2, FULL(g));
+  g->dlg = CreateDialogIndirectParamW(g->raw[2], c, s->h, (void *)g->raw[6], (u32)FULL(g)); release(c); if (!g->dlg) return; SetWindowPos(g->dlg, 0, s->area.l, s->area.t, s->area.r - s->area.l, s->area.b - s->area.t, 0x14);
 }
 static int sheet_go(Sheet *s, int i) {
   if (i < 0 || i >= s->n) return 0; int o = s->cur; if (o == i) return 1; if (o >= 0 && sheet_say(s, o, -201, 0)) { SendMessageW(s->tab, 0x130c, o, 0); return 0; }
@@ -92,14 +94,15 @@ static u32 STD sheet_proc(u32 h, u32 m, u32 a, u32 b) {
   }
   if (m >= 0x465 && m <= 0x480) switch (m - 0x400) {
     case 101: { int i = b ? -1 : (int)a; for (int k = 0; b && k < s->n; k++) if (s->v[k] == (Page_ *)b) i = k; return sheet_go(s, i); } case 104: for (int i = 0; i < s->n; i++) if (s->v[i]->dlg == a) s->v[i]->changed = 1; if (!(s->flags & 0x80)) EnableWindow(s->btn[2], 1); return 0; case 109: EnableWindow(s->btn[2], 0); return 0; case 105: case 106: case 107: return 0;
-    case 103: { Page_ *g = (Page_ *)b; s->v[s->n++] = g; u32 t[7] = {1, 0, 0, (u32)(g->title ? g->title : L"")}; SendMessageW(s->tab, 0x133e, s->n - 1, (u32)t); return 1; } case 108: for (int i = 0; i < s->n; i++) if (s->v[i]->dlg) { u32 r = SendMessageW(s->v[i]->dlg, m, a, b); if (r) return r; } return 0; case 110: return sheet_apply(s, 0);
+    case 103: { Page_ *g = (Page_ *)b; s->v[s->n++] = g; u32 t[7] = {1, 0, 0, (u32)(g->title ? g->title : L"")}; say(s->tab, 0x133e, s->n - 1, (u32)t); return 1; } case 108: for (int i = 0; i < s->n; i++) if (s->v[i]->dlg) { u32 r = SendMessageW(s->v[i]->dlg, m, a, b); if (r) return r; } return 0; case 110: return sheet_apply(s, 0);
     case 111: case 120: { wch *t = take_text((void *)b, m == 0x478); SetWindowTextW(h, t); release(t); return 0; } case 112: EnableWindow(s->btn[3], b & 1); EnableWindow(s->btn[4], !!(b & 0x32)); SetWindowTextW(s->btn[4], b & 4 ? L"Finish" : L"Next >"); SetWindowLongW(s->btn[4], -12, b & 4 ? 0x3025 : 0x3024); if (b & 4) EnableWindow(s->btn[4], 1); return 0;
     case 113: { static const u16 id[] = {0x3023, 0x3024, 0x3025, 1, 0x3021, 2, 9}; if (a < 7) SendMessageW(h, 0x111, id[a], 0); return 0; } case 115: SetWindowTextW(s->btn[4], (wch *)b); SetWindowLongW(s->btn[4], -12, 0x3025); return 0; case 116: return s->tab; case 117: return IsDialogMessageW(h, (Msg *)b); case 118: return s->done && !s->modal ? 0 : s->cur >= 0 ? s->v[s->cur]->dlg : 0; }
   return DefDlgProcW(h, m, a, b);
 }
 static int sheet(const u32 *p, int uni) {
+  NARROW(p, PROPHEAD);
   Sheet *s = alloc(sizeof *s); s->flags = p[1]; s->wizard = p[1] & 0x20 || p[1] & 0x1000000 || p[1] & 0x2000; s->modal = !(p[1] & 0x400); s->uni = uni; s->cur = -1; s->parent = p[2]; s->inst = p[3]; const u32 *q = (u32 *)p[8]; int start = p[7];
-  for (u32 i = 0; i < p[6] && i < 64; i++) { if (p[1] & 8) { s->v[i] = page_of(q, uni); q = (u32 *)((u8 *)q + q[0]); } else s->v[i] = (Page_ *)((u32 *)p[8])[i]; s->n++; }
+  for (u32 i = 0; i < p[6] && i < 64; i++) { if (p[1] & 8) { s->v[i] = page_of(q, uni); q = (u32 *)((u8 *)q + q[0]); } else s->v[i] = (Page_ *)(u32)((uptr *)p[8])[i]; s->n++; }
   int w = 0, hh = 0; Rect u = {0, 0, 4, 8}; for (int i = 0; i < s->n; i++) { u32 z; const u16 *t = (u16 *)page_tpl(s->v[i], &z); if (!t) continue; int ex = t[0] == 1 && t[1] == 0xffff; const i16 *k = (i16 *)((u8 *)t + (ex ? 22 : 14)); w = MAX(w, k[0]); hh = MAX(hh, k[1]); if (!s->v[i]->title) { // 제목은 틀에 적힌 것
       const u16 *c = (u16 *)((u8 *)t + (ex ? 26 : 18)); for (int e = 0; e < 2; e++) if (*c == 0xffff) c += 2; else { while (*c) c++; c++; } s->v[i]->title = copy_of(c); } }
   Rect d = {0, 0, w, hh}; w = MulDiv(d.r, 6, 4) ; hh = MulDiv(d.b, 13, 8); w = MAX(w, 330); int top = s->wizard ? 6 : 34, W_ = w + (s->wizard ? 12 : 22), H_ = top + hh + 52; 
@@ -107,14 +110,14 @@ static int sheet(const u32 *p, int uni) {
   wch cap[256] = {0}; if (p[1] & 0 || p[5]) { if (IS_ID(p[5])) LoadStringW(p[3], p[5], cap, 256); else { wch *c = take_text((void *)p[5], uni); put_text(cap, c, 200); release(c); } if (p[1] & 1) { wch o[256]; put_text(o, cap, 256); put_text(cap, o, 256); int n = lenw(cap); put_text(cap + n, L" Properties", 256 - n); } }
   u32 h = s->h = CreateWindowExW(0x10001, L"#32770", cap, 0x80c80000, 0, 0, W_ + 6, H_ + 31, s->parent, 0, s->inst, NULL); SetPropW(h, L"ZhSheet", (u32)s); SetWindowLongW(h, -4, (u32)sheet_proc);
   Rect r; if (s->parent && style(s->parent) & VISIBLE) GetWindowRect(s->parent, &r); else r = (Rect){0, 0, 1024, 768}; int x = MAX(0, MIN(1024 - W_ - 6, (r.l + r.r - W_) / 2)), y = MAX(0, MIN(768 - H_ - 31, (r.t + r.b - H_) / 2)); SetWindowPos(h, 0, x, y, 0, 0, 0x15);
-  s->tab = CreateWindowExW(0, L"SysTabControl32", NULL, CHILD | TABSTOP | (s->wizard ? 0 : VISIBLE), 6, 6, W_ - 12, H_ - 48, h, 0x3020, self, NULL); for (int i = 0; i < s->n; i++) { u32 v[7] = {1, 0, 0, (u32)(s->v[i]->title ? s->v[i]->title : L"")}; SendMessageW(s->tab, 0x133e, i, (u32)v); }
+  s->tab = CreateWindowExW(0, L"SysTabControl32", NULL, CHILD | TABSTOP | (s->wizard ? 0 : VISIBLE), 6, 6, W_ - 12, H_ - 48, h, 0x3020, self, NULL); for (int i = 0; i < s->n; i++) { u32 v[7] = {1, 0, 0, (u32)(s->v[i]->title ? s->v[i]->title : L"")}; say(s->tab, 0x133e, i, (u32)v); }
   s->area = (Rect){s->wizard ? 6 : 11, top, 0, 0}; s->area.r = s->area.l + w; s->area.b = top + hh;
   static const wch *const NAME[] = {L"OK", L"Cancel", L"Apply", L"< Back", L"Next >"}; static const u16 ID[] = {1, 2, 0x3021, 0x3023, 0x3024}; int bx = W_ - 6;
   static const u8 dlgord[] = {2, 1, 0}, wizord[] = {1, 4, 3}; for (int i = 0; i < 3; i++) { int e = s->wizard ? wizord[i] : dlgord[i]; if (e == 2 && p[1] & 0x80) continue; bx -= 80; s->btn[e] = CreateWindowExW(0, L"Button", NAME[e], CHILD | VISIBLE | TABSTOP | (e == 0 || e == 4 ? 1 : 0) | (e == 2 ? OFF : 0), bx, H_ - 34, 75, 25, h, ID[e], self, NULL); SendMessageW(s->btn[e], 0x30, face, 0); }
   if (p[1] & 0x100 && p[9]) ((int(STD *)(u32, u32, u32))p[9])(h, 1, 0);
   int dis = 0; if (s->modal && s->parent && !(style(s->parent) & OFF)) { EnableWindow(s->parent, 0); dis = 1; } sheet_go(s, MAX(0, MIN(start, s->n - 1))); ShowWindow(h, 5); if (!s->modal) return h;
   Msg m; while (!s->done && GetMessageW(&m, 0, 0, 0)) if (!IsDialogMessageW(h, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
-  if (dis) EnableWindow(s->parent, 1); int res = s->result; DestroyWindow(h); for (int i = 0; i < s->n; i++) { if (s->v[i]->raw[1] & 0x80 && s->v[i]->raw[8]) ((u32(STD *)(u32, u32, u32 *))s->v[i]->raw[8])(0, 1, s->v[i]->raw); DestroyPropertySheetPage((u32)s->v[i]); } release(s); return res;
+  if (dis) EnableWindow(s->parent, 1); int res = s->result; DestroyWindow(h); for (int i = 0; i < s->n; i++) { if (s->v[i]->raw[1] & 0x80 && s->v[i]->raw[8]) ((u32(STD *)(u32, u32, void *))s->v[i]->raw[8])(0, 1, FULL(s->v[i])); DestroyPropertySheetPage((u32)s->v[i]); } release(s); return res;
 }
 int API PropertySheetW(const u32 *p) { return sheet(p, 1); }
 int API PropertySheetA(const u32 *p) { return sheet(p, 0); }
@@ -152,7 +155,7 @@ static u32 STD link_proc(u32 h, u32 m, u32 a, u32 b) {
   Link *t = me(h); if (!t && m != 1) return DefWindowProcW(h, m, a, b);
   switch (m) { case 1: begin(h, b, sizeof(Link)); return 0; case 2: release(t); SetWindowLongW(h, 0, 0); return 0; case 0x14: return 1; case 0x30: t->b.font = a ? a : face; dirty(h); return 0; case 0xc: DefWindowProcW(h, m, a, b); dirty(h); return 1; case 0x87: return 1;
     case 0xf: case 0x318: { Buf B; u32 dc = buf_begin(&B, h, a); parent_fill(&t->b, dc, B.r); wch s[1024] = {0}; GetWindowTextW(h, s, 1024); wch *q = link_plain(s); int n = lenw(q) == lenw(s); text(dc, t->b.font, n ? C_INK : 0x1a56c4, q, B.r, 0x10); release(q); buf_end(&B, h); return 0; }
-    case 0x202: { u32 n[600] = {0}; tell(t, -2, n); return 0; } }
+    case 0x202: { u32 n[600] = {0}; NOTE_AS("Hd190"); tell(t, -2, n); return 0; } }
   return DefWindowProcW(h, m, a, b);
 }
 typedef struct { Base b; u32 key; } Hot;
@@ -212,10 +215,10 @@ int API FlatSB_SetScrollProp(u32 h, u32 i, int v, int r) { return 1; }
 int API FlatSB_GetScrollProp(u32 h, int i, int *v) { return 0; }
 u32 API GetMUILanguage(void) { return 0x409; }
 void API InitMUILanguage(u16 l) {}
-u32 API LoadIconMetric(u32 inst, const wch *n, int big, u32 *out) { *out = LoadImageW(inst, n, 1, big ? 32 : 16, big ? 32 : 16, 0); return *out ? 0 : 0x80070715; }
-u32 API LoadIconWithScaleDown(u32 inst, const wch *n, int cx, int cy, u32 *out) { *out = LoadImageW(inst, n, 1, cx, cy, 0); return *out ? 0 : 0x80070715; }
+u32 API LoadIconMetric(u32 inst, const wch *n, int big, uptr *out) { *out = LoadImageW(inst, n, 1, big ? 32 : 16, big ? 32 : 16, 0); return *out ? 0 : 0x80070715; }
+u32 API LoadIconWithScaleDown(u32 inst, const wch *n, int cx, int cy, uptr *out) { *out = LoadImageW(inst, n, 1, cx, cy, 0); return *out ? 0 : 0x80070715; }
 static const wch *task_text(u32 inst, const wch *s, wch *b) { if (!s) return L""; if (!IS_ID(s)) return s; b[0] = 0; LoadStringW(inst, (u32)s, b, 256); return b; }
 u32 API TaskDialog(u32 p, u32 inst, const wch *title, const wch *main, const wch *body, u32 btn, const wch *icon, int *out) { wch a[256], b[256], c[256], *t = alloc(8192); const wch *x = task_text(inst, main, b), *y = task_text(inst, body, c); put_text(t, x, 2000); int n = lenw(t); if (n && *y) { t[n++] = '\n'; t[n++] = '\n'; } put_text(t + n, y, 2000); u32 ty = btn & 2 ? (btn & 8 ? 3 : 4) : btn & 16 ? 5 : btn & 8 ? 1 : 0; int r = MessageBoxW(p, t, task_text(inst, title, a), ty | ((u32)icon == 0xffff ? 0x30 : (u32)icon == 0xfffe ? 0x10 : 0x40)); release(t); if (out) *out = r; return 0; }
-u32 API TaskDialogIndirect(const u32 *p, int *btn, int *radio, int *chk) { if (!p || *p != 96) return 0x80070057; if (radio) *radio = 0; if (chk) *chk = 0; return TaskDialog(p[1], p[2], (wch *)p[5], (wch *)p[7], (wch *)p[8], p[4], (wch *)p[6], btn); }
+u32 API TaskDialogIndirect(const u32 *p, int *btn, int *radio, int *chk) { if (!p || *p != PICK(96, 160)) return 0x80070057; NARROW(p, "dqqddqqqq"); if (radio) *radio = 0; if (chk) *chk = 0; return TaskDialog(p[1], p[2], (wch *)p[5], (wch *)p[7], (wch *)p[8], p[4], (wch *)p[6], btn); }
 u32 API DllGetVersion(u32 *p) { p[1] = 6; p[2] = 10; if (p[0] >= 20) { p[3] = 2600; p[4] = 2; } return 0; }
 u32 API DllInstall(int i, const wch *s) { return 0; }

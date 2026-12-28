@@ -8,7 +8,6 @@ use std::rc::Rc;
 /// S-1-5-21-…-1000. 가짜 PC의 사용자
 const SID: [u32; 7] = [0x0000_0501, 0x0500_0000, 21, 0x5a48, 0x2026, 0x1225, 1000];
 const NO_CLASS: u32 = 0x8004_0154;
-const NOT_IMPL: u32 = 0x8000_4001;
 /// 토큰이라는 손잡이
 pub const TOKEN: u32 = 0x5a48_0004;
 
@@ -204,9 +203,6 @@ pub const OLE32: &[Api] = apis! { "ole32.dll";
     RegisterDragDrop 2 |_| Ok(0);
     RevokeDragDrop 1 |_| Ok(0);
     DoDragDrop 4 |_| Ok(0x0004_0101);
-    OleSetClipboard 1 |_| Ok(NOT_IMPL);
-    OleGetClipboard 1 |_| Ok(NOT_IMPL);
-    OleFlushClipboard 0 |_| Ok(0);
 };
 /// 글자 앞쪽의 숫자를 읽고, 읽은 글자 수를 돌려준다. 십진 글자를 가장 가까운 실수로 바꾸는 일은 본체가 정확하다.
 fn number(x: &mut Ctx) -> R {
@@ -423,15 +419,7 @@ fn known_dir<const W: bool>(x: &mut Ctx, i: u32, dir: &str) -> R {
 pub const USERENV: &[Api] = apis! { "userenv.dll";
     ExpandEnvironmentStringsForUserW 4 |x| {
         let s = x.s::<true>(x.a(1)?)?;
-        let mut out = String::new();
-        let mut v = s.split('%').peekable();
-        out += v.next().unwrap_or("");
-        while let Some(name) = v.next() {
-            match (v.peek().is_some(), x.k.env.iter().find(|e| e.0.eq_ignore_ascii_case(name))) {
-                (true, Some(e)) => { out += &e.1; out += v.next().unwrap(); }
-                _ => { out.push('%'); out += name; }
-            }
-        }
+        let out = super::advapi::unfold(x, &s);
         let have = x.a(3)?;
         let n = x.out_s::<true>(x.a(2)?, have, &out)?;
         Ok(if n >= have { x.err(122) } else { TRUE })
@@ -562,6 +550,11 @@ pub fn by_number<'a>(dll: &str, name: &'a str) -> &'a str {
     let t: &[(u32, &str)] = match dll {
         "ws2_32.dll" => &[(10, "ioctlsocket"), (11, "inet_addr"), (12, "inet_ntoa")],
         "msi.dll" => &[(8, "MsiCloseHandle"), (70, "MsiGetProductInfoW"), (113, "MsiQueryProductStateW"), (205, "MsiEnumRelatedProductsW")],
+        // 이름 없이 번호로만 있는 어두운 화면 함수. 윈도우 10부터 있어서, 있는지 확인하지 않고 부르는 프로그램이 있다.
+        "uxtheme.dll" => &[
+            (49, "OpenNcThemeData"), (104, "RefreshImmersiveColorPolicyState"), (106, "GetIsImmersiveColorUsingHighContrast"), (132, "ShouldAppsUseDarkMode"), (133, "AllowDarkModeForWindow"),
+            (135, "SetPreferredAppMode"), (136, "FlushMenuThemes"), (137, "IsDarkModeAllowedForWindow"), (138, "ShouldSystemUseDarkMode"), (139, "IsDarkModeAllowedForApp"),
+        ],
         "wsock32.dll" => &[(10, "inet_addr"), (11, "inet_ntoa"), (12, "ioctlsocket")],
         "comctl32.dll" => &[
             (2, "MenuHelp"), (3, "ShowHideMenuCtl"), (4, "GetEffectiveClientRect"), (5, "DrawStatusTextA"), (6, "CreateStatusWindowA"), (7, "CreateToolbar"), (8, "CreateMappedBitmap"), (13, "MakeDragList"), (14, "LBItemFromPt"), (15, "DrawInsert"),
