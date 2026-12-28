@@ -213,7 +213,6 @@ pub struct Kernel {
     pub crypt: Option<Rc<(u32, Vec<u8>)>>,
     /// 잠든 시간(ms)
     pub slept: u64,
-    pub tls: u64,
     pub out: Rc<Vec<u8>>,
     pub wallpaper: Option<String>,
     pub inputs_used: usize,
@@ -306,7 +305,6 @@ own! {
     env: Rc<Vec<(String, String)>>,
     heap: Heap,
     blocks: Rc<BTreeMap<u32, u32>>,
-    tls: u64,
     next_teb: u32,
     next_slot: u32,
     dispatch: u32,
@@ -375,7 +373,6 @@ impl Kernel {
             hosts: Rc::default(),
             next_port: 49151,
             slept: 0,
-            tls: 0,
             out: Rc::default(),
             wallpaper: None,
             inputs_used: 0,

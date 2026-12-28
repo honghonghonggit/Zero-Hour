@@ -204,3 +204,42 @@ int API SetProcessDPIAware(void) { return 1; }
 int API IsProcessDPIAware(void) { return 1; }
 int API SetProcessDefaultLayout(u32 l) { return 1; }
 int API GetProcessDefaultLayout(u32 *p) { *p = 0; return 1; }
+
+// ---- 화면 설정(DisplayConfig). 길은 하나, 모드는 그 길의 화면 쪽과 모니터 쪽 둘이다. ----
+// Qt 6은 "없다"는 답을 확인하지 않고 받은 개수만큼 자리를 잡는다.
+static u32 display_paths(u32 f, u32 *n, u32 *m) {
+  if (!n || !m || !(f & 7)) return 87;
+  *n = 1; *m = 2;
+  return 0;
+}
+u32 API GetDisplayConfigBufferSizes(u32 f, u32 *n, u32 *m) { return display_paths(f, n, m); }
+u32 API QueryDisplayConfig(u32 f, u32 *n, u32 *path, u32 *m, u32 *mode, u32 *topology) {
+  if (!n || !m || !path || !mode) return 87;
+  if (*n < 1 || *m < 2) return 122;
+  u32 no = display_paths(f, n, m);
+  if (no) return no;
+  // 카드 번호(LUID)는 1, 화면 쪽 모드가 0번, 모니터 쪽 모드가 1번. 60Hz, 배율 없음.
+  static const u32 PATH[18] = {1, 0, 0, 0, 1, 1, 0, 0, 1, 5, 1, 1, 60, 1, 1, 1, 1, 1};
+  memcpy(path, PATH, sizeof PATH);
+  memset(mode, 0, 128);
+  mode[0] = 1; mode[2] = 1; mode[4] = SCREEN_W; mode[5] = SCREEN_H; mode[6] = 4;
+  u32 *t = mode + 16;
+  t[0] = 2; t[2] = 1; t[4] = SCREEN_W * SCREEN_H * 60;
+  t[6] = SCREEN_H * 60; t[7] = 1; t[8] = 60; t[9] = 1;
+  t[10] = t[12] = SCREEN_W; t[11] = t[13] = SCREEN_H; t[15] = 1;
+  if (topology) *topology = 1;
+  return 0;
+}
+u32 API DisplayConfigGetDeviceInfo(u32 *p) {
+  if (!p) return 87;
+  if (p[2] != 1 || p[3]) return 1168;
+  if (p[0] == 1 && p[1] >= 84) { put_text((wch *)(p + 5), L"\\\\.\\DISPLAY1", 32); return 0; }
+  if (p[0] == 2 && p[1] >= 420) {
+    memset(p + 5, 0, p[1] - 20);
+    p[5] = 1; p[6] = 5; p[8] = 1;
+    put_text((wch *)(p + 9), L"Zero-Hour Display", 64);
+    put_text((wch *)(p + 41), L"\\\\?\\DISPLAY#ZERO#1", 128);
+    return 0;
+  }
+  return p[0] < 1 || p[0] > 2 ? 50 : 87;
+}

@@ -22,6 +22,11 @@ pub mod at {
     pub const LDR: (u32, u32) = (0x0c, 0x18);
     pub const PARAMS: (u32, u32) = (0x10, 0x20);
     pub const HEAP: (u32, u32) = (0x18, 0x30);
+    /// TlsAlloc이 나눠 준 칸의 지도를 가리키는 주소와 그 지도의 비트들
+    pub const SLOT_MAP: (u32, u32) = (0x40, 0x78);
+    pub const SLOT_BITS: (u32, u32) = (0x44, 0x80);
+    /// DLL을 올릴 때 쥐는 자물쇠의 주소
+    pub const LOCK: (u32, u32) = (0xa0, 0x110);
     pub const CPUS: (u32, u32) = (0x64, 0xb8);
     /// 윈도우의 판 네 칸과 프로그램 종류 세 칸이 이어진다
     pub const VERSION: (u32, u32) = (0xa4, 0x118);

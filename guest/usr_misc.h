@@ -151,3 +151,48 @@ int API ShutdownBlockReasonDestroy(u32 h) { return 1; }
 u32 API GetDpiForWindow(u32 h) { return 96; }
 u32 API GetDpiForSystem(void) { return 96; }
 u32 API PrivateExtractIconsW(const wch *f, int i, int cx, int cy, u32 *h, u32 *id, u32 n, u32 fl) { return 0; }
+
+// ---- 화면 배율(DPI). 가짜 PC의 화면은 언제나 96이다. ----
+// 배율을 넘겨받는 함수들. 창 그림의 치수는 배율에 비례한다.
+int API GetSystemMetrics(int);
+int API AdjustWindowRectEx(Rect *, u32, int, u32);
+int API SystemParametersInfoW(u32, u32, void *, u32);
+u32 API GetSystemDpiForProcess(uptr p) { return 96; }
+int API GetSystemMetricsForDpi(int i, u32 dpi) {
+  // 화면의 크기나 단추 수처럼 배율과 상관없는 것은 그대로 둔다
+  static const u8 SCALED[] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 30, 31, 32, 33, 34, 35, 38, 39, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57, 58, 71, 72, 92};
+  int v = GetSystemMetrics(i);
+  for (u32 k = 0; k < sizeof SCALED; k++) if (SCALED[k] == i) return MulDiv(v, dpi, 96);
+  return v;
+}
+int API AdjustWindowRectExForDpi(Rect *r, u32 st, int menu, u32 ex, u32 dpi) {
+  Rect e = {0};
+  if (!AdjustWindowRectEx(&e, st, menu, ex)) return 0;
+  r->l += MulDiv(e.l, dpi, 96); r->t += MulDiv(e.t, dpi, 96); r->r += MulDiv(e.r, dpi, 96); r->b += MulDiv(e.b, dpi, 96);
+  return 1;
+}
+int API SystemParametersInfoForDpi(u32 a, u32 u, void *p, u32 f, u32 dpi) {
+  // 창과 글꼴의 치수(29), 아이콘(2d), 아이콘 글꼴(1f)만 된다
+  if (a != 0x29 && a != 0x2d && a != 0x1f) { SetLastError(87); return 0; }
+  if (!SystemParametersInfoW(a, u, p, 0)) return 0;
+  if (dpi == 96 || a != 0x29) return 1;
+  int *v = p; // 숫자 다섯, 글꼴, 숫자 둘, 글꼴, 숫자 둘, 글꼴 셋. 글꼴은 높이만 바꾼다
+  static const u8 AT[] = {1, 2, 3, 4, 5, 6, 29, 30, 31, 54, 55, 56, 79, 102};
+  for (u32 i = 0; i < sizeof AT; i++) v[AT[i]] = MulDiv(v[AT[i]], dpi, 96);
+  return 1;
+}
+// 배율을 얼마나 아는 프로그램인지. -1 모름, -2 시스템, -3과 -4 화면마다, -5 모르지만 글자만 또렷하게
+static int aware = 1;
+static int level_of(uptr c) { int v = (int)c; return v <= -1 && v >= -5 ? (int[]){0, 1, 2, 2, 0}[-1 - v] : v >= 0x10 && v <= 0x12 ? v - 0x10 : -1; }
+uptr API GetThreadDpiAwarenessContext(void) { return 0x10 + aware; }
+uptr API GetWindowDpiAwarenessContext(u32 h) { return IsWindow(h) ? 0x10 + aware : 0; }
+uptr API SetThreadDpiAwarenessContext(uptr c) { int l = level_of(c), was = aware; if (l < 0) { SetLastError(87); return 0; } aware = l; return 0x10 + was; }
+int API SetProcessDpiAwarenessContext(uptr c) { int l = level_of(c); if (l < 0) { SetLastError(87); return 0; } aware = l; return 1; }
+int API IsValidDpiAwarenessContext(uptr c) { return level_of(c) >= 0; }
+int API GetAwarenessFromDpiAwarenessContext(uptr c) { return level_of(c); }
+int API AreDpiAwarenessContextsEqual(uptr a, uptr b) { return level_of(a) >= 0 && level_of(a) == level_of(b); }
+u32 API GetDpiFromDpiAwarenessContext(uptr c) { int l = level_of(c); return l < 0 || l == 2 ? 0 : 96; }
+int API EnableNonClientDpiScaling(u32 h) { return 1; }
+int API LogicalToPhysicalPointForPerMonitorDPI(u32 h, Pt *p) { return 1; }
+int API PhysicalToLogicalPointForPerMonitorDPI(u32 h, Pt *p) { return 1; }
+int API InheritWindowMonitor(u32 h, u32 from) { return 1; }

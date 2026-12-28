@@ -830,12 +830,13 @@ impl<T: Trace, const L: bool> Run<'_, T, L> {
             Op::Pushf => {
                 self.kind(i, Kind::Mix);
                 self.use_fl();
-                self.push((self.c.fl & 0xffff) as u64, s)?;
+                self.push((self.c.fl & (0xffff | AC | ID)) as u64, s)?;
             }
             Op::Popf => {
                 self.kind(i, Kind::Mix);
                 let v = self.pop(s)?;
-                self.fl(ARITH | DF, v as u32);
+                // AC와 ID는 하는 일이 없지만 적은 대로 남아야 한다. 이 두 칸을 뒤집어 보고 옛 CPU인지 가리는 프로그램이 있다.
+                self.fl(if s == 2 { ARITH | DF } else { ARITH | DF | AC | ID }, v as u32);
             }
             Op::PushSeg => {
                 self.kind(i, Kind::Move);
@@ -920,11 +921,11 @@ impl<T: Trace, const L: bool> Run<'_, T, L> {
                 let v = match self.c.r32(EAX) {
                     0 => [1, u32::from_le_bytes(*b"Zero"), u32::from_le_bytes(*b"PC  "), u32::from_le_bytes(*b"Hour")],
                     // 있다고 말하는 것은 실제로 되는 것뿐이다: FPU, TSC, CX8, CMOV
-                    // MMX, FXSAVE, SSE, SSE2, SSE3, SSSE3, SSE4.1, SSE4.2, POPCNT
-                    x if x < 0x8000_0000 => [0x0f29, 0, 1 | 1 << 9 | 1 << 19 | 1 << 20 | 1 << 23 | if L { 1 << 13 } else { 0 }, 1 | 1 << 4 | 1 << 8 | 1 << 15 | 15 << 23],
-                    // 64비트에서는 lahf, NX, 64비트 모드도 있다고 말한다(cmpxchg16b는 위에서)
+                    // CLFLUSH, MMX, FXSAVE, SSE, SSE2, SSE3, SSSE3, SSE4.1, SSE4.2, POPCNT
+                    x if x < 0x8000_0000 => [0x0f29, 8 << 8, 1 | 1 << 9 | 1 << 19 | 1 << 20 | 1 << 23 | if L { 1 << 13 } else { 0 }, 1 | 1 << 4 | 1 << 8 | 1 << 15 | 1 << 19 | 15 << 23],
+                    // 64비트에서는 lahf, syscall, NX, 64비트 모드도 있다고 말한다(cmpxchg16b는 위에서)
                     0x8000_0000 if L => [0x8000_0001, 0, 0, 0],
-                    0x8000_0001 if L => [0x0f29, 0, 1, 1 << 20 | 1 << 29],
+                    0x8000_0001 if L => [0x0f29, 0, 1, 1 << 11 | 1 << 20 | 1 << 29],
                     _ => [0x8000_0000, 0, 0, 0],
                 };
                 for (r, v) in [(0u8, v[0]), (3, v[1]), (1, v[2]), (2, v[3])] {

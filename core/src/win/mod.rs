@@ -156,7 +156,7 @@ macro_rules! apis {
 pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
-        kernel::K32, sched::SCHED, os::OS, pipes::PIPES, process::PROCESS, psapi::K32, psapi::PSAPI, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, SHCORE, net::HOST, net::WS2, net::PING, net::PING_OLD, SENSAPI, SECUR32,
+        kernel::K32, sched::SCHED, os::OS, pipes::PIPES, process::PROCESS, psapi::K32, psapi::PSAPI, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, SHCORE, CFGMGR32, net::HOST, net::WS2, net::PING, net::PING_OLD, SENSAPI, SECUR32,
         CRYPT32, watch::WATCH, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::URLS, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::OLEDLG, refuse::ACCOUNTS, refuse::KERNEL, refuse::CERTS, refuse::ROUTES, refuse::TERMINAL, refuse::ETC, absent::DOWNLOAD, refuse::SHARES, refuse::SOUND, refuse::CODECS, refuse::FILMS, refuse::NAMES, refuse::INSTALLED,
     ]
 }
@@ -190,7 +190,9 @@ pub fn names(dll: &str) -> impl Iterator<Item = (&'static str, u32)> + '_ {
     tables().iter().flat_map(|t| t.iter()).zip(0..).filter(move |(a, _)| a.dll == dll).map(|(a, i)| (a.name, i))
 }
 /// 본체가 직접 처리하는 DLL은 메모리에 머리글과 함수 목록만 있다(pe::husk). 자리는 여기서 정한다.
-const FAKE_DLL: u32 = 0x7b00_0000;
+/// 함수들의 자리(API_BASE)보다 아래여야 한다. 64비트 프로그램이 함수 목록을 직접 읽어 "DLL의 자리 + 거리"를 셈할 때
+/// 거리가 음수면 4바이트 칸에서 넘쳐 엉뚱한 주소가 된다.
+const FAKE_DLL: u32 = 0x7900_0000;
 pub fn fakes() -> &'static [&'static str] {
     static ALL: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     ALL.get_or_init(|| {

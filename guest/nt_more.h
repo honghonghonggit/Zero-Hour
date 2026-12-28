@@ -121,3 +121,59 @@ i64 STD dv_i(i64 a, i64 b, i64 *r) { *r = a % b; return a / b; }
 DVRM("_aulldvrm", "dv_u")
 DVRM("_alldvrm", "dv_i")
 #endif
+
+// ---- 열쇠가 달린 이벤트 ----
+// 기다리는 쪽과 깨우는 쪽이 같은 열쇠로 만나야 둘 다 지나간다. 먼저 온 쪽이 줄에 서고, 나중에 온 쪽이 그를 깨운다.
+typedef struct Meet { struct Meet *next; u32 h, wake, side; uptr key; } Meet;
+static Meet *meets;
+static u32 meets_lock;
+static u32 meet(u32 h, uptr key, u32 side, const i64 *t) {
+  // 이 자물쇠를 쥔 동안에는 기다리는 일이 없어 잠깐 돌며 기다려도 된다
+  while (__sync_lock_test_and_set(&meets_lock, 1)) Sleep(0);
+  for (Meet **p = &meets; *p; p = &(*p)->next) if ((*p)->h == h && (*p)->key == key && (*p)->side != side) { Meet *m = *p; *p = m->next; m->h = 0; SetEvent(m->wake); __sync_lock_release(&meets_lock); return 0; }
+  Meet me = {NULL, h, CreateEventW(NULL, 0, 0, NULL), side, key}, **p = &meets;
+  while (*p) p = &(*p)->next;
+  *p = &me;
+  __sync_lock_release(&meets_lock);
+  u32 r = NtWaitForSingleObject(me.wake, 0, t);
+  while (__sync_lock_test_and_set(&meets_lock, 1)) Sleep(0);
+  // 시간이 다 된 사이에 만났으면 만난 것이다
+  if (!me.h) r = 0; else for (p = &meets; *p; p = &(*p)->next) if (*p == &me) { *p = me.next; break; }
+  __sync_lock_release(&meets_lock);
+  CloseHandle(me.wake);
+  return r;
+}
+u32 API NtCreateKeyedEvent(uptr *h, u32 acc, const Attr *a, u32 flags) { wch b[300]; if (flags) return 0xc00000f3; *h = CreateEventW(NULL, 1, 0, base_name(a, b, 300)); return *h ? 0 : fail(); }
+u32 API NtOpenKeyedEvent(uptr *h, u32 acc, const Attr *a) { return NtCreateKeyedEvent(h, acc, a, 0); }
+u32 API NtWaitForKeyedEvent(u32 h, uptr key, u8 alert, const i64 *t) { return key & 1 ? 0xc00000f0 : meet(h, key, 0, t); }
+u32 API NtReleaseKeyedEvent(u32 h, uptr key, u8 alert, const i64 *t) { return key & 1 ? 0xc00000f0 : meet(h, key, 1, t); }
+
+// from kernel32.dll
+int K GetLogicalProcessorInformationEx(u32, void *, u32 *);
+u16 K GlobalAddAtomW(const wch *);
+u32 API NtQuerySystemInformationEx(u32 what, const u32 *in, u32 size, void *to, u32 cap, u32 *need) {
+  if (!in || size < 4) return 0xc000000d;
+  if (what != 0x6b) return 0xc0000003;
+  u32 n = cap;
+  int ok = GetLogicalProcessorInformationEx(*in, to, &n);
+  if (need) *need = n;
+  return ok ? 0 : 0xc0000004;
+}
+u32 API NtAddAtom(const wch *s, u32 size, u16 *out) {
+  wch t[256]; u32 n = size / 2;
+  if (n > 255) return 0xc000000d;
+  memcpy(t, s, 2 * n); t[n] = 0;
+  u16 a = GlobalAddAtomW(t);
+  if (out) *out = a;
+  return a ? 0 : 0xc0000017;
+}
+// from kernel32.dll
+int K QueryPerformanceFrequency(u64 *);
+int API RtlQueryPerformanceFrequency(u64 *n) { return QueryPerformanceFrequency(n); }
+int API RtlQueryPerformanceCounter(u64 *n) { return QueryPerformanceCounter(n); }
+/** 길이는 모두 바이트로 센다. 모자라면 필요한 바이트 수를 알려 준다. */
+u32 API RtlGetFullPathName_UEx(const wch *s, u32 cap, wch *to, wch **file, u32 *n) {
+  u32 k = RtlGetFullPathName_U(s, cap, to, file);
+  if (n) *n = k;
+  return k ? 0 : 0xc0000033;
+}

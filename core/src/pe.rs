@@ -365,6 +365,7 @@ const BUILTIN: &Files = &[
     ("winhttp.dll", include_bytes!("../assets/winhttp.dll")),
     ("urlmon.dll", include_bytes!("../assets/urlmon.dll")),
     ("dsound.dll", include_bytes!("../assets/dsound.dll")),
+    ("dwrite.dll", include_bytes!("../assets/dwrite.dll")),
     ("windowscodecs.dll", include_bytes!("../assets/windowscodecs.dll")),
     ("winmm.dll", include_bytes!("../assets/winmm.dll")),
     ("ole32.dll", include_bytes!("../assets/ole32.dll")),
@@ -686,7 +687,8 @@ fn list(m: &mut Mem, k: &Kernel) -> Result<(), String> {
             e.extend([if i + 1 < n { at(i + 1) + o } else { head }, if i > 0 { at(i - 1) + o } else { head }]);
         }
         e.extend([d.base, d.entry, d.size, len, len + 2, text, base, base + 2, text + len - base, 0x4004, 0xffff, 0]);
-        put(at(i), &k.laid("ppppppppdwwpwwpdww", &e))?;
+        // 크기 칸은 4바이트지만 뒤에 오는 이름(길이 둘과 주소)이 주소 크기에 맞춰 시작하므로 64비트에서는 여덟 바이트를 차지한다
+        put(at(i), &k.laid("pppppppppwwpwwpdww", &e))?;
         text += name.len() as u32 + 2 & !3;
     }
     // 준비된 순서 목록에는 프로그램 자신이 없다

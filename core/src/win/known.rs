@@ -9,7 +9,7 @@ const NAMES: &str = include_str!("../../assets/winnames.txt");
 /// 만든 함수가 하나도 없어도 윈도우에 늘 있는 DLL. 불러오면 올라오고, 그 안의 함수를 부르면 실패한다.
 /// 그래픽 카드나 영상을 다루는 것은 뺀다. 없다고 하면 평범한 그리기로 넘어가는 프로그램이 많다.
 pub fn dlls() -> impl Iterator<Item = &'static str> {
-    const CARD: [&str; 13] = ["d2d1", "dwrite", "dcomp", "d3d8", "d3d9", "d3d10", "d3d11", "dxgi", "dxva2", "evr", "mf", "mfplat", "mfreadwrite"];
+    const CARD: [&str; 12] = ["d2d1", "dcomp", "d3d8", "d3d9", "d3d10", "d3d11", "dxgi", "dxva2", "evr", "mf", "mfplat", "mfreadwrite"];
     NAMES.lines().filter_map(|l| l.split(' ').next()).filter(|d| !CARD.contains(&d.trim_end_matches(".dll")))
 }
 #[derive(Clone, Debug, PartialEq)]

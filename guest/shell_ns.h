@@ -342,7 +342,7 @@ u32 API SHGetStockIconInfo(u32 id, u32 f, Stock *o) {
   if (f & 0x100) o->icon = id >= 77 && id <= 80 ? LoadIconW(0, (wch *)(id == 78 ? 32515 : id == 79 ? 32516 : id == 80 ? 32513 : 32518)) : own_icon(k, f & 1 ? 16 : 32); // 방패, 경고, 알림, 오류
   return 0;
 }
-u32 API SHGetImageList(int size, const void *g, uptr *o) { *o = image_list(size == 1); return *o ? 0 : FAILED_; }
+u32 API SHGetImageList(int size, const void *g, uptr *o) { *o = image_list(size == 1); if (!*o) return FAILED_; CALL_((void *)*o, 1); return 0; }
 int API SHMapPIDLToSystemImageListIndex(Dir *d, const u16 *p, int *open) { u16 *q = d ? il_join(d->at, p) : il_dup(p); int i = icon_index(q, 0); if (open) *open = icon_index(q, 1); release(q); return i; }
 
 typedef struct { uptr icon; int index; u32 attr; wch name[260], type[80]; } InfoW;

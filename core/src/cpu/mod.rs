@@ -29,6 +29,8 @@ pub const AF: u32 = 16;
 pub const ZF: u32 = 64;
 pub const SF: u32 = 128;
 pub const DF: u32 = 1024;
+pub const AC: u32 = 1 << 18;
+pub const ID: u32 = 1 << 21;
 pub const OF: u32 = 2048;
 pub const ARITH: u32 = CF | PF | AF | ZF | SF | OF;
 

@@ -57,6 +57,7 @@ one setupapi 0x76600000 kernel32 advapi32 shlwapi shell32 &
 one rpcrt4 0x76700000 kernel32 rpcrt4 &
 one glu32 0x76800000 kernel32 opengl32 &
 one windowscodecs 0x76300000 kernel32 gdi32 user32 gdiplus &
+one dwrite 0x76200000 kernel32 gdi32 user32 &
 one usp10 0x76400000 kernel32 gdi32 user32 &
 wait_all
 done

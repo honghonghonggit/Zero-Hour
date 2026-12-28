@@ -85,3 +85,23 @@ u32 API OleSetClipboard(void *d) {
 }
 u32 API OleFlushClipboard(void) { com_drop(put_on); put_on = NULL; return 0; }
 u32 API OleIsCurrentClipboard(void *d) { return d && d == put_on ? 0 : S_FALSE; }
+
+// ---- 끌어다 놓기를 받는 창 ----
+// 등록하면 물건을 하나 붙잡아 둬야 한다. 등록하자마자 자기 몫을 놓는 프로그램은 안 그러면 그 자리에서 물건이 사라진다.
+#define DROP_PROP L"OleDropTargetInterface"
+#define ON_COM(o, slot) ((u32 (STD *)(void *))(*(void ***)(o))[slot])(o)
+u32 API RegisterDragDrop(u32 h, void *target) {
+  if (!target) return 0x80070057;
+  if (!CLIP("IsWindow", h)) return 0x80040102;
+  if (CLIP("GetPropW", h, DROP_PROP)) return 0x80040101;
+  ON_COM(target, 1);
+  CLIP("SetPropW", h, DROP_PROP, (uptr)target);
+  return 0;
+}
+u32 API RevokeDragDrop(u32 h) {
+  if (!CLIP("IsWindow", h)) return 0x80040102;
+  void *o = (void *)(uptr)CLIP("RemovePropW", h, DROP_PROP);
+  if (!o) return 0x80040100;
+  ON_COM(o, 2);
+  return 0;
+}

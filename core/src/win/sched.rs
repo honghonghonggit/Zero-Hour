@@ -374,6 +374,14 @@ pub fn spawn(x: &mut Ctx, size: u32, f: u32, arg: u64, flags: u32) -> Result<Opt
     x.k.resched = true;
     Ok(Some((obj, id)))
 }
+/// 스레드에 일을 맡긴다. "불러도 되는 잠"(phase 7)에 들어 있으면 깨운다.
+pub fn entrust(x: &mut Ctx, i: usize, f: u32, v: [u64; 3]) {
+    x.k.threads[i].apc.push((f, v));
+    if x.k.threads[i].phase == 7 {
+        x.k.threads[i].state = TState::Run;
+        x.k.resched = true;
+    }
+}
 pub fn thread_of(x: &mut Ctx, h: u32) -> Option<usize> {
     if h == INVALID - 1 {
         return Some(x.k.cur);
@@ -644,7 +652,7 @@ pub const SCHED: &[Api] = apis! { "kernel32.dll";
     GetThreadPriority 1 |x| Ok(match thread_of(x, x.a(0)?) { Some(i) => x.k.threads[i].prio as u32, None => 0x7fff_ffff });
     SetThreadAffinityMask 2 |_| Ok(1);
     SwitchToThread 0 |x| { x.k.turn = x.k.turn.min(x.n); x.k.resched = true; Ok((x.k.alive() > 1) as u32) };
-    ZhQueueApc 5 |x| { let (h, f, v) = (x.a(0)?, x.a(1)?, [x.a64(2)?, x.a64(3)?, x.a64(4)?]); let Some(i) = thread_of(x, h) else { return Ok(x.err(6)) }; x.k.threads[i].apc.push((f, v)); if x.k.threads[i].phase == 7 { x.k.threads[i].state = TState::Run; x.k.resched = true; } Ok(TRUE) };
+    ZhQueueApc 5 |x| { let (h, f, v) = (x.a(0)?, x.a(1)?, [x.a64(2)?, x.a64(3)?, x.a64(4)?]); let Some(i) = thread_of(x, h) else { return Ok(x.err(6)) }; entrust(x, i, f, v); Ok(TRUE) };
     ZhTakeApc 1 |x| { if x.k.me().apc.is_empty() { return Ok(FALSE); } let (f, v) = x.k.me().apc.remove(0); let p = x.a(0)?; for (i, w) in [x.k.widen(f), v[0], v[1], v[2]].into_iter().enumerate() { x.put_cell(p + x.k.cell() * i as u32, w)?; } Ok(TRUE) };
     Sleep 1 |x| sleep(x, false);
     ZhSleepEx 1 |x| { x.k.me().phase = 7; sleep(x, true) };

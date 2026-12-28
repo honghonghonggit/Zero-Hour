@@ -23,7 +23,7 @@ const START_CODE: u32 = 0x0020_0000;
 const ENV: u32 = 0x0021_0000;
 /// 64비트의 TEB는 두 쪽을 차지한다
 const TEB: (u32, u32) = (0x7ffd_e000, 0x7ffd_d000);
-const PEB: u32 = 0x7ffd_f000;
+pub const PEB: u32 = 0x7ffd_f000;
 const PARAMS: u32 = 0x0023_0000;
 /// 64비트에서는 4GB 밖을 바라던 exe가 0x4000_0000에 놓이므로 힙을 그 뒤로 미룬다.
 const HEAP: (u32, u32) = (0x3000_0000, 0x5000_0000);
@@ -189,6 +189,11 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
     for (i, v) in [k.os.0, k.os.1, k.os.2, 2, if window { 2 } else { 3 }, 5, 1].into_iter().enumerate() {
         w(m, PEB + k.pick(at::VERSION) + 4 * i as u32, v);
     }
+    // PEB의 뒤쪽 빈 곳에 칸 지도(크기와 비트의 주소)와 DLL 자물쇠를 둔다. ntdll을 직접 쓰는 프로그램이 가져다 쓴다
+    m.poke(PEB + 0xf00, &k.laid("dp", &[64, PEB + k.pick(at::SLOT_BITS)]));
+    cell(k, m, PEB + k.pick(at::SLOT_MAP), PEB + 0xf00);
+    m.poke(PEB + 0xf40, &k.laid("pddppp", &[0, INVALID]));
+    cell(k, m, PEB + k.pick(at::LOCK), PEB + 0xf40);
     // 켜질 때 받은 것들(RTL_USER_PROCESS_PARAMETERS)
     m.map(PARAMS, 0x1000, RW);
     cell(k, m, PEB + k.pick(at::PARAMS), PARAMS);
@@ -960,7 +965,7 @@ fn shared_page(m: &mut Mem, os: (u32, u32, u32), x64: bool) {
     w(0x26c, os.0);
     w(0x270, os.1);
     // CPU가 할 줄 아는 것. IsProcessorFeaturePresent의 답과 같다
-    for i in [2, 3, 6, 8, 10, 12] {
+    for i in [2, 3, 6, 8, 10, 12, 13, 36, 37, 38] {
         m.poke(WALL + 0x274 + i, &[1]);
     }
     let mut w = |o: u32, v: u32| m.poke(WALL + o, &v.to_le_bytes());

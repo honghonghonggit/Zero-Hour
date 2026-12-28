@@ -46,6 +46,8 @@ pub struct Later {
     /// OVERLAPPED의 주소와 끝나면 켤 이벤트
     pub over: u32,
     pub event: Option<u32>,
+    /// 끝나면 불러 줄 함수(ReadFileEx): 맡긴 스레드의 번호와 함수
+    pub call: Option<(u32, u32)>,
     pub job: Job,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -167,8 +169,20 @@ pub fn later(x: &mut Ctx, h: u32, over: u32, job: Job) -> R {
         sched::set_event_of(x, ev, false);
     }
     super::kernel::over_put(x, over, 0x103, 0)?;
-    Rc::make_mut(&mut x.k.later).push(Later { proc: x.k.proc, handle: h, over, event, job });
+    Rc::make_mut(&mut x.k.later).push(Later { proc: x.k.proc, handle: h, over, event, call: None, job });
     Ok(x.err(997))
+}
+/// ReadFileEx로 읽을 것이 아직 없는 통로. 겹쳐 쓰는 통로에서 멈춰 기다리면 자기 자신에게 쓰는 프로그램이 영영 멈춘다.
+pub fn read_ex(x: &mut Ctx, h: u32, buf: u32, n: u32, over: u32, f: u32) -> Result<Option<u32>, Stop> {
+    let Some(Handle::Named { msg, quick: false, late: true, .. }) = x.k.hnd(h).cloned() else { return Ok(None) };
+    let Some(Ok((p, _))) = ends(x, h) else { return Ok(None) };
+    if !x.k.pipes[&p].data.is_empty() || !alive(x.k, p, true) {
+        return Ok(None);
+    }
+    super::kernel::over_put(x, over, 0x103, 0)?;
+    let call = Some((x.k.me().id, f));
+    Rc::make_mut(&mut x.k.later).push(Later { proc: x.k.proc, handle: h, over, event: None, call, job: Job::Read(p, buf, n, msg) });
+    Ok(Some(TRUE))
 }
 fn connect(x: &mut Ctx) -> R {
     let (h, o) = (x.a(0)?, x.a(1)?);
@@ -344,6 +358,18 @@ fn finish(x: &mut Ctx, l: &Later, status: u32, b: Vec<u8>, from: u32) -> Result<
     x.k.wake(key, false);
     if let Some(o) = l.event {
         sched::set_event_obj(x, o, true);
+    }
+    if let Some((id, f)) = l.call {
+        let e = match status {
+            0 => 0,
+            0x8000_0005 => 234,
+            0xc000_0120 => 995,
+            _ => 109,
+        };
+        let v = [e, b.len() as u64, x.k.widen(l.over)];
+        if let Some(i) = x.k.threads.iter().position(|t| t.proc == l.proc && t.id == id) {
+            sched::entrust(x, i, f, v);
+        }
     }
     Ok(())
 }

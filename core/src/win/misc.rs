@@ -184,6 +184,15 @@ pub const CRYPT32: &[Api] = apis! { "crypt32.dll";
     CertOpenStore 5 |x| Ok(x.err(2));
 };
 pub const WINTRUST: &[Api] = apis! { "wintrust.dll"; WinVerifyTrust 3 |_| Ok(0x800b_0100); };
+/// 꽂힌 장치 찾기. 가짜 PC에는 꽂힌 것이 없고 새로 꽂히는 일도 없다. 목록은 빈 글자 하나다.
+pub const CFGMGR32: &[Api] = apis! { "cfgmgr32.dll";
+    CM_Register_Notification 4 |x| { let o = x.a(3)?; if o != 0 { x.put_cell(o, 0x5a48)?; } Ok(0) };
+    CM_Unregister_Notification 1 |_| Ok(0);
+    CM_Get_Device_Interface_List_SizeW 5 |x| { let o = x.a(0)?; x.put32(o, 1)?; Ok(0) };
+    CM_Get_Device_Interface_ListW 5 |x| { let (o, n) = (x.a(2)?, x.a(3)?); if o != 0 && n != 0 { x.put(o, &[0; 2], Origin::Other)?; } Ok(0) };
+    CM_Get_Device_ID_List_SizeW 3 |x| { let o = x.a(0)?; x.put32(o, 1)?; Ok(0) };
+    CM_Get_Device_ID_ListW 4 |x| { let (o, n) = (x.a(1)?, x.a(2)?); if o != 0 && n != 0 { x.put(o, &[0; 2], Origin::Other)?; } Ok(0) };
+};
 /// 화면 배율. 이 PC의 화면은 하나고 배율은 100%다.
 pub const SHCORE: &[Api] = apis! { "shcore.dll";
     GetDpiForMonitor 4 |x| { let (a, b) = (x.a(2)?, x.a(3)?); if a == 0 || b == 0 { return Ok(0x8007_0057); } x.put32(a, 96)?; x.put32(b, 96)?; Ok(0) };
@@ -208,8 +217,6 @@ pub const OLE32: &[Api] = apis! { "ole32.dll";
     CoCreateGuid 1 |x| { let b = x.k.random(16); x.put(x.a(0)?, &b, Origin::Random)?; Ok(0) };
     CoFreeUnusedLibraries 0 |_| Ok(0);
     StgOpenStorage 6 |_| Ok(0x8003_00fb);
-    RegisterDragDrop 2 |_| Ok(0);
-    RevokeDragDrop 1 |_| Ok(0);
     DoDragDrop 4 |_| Ok(0x0004_0101);
 };
 /// 글자 앞쪽의 숫자를 읽고, 읽은 글자 수를 돌려준다. 십진 글자를 가장 가까운 실수로 바꾸는 일은 본체가 정확하다.
@@ -568,7 +575,7 @@ pub fn by_number<'a>(dll: &str, name: &'a str) -> &'a str {
             (2, "MenuHelp"), (3, "ShowHideMenuCtl"), (4, "GetEffectiveClientRect"), (5, "DrawStatusTextA"), (6, "CreateStatusWindowA"), (7, "CreateToolbar"), (8, "CreateMappedBitmap"), (13, "MakeDragList"), (14, "LBItemFromPt"), (15, "DrawInsert"),
             (16, "CreateUpDownControl"), (17, "InitCommonControls"), (71, "Alloc"), (72, "ReAlloc"), (73, "Free"), (236, "Str_SetPtrW"), (320, "DSA_Create"), (321, "DSA_Destroy"), (322, "DSA_GetItem"), (323, "DSA_GetItemPtr"), (324, "DSA_InsertItem"),
             (325, "DSA_SetItem"), (326, "DSA_DeleteItem"), (327, "DSA_DeleteAllItems"), (328, "DPA_Create"), (329, "DPA_Destroy"), (330, "DPA_Grow"), (331, "DPA_Clone"), (332, "DPA_GetPtr"), (333, "DPA_GetPtrIndex"), (334, "DPA_InsertPtr"),
-            (335, "DPA_SetPtr"), (336, "DPA_DeletePtr"), (337, "DPA_DeleteAllPtrs"), (338, "DPA_Sort"), (339, "DPA_Search"), (340, "DPA_CreateEx"), (410, "SetWindowSubclass"), (411, "GetWindowSubclass"), (412, "RemoveWindowSubclass"), (413, "DefSubclassProc"),
+            (335, "DPA_SetPtr"), (336, "DPA_DeletePtr"), (337, "DPA_DeleteAllPtrs"), (338, "DPA_Sort"), (339, "DPA_Search"), (340, "DPA_CreateEx"), (344, "TaskDialog"), (345, "TaskDialogIndirect"), (380, "LoadIconMetric"), (381, "LoadIconWithScaleDown"), (410, "SetWindowSubclass"), (411, "GetWindowSubclass"), (412, "RemoveWindowSubclass"), (413, "DefSubclassProc"),
         ],
         _ => &[],
     };

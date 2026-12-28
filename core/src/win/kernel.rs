@@ -120,11 +120,11 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     InterlockedExchangeAdd 2 |x| interlocked(x, |v, n| v.wrapping_add(n), false);
     InterlockedCompareExchange 3 |x| { let c = x.a(2)?; let p = x.a(0)?; let v = x.m.read(p, 4)?; if v == c { let n = x.a(1)?; x.put32(p, n)?; } Ok(v) };
     TlsAlloc 0 tls_alloc;
-    TlsFree 1 |x| { let i = x.a(0)?; x.k.tls &= !(1u64 << (i & 63)); Ok(TRUE) };
+    TlsFree 1 tls_free;
     TlsGetValue 1 |x| { let a = slot(x)?; x.err(0); let v = x.cell_at(a)?; x.give_cell(v) };
     TlsSetValue 2 |x| { let a = slot(x)?; let v = x.a64(1)?; x.put_cell(a, v)?; Ok(TRUE) };
     FlsAlloc 1 tls_alloc;
-    FlsFree 1 |x| { let i = x.a(0)?; x.k.tls &= !(1u64 << (i & 63)); Ok(TRUE) };
+    FlsFree 1 tls_free;
     FlsGetValue2 1 |x| { let a = slot(x)?; let v = x.cell_at(a)?; x.give_cell(v) };
     TlsGetValue2 1 |x| { let a = slot(x)?; let v = x.cell_at(a)?; x.give_cell(v) };
     FlsGetValue 1 |x| { let a = slot(x)?; let v = x.cell_at(a)?; x.give_cell(v) };
@@ -171,7 +171,7 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     SetLastError 1 |x| { let e = x.a(0)?; x.err(e); Ok(0) };
     OutputDebugStringA 1 |_| Ok(0);
     OutputDebugStringW 1 |_| Ok(0);
-    IsProcessorFeaturePresent 1 |x| Ok(matches!(x.a(0)?, 2 | 3 | 6 | 8 | 10 | 12) as u32 | (x.k.long && x.a(0)? == 14) as u32);
+    IsProcessorFeaturePresent 1 |x| Ok(matches!(x.a(0)?, 2 | 3 | 6 | 8 | 10 | 12 | 13 | 36 | 37 | 38) as u32 | (x.k.long && x.a(0)? == 14) as u32);
     EncodePointer 1 |x| { let v = x.a64(0)?; x.give_cell(v) };
     DecodePointer 1 |x| { let v = x.a64(0)?; x.give_cell(v) };
     GetStdHandle 1 std_handle;
@@ -310,6 +310,11 @@ fn io_ex(x: &mut Ctx, write: bool) -> R {
     let (h, buf, n, o, f) = (x.a(0)?, x.a(1)?, x.a(2)?, x.a(3)?, x.a(4)?);
     let at = overlapped(x, o)?;
     x.err(0);
+    if !write {
+        if let Some(r) = super::pipes::read_ex(x, h, buf, n, o, f)? {
+            return Ok(r);
+        }
+    }
     let ok = if write { io_write(x, h, buf, n, 0, 0, at)? } else { io_read(x, h, buf, n, 0, 0, at)? };
     let e = if ok == 0 { last_error(x)? } else { 0 };
     if ok == 0 && e != 38 && e != 109 {
@@ -1090,12 +1095,24 @@ fn interlocked(x: &mut Ctx, f: fn(u32, u32) -> u32, new: bool) -> R {
     x.put32(p, w)?;
     Ok(if new { w } else { v })
 }
+/// 쓰고 있는 칸의 지도. PEB에 있어서 프로그램이 스스로 읽고 고치기도 한다.
+fn tls_used(x: &mut Ctx) -> Result<(u32, u64), Stop> {
+    let at = super::process::PEB + x.k.pick(shape::at::SLOT_BITS);
+    Ok((at, x.m.read(at, 4)? as u64 | (x.m.read(at + 4, 4)? as u64) << 32))
+}
+fn tls_free(x: &mut Ctx) -> R {
+    let i = x.a(0)? & 63;
+    let (at, used) = tls_used(x)?;
+    x.m.write(at + i / 8, ((used & !(1 << i)) >> (i / 8 * 8)) as u32 & 255, 1)?;
+    Ok(TRUE)
+}
 fn tls_alloc(x: &mut Ctx) -> R {
-    let i = (!x.k.tls).trailing_zeros();
+    let (at, used) = tls_used(x)?;
+    let i = (!used).trailing_zeros();
     if i >= 64 {
         return Ok(INVALID);
     }
-    x.k.tls |= 1 << i;
+    x.m.write(at + i / 8, ((used | 1 << i) >> (i / 8 * 8)) as u32 & 255, 1)?;
     x.put_ptr(x.k.teb + x.k.pick(shape::at::SLOTS) + x.k.cell() * i, 0)?;
     Ok(i)
 }

@@ -1,6 +1,6 @@
 // 그림 모음: 같은 크기의 작은 그림들을 세로로 이어 붙인 한 장(32비트, 투명도 포함)
 
-typedef struct { uptr magic; int cx, cy, n, cap; u32 bk, bmp, *px, flags; int over[16]; int dx, dy; } Images;
+typedef struct { uptr magic; int cx, cy, n, cap; u32 bk, bmp, *px, flags; int over[16]; int dx, dy, refs; } Images;
 static void *IMG_VT[]; // 이 자리의 주소가 그림 모음이라는 표시이면서, IImageList로 부르는 프로그램을 위한 함수 표다
 #define IMG ((u32)IMG_VT)
 static Images *IL(u32 h) { Images *i = (Images *)h; return h > 0x10000 && i->magic == IMG ? i : NULL; }
@@ -12,8 +12,8 @@ static void grow(Images *i, int n) {
   if (i->bmp) DeleteObject(i->bmp);
   i->bmp = b; i->px = px; i->cap = cap;
 }
-u32 API ImageList_Create(int cx, int cy, u32 f, int n, int g) { if (cx <= 0 || cy <= 0) return 0; Images *i = alloc(sizeof *i); *i = (Images){IMG, cx, cy, 0, 0, 0xffffffff, .flags = f}; for (int k = 0; k < 16; k++) i->over[k] = -1; grow(i, n + 1); return (u32)i; }
-int API ImageList_Destroy(u32 h) { Images *i = IL(h); if (!i) return 0; DeleteObject(i->bmp); i->magic = 0; release(i); return 1; }
+u32 API ImageList_Create(int cx, int cy, u32 f, int n, int g) { if (cx <= 0 || cy <= 0) return 0; Images *i = alloc(sizeof *i); *i = (Images){IMG, cx, cy, 0, 0, 0xffffffff, .flags = f, .refs = 1}; for (int k = 0; k < 16; k++) i->over[k] = -1; grow(i, n + 1); return (u32)i; }
+int API ImageList_Destroy(u32 h) { Images *i = IL(h); if (!i) return 0; if (--i->refs > 0) return 1; DeleteObject(i->bmp); i->magic = 0; release(i); return 1; }
 int API ImageList_GetImageCount(u32 h) { Images *i = IL(h); return i ? i->n : 0; }
 int API ImageList_SetImageCount(u32 h, u32 n) { Images *i = IL(h); if (!i) return 0; grow(i, n); i->n = n; return 1; }
 int API ImageList_GetIconSize(u32 h, int *x, int *y) { Images *i = IL(h); if (!i) return 0; if (x) *x = i->cx; if (y) *y = i->cy; return 1; }
@@ -151,8 +151,10 @@ u32 API ImageList_GetDragImage(Pt *a, Pt *b) { if (a) *a = (Pt){drag.x, drag.y};
 // ---- 같은 것을 COM 물건으로 부를 때 ----
 
 static u32 yes(int k) { return k ? 0 : 0x80004005; }
-static u32 STD ic_query(u32 h, const void *g, u32 *o) { *o = h; return 0; }
-static u32 STD ic_ref(u32 h) { return 1; }
+// 이름표의 첫 칸만 견준다: IUnknown, IImageList, IImageList2
+static u32 STD ic_query(u32 h, const u32 *g, uptr *o) { if (*g && *g != 0x46eb5926 && *g != 0x192b9d83) { *o = 0; return 0x80004002; } IL(h)->refs++; *o = h; return 0; }
+static u32 STD ic_ref(u32 h) { return ++IL(h)->refs; }
+static u32 STD ic_drop(u32 h) { int n = IL(h)->refs - 1; ImageList_Destroy(h); return n; }
 static u32 STD ic_add(u32 h, u32 b, u32 m, int *o) { *o = ImageList_Add(h, b, m); return yes(*o >= 0); }
 static u32 STD ic_icon(u32 h, int k, u32 i, int *o) { *o = ImageList_ReplaceIcon(h, k, i); return yes(*o >= 0); }
 static u32 STD ic_over(u32 h, int k, int o) { return yes(ImageList_SetOverlayImage(h, k, o)); }
@@ -162,9 +164,9 @@ static u32 STD ic_draw(u32 h, u32 *p) { NARROW(p, "#pdpdddddddddddd"); p[1] = h;
 static u32 STD ic_remove(u32 h, int k) { return yes(ImageList_Remove(h, k)); }
 static u32 STD ic_get(u32 h, int k, u32 f, uptr *o) { *o = ImageList_GetIcon(h, k, f); return yes(*o); }
 static u32 STD ic_info(u32 h, int k, ImageInfo *p) { return yes(ImageList_GetImageInfo(h, k, p)); }
-static u32 STD ic_no4(u32 h, u32 a, u32 b, u32 c, u32 d) { return 0x80004001; }
-static u32 STD ic_no7(u32 h, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 *o) { *o = 0; return 0x80004001; }
-static u32 STD ic_clone(u32 h, void *g, u32 *o) { *o = ImageList_Duplicate(h); return yes(*o); }
+static u32 STD ic_copy(u32 h, int k, u32 from, int i, u32 f) { return yes(ImageList_Copy(h, k, from, i, f)); }
+static u32 STD ic_merge(u32 h, int k, u32 with, int i, int x, int y, const u32 *g, uptr *o) { *o = ImageList_Merge(h, k, with, i, x, y); return yes(*o); }
+static u32 STD ic_clone(u32 h, const u32 *g, uptr *o) { *o = ImageList_Duplicate(h); return yes(*o); }
 static u32 STD ic_rect(u32 h, int k, Rect *r) { return yes(ImageList_GetImageRect(h, k, r)); }
 static u32 STD ic_size(u32 h, int *x, int *y) { return yes(ImageList_GetIconSize(h, x, y)); }
 static u32 STD ic_resize(u32 h, int x, int y) { return yes(ImageList_SetIconSize(h, x, y)); }
@@ -172,4 +174,37 @@ static u32 STD ic_count(u32 h, int *n) { *n = ImageList_GetImageCount(h); return
 static u32 STD ic_recount(u32 h, u32 n) { return yes(ImageList_SetImageCount(h, n)); }
 static u32 STD ic_back(u32 h, u32 c, u32 *o) { *o = ImageList_SetBkColor(h, c); return 0; }
 static u32 STD ic_getback(u32 h, u32 *o) { *o = ImageList_GetBkColor(h); return 0; }
-static void *IMG_VT[] = {ic_query, ic_ref, ic_ref, ic_add, ic_icon, ic_over, ic_put, ic_masked, ic_draw, ic_remove, ic_get, ic_info, ic_no4, ic_no7, ic_clone, ic_rect, ic_size, ic_resize, ic_count, ic_recount, ic_back, ic_getback};
+static u32 STD ic_begin(u32 h, int k, int x, int y) { return yes(ImageList_BeginDrag(h, k, x, y)); }
+static u32 STD ic_end(u32 h) { ImageList_EndDrag(); return 0; }
+static u32 STD ic_enter(u32 h, u32 w, int x, int y) { return yes(ImageList_DragEnter(w, x, y)); }
+static u32 STD ic_leave(u32 h, u32 w) { return yes(ImageList_DragLeave(w)); }
+static u32 STD ic_move(u32 h, int x, int y) { return yes(ImageList_DragMove(x, y)); }
+static u32 STD ic_cursor(u32 h, u32 from, int k, int x, int y) { return yes(ImageList_SetDragCursorImage(from, k, x, y)); }
+static u32 STD ic_show(u32 h, int on) { return yes(ImageList_DragShowNolock(on)); }
+static u32 STD ic_dragged(u32 h, Pt *a, Pt *b, const u32 *g, uptr *o) { *o = ImageList_GetDragImage(a, b); if (*o) ic_ref(*o); return yes(*o); }
+static u32 STD ic_flags(u32 h, int k, u32 *f) { Images *i = IL(h); if (k < 0 || k >= i->n) return 0x80070057; *f = (i->flags & 0xfe) == 0x20 ? 1 : 0; return 0; } // 1: 투명도가 있다
+static u32 STD ic_overlaid(u32 h, int o, int *k) { if (o < 1 || o > 15) return 0x80070057; *k = IL(h)->over[o]; return 0; }
+// 여기부터 IImageList2
+static u32 STD ic_original(u32 h, int k, u32 f, int *x, int *y) { return ic_size(h, x, y); }
+static u32 STD ic_set_original(u32 h, int k, int x, int y) { return 0; }
+static u32 STD ic_callback(u32 h, void *u) { return 0; }
+static u32 STD ic_no_callback(u32 h, const u32 *g, uptr *o) { *o = 0; return 0x80004002; }
+static u32 STD ic_force(u32 h, int k, u32 f) { return 0; }
+static u32 STD ic_discard(u32 h, int a, int b, u32 f) { return 0; }
+static u32 STD ic_preload(u32 h, void *p) { return 0; }
+static u32 STD ic_counts(u32 h, u32 *p) { return 0x80004001; }
+static u32 STD ic_start(u32 h, int x, int y, u32 f, int n, int more) { if (x <= 0 || y <= 0) return 0x80070057; IL(h)->flags = f; return ic_resize(h, x, y); }
+static u32 STD ic_put2(u32 h, int k, u32 b, u32 m, void *u, u32 f) { return ic_put(h, k, b, m); }
+static u32 STD ic_from(u32 h, int k, u32 from, int i, void *u, u32 f) { u32 ic = ImageList_GetIcon(from, i, 1); int at = ic ? ImageList_ReplaceIcon(h, k, ic) : -1; if (ic) DestroyIcon(ic); return yes(at >= 0); }
+static void *IMG_VT[] = {
+  ic_query, ic_ref, ic_drop, ic_add, ic_icon, ic_over, ic_put, ic_masked, ic_draw, ic_remove, ic_get, ic_info, ic_copy, ic_merge, ic_clone, ic_rect, ic_size, ic_resize, ic_count, ic_recount, ic_back, ic_getback,
+  ic_begin, ic_end, ic_enter, ic_leave, ic_move, ic_cursor, ic_show, ic_dragged, ic_flags, ic_overlaid,
+  ic_resize, ic_original, ic_set_original, ic_callback, ic_no_callback, ic_force, ic_discard, ic_preload, ic_counts, ic_start, ic_put2, ic_from,
+};
+u32 API HIMAGELIST_QueryInterface(u32 h, const u32 *g, uptr *o) { if (!IL(h)) { *o = 0; return 0x80070057; } return ic_query(h, g, o); }
+/** 빈 그림 모음. 크기는 뒤이어 부르는 Initialize가 정한다. */
+u32 API ImageList_CoCreateInstance(const u32 *cls, void *outer, const u32 *g, uptr *o) {
+  u32 h = ImageList_Create(16, 16, 0x21, 0, 0), no = ic_query(h, g, o);
+  ImageList_Destroy(h);
+  return no;
+}

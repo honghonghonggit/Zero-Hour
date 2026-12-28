@@ -18,6 +18,7 @@ const BUILTIN64: &Files = &[
     ("winhttp.dll", include_bytes!("../assets64/winhttp.dll")),
     ("urlmon.dll", include_bytes!("../assets64/urlmon.dll")),
     ("dsound.dll", include_bytes!("../assets64/dsound.dll")),
+    ("dwrite.dll", include_bytes!("../assets64/dwrite.dll")),
     ("windowscodecs.dll", include_bytes!("../assets64/windowscodecs.dll")),
     ("winmm.dll", include_bytes!("../assets64/winmm.dll")),
     ("ole32.dll", include_bytes!("../assets64/ole32.dll")),
