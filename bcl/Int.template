@@ -1,0 +1,52 @@
+    [Serializable] public struct $NAME : IComparable, IFormattable, IConvertible, IComparable<$CS>, IEquatable<$CS> {
+        internal $CS _v;
+        public const $CS MaxValue = $MAX;
+        public const $CS MinValue = $MIN;
+        public int CompareTo(object value) {
+            if (value == null) return 1;
+            if (!(value is $CS)) throw new ArgumentException("Object must be of type $NAME.");
+            return CompareTo(($CS)value);
+        }
+        public int CompareTo($CS v) { return $COMPARE; }
+        public override bool Equals(object obj) { return obj is $CS && (($CS)obj) == _v; }
+        public bool Equals($CS obj) { return _v == obj; }
+        public override int GetHashCode() { return unchecked($HASH); }
+        public override string ToString() { return Number.Small(_v); }
+        public string ToString(string format) { return Number.Format(_v, format, null, $BITS); }
+        public string ToString(IFormatProvider provider) { return Number.Format(_v, null, provider, $BITS); }
+        public string ToString(string format, IFormatProvider provider) { return Number.Format(_v, format, provider, $BITS); }
+        public static $CS Parse(string s) { return Parse(s, Globalization.NumberStyles.Integer, null); }
+        public static $CS Parse(string s, Globalization.NumberStyles style) { return Parse(s, style, null); }
+        public static $CS Parse(string s, IFormatProvider provider) { return Parse(s, Globalization.NumberStyles.Integer, provider); }
+        public static $CS Parse(string s, Globalization.NumberStyles style, IFormatProvider provider) {
+            if (s == null) throw new ArgumentNullException("String");
+            $BIG v;
+            int e = Number.TryInteger(s, style, provider, $BITS, out v);
+            if (e == 1) throw new FormatException("Input string was not in a correct format.");
+            if (e == 2) throw new OverflowException(Number.TooBig($BITS, $SIGNED));
+            return ($CS)v;
+        }
+        public static bool TryParse(string s, out $CS result) { return TryParse(s, Globalization.NumberStyles.Integer, null, out result); }
+        public static bool TryParse(string s, Globalization.NumberStyles style, IFormatProvider provider, out $CS result) {
+            $BIG v;
+            bool ok = Number.TryInteger(s, style, provider, $BITS, out v) == 0;
+            result = ok ? ($CS)v : ($CS)0;
+            return ok;
+        }
+        public TypeCode GetTypeCode() { return TypeCode.$NAME; }
+        bool IConvertible.ToBoolean(IFormatProvider provider) { return _v != 0; }
+        char IConvertible.ToChar(IFormatProvider provider) { return Convert.ToChar(_v); }
+        sbyte IConvertible.ToSByte(IFormatProvider provider) { return Convert.ToSByte(_v); }
+        byte IConvertible.ToByte(IFormatProvider provider) { return Convert.ToByte(_v); }
+        short IConvertible.ToInt16(IFormatProvider provider) { return Convert.ToInt16(_v); }
+        ushort IConvertible.ToUInt16(IFormatProvider provider) { return Convert.ToUInt16(_v); }
+        int IConvertible.ToInt32(IFormatProvider provider) { return Convert.ToInt32(_v); }
+        uint IConvertible.ToUInt32(IFormatProvider provider) { return Convert.ToUInt32(_v); }
+        long IConvertible.ToInt64(IFormatProvider provider) { return Convert.ToInt64(_v); }
+        ulong IConvertible.ToUInt64(IFormatProvider provider) { return Convert.ToUInt64(_v); }
+        float IConvertible.ToSingle(IFormatProvider provider) { return _v; }
+        double IConvertible.ToDouble(IFormatProvider provider) { return _v; }
+        decimal IConvertible.ToDecimal(IFormatProvider provider) { return _v; }
+        DateTime IConvertible.ToDateTime(IFormatProvider provider) { throw new InvalidCastException("Invalid cast from '$NAME' to 'DateTime'."); }
+        object IConvertible.ToType(Type type, IFormatProvider provider) { return Convert.Through(this, type, provider); }
+    }

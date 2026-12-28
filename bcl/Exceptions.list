@@ -1,0 +1,68 @@
+# 이름|부모|HRESULT|기본 문구
+System.SystemException|Exception|80131501|System error.
+System.ApplicationException|Exception|80131600|Error in the application.
+System.ArithmeticException|SystemException|80070216|Overflow or underflow in the arithmetic operation.
+System.DivideByZeroException|ArithmeticException|80020012|Attempted to divide by zero.
+System.OverflowException|ArithmeticException|80131516|Arithmetic operation resulted in an overflow.
+System.NullReferenceException|SystemException|80004003|Object reference not set to an instance of an object.
+System.IndexOutOfRangeException|SystemException|80131508|Index was outside the bounds of the array.
+System.InvalidCastException|SystemException|80004002|Specified cast is not valid.
+System.ArrayTypeMismatchException|SystemException|80131503|Attempted to access an element as a type incompatible with the array.
+System.InvalidOperationException|SystemException|80131509|Operation is not valid due to the current state of the object.
+System.NotSupportedException|SystemException|80131515|Specified method is not supported.
+System.NotImplementedException|SystemException|80004001|The method or operation is not implemented.
+System.PlatformNotSupportedException|NotSupportedException|80131539|Operation is not supported on this platform.
+System.FormatException|SystemException|80131537|One of the identified items was in an invalid format.
+System.OutOfMemoryException|SystemException|8007000E|Insufficient memory to continue the execution of the program.
+System.InsufficientMemoryException|OutOfMemoryException|8007000E|Insufficient memory to continue the execution of the program.
+System.StackOverflowException|SystemException|800703E9|Operation caused a stack overflow.
+System.InvalidProgramException|SystemException|8013153A|Common Language Runtime detected an invalid program.
+System.AccessViolationException|SystemException|80004003|Attempted to read or write protected memory. This is often an indication that other memory is corrupt.
+System.TimeoutException|SystemException|80131505|The operation has timed out.
+System.UnauthorizedAccessException|SystemException|80070005|Attempted to perform an unauthorized operation.
+System.RankException|SystemException|80131517|Attempted to operate on an array with the incorrect number of dimensions.
+System.TypeLoadException|SystemException|80131522|Failure has occurred while loading a type.
+System.DllNotFoundException|TypeLoadException|80131524|Dll was not found.
+System.EntryPointNotFoundException|TypeLoadException|80131523|Entry point was not found.
+System.TypeAccessException|TypeLoadException|80131543|Attempt to access the type failed.
+System.MemberAccessException|SystemException|8013151A|Cannot access member.
+System.MissingMemberException|MemberAccessException|80131512|Attempted to access a missing member.
+System.MissingMethodException|MissingMemberException|80131513|Attempted to access a missing method.
+System.MissingFieldException|MissingMemberException|80131511|Attempted to access a non-existing field.
+System.FieldAccessException|MemberAccessException|80131507|Attempted to access a field that is not accessible by the caller.
+System.MethodAccessException|MemberAccessException|80131510|Attempt to access the method failed.
+System.MulticastNotSupportedException|SystemException|80131514|Attempted to add multiple callbacks to a delegate that does not support multicast.
+System.AppDomainUnloadedException|SystemException|80131014|Attempted to access an unloaded AppDomain.
+System.DataMisalignedException|SystemException|80131541|A datatype misalignment was detected in a load or store instruction.
+System.UriFormatException|FormatException|80131537|Invalid URI: The format of the URI could not be determined.
+System.IO.IOException|SystemException|80131620|I/O error occurred.
+System.IO.EndOfStreamException|IOException|80070026|Attempted to read past the end of the stream.
+System.IO.DirectoryNotFoundException|IOException|80070003|Attempted to access a path that is not on the disk.
+System.IO.DriveNotFoundException|IOException|80070003|Could not find the drive. The drive might not be ready or might not be mapped.
+System.IO.PathTooLongException|IOException|800700CE|The specified file name or path is too long, or a component of the specified path is too long.
+System.IO.InvalidDataException|SystemException|80131501|Found invalid data while decoding.
+System.Collections.Generic.KeyNotFoundException|SystemException|80131577|The given key was not present in the dictionary.
+System.Runtime.InteropServices.ExternalException|SystemException|80004005|External component has thrown an exception.
+System.Runtime.InteropServices.COMException|ExternalException|80004005|Error HRESULT E_FAIL has been returned from a call to a COM component.
+System.Runtime.InteropServices.SEHException|ExternalException|80004005|External component has thrown an exception.
+System.Runtime.InteropServices.MarshalDirectiveException|SystemException|80131535|Marshaling directives are invalid.
+System.Runtime.Serialization.SerializationException|SystemException|8013150C|Serialization error.
+System.Security.SecurityException|SystemException|8013150A|Security error.
+System.Security.VerificationException|SystemException|8013150D|Operation could destabilize the runtime.
+System.Security.Cryptography.CryptographicException|SystemException|80131430|Error occurred during a cryptographic operation.
+System.Security.Cryptography.CryptographicUnexpectedOperationException|CryptographicException|80131431|Unexpected cryptographic operation occurred.
+System.Security.Authentication.AuthenticationException|SystemException|80131501|System error.
+System.Threading.ThreadInterruptedException|SystemException|80131519|Thread was interrupted from a waiting state.
+System.Threading.ThreadStateException|SystemException|80131520|Thread was in an invalid state for the operation being executed.
+System.Threading.ThreadAbortException|SystemException|80131530|Thread was being aborted.
+System.Threading.SynchronizationLockException|SystemException|80131518|Object synchronization method was called from an unsynchronized block of code.
+System.Threading.SemaphoreFullException|SystemException|80131501|Adding the specified count to the semaphore would cause it to exceed its maximum count.
+System.Threading.WaitHandleCannotBeOpenedException|ApplicationException|8013152C|No handle of the given name exists.
+System.Threading.LockRecursionException|Exception|80131500|Exception of type 'System.Threading.LockRecursionException' was thrown.
+System.Reflection.TargetException|ApplicationException|80131603|Exception of type 'System.Reflection.TargetException' was thrown.
+System.Reflection.TargetParameterCountException|ApplicationException|8002000E|Parameter count mismatch.
+System.Reflection.AmbiguousMatchException|SystemException|8000211D|Ambiguous match found.
+System.Reflection.CustomAttributeFormatException|FormatException|80131605|Binary format of the specified custom attribute was invalid.
+System.Resources.MissingManifestResourceException|SystemException|80131532|Unable to find manifest resource.
+System.Net.ProtocolViolationException|InvalidOperationException|80131509|Operation is not valid due to the current state of the object.
+System.Text.RegularExpressions.RegexMatchTimeoutException|TimeoutException|80131505|The operation has timed out.
