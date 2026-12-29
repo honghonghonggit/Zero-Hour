@@ -245,7 +245,7 @@ namespace System.IO {
         public override void Write(char[] buffer) { if (buffer != null) Write(buffer, 0, buffer.Length); }
         public override void Write(char[] buffer, int index, int count) { if (buffer == null) throw new ArgumentNullException("buffer", "Buffer cannot be null."); while (count > 0) { if (_n == _c.Length) Push(false, false); int k = Math.Min(count, _c.Length - _n); Array.Copy(buffer, index, _c, _n, k); _n += k; index += k; count -= k; } if (_auto) Push(true, false); }
         public override void Write(string value) { if (value == null) return; for (int i = 0; i < value.Length;) { if (_n == _c.Length) Push(false, false); int k = Math.Min(value.Length - i, _c.Length - _n); value.CopyTo(i, _c, _n, k); _n += k; i += k; } if (_auto) Push(true, false); }
-        protected override void Dispose(bool disposing) { if (_s == null) return; try { if (disposing) Push(true, true); } finally { if (!_leave && disposing) _s.Close(); _s = null; } }
+        protected override void Dispose(bool disposing) { if (_s == null) return; try { if (disposing) Push(true, true); } finally { if (!_leave) { if (disposing) _s.Close(); _s = null; } } } // 밑의 흐름을 남겨 두는 쓰개는 닫은 뒤에도 쓸 수 있다(진짜도 그렇다. Console.Out이 이것에 기댄다)
     }
     [Serializable] public class StringWriter : TextWriter {
         StringBuilder _b; bool _open = true;

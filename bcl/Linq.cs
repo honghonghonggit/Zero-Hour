@@ -6,7 +6,6 @@ namespace System.Linq {
     public interface IGrouping<out TKey, out TElement> : IEnumerable<TElement> { TKey Key { get; } }
     public interface ILookup<TKey, TElement> : IEnumerable<IGrouping<TKey, TElement>> { int Count { get; } IEnumerable<TElement> this[TKey key] { get; } bool Contains(TKey key); }
     public interface IOrderedEnumerable<TElement> : IEnumerable<TElement> { IOrderedEnumerable<TElement> CreateOrderedEnumerable<TKey>(Func<TElement, TKey> keySelector, IComparer<TKey> comparer, bool descending); }
-    public interface IQueryable : IEnumerable { }
     public interface IQueryable<out T> : IEnumerable<T>, IQueryable { }
 
     class Group<K, E> : IGrouping<K, E>, IList<E> {
@@ -103,6 +102,7 @@ namespace System.Linq {
         static IEnumerable<R> ManyWith<T, C, R>(IEnumerable<T> s, Func<T, IEnumerable<C>> f, Func<T, C, R> g) { foreach (T v in s) foreach (C c in f(v)) yield return g(v, c); }
         public static IEnumerable<T> Take<T>(this IEnumerable<T> source, int count) { Need(source); return TakeOf(source, count); }
         static IEnumerable<T> TakeOf<T>(IEnumerable<T> s, int n) { if (n > 0) foreach (T v in s) { yield return v; if (--n == 0) break; } }
+        public static IEnumerable<T> TakeWhile<T>(this IEnumerable<T> source, Func<T, int, bool> predicate) { Need(source, predicate, "predicate"); int i = 0; return TakeWhileOf(source, v => predicate(v, i++)); } public static IEnumerable<T> SkipWhile<T>(this IEnumerable<T> source, Func<T, int, bool> predicate) { Need(source, predicate, "predicate"); int i = 0; return SkipWhileOf(source, v => predicate(v, i++)); } public static IEnumerable<R> SelectMany<T, C, R>(this IEnumerable<T> source, Func<T, int, IEnumerable<C>> collectionSelector, Func<T, C, R> resultSelector) { Need(source, collectionSelector, "collectionSelector"); return ManyIn(source, collectionSelector, resultSelector); } static IEnumerable<R> ManyIn<T, C, R>(IEnumerable<T> s, Func<T, int, IEnumerable<C>> f, Func<T, C, R> g) { int i = 0; foreach (T v in s) foreach (C c in f(v, i++)) yield return g(v, c); }
         public static IEnumerable<T> TakeWhile<T>(this IEnumerable<T> source, Func<T, bool> predicate) { Need(source, predicate, "predicate"); return TakeWhileOf(source, predicate); }
         static IEnumerable<T> TakeWhileOf<T>(IEnumerable<T> s, Func<T, bool> f) { foreach (T v in s) { if (!f(v)) break; yield return v; } }
         public static IEnumerable<T> Skip<T>(this IEnumerable<T> source, int count) { Need(source); return SkipOf(source, count); }

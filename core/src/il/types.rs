@@ -292,7 +292,14 @@ impl Types {
             t.shape = Shape::Struct;
             t.rep = Rep::Vt;
         }
-        let id = self.intern(key, |_| Ok(t))?;
+        let id = match self.awaited(&a.m.name, &own, args) {
+            Some(l) => {
+                self.types[l as usize] = Rc::new(t);
+                self.keys.insert(key, l);
+                l
+            }
+            None => self.intern(key, |_| Ok(t))?,
+        };
         // 부모는 자기 자신을 인자로 받기도 한다(class A : B<A>). 번호를 먼저 받아 두고 찾는다.
         let p = if up == 0 { 0 } else { self.soft(asm, up, Gen { t: args, m: &[] }, false)? };
         Rc::make_mut(&mut self.types[id as usize]).parent = p;
@@ -358,6 +365,14 @@ impl Types {
         });
         self.of(Shape::Lost(i as u32, value))
     }
+    /// 실행 중에 만든 형은 만들어지기 전에 다른 형의 서명에 먼저 나올 수 있다. 그때 채워 둔 자리를 그대로 이어받아야 같은 형이 된다.
+    fn awaited(&self, asm: &str, own: &str, args: &[Tid]) -> Option<Tid> {
+        if !args.is_empty() || !asm.contains('\u{1}') {
+            return None;
+        }
+        let i = self.lost.iter().position(|n| n.strip_suffix(asm).and_then(|n| n.strip_suffix('\u{1}')) == Some(own))? as u32;
+        [false, true].iter().find_map(|v| self.keys.get(&Key::Of(Shape::Lost(i, *v))).copied())
+    }
     /// 형 참조가 가리키는 (어셈블리, 형 줄)
     fn refer(&self, asm: u32, row: u32) -> Res<(u32, u32)> {
         let a = &self.asms[asm as usize].m;
@@ -373,7 +388,10 @@ impl Types {
             }
             ASSEMBLYREF => {
                 let want = a.str(ASSEMBLYREF, scope & 0xff_ffff, 6);
-                let b = self.asms.iter().position(|x| x.m.name == want).unwrap_or(0) as u32;
+                let Some(b) = self.asms.iter().position(|x| x.m.name == want).or((!want.contains('\u{1}')).then_some(0)) else {
+                    return Err(format!("{name}\u{1}{want}"));
+                };
+                let b = b as u32;
                 self.asms[b as usize].m.types.get(&name).map(|r| (b, *r)).or_else(|| self.asms[0].m.types.get(&name).map(|r| (0, *r))).ok_or(name)
             }
             _ => a.types.get(&name).map(|r| (asm, *r)).ok_or(name),

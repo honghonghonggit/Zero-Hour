@@ -192,6 +192,7 @@ namespace System {
         public static Delegate CreateDelegate(Type type, object target, MethodInfo method, bool throwOnBindFailure) {
             if (type == null) throw new ArgumentNullException("type");
             if (method == null) throw new ArgumentNullException("method");
+            method = Reflection.Emit.MethodBuilder.Real(method);
             Delegate d = (Delegate)RuntimeHelpers.GetUninitializedObject(type);
             d._target = target;
             d._method = (IntPtr)method._id;
@@ -503,9 +504,9 @@ namespace System {
     }
     public class ResolveEventArgs : EventArgs {
         string _name;
-        public ResolveEventArgs(string name) { _name = name; }
+        public ResolveEventArgs(string name) { _name = name; } public ResolveEventArgs(string name, Assembly requestingAssembly) { _name = name; _by = requestingAssembly; } Assembly _by;
         public string Name { get { return _name; } }
-        public Assembly RequestingAssembly { get { return null; } }
+        public Assembly RequestingAssembly { get { return _by; } }
     }
     public delegate void Action();
     public delegate void Action<in T1>(T1 a);
@@ -627,7 +628,7 @@ namespace System {
         bool _has;
         Exception _failed;
         public Lazy() : this(() => Activator.CreateInstance<T>()) { }
-        public Lazy(bool isThreadSafe) : this() { }
+        public Lazy(bool isThreadSafe) : this() { } public Lazy(Threading.LazyThreadSafetyMode mode) : this() { }
         public Lazy(Func<T> valueFactory) { if (valueFactory == null) throw new ArgumentNullException("valueFactory"); _make = valueFactory; }
         public Lazy(Func<T> valueFactory, bool isThreadSafe) : this(valueFactory) { }
         public Lazy(Func<T> valueFactory, Threading.LazyThreadSafetyMode mode) : this(valueFactory) { }

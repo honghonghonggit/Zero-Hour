@@ -38,6 +38,8 @@ namespace System.Reflection {
         [MethodImpl(MethodImplOptions.InternalCall)] internal static extern int MNum(int method, int what);
         [MethodImpl(MethodImplOptions.InternalCall)] internal static extern int[] MArgs(int method, bool inst);
         [MethodImpl(MethodImplOptions.InternalCall)] internal static extern int FieldType(int type, int row);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal static extern int FieldRow(long h);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal static extern long FieldId(int type, int row);
         [MethodImpl(MethodImplOptions.InternalCall)] internal static extern object Get(int type, int row, object o);
         [MethodImpl(MethodImplOptions.InternalCall)] internal static extern void Set(int type, int row, object o, object v);
         /// 가상 메서드면 물건의 것을 부른다. 인자의 형은 이미 맞춰 놓았다
@@ -266,6 +268,8 @@ namespace System.Reflection {
     }
     /// 이름표를 만들지 않고 적힌 대로만 본 것
     [Serializable] public class CustomAttributeData {
+        public static IList<CustomAttributeData> GetCustomAttributes(Module target) { return target.GetCustomAttributesData(); }
+
         ConstructorInfo _c; IList<CustomAttributeTypedArgument> _args; IList<CustomAttributeNamedArgument> _named;
         protected CustomAttributeData() { }
         internal CustomAttributeData(int a, int row, ConstructorInfo c) {
@@ -373,7 +377,6 @@ namespace System.Reflection {
         public static IEnumerable<Attribute> GetCustomAttributes(this MemberInfo m) { return Attribute.GetCustomAttributes(m); }
         public static bool IsDefined(this MemberInfo m, Type t) { return m.IsDefined(t, true); }
     }
-    public static class RuntimeReflectionExtensions { public static MethodInfo GetMethodInfo(this Delegate d) { return d.Method; } }
     public static class IntrospectionExtensions { public static TypeInfo GetTypeInfo(this Type t) { return (TypeInfo)t; } }
 
     [Serializable] public abstract class MethodBase : MemberInfo {
@@ -401,11 +404,11 @@ namespace System.Reflection {
         internal override int Token { get { return Look.Method << 24 | N(1); } }
         public override string Name { get { return Look.Str(At, Look.Method, N(1), 3); } }
         public override Type DeclaringType { get { return Type.Of(N(0)); } }
-        public MethodAttributes Attributes { get { return (MethodAttributes)N(3); } }
+        public virtual MethodAttributes Attributes { get { return (MethodAttributes)N(3); } }
         public virtual MethodImplAttributes GetMethodImplementationFlags() { return (MethodImplAttributes)N(4); }
         public MethodImplAttributes MethodImplementationFlags { get { return GetMethodImplementationFlags(); } }
         public virtual CallingConventions CallingConvention { get { return IsStatic ? CallingConventions.Standard : CallingConventions.Standard | CallingConventions.HasThis; } }
-        public RuntimeMethodHandle MethodHandle { get { RuntimeMethodHandle h; h._v = (IntPtr)_id; return h; } }
+        public virtual RuntimeMethodHandle MethodHandle { get { RuntimeMethodHandle h; h._v = (IntPtr)_id; return h; } }
         MethodAttributes See { get { return Attributes & MethodAttributes.MemberAccessMask; } }
         public bool IsPublic { get { return See == MethodAttributes.Public; } }
         public bool IsPrivate { get { return See == MethodAttributes.Private; } }
@@ -453,8 +456,10 @@ namespace System.Reflection {
         }
         internal string Sig() { StringBuilder b = new StringBuilder(); if (IsGenericMethod) { b.Append('['); Type[] g = GetGenericArguments(); for (int i = 0; i < g.Length; i++) b.Append(i > 0 ? "," : "").Append(g[i]); b.Append(']'); } b.Append('('); ParameterInfo[] p = GetParameters(); for (int i = 0; i < p.Length; i++) b.Append(i > 0 ? ", " : "").Append(p[i].ParameterType.Short()); return b.Append(')').ToString(); }
     }
-    public sealed class MethodBody { }
+    public class MethodBody { protected MethodBody() { } public virtual IList<LocalVariableInfo> LocalVariables { get; internal set; } public virtual IList<ExceptionHandlingClause> ExceptionHandlingClauses { get; internal set; } public virtual int LocalSignatureMetadataToken { get { return 0; } } public virtual int MaxStackSize { get; internal set; } public virtual bool InitLocals { get { return true; } } public virtual byte[] GetILAsByteArray() { return null; } }
     [Serializable] public abstract class ConstructorInfo : MethodBase {
+        public virtual object Invoke(BindingFlags invokeAttr, Binder binder, object[] parameters, CultureInfo culture) { if ((invokeAttr & (BindingFlags)0x2000000) == 0) return Invoke(parameters); try { return Invoke(parameters); } catch (TargetInvocationException e) { throw e.InnerException; } }
+
         public static bool operator ==(ConstructorInfo left, ConstructorInfo right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
         public static bool operator !=(ConstructorInfo left, ConstructorInfo right) { return !(left == right); }
         public static readonly string ConstructorName = ".ctor", TypeConstructorName = ".cctor";
@@ -482,10 +487,11 @@ namespace System.Reflection {
         public virtual MethodInfo MakeGenericMethod(params Type[] typeArguments) {
             if (!IsGenericMethodDefinition) throw new InvalidOperationException(this + " is not a GenericMethodDefinition. MakeGenericMethod may only be called on a method for which MethodBase.IsGenericMethodDefinition is true.");
             if (typeArguments.Length != N(6)) throw new ArgumentException("The number of generic arguments provided doesn't equal the arity of the generic method definition.");
+            foreach (Type t in typeArguments) if (t is Emit.Unbaked) return new Emit.MethodInst(this, typeArguments);
             return (MethodInfo)Of(Look.MethodAt(N(0), N(1), Type.Ids(typeArguments)));
         }
         internal override MemberInfo Up { get { if (!IsVirtual) return null; for (Type t = DeclaringType.BaseType; t != null; t = t.BaseType) foreach (MethodInfo m in t.Declared<MethodInfo>()) if (m.IsVirtual && m.Name == Name && Pick.Same(m.GetParameters(), Type.TypesOf(GetParameters()))) return m; return null; } }
-        public virtual MethodInfo GetBaseDefinition() { MethodInfo m = this; while ((m.Attributes & MethodAttributes.NewSlot) == 0) { MethodInfo u = (MethodInfo)m.Up; if (u == null) break; m = u; } return m; }
+        public virtual MethodInfo GetBaseDefinition() { MethodInfo m = this; if (_id == 0) return this; while ((m.Attributes & MethodAttributes.NewSlot) == 0) { MethodInfo u = (MethodInfo)m.Up; if (u == null) break; m = u; } return m; }
         public virtual Delegate CreateDelegate(Type delegateType) { return Delegate.CreateDelegate(delegateType, this); }
         public virtual Delegate CreateDelegate(Type delegateType, object target) { return Delegate.CreateDelegate(delegateType, target, this); }
         public override string ToString() { return ReturnType.Short() + " " + Name + Sig(); }
@@ -500,6 +506,7 @@ namespace System.Reflection {
         public virtual Type[] GetOptionalCustomModifiers() { return Type.EmptyTypes; }
 
         MethodBase _m; int _i, _row; Type _t;
+        protected ParameterInfo() { }
         internal ParameterInfo(MethodBase m, int i, Type t) { _m = m; _i = i; _t = t; foreach (int r in Look.Span(m.At, Look.Method, m.N(1), 5, Look.Param)) if (Look.Cell(m.At, Look.Param, r, 1) == i + 1) _row = r; }
         public virtual string Name { get { return _row == 0 ? null : Look.Str(_m.At, Look.Param, _row, 2); } }
         public virtual Type ParameterType { get { return _t; } }
@@ -519,6 +526,10 @@ namespace System.Reflection {
         public override string ToString() { return _t.Short() + " " + Name; }
     }
     [Serializable] public abstract class FieldInfo : MemberInfo {
+        public virtual RuntimeFieldHandle FieldHandle { get { return new RuntimeFieldHandle { _v = (IntPtr)Look.FieldId(_t, _row) }; } }
+        public static FieldInfo GetFieldFromHandle(RuntimeFieldHandle handle) { if (handle._v == IntPtr.Zero) throw new ArgumentException("Handle is not initialized."); long v = (long)handle._v; Type t = Type.Of((int)(v >> 12)); int row = Look.FieldRow(v); foreach (FieldInfo f in t.Declared<FieldInfo>()) if (f._row == row) return f; throw new ArgumentException("Handle is not initialized."); }
+        public static FieldInfo GetFieldFromHandle(RuntimeFieldHandle handle, RuntimeTypeHandle declaringType) { FieldInfo f = GetFieldFromHandle(handle); Type t = Type.GetTypeFromHandle(declaringType); foreach (FieldInfo g in t.Declared<FieldInfo>()) if (g._row == f._row) return g; return f; }
+
         public bool IsFamilyAndAssembly { get { return See == FieldAttributes.FamANDAssem; } }
         public bool IsPinvokeImpl { get { return (Attributes & FieldAttributes.PinvokeImpl) != 0; } }
         public virtual bool IsSecurityCritical { get { return true; } }
@@ -535,7 +546,7 @@ namespace System.Reflection {
         public override string Name { get { return Look.Str(At, Look.Field, _row, 1); } }
         public override Type DeclaringType { get { return Type.Of(_t); } }
         public virtual Type FieldType { get { return Type.In(Look.FieldType(_t, _row), DeclaringType); } }
-        public FieldAttributes Attributes { get { return (FieldAttributes)Look.Cell(At, Look.Field, _row, 0); } }
+        public virtual FieldAttributes Attributes { get { return (FieldAttributes)Look.Cell(At, Look.Field, _row, 0); } }
         FieldAttributes See { get { return Attributes & FieldAttributes.FieldAccessMask; } }
         public bool IsPublic { get { return See == FieldAttributes.Public; } }
         public bool IsPrivate { get { return See == FieldAttributes.Private; } }
@@ -557,6 +568,8 @@ namespace System.Reflection {
     }
     sealed class RuntimeFieldInfo : FieldInfo { internal RuntimeFieldInfo(int t, int row) { _t = t; _row = row; } }
     [Serializable] public abstract class PropertyInfo : MemberInfo {
+        public virtual Type[] GetRequiredCustomModifiers() { return Type.EmptyTypes; } public virtual Type[] GetOptionalCustomModifiers() { return Type.EmptyTypes; }
+
         public static bool operator ==(PropertyInfo left, PropertyInfo right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
         public static bool operator !=(PropertyInfo left, PropertyInfo right) { return !(left == right); }
         internal int _t, _row; internal MethodInfo _get, _set;
@@ -622,6 +635,9 @@ namespace System.Reflection {
     sealed class RuntimeEventInfo : EventInfo { internal RuntimeEventInfo(int t, int row) { _t = t; _row = row; } }
 
     [Serializable] public sealed class AssemblyName : ICloneable {
+        public AssemblyNameFlags Flags { get { return _key == null ? _f : _f | AssemblyNameFlags.PublicKey; } set { _f = value; } } AssemblyNameFlags _f; public Configuration.Assemblies.AssemblyHashAlgorithm HashAlgorithm { get; set; } public Configuration.Assemblies.AssemblyVersionCompatibility VersionCompatibility { get; set; } public AssemblyContentType ContentType { get; set; } public StrongNameKeyPair KeyPair { get; set; }
+        public static bool ReferenceMatchesDefinition(AssemblyName reference, AssemblyName definition) { if (reference == null || definition == null) return false; if (reference.FullName == definition.FullName) return true; return string.Equals(reference.Name, definition.Name, StringComparison.OrdinalIgnoreCase); }
+
         byte[] _token, _key;
         public AssemblyName() { }
         public AssemblyName(string assemblyName) {
@@ -654,7 +670,7 @@ namespace System.Reflection {
     }
     public class Module : ICustomAttributeProvider {
         public IEnumerable<CustomAttributeData> CustomAttributes { get { return GetCustomAttributesData(); } }
-        public virtual IList<CustomAttributeData> GetCustomAttributesData() { return Values.Data(_a._id, 1); }
+        public virtual IList<CustomAttributeData> GetCustomAttributesData() { return Values.Data(_a._id, 1); } public virtual byte[] ResolveSignature(int metadataToken) { throw new NotSupportedException(); }
         public virtual int MetadataToken { get { return 1; } }
         public virtual int MDStreamVersion { get { return 0x20000; } }
         public virtual bool IsResource() { return false; }
@@ -672,22 +688,25 @@ namespace System.Reflection {
         public MethodInfo GetMethod(string name, Type[] types) { return Outside.GetMethod(name, Open, null, types, null); }
         public MethodInfo[] GetMethods() { return GetMethods(Open); }
         public virtual MethodInfo[] GetMethods(BindingFlags bindingFlags) { return Outside.GetMethods(bindingFlags); }
-        public FieldInfo ResolveField(int metadataToken) { foreach (Type t in GetTypes()) foreach (FieldInfo f in t.GetFields((BindingFlags)62)) if (f.MetadataToken == metadataToken) return f; throw new ArgumentException("Token " + metadataToken.ToString("x8") + " is not a valid FieldInfo token in the scope of module " + Name + "."); }
+        public virtual FieldInfo ResolveField(int metadataToken) { foreach (Type t in GetTypes()) foreach (FieldInfo f in t.GetFields((BindingFlags)62)) if (f.MetadataToken == metadataToken) return f; throw new ArgumentException("Token " + metadataToken.ToString("x8") + " is not a valid FieldInfo token in the scope of module " + Name + "."); }
         public MemberInfo ResolveMember(int metadataToken) { switch (metadataToken >> 24) { case 1: case 2: case 27: return ResolveType(metadataToken); case 4: return ResolveField(metadataToken); } return ResolveMethod(metadataToken); }
 
         public static bool operator ==(Module left, Module right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
         public static bool operator !=(Module left, Module right) { return !(left == right); }
         Assembly _a;
         internal Module(Assembly a) { _a = a; }
+        protected Module() { }
         public virtual Assembly Assembly { get { return _a; } }
         public virtual string Name { get { return Path.GetFileName(FullyQualifiedName); } }
         public virtual string ScopeName { get { return Look.Str(_a._id, 0, 1, 1); } }
         public virtual string FullyQualifiedName { get { return _a.Location == "" ? "<Unknown>" : _a.Location; } }
-        public Guid ModuleVersionId { get { return Guid.Empty; } }
+        public ModuleHandle ModuleHandle { get { return new ModuleHandle(this); } } public Security.Cryptography.X509Certificates.X509Certificate GetSignerCertificate() { return null; }
+        public virtual string ResolveString(int metadataToken) { throw new ArgumentException("Token " + metadataToken.ToString("x8") + " is not a valid string token."); }
+        public virtual Guid ModuleVersionId { get { return Guid.Empty; } }
         public virtual Type[] GetTypes() { return _a.GetTypes(); }
         public virtual Type GetType(string className) { return _a.GetType(className); }
-        public MethodBase ResolveMethod(int metadataToken) { return MethodBase.Of(Look.Callee(_a._id, metadataToken, 0)); }
-        public Type ResolveType(int metadataToken) { return Type.Of(Look.TypeAt(_a._id, metadataToken, 0)); }
+        public virtual MethodBase ResolveMethod(int metadataToken) { return MethodBase.Of(Look.Callee(_a._id, metadataToken, 0)); }
+        public virtual Type ResolveType(int metadataToken) { return Type.Of(Look.TypeAt(_a._id, metadataToken, 0)); }
         public object[] GetCustomAttributes(bool inherit) { return GetCustomAttributes(null, inherit); }
         public object[] GetCustomAttributes(Type t, bool inherit) { List<object> l = new List<object>(); Values.Attributes(_a._id, 1, t, l); return Values.Pack(l, t); }
         public bool IsDefined(Type t, bool inherit) { return false; }
@@ -704,13 +723,16 @@ namespace System.Reflection {
         static List<Assembly> _all = new List<Assembly>();
         protected Assembly() { }
         internal static Assembly Of(int id) { lock (_all) { while (_all.Count <= id) { Assembly a = new Assembly(); a._id = _all.Count; _all.Add(a); } return _all[id]; } }
-        internal static Assembly[] All() { Assembly[] r = new Assembly[Look.Loaded()]; for (int i = 0; i < r.Length; i++) r[i] = Of(i); return r; }
+        /// 숨은 조각 id를 만들어진 어셈블리 a의 것으로 보이게 한다
+        internal static void Stand(int id, Assembly a) { lock (_all) { Of(id); _all[id] = a; } }
+        internal static Assembly[] All() { List<Assembly> r = new List<Assembly>(); int n = Look.Loaded(); for (int i = 0; i < n; i++) { Assembly a = Of(i); if (!(a is Emit.AssemblyBuilder)) r.Add(a); } r.AddRange(Emit.AssemblyBuilder.Alive); return r.ToArray(); }
         public static Assembly GetEntryAssembly() { int m = Look.Entry(); return m == 0 ? null : Of(Look.MNum(m, 2)); }
         [MethodImpl(MethodImplOptions.NoInlining)] public static Assembly GetExecutingAssembly() { return Of(Look.MNum(Look.Caller(1), 2)); }
         [MethodImpl(MethodImplOptions.NoInlining)] public static Assembly GetCallingAssembly() { int m = Look.Caller(2); return m == 0 ? GetEntryAssembly() : Of(Look.MNum(m, 2)); }
         public static Assembly GetAssembly(Type type) { if (type == null) throw new ArgumentNullException("type"); return type.Assembly; }
         internal static Assembly Known(string name) {
             for (int i = Look.Loaded() - 1; i > 0; i--) if (string.Equals(Look.Str(i, Look.Asm, 1, 7), name, StringComparison.OrdinalIgnoreCase)) return Of(i);
+            foreach (Emit.AssemblyBuilder b in Emit.AssemblyBuilder.Alive) if (string.Equals(b.GetName().Name, name, StringComparison.OrdinalIgnoreCase)) return b;
             // 우리의 기본 라이브러리는 하나로 묶여 있다
             return name == "mscorlib" || name == "System" || name.StartsWith("System.", StringComparison.OrdinalIgnoreCase) || name == "netstandard" ? Of(0) : null;
         }
@@ -738,7 +760,7 @@ namespace System.Reflection {
         public virtual string EscapedCodeBase { get { return CodeBase; } }
         public virtual string ImageRuntimeVersion { get { return "v4.0.30319"; } }
         public virtual bool GlobalAssemblyCache { get { return _id == 0; } }
-        public bool IsDynamic { get { return false; } }
+        public virtual bool IsDynamic { get { return false; } }
         public bool ReflectionOnly { get { return false; } }
         public bool IsFullyTrusted { get { return true; } }
         int C(int c) { return Look.Cell(_id, Look.Asm, 1, c); }
@@ -753,7 +775,7 @@ namespace System.Reflection {
         public virtual string FullName { get { return GetName().FullName; } }
         public virtual MethodInfo EntryPoint { get { int m = Look.Entry(); return m != 0 && Look.MNum(m, 2) == _id ? (MethodInfo)MethodBase.Of(m) : null; } }
         public virtual Module ManifestModule { get { return _m ?? (_m = new Module(this)); } }
-        public Module[] GetModules() { return new Module[] { ManifestModule }; }
+        public virtual Module[] GetModules() { return new Module[] { ManifestModule }; }
         public Module[] GetLoadedModules() { return GetModules(); }
         public IEnumerable<Module> Modules { get { return GetModules(); } }
         public virtual Type[] GetTypes() { Type[] r = new Type[Look.Rows(_id, Look.TypeDef) - 1]; for (int i = 0; i < r.Length; i++) r[i] = Type.Of(Look.Make(0, _id, i + 2, null)); return r; }
@@ -762,10 +784,12 @@ namespace System.Reflection {
         public virtual Type[] GetExportedTypes() { return Array.FindAll(GetTypes(), t => t.IsVisible); }
         public virtual Type GetType(string name) { return GetType(name, false, false); }
         public virtual Type GetType(string name, bool throwOnError) { return GetType(name, throwOnError, false); }
-        public Type GetType(string name, bool throwOnError, bool ignoreCase) { if (name == null) throw new ArgumentNullException("name"); return Type.Inside(name, this, throwOnError, ignoreCase); }
+        public virtual Type GetType(string name, bool throwOnError, bool ignoreCase) { if (name == null) throw new ArgumentNullException("name"); return Type.Inside(name, this, throwOnError, ignoreCase); }
+        public object CreateInstance(string typeName, bool ignoreCase, BindingFlags bindingAttr, Binder binder, object[] args, CultureInfo culture, object[] activationAttributes) { Type t = GetType(typeName, false, ignoreCase); return t == null ? null : Activator.CreateInstance(t, bindingAttr, binder, args, culture); }
+        public Module[] GetModules(bool getResourceModules) { return GetModules(); } public Module[] GetLoadedModules(bool getResourceModules) { return GetModules(); } public Module LoadModule(string moduleName, byte[] rawModule) { throw new NotSupportedException(); } public static Assembly ReflectionOnlyLoad(string assemblyString) { return Load(assemblyString); } public static Assembly ReflectionOnlyLoad(byte[] rawAssembly) { return Load(rawAssembly); } public virtual ManifestResourceInfo GetManifestResourceInfo(string resourceName) { return Array.IndexOf(GetManifestResourceNames(), resourceName) < 0 ? null : new ManifestResourceInfo(null, null, ResourceLocation.Embedded | ResourceLocation.ContainedInManifestFile); } public virtual Security.Policy.Evidence Evidence { get { return new Security.Policy.Evidence(); } } public virtual Security.PermissionSet PermissionSet { get { return new Security.PermissionSet(Security.Permissions.PermissionState.Unrestricted); } }
         public object CreateInstance(string typeName) { return CreateInstance(typeName, false); }
         public object CreateInstance(string typeName, bool ignoreCase) { Type t = GetType(typeName, false, ignoreCase); return t == null ? null : Activator.CreateInstance(t); }
-        public AssemblyName[] GetReferencedAssemblies() { AssemblyName[] r = new AssemblyName[Look.Rows(_id, Look.AsmRef)]; for (int i = 0; i < r.Length; i++) { r[i] = new AssemblyName(Look.Str(_id, Look.AsmRef, i + 1, 6)); r[i].Version = new Version(Look.Cell(_id, Look.AsmRef, i + 1, 0), Look.Cell(_id, Look.AsmRef, i + 1, 1), Look.Cell(_id, Look.AsmRef, i + 1, 2), Look.Cell(_id, Look.AsmRef, i + 1, 3)); r[i].CultureName = Look.Str(_id, Look.AsmRef, i + 1, 7); byte[] b = Look.Blob(_id, Look.AsmRef, i + 1, 5); r[i].SetPublicKeyToken(b); } return r; }
+        public virtual AssemblyName[] GetReferencedAssemblies() { AssemblyName[] r = new AssemblyName[Look.Rows(_id, Look.AsmRef)]; for (int i = 0; i < r.Length; i++) { r[i] = new AssemblyName(Look.Str(_id, Look.AsmRef, i + 1, 6)); r[i].Version = new Version(Look.Cell(_id, Look.AsmRef, i + 1, 0), Look.Cell(_id, Look.AsmRef, i + 1, 1), Look.Cell(_id, Look.AsmRef, i + 1, 2), Look.Cell(_id, Look.AsmRef, i + 1, 3)); r[i].CultureName = Look.Str(_id, Look.AsmRef, i + 1, 7); byte[] b = Look.Blob(_id, Look.AsmRef, i + 1, 5); r[i].SetPublicKeyToken(b); } return r; }
         public virtual string[] GetManifestResourceNames() { string[] r = new string[Look.Rows(_id, Look.Res)]; for (int i = 0; i < r.Length; i++) r[i] = Look.Str(_id, Look.Res, i + 1, 2); return r; }
         public virtual Stream GetManifestResourceStream(string name) { if (name == null) throw new ArgumentNullException("name"); int i = Array.IndexOf(GetManifestResourceNames(), name); return i < 0 ? null : new MemoryStream(Look.Resource(_id, Look.Cell(_id, Look.Res, i + 1, 0)), false); }
         public virtual Stream GetManifestResourceStream(Type type, string name) { return GetManifestResourceStream(type.Namespace == null ? name : type.Namespace + "." + name); }
@@ -775,7 +799,7 @@ namespace System.Reflection {
         public virtual Assembly GetSatelliteAssembly(CultureInfo culture) { throw new FileNotFoundException(); }
         public override string ToString() { return FullName; }
     }
-    public abstract class TypeInfo : Type { public virtual Type AsType() { return this; } public IEnumerable<MethodInfo> DeclaredMethods { get { return Declared<MethodInfo>(); } } public IEnumerable<FieldInfo> DeclaredFields { get { return Declared<FieldInfo>(); } } public IEnumerable<PropertyInfo> DeclaredProperties { get { return Declared<PropertyInfo>(); } } public IEnumerable<ConstructorInfo> DeclaredConstructors { get { return Declared<ConstructorInfo>(); } } public IEnumerable<Type> ImplementedInterfaces { get { return GetInterfaces(); } } public Type[] GenericTypeParameters { get { return IsGenericTypeDefinition ? GetGenericArguments() : EmptyTypes; } } }
+    public abstract class TypeInfo : Type { public virtual Type AsType() { return this; } public IEnumerable<MethodInfo> DeclaredMethods { get { return Declared<MethodInfo>(); } } public IEnumerable<FieldInfo> DeclaredFields { get { return Declared<FieldInfo>(); } } public IEnumerable<PropertyInfo> DeclaredProperties { get { return Declared<PropertyInfo>(); } } public IEnumerable<ConstructorInfo> DeclaredConstructors { get { return Declared<ConstructorInfo>(); } } public IEnumerable<EventInfo> DeclaredEvents { get { return Declared<EventInfo>(); } } public IEnumerable<TypeInfo> DeclaredNestedTypes { get { foreach (Type t in GetNestedTypes((BindingFlags)62)) yield return (TypeInfo)t; } } public IEnumerable<MemberInfo> DeclaredMembers { get { return GetMembers((BindingFlags)62); } } public EventInfo GetDeclaredEvent(string name) { return GetEvent(name, (BindingFlags)62); } public FieldInfo GetDeclaredField(string name) { return GetField(name, (BindingFlags)62); } public MethodInfo GetDeclaredMethod(string name) { return GetMethod(name, (BindingFlags)62); } public IEnumerable<MethodInfo> GetDeclaredMethods(string name) { foreach (MethodInfo m in GetMethods((BindingFlags)62)) if (m.Name == name) yield return m; } public PropertyInfo GetDeclaredProperty(string name) { return GetProperty(name, (BindingFlags)62); } public TypeInfo GetDeclaredNestedType(string name) { return (TypeInfo)GetNestedType(name, (BindingFlags)62); } public virtual bool IsAssignableFrom(TypeInfo typeInfo) { return typeInfo != null && IsAssignableFrom(typeInfo.AsType()); } public IEnumerable<Type> ImplementedInterfaces { get { return GetInterfaces(); } } public Type[] GenericTypeParameters { get { return IsGenericTypeDefinition ? GetGenericArguments() : EmptyTypes; } } }
 }
 
 namespace System {
@@ -802,7 +826,7 @@ namespace System {
         internal static Type Fill(Type d, Type a) { return Of(Look.Make(0, d.N(0), d.N(1), new[] { a._id })); }
         internal static object Bare(Type d, Type a) { return RuntimeHelpers.GetUninitializedObject(Fill(d, a)); }
         internal int N(int what) { return Look.Num(_id, what); }
-        internal int Shape { get { return N(3); } }
+        internal virtual int Shape { get { return N(3); } }
         internal static int[] Ids(Type[] t) { int[] r = new int[t.Length]; for (int i = 0; i < r.Length; i++) { if (t[i] == null) throw new ArgumentNullException(); r[i] = t[i]._id; } return r; }
         static Type[] Types(int[] t) { Type[] r = new Type[t.Length]; for (int i = 0; i < r.Length; i++) r[i] = Of(t[i]); return r; }
         internal static Type[] TypesOf(ParameterInfo[] p) { Type[] r = new Type[p.Length]; for (int i = 0; i < r.Length; i++) r[i] = p[i].ParameterType; return r; }
@@ -844,7 +868,7 @@ namespace System {
         // ---- 이름 ----
         internal virtual Assembly Asm { get { int s = Shape; return s >= Sz && s <= Ref ? GetElementType().Assembly : Reflection.Assembly.Of(At); } }
         public virtual Assembly Assembly { get { return Asm; } }
-        string Tail() { switch (Shape) { case Sz: return "[]"; case Md: int n = N(5); return n == 1 ? "[*]" : "[" + new string(',', n - 1) + "]"; case Ptr: return "*"; case Ref: return "&"; } return null; }
+        internal virtual string Tail() { switch (Shape) { case Sz: return "[]"; case Md: int n = N(5); return n == 1 ? "[*]" : "[" + new string(',', n - 1) + "]"; case Ptr: return "*"; case Ref: return "&"; } return null; }
         public override string Name { get { string s = Tail(); return s != null ? GetElementType().Name + s : Shape == Var ? "!" + N(4) : Look.Str(At, Look.TypeDef, N(1), 1); } }
         public virtual string Namespace { get { if (Tail() != null) return GetElementType().Namespace; Type t = this; while (t.IsNested) t = t.DeclaringType; string s = Look.Str(t.At, Look.TypeDef, t.N(1), 2); return s.Length == 0 ? null : s; } }
         string Bare() { return IsNested ? DeclaringType.Bare() + "+" + Name : Namespace == null ? Name : Namespace + "." + Name; }
@@ -894,8 +918,9 @@ namespace System {
         internal static Type Inside(string s, Assembly a, bool fail, bool ignoreCase) {
             int i = s.IndexOfAny(new char[] { '[', '*', '&' });
             string name = i < 0 ? s : s.Substring(0, i);
-            int id = Look.Find(a._id, name);
-            if (id == 0 && ignoreCase) foreach (Type x in a.GetTypes()) if (string.Equals(x.FullName, name, StringComparison.OrdinalIgnoreCase)) { id = x._id; break; }
+            Reflection.Emit.AssemblyBuilder made = a as Reflection.Emit.AssemblyBuilder;
+            int id = made != null ? made.Find(name, ignoreCase) : Look.Find(a._id, name);
+            if (id == 0 && ignoreCase && made == null) foreach (Type x in a.GetTypes()) if (string.Equals(x.FullName, name, StringComparison.OrdinalIgnoreCase)) { id = x._id; break; }
             if (id == 0) { if (fail) throw new TypeLoadException("Could not load type '" + s + "' from assembly '" + a.FullName + "'."); return null; }
             Type t = Of(id);
             while (i >= 0 && i < s.Length) {
@@ -932,11 +957,11 @@ namespace System {
 
         // ---- 성질 ----
         public override MemberTypes MemberType { get { return IsNested ? MemberTypes.NestedType : MemberTypes.TypeInfo; } }
-        public override Type DeclaringType { get { int r = Tail() != null || Shape == Var ? 0 : N(7); return r == 0 ? null : Of(Look.Make(0, At, r, null)); } }
+        public override Type DeclaringType { get { int r = Tail() != null || Shape == Var ? 0 : N(7); if (r == 0 && Reflection.Emit.TypeBuilder.Outer.Count > 0) { Type t; if (Reflection.Emit.TypeBuilder.Outer.TryGetValue(_id, out t)) return t; } return r == 0 ? null : Of(Look.Make(0, At, r, null)); } }
         public virtual MethodBase DeclaringMethod { get { return null; } }
         public virtual Type BaseType { get { int s = Shape; if (s == Iface || s == Ptr || s == Ref) return null; if (s == Sz || s == Md) return typeof(Array); return Of(N(2)); } }
         public virtual Type UnderlyingSystemType { get { return this; } }
-        public TypeAttributes Attributes { get { return Shape == Ptr || Shape == Ref ? TypeAttributes.Public : Shape == Sz || Shape == Md ? TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.Serializable : (TypeAttributes)N(6); } }
+        public virtual TypeAttributes Attributes { get { return Shape == Ptr || Shape == Ref ? TypeAttributes.Public : Shape == Sz || Shape == Md ? TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.Serializable : (TypeAttributes)N(6); } }
         TypeAttributes See { get { return Attributes & TypeAttributes.VisibilityMask; } }
         public bool IsPublic { get { return See == TypeAttributes.Public; } }
         public bool IsNotPublic { get { return See == TypeAttributes.NotPublic; } }
@@ -993,7 +1018,7 @@ namespace System {
         public virtual bool IsEnumDefined(object value) { return Enum.IsDefined(this, value); }
 
         // ---- 제네릭 ----
-        int Holes { get { return Tail() != null || Shape == Var ? 0 : Look.Where(At, Look.GenParam, 2, Token).Length; } }
+        internal virtual int Holes { get { return Tail() != null || Shape == Var ? 0 : Look.Where(At, Look.GenParam, 2, Token).Length; } }
         public virtual bool IsGenericType { get { return Look.Args(_id).Length > 0 || Holes > 0; } }
         public virtual bool IsGenericTypeDefinition { get { return Look.Args(_id).Length == 0 && Holes > 0; } }
         public virtual bool IsConstructedGenericType { get { return Look.Args(_id).Length > 0; } }
@@ -1009,11 +1034,12 @@ namespace System {
             if (typeArguments == null) throw new ArgumentNullException("typeArguments");
             if (!IsGenericTypeDefinition) throw new InvalidOperationException(this + " is not a GenericTypeDefinition. MakeGenericType may only be called on a type for which Type.IsGenericTypeDefinition is true.");
             if (typeArguments.Length != Holes) throw new ArgumentException("The number of generic arguments provided doesn't equal the arity of the generic type definition.", "instantiation");
+            foreach (Type t in typeArguments) if (t is Reflection.Emit.Unbaked) return Reflection.Emit.InstType.Of(this, typeArguments);
             return Of(Look.Make(0, At, N(1), Ids(typeArguments)));
         }
 
         // ---- 관계 ----
-        public virtual bool IsAssignableFrom(Type c) { if (c == null) return false; if ((object)c == this) return true; Type u = Nullable.GetUnderlyingType(this); return u != null ? c == u : Look.Casts(c._id, _id); }
+        public virtual bool IsAssignableFrom(Type c) { if (c == null) return false; if ((object)c == this) return true; Type u = Nullable.GetUnderlyingType(this); return u != null ? c == u : c is Reflection.Emit.Unbaked ? Reflection.Emit.Unbaked.Fits(c, this) : Look.Casts(c._id, _id); }
         public virtual bool IsInstanceOfType(object o) { return o != null && IsAssignableFrom(o.GetType()); }
         public virtual bool IsSubclassOf(Type c) { if ((object)c == this) return false; for (Type t = BaseType; t != null; t = t.BaseType) if ((object)t == c) return true; return c == typeof(object) && !IsInterface; }
         public virtual bool IsEquivalentTo(Type other) { return (object)this == other; }
@@ -1024,7 +1050,7 @@ namespace System {
 
         // ---- 구성원 ----
         MemberInfo[] _members;
-        MemberInfo[] Members() {
+        internal virtual MemberInfo[] Members() {
             if (_members != null) return _members;
             List<MemberInfo> l = new List<MemberInfo>();
             int a = At, r = N(1);
@@ -1098,6 +1124,10 @@ namespace System {
         public MemberInfo[] GetMembers() { return GetMembers(Usual); }
         public virtual MemberInfo[] GetMembers(BindingFlags bindingAttr) { List<MemberInfo> l = new List<MemberInfo>(); l.AddRange(GetMethods(bindingAttr)); l.AddRange(GetConstructors(bindingAttr)); l.AddRange(GetProperties(bindingAttr)); l.AddRange(GetEvents(bindingAttr)); l.AddRange(GetFields(bindingAttr)); l.AddRange(GetNestedTypes(bindingAttr)); return l.ToArray(); }
         public MemberInfo[] GetMember(string name) { return GetMember(name, Usual); }
+        public virtual MemberInfo[] GetMember(string name, MemberTypes type, BindingFlags bindingAttr) { if (name == null) throw new ArgumentNullException("name"); bool star = name.EndsWith("*", StringComparison.Ordinal), ic = (bindingAttr & BindingFlags.IgnoreCase) != 0; string n = star ? name.Substring(0, name.Length - 1) : name; StringComparison c = ic ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal; return Array.FindAll(GetMembers(bindingAttr), m => (m.MemberType & type) != 0 && (star ? m.Name.StartsWith(n, c) : m.Name.Equals(n, c))); }
+        public virtual MemberInfo[] FindMembers(MemberTypes memberType, BindingFlags bindingAttr, MemberFilter filter, object filterCriteria) { return Array.FindAll(GetMembers(bindingAttr), m => (m.MemberType & memberType) != 0 && (filter == null || filter(m, filterCriteria))); }
+        public virtual Type[] FindInterfaces(TypeFilter filter, object filterCriteria) { if (filter == null) throw new ArgumentNullException("filter"); return Array.FindAll(GetInterfaces(), t => filter(t, filterCriteria)); } public bool IsNestedFamORAssem { get { return ((int)Attributes & 7) == 7; } }
+        public static Type GetType(string typeName, Func<AssemblyName, Assembly> assemblyResolver, Func<Assembly, string, bool, Type> typeResolver) { return GetType(typeName, assemblyResolver, typeResolver, false); } public static Type GetType(string typeName, Func<AssemblyName, Assembly> assemblyResolver, Func<Assembly, string, bool, Type> typeResolver, bool throwOnError) { int d = 0, i = 0; for (; i < typeName.Length; i++) { if (typeName[i] == '[') d++; else if (typeName[i] == ']') d--; else if (typeName[i] == ',' && d == 0) break; } Assembly a = null; if (i < typeName.Length) { AssemblyName n = new AssemblyName(typeName.Substring(i + 1).Trim()); a = assemblyResolver != null ? assemblyResolver(n) : Assembly.Load(n); if (a == null) { if (throwOnError) throw new FileNotFoundException("Could not load file or assembly '" + n + "'."); return null; } } string t = typeName.Substring(0, i).Trim(); Type r = typeResolver != null ? typeResolver(a, t, false) : a != null ? a.GetType(t, false) : GetType(t, false); if (r == null && throwOnError) throw new TypeLoadException("Could not load type '" + t + "'."); return r; }
         public virtual MemberInfo[] GetMember(string name, BindingFlags bindingAttr) { return Array.FindAll(GetMembers(bindingAttr), m => m.Name == name); }
         static T One<T>(List<T> l) where T : MemberInfo { if (l.Count == 0) return null; if (l.Count > 1 && (object)l[0].DeclaringType == l[1].DeclaringType) throw new AmbiguousMatchException("Ambiguous match found."); return l[0]; }
         public MethodInfo GetMethod(string name) { return GetMethod(name, Usual); }

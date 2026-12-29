@@ -204,7 +204,15 @@ impl<T: Trace> Run<'_, T> {
     pub fn new_delegate(&mut self, t: Tid, this: u32, m: Mid) -> Go<u32> {
         let n = self.clr.w.t(t).size;
         let d = self.alloc(t, 8 + n)?;
-        let (a, b, _) = self.clr.del;
+        let (a, b, c) = self.clr.del;
+        if this != 0 && self.clr.w.m(m).is_invoke() {
+            // 다른 대리자의 Invoke를 묶은 대리자. 속을 그대로 옮기면 한 번에 부른다
+            let (this, to, list) = self.delegate(this)?;
+            self.st(d + a, this as u64, 4)?;
+            self.st(d + b, to as u64, self.clr.w.ptr)?;
+            self.st(d + c, list as u64, 4)?;
+            return Ok(d);
+        }
         self.st(d + a, this as u64, 4)?;
         self.st(d + b, m as u64, self.clr.w.ptr)?;
         Ok(d)

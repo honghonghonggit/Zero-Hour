@@ -37,7 +37,7 @@ def build(src, lib=False):
     dll = [build(HERE / x, True) for x in d.get('lib', '').split()]
     exe = OUT / (src.stem + ('.dll' if lib else '.exe'))
     if not exe.exists() or exe.stat().st_mtime < max(x.stat().st_mtime for x in [src, *dll]):
-        refs = [f'-r:{x}' for x in [REFS / n for n in ('mscorlib.dll', 'System.dll', 'System.Core.dll', 'System.Numerics.dll', 'Facades/System.Runtime.dll')] + dll]
+        refs = [f'-r:{x}' for x in [REFS / n for n in ('mscorlib.dll', 'System.dll', 'System.Core.dll', 'System.Numerics.dll', 'System.Security.dll', 'System.Xml.dll', 'System.Xml.Linq.dll', 'System.Configuration.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'System.Runtime.Serialization.dll', 'System.Net.Http.dll', 'Microsoft.CSharp.dll', 'Facades/System.Runtime.dll')] + dll]
         kind = ['-target:library'] if lib else []
         r = subprocess.run(['dotnet', CSC, '-nologo', '-noconfig', '-nostdlib+', '-unsafe+', '-o+', '-debug-', '-langversion:latest', '-warn:0', *refs, *kind, *d.get('csc', '').split(), f'-out:{exe}', src], capture_output=True, text=True)
         if r.returncode:

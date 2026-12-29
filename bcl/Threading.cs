@@ -392,7 +392,7 @@ namespace System.Threading {
     public sealed class ManualResetEvent : EventWaitHandle { public ManualResetEvent(bool initialState) : base(initialState, EventResetMode.ManualReset) { } }
     public sealed class Mutex : WaitHandle {
         Mutex(IntPtr h) { Set_(h); }
-        public Mutex() : this(false, null) { }
+        public Mutex() : this(false, null) { } public Mutex(bool initiallyOwned, string name, out bool createdNew, Security.AccessControl.MutexSecurity mutexSecurity) : this(initiallyOwned, name, out createdNew) { } public Security.AccessControl.MutexSecurity GetAccessControl() { return new Security.AccessControl.MutexSecurity(); } public void SetAccessControl(Security.AccessControl.MutexSecurity mutexSecurity) { }
         public Mutex(bool initiallyOwned) : this(initiallyOwned, null) { }
         public Mutex(bool initiallyOwned, string name) { Set_(Kernel.CreateMutexW(IntPtr.Zero, initiallyOwned, name)); }
         public Mutex(bool initiallyOwned, string name, out bool createdNew) { Marshal.SetLast(0); Set_(Kernel.CreateMutexW(IntPtr.Zero, initiallyOwned, name)); createdNew = Marshal.GetLastWin32Error() != 183; }
@@ -622,6 +622,7 @@ namespace System.Threading {
     public static class LazyInitializer {
         public static T EnsureInitialized<T>(ref T target) where T : class { return target ?? EnsureInitialized(ref target, () => Activator.CreateInstance<T>()); }
         public static T EnsureInitialized<T>(ref T target, Func<T> valueFactory) where T : class { if (target == null) { T v = valueFactory(); if (v == null) throw new InvalidOperationException("ValueFactory returned null."); Interlocked.CompareExchange(ref target, v, null); } return target; }
+        public static T EnsureInitialized<T>(ref T target, ref bool initialized, ref object syncLock) { return EnsureInitialized(ref target, ref initialized, ref syncLock, () => Activator.CreateInstance<T>()); }
         public static T EnsureInitialized<T>(ref T target, ref bool initialized, ref object syncLock, Func<T> valueFactory) { if (initialized) return target; if (syncLock == null) Interlocked.CompareExchange(ref syncLock, new object(), null); lock (syncLock) if (!initialized) { target = valueFactory(); initialized = true; } return target; }
     }
 
@@ -638,6 +639,7 @@ namespace System.Threading {
         public void ThrowIfCancellationRequested() { if (IsCancellationRequested) throw new OperationCanceledException("The operation was canceled.", this); }
         public CancellationTokenRegistration Register(Action callback) { if (callback == null) throw new ArgumentNullException("callback"); return _s == null ? default(CancellationTokenRegistration) : _s.Add(callback); }
         public CancellationTokenRegistration Register(Action callback, bool useSynchronizationContext) { return Register(callback); }
+        public CancellationTokenRegistration Register(Action<object> callback, object state, bool useSynchronizationContext) { return Register(callback, state); }
         public CancellationTokenRegistration Register(Action<object> callback, object state) { return Register(() => callback(state)); }
         public bool Equals(CancellationToken other) { return _s == other._s; }
         public override bool Equals(object o) { return o is CancellationToken && Equals((CancellationToken)o); }

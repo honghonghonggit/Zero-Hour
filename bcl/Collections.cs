@@ -233,7 +233,7 @@ namespace System.Collections {
         public Hashtable(IEqualityComparer equalityComparer) : this(0, 1.0f) { _c = equalityComparer; }
         public Hashtable(int capacity, IEqualityComparer equalityComparer) : this(capacity, 1.0f) { _c = equalityComparer; }
         public Hashtable(IDictionary d) : this(d == null ? 0 : d.Count, 1.0f) { if (d == null) throw new ArgumentNullException("d", "Dictionary cannot be null."); foreach (DictionaryEntry e in d) Add(e.Key, e.Value); }
-        public Hashtable(IDictionary d, IEqualityComparer equalityComparer) : this(d) { _c = equalityComparer; }
+        public Hashtable(IDictionary d, IEqualityComparer equalityComparer) : this(d == null ? 0 : d.Count, 1.0f, equalityComparer) { if (d == null) throw new ArgumentNullException("d", "Dictionary cannot be null."); foreach (DictionaryEntry e in d) Add(e.Key, e.Value); } [Obsolete] public Hashtable(IDictionary d, IHashCodeProvider hcp, IComparer comparer) : this(d, 1.0f, hcp, comparer) { } [Obsolete] public Hashtable(IDictionary d, float loadFactor, IHashCodeProvider hcp, IComparer comparer) : this(d.Count, loadFactor, hcp, comparer) { foreach (DictionaryEntry e in d) Add(e.Key, e.Value); }
         protected virtual int GetHash(object key) { return _c != null ? _c.GetHashCode(key) : key.GetHashCode(); }
         protected virtual bool KeyEquals(object item, object key) { return item == key || (_c != null ? _c.Equals(item, key) : item != null && item.Equals(key)); }
         int Find(object key) {
@@ -705,12 +705,15 @@ namespace System.Collections.Specialized {
         public virtual void Remove(string key) { _h.Remove(Low(key)); }
         public virtual IEnumerator GetEnumerator() { return _h.GetEnumerator(); }
     }
-    [Serializable] public abstract class NameObjectCollectionBase : ICollection {
+    [Serializable] public abstract class NameObjectCollectionBase : ICollection, System.Runtime.Serialization.ISerializable, System.Runtime.Serialization.IDeserializationCallback {
         // 넣은 차례를 지키고, 이름은 대소문자를 가리지 않는다
         List<string> _k = new List<string>(); List<object> _v = new List<object>();
         IEqualityComparer _c = StringComparer.InvariantCultureIgnoreCase;
         protected NameObjectCollectionBase() { }
-        protected NameObjectCollectionBase(int capacity) { }
+        protected NameObjectCollectionBase(int capacity) { } protected NameObjectCollectionBase(int capacity, IEqualityComparer equalityComparer) : this(equalityComparer) { }
+        System.Runtime.Serialization.SerializationInfo _si; protected NameObjectCollectionBase(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) { _si = info; }
+        public virtual void GetObjectData(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) { if (info == null) throw new ArgumentNullException("info"); info.AddValue("ReadOnly", IsReadOnly); info.AddValue("KeyComparer", _c, typeof(IEqualityComparer)); info.AddValue("Count", _k.Count); info.AddValue("Keys", _k.ToArray(), typeof(string[])); object[] v = new object[_v.Count]; for (int i = 0; i < v.Length; i++) v[i] = _v[i] is List<string> ? new ArrayList(((List<string>)_v[i]).ToArray()) : _v[i]; info.AddValue("Values", v, typeof(object[])); }
+        public virtual void OnDeserialization(object sender) { System.Runtime.Serialization.SerializationInfo i = _si; if (i == null) return; _si = null; IsReadOnly = i.GetBoolean("ReadOnly"); _c = (IEqualityComparer)i.GetValue("KeyComparer", typeof(IEqualityComparer)); _k.AddRange((string[])i.GetValue("Keys", typeof(string[]))); foreach (object v in (object[])i.GetValue("Values", typeof(object[]))) _v.Add(this is NameValueCollection && v is ArrayList ? new List<string>((string[])((ArrayList)v).ToArray(typeof(string))) : v); }
         protected NameObjectCollectionBase(IEqualityComparer equalityComparer) { if (equalityComparer != null) _c = equalityComparer; }
         int Find(string name) { for (int i = 0; i < _k.Count; i++) if (name == null ? _k[i] == null : _k[i] != null && _c.Equals(_k[i], name)) return i; return -1; }
         protected bool IsReadOnly { get; set; }
@@ -747,7 +750,7 @@ namespace System.Collections.Specialized {
     [Serializable] public class NameValueCollection : NameObjectCollectionBase {
         public NameValueCollection() { }
         public NameValueCollection(int capacity) { }
-        public NameValueCollection(IEqualityComparer c) : base(c) { }
+        public NameValueCollection(IEqualityComparer c) : base(c) { } public NameValueCollection(int capacity, IEqualityComparer equalityComparer) : base(equalityComparer) { } public NameValueCollection(int capacity, NameValueCollection col) { Add(col); } protected NameValueCollection(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) : base(info, context) { }
         public NameValueCollection(NameValueCollection col) { Add(col); }
         public void Add(NameValueCollection c) { if (c == null) throw new ArgumentNullException("c"); for (int i = 0; i < c.Count; i++) { string[] v = c.GetValues(i); if (v == null) Add(c.GetKey(i), null); else foreach (string s in v) Add(c.GetKey(i), s); } }
         public virtual void Add(string name, string value) { List<string> l = (List<string>)BaseGet(name); if (l == null) BaseAdd(name, l = new List<string>()); if (value != null) l.Add(value); }

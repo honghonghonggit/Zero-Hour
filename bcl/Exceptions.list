@@ -38,15 +38,11 @@ System.IO.DriveNotFoundException|IOException|80070003|Could not find the drive. 
 System.IO.PathTooLongException|IOException|800700CE|The specified file name or path is too long, or a component of the specified path is too long.
 System.IO.InvalidDataException|SystemException|80131501|Found invalid data while decoding.
 System.Collections.Generic.KeyNotFoundException|SystemException|80131577|The given key was not present in the dictionary.
-System.Runtime.InteropServices.ExternalException|SystemException|80004005|External component has thrown an exception.
-System.Runtime.InteropServices.COMException|ExternalException|80004005|Error HRESULT E_FAIL has been returned from a call to a COM component.
 System.Runtime.InteropServices.SEHException|ExternalException|80004005|External component has thrown an exception.
 System.Runtime.InteropServices.MarshalDirectiveException|SystemException|80131535|Marshaling directives are invalid.
 System.Runtime.Serialization.SerializationException|SystemException|8013150C|Serialization error.
 System.Security.SecurityException|SystemException|8013150A|Security error.
 System.Security.VerificationException|SystemException|8013150D|Operation could destabilize the runtime.
-System.Security.Cryptography.CryptographicException|SystemException|80131430|Error occurred during a cryptographic operation.
-System.Security.Cryptography.CryptographicUnexpectedOperationException|CryptographicException|80131431|Unexpected cryptographic operation occurred.
 System.Security.Authentication.AuthenticationException|SystemException|80131501|System error.
 System.Threading.ThreadInterruptedException|SystemException|80131519|Thread was interrupted from a waiting state.
 System.Threading.ThreadStateException|SystemException|80131520|Thread was in an invalid state for the operation being executed.
@@ -60,3 +56,6 @@ System.Reflection.AmbiguousMatchException|SystemException|8000211D|Ambiguous mat
 System.Reflection.CustomAttributeFormatException|FormatException|80131605|Binary format of the specified custom attribute was invalid.
 System.Resources.MissingManifestResourceException|SystemException|80131532|Unable to find manifest resource.
 System.Net.ProtocolViolationException|InvalidOperationException|80131509|Operation is not valid due to the current state of the object.
+System.InsufficientExecutionStackException|SystemException|80131578|Insufficient stack to continue executing the program safely. This can happen from having too many functions on the call stack or function on the stack using too much stack space.
+System.InvalidTimeZoneException|Exception|80131500|Exception of type 'System.InvalidTimeZoneException' was thrown.
+System.ExecutionEngineException|SystemException|80131506|Internal error in the runtime.

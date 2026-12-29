@@ -1,0 +1,251 @@
+// 명령표(ECMA-335 III). 이름, 값, 피연산자의 꼴, 흐름, 종류, 빼는 것, 넣는 것
+namespace System.Reflection.Emit {
+    public struct OpCode : IEquatable<OpCode> {
+        internal string _n; internal ushort _v; internal byte _o, _f, _t, _p, _q;
+        public string Name { get { return _n; } }
+        public short Value { get { return (short)_v; } }
+        public int Size { get { return _v < 256 ? 1 : 2; } }
+        public OperandType OperandType { get { return (OperandType)_o; } }
+        public FlowControl FlowControl { get { return (FlowControl)_f; } }
+        public OpCodeType OpCodeType { get { return (OpCodeType)_t; } }
+        public StackBehaviour StackBehaviourPop { get { return (StackBehaviour)_p; } }
+        public StackBehaviour StackBehaviourPush { get { return (StackBehaviour)_q; } }
+        public bool Equals(OpCode obj) { return obj._v == _v; }
+        public override bool Equals(object obj) { return obj is OpCode && ((OpCode)obj)._v == _v; }
+        public override int GetHashCode() { return Value; }
+        public override string ToString() { return _n; }
+        public static bool operator ==(OpCode a, OpCode b) { return a._v == b._v; }
+        public static bool operator !=(OpCode a, OpCode b) { return a._v != b._v; }
+    }
+    public class OpCodes {
+        OpCodes() { }
+        static OpCode O(string n, int v, int o, int f, int t, int p, int q) { return new OpCode { _n = n, _v = (ushort)v, _o = (byte)o, _f = (byte)f, _t = (byte)t, _p = (byte)p, _q = (byte)q }; }
+        public static bool TakesSingleByteArgument(OpCode inst) { OperandType o = inst.OperandType; return o == OperandType.ShortInlineBrTarget || o == OperandType.ShortInlineI || o == OperandType.ShortInlineVar; }
+        public static readonly OpCode Nop = O("nop", 0x0, 5, 5, 5, 0, 18);
+        public static readonly OpCode Break = O("break", 0x1, 5, 1, 5, 0, 18);
+        public static readonly OpCode Ldarg_0 = O("ldarg.0", 0x2, 5, 5, 1, 0, 19);
+        public static readonly OpCode Ldarg_1 = O("ldarg.1", 0x3, 5, 5, 1, 0, 19);
+        public static readonly OpCode Ldarg_2 = O("ldarg.2", 0x4, 5, 5, 1, 0, 19);
+        public static readonly OpCode Ldarg_3 = O("ldarg.3", 0x5, 5, 5, 1, 0, 19);
+        public static readonly OpCode Ldloc_0 = O("ldloc.0", 0x6, 5, 5, 1, 0, 19);
+        public static readonly OpCode Ldloc_1 = O("ldloc.1", 0x7, 5, 5, 1, 0, 19);
+        public static readonly OpCode Ldloc_2 = O("ldloc.2", 0x8, 5, 5, 1, 0, 19);
+        public static readonly OpCode Ldloc_3 = O("ldloc.3", 0x9, 5, 5, 1, 0, 19);
+        public static readonly OpCode Stloc_0 = O("stloc.0", 0xa, 5, 5, 1, 1, 18);
+        public static readonly OpCode Stloc_1 = O("stloc.1", 0xb, 5, 5, 1, 1, 18);
+        public static readonly OpCode Stloc_2 = O("stloc.2", 0xc, 5, 5, 1, 1, 18);
+        public static readonly OpCode Stloc_3 = O("stloc.3", 0xd, 5, 5, 1, 1, 18);
+        public static readonly OpCode Ldarg_S = O("ldarg.s", 0xe, 18, 5, 1, 0, 19);
+        public static readonly OpCode Ldarga_S = O("ldarga.s", 0xf, 18, 5, 1, 0, 21);
+        public static readonly OpCode Starg_S = O("starg.s", 0x10, 18, 5, 1, 1, 18);
+        public static readonly OpCode Ldloc_S = O("ldloc.s", 0x11, 18, 5, 1, 0, 19);
+        public static readonly OpCode Ldloca_S = O("ldloca.s", 0x12, 18, 5, 1, 0, 21);
+        public static readonly OpCode Stloc_S = O("stloc.s", 0x13, 18, 5, 1, 1, 18);
+        public static readonly OpCode Ldnull = O("ldnull", 0x14, 5, 5, 5, 0, 25);
+        public static readonly OpCode Ldc_I4_M1 = O("ldc.i4.m1", 0x15, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_0 = O("ldc.i4.0", 0x16, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_1 = O("ldc.i4.1", 0x17, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_2 = O("ldc.i4.2", 0x18, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_3 = O("ldc.i4.3", 0x19, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_4 = O("ldc.i4.4", 0x1a, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_5 = O("ldc.i4.5", 0x1b, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_6 = O("ldc.i4.6", 0x1c, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_7 = O("ldc.i4.7", 0x1d, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_8 = O("ldc.i4.8", 0x1e, 5, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4_S = O("ldc.i4.s", 0x1f, 16, 5, 1, 0, 21);
+        public static readonly OpCode Ldc_I4 = O("ldc.i4", 0x20, 2, 5, 5, 0, 21);
+        public static readonly OpCode Ldc_I8 = O("ldc.i8", 0x21, 3, 5, 5, 0, 22);
+        public static readonly OpCode Ldc_R4 = O("ldc.r4", 0x22, 17, 5, 5, 0, 23);
+        public static readonly OpCode Ldc_R8 = O("ldc.r8", 0x23, 7, 5, 5, 0, 24);
+        public static readonly OpCode Dup = O("dup", 0x25, 5, 5, 5, 1, 20);
+        public static readonly OpCode Pop = O("pop", 0x26, 5, 5, 5, 1, 18);
+        public static readonly OpCode Jmp = O("jmp", 0x27, 4, 2, 5, 0, 18);
+        public static readonly OpCode Call = O("call", 0x28, 4, 2, 5, 26, 27);
+        public static readonly OpCode Calli = O("calli", 0x29, 9, 2, 5, 26, 27);
+        public static readonly OpCode Ret = O("ret", 0x2a, 5, 7, 5, 26, 18);
+        public static readonly OpCode Br_S = O("br.s", 0x2b, 15, 0, 1, 0, 18);
+        public static readonly OpCode Brfalse_S = O("brfalse.s", 0x2c, 15, 3, 1, 3, 18);
+        public static readonly OpCode Brtrue_S = O("brtrue.s", 0x2d, 15, 3, 1, 3, 18);
+        public static readonly OpCode Beq_S = O("beq.s", 0x2e, 15, 3, 1, 2, 18);
+        public static readonly OpCode Bge_S = O("bge.s", 0x2f, 15, 3, 1, 2, 18);
+        public static readonly OpCode Bgt_S = O("bgt.s", 0x30, 15, 3, 1, 2, 18);
+        public static readonly OpCode Ble_S = O("ble.s", 0x31, 15, 3, 1, 2, 18);
+        public static readonly OpCode Blt_S = O("blt.s", 0x32, 15, 3, 1, 2, 18);
+        public static readonly OpCode Bne_Un_S = O("bne.un.s", 0x33, 15, 3, 1, 2, 18);
+        public static readonly OpCode Bge_Un_S = O("bge.un.s", 0x34, 15, 3, 1, 2, 18);
+        public static readonly OpCode Bgt_Un_S = O("bgt.un.s", 0x35, 15, 3, 1, 2, 18);
+        public static readonly OpCode Ble_Un_S = O("ble.un.s", 0x36, 15, 3, 1, 2, 18);
+        public static readonly OpCode Blt_Un_S = O("blt.un.s", 0x37, 15, 3, 1, 2, 18);
+        public static readonly OpCode Br = O("br", 0x38, 0, 0, 5, 0, 18);
+        public static readonly OpCode Brfalse = O("brfalse", 0x39, 0, 3, 5, 3, 18);
+        public static readonly OpCode Brtrue = O("brtrue", 0x3a, 0, 3, 5, 3, 18);
+        public static readonly OpCode Beq = O("beq", 0x3b, 0, 3, 1, 2, 18);
+        public static readonly OpCode Bge = O("bge", 0x3c, 0, 3, 1, 2, 18);
+        public static readonly OpCode Bgt = O("bgt", 0x3d, 0, 3, 1, 2, 18);
+        public static readonly OpCode Ble = O("ble", 0x3e, 0, 3, 1, 2, 18);
+        public static readonly OpCode Blt = O("blt", 0x3f, 0, 3, 1, 2, 18);
+        public static readonly OpCode Bne_Un = O("bne.un", 0x40, 0, 3, 1, 2, 18);
+        public static readonly OpCode Bge_Un = O("bge.un", 0x41, 0, 3, 1, 2, 18);
+        public static readonly OpCode Bgt_Un = O("bgt.un", 0x42, 0, 3, 1, 2, 18);
+        public static readonly OpCode Ble_Un = O("ble.un", 0x43, 0, 3, 1, 2, 18);
+        public static readonly OpCode Blt_Un = O("blt.un", 0x44, 0, 3, 1, 2, 18);
+        public static readonly OpCode Switch = O("switch", 0x45, 11, 3, 5, 3, 18);
+        public static readonly OpCode Ldind_I1 = O("ldind.i1", 0x46, 5, 5, 5, 3, 21);
+        public static readonly OpCode Ldind_U1 = O("ldind.u1", 0x47, 5, 5, 5, 3, 21);
+        public static readonly OpCode Ldind_I2 = O("ldind.i2", 0x48, 5, 5, 5, 3, 21);
+        public static readonly OpCode Ldind_U2 = O("ldind.u2", 0x49, 5, 5, 5, 3, 21);
+        public static readonly OpCode Ldind_I4 = O("ldind.i4", 0x4a, 5, 5, 5, 3, 21);
+        public static readonly OpCode Ldind_U4 = O("ldind.u4", 0x4b, 5, 5, 5, 3, 21);
+        public static readonly OpCode Ldind_I8 = O("ldind.i8", 0x4c, 5, 5, 5, 3, 22);
+        public static readonly OpCode Ldind_I = O("ldind.i", 0x4d, 5, 5, 5, 3, 21);
+        public static readonly OpCode Ldind_R4 = O("ldind.r4", 0x4e, 5, 5, 5, 3, 23);
+        public static readonly OpCode Ldind_R8 = O("ldind.r8", 0x4f, 5, 5, 5, 3, 24);
+        public static readonly OpCode Ldind_Ref = O("ldind.ref", 0x50, 5, 5, 5, 3, 25);
+        public static readonly OpCode Stind_Ref = O("stind.ref", 0x51, 5, 5, 5, 5, 18);
+        public static readonly OpCode Stind_I1 = O("stind.i1", 0x52, 5, 5, 5, 5, 18);
+        public static readonly OpCode Stind_I2 = O("stind.i2", 0x53, 5, 5, 5, 5, 18);
+        public static readonly OpCode Stind_I4 = O("stind.i4", 0x54, 5, 5, 5, 5, 18);
+        public static readonly OpCode Stind_I8 = O("stind.i8", 0x55, 5, 5, 5, 6, 18);
+        public static readonly OpCode Stind_R4 = O("stind.r4", 0x56, 5, 5, 5, 8, 18);
+        public static readonly OpCode Stind_R8 = O("stind.r8", 0x57, 5, 5, 5, 9, 18);
+        public static readonly OpCode Add = O("add", 0x58, 5, 5, 5, 2, 19);
+        public static readonly OpCode Sub = O("sub", 0x59, 5, 5, 5, 2, 19);
+        public static readonly OpCode Mul = O("mul", 0x5a, 5, 5, 5, 2, 19);
+        public static readonly OpCode Div = O("div", 0x5b, 5, 5, 5, 2, 19);
+        public static readonly OpCode Div_Un = O("div.un", 0x5c, 5, 5, 5, 2, 19);
+        public static readonly OpCode Rem = O("rem", 0x5d, 5, 5, 5, 2, 19);
+        public static readonly OpCode Rem_Un = O("rem.un", 0x5e, 5, 5, 5, 2, 19);
+        public static readonly OpCode And = O("and", 0x5f, 5, 5, 5, 2, 19);
+        public static readonly OpCode Or = O("or", 0x60, 5, 5, 5, 2, 19);
+        public static readonly OpCode Xor = O("xor", 0x61, 5, 5, 5, 2, 19);
+        public static readonly OpCode Shl = O("shl", 0x62, 5, 5, 5, 2, 19);
+        public static readonly OpCode Shr = O("shr", 0x63, 5, 5, 5, 2, 19);
+        public static readonly OpCode Shr_Un = O("shr.un", 0x64, 5, 5, 5, 2, 19);
+        public static readonly OpCode Neg = O("neg", 0x65, 5, 5, 5, 1, 19);
+        public static readonly OpCode Not = O("not", 0x66, 5, 5, 5, 1, 19);
+        public static readonly OpCode Conv_I1 = O("conv.i1", 0x67, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_I2 = O("conv.i2", 0x68, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_I4 = O("conv.i4", 0x69, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_I8 = O("conv.i8", 0x6a, 5, 5, 5, 1, 22);
+        public static readonly OpCode Conv_R4 = O("conv.r4", 0x6b, 5, 5, 5, 1, 23);
+        public static readonly OpCode Conv_R8 = O("conv.r8", 0x6c, 5, 5, 5, 1, 24);
+        public static readonly OpCode Conv_U4 = O("conv.u4", 0x6d, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_U8 = O("conv.u8", 0x6e, 5, 5, 5, 1, 22);
+        public static readonly OpCode Callvirt = O("callvirt", 0x6f, 4, 2, 3, 26, 27);
+        public static readonly OpCode Cpobj = O("cpobj", 0x70, 13, 5, 3, 5, 18);
+        public static readonly OpCode Ldobj = O("ldobj", 0x71, 13, 5, 3, 3, 19);
+        public static readonly OpCode Ldstr = O("ldstr", 0x72, 10, 5, 3, 0, 25);
+        public static readonly OpCode Newobj = O("newobj", 0x73, 4, 2, 3, 26, 25);
+        public static readonly OpCode Castclass = O("castclass", 0x74, 13, 5, 3, 10, 25);
+        public static readonly OpCode Isinst = O("isinst", 0x75, 13, 5, 3, 10, 21);
+        public static readonly OpCode Conv_R_Un = O("conv.r.un", 0x76, 5, 5, 5, 1, 24);
+        public static readonly OpCode Unbox = O("unbox", 0x79, 13, 5, 5, 10, 21);
+        public static readonly OpCode Throw = O("throw", 0x7a, 5, 8, 3, 10, 18);
+        public static readonly OpCode Ldfld = O("ldfld", 0x7b, 1, 5, 3, 10, 19);
+        public static readonly OpCode Ldflda = O("ldflda", 0x7c, 1, 5, 3, 10, 21);
+        public static readonly OpCode Stfld = O("stfld", 0x7d, 1, 5, 3, 11, 18);
+        public static readonly OpCode Ldsfld = O("ldsfld", 0x7e, 1, 5, 3, 0, 19);
+        public static readonly OpCode Ldsflda = O("ldsflda", 0x7f, 1, 5, 3, 0, 21);
+        public static readonly OpCode Stsfld = O("stsfld", 0x80, 1, 5, 3, 1, 18);
+        public static readonly OpCode Stobj = O("stobj", 0x81, 13, 5, 5, 4, 18);
+        public static readonly OpCode Conv_Ovf_I1_Un = O("conv.ovf.i1.un", 0x82, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_I2_Un = O("conv.ovf.i2.un", 0x83, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_I4_Un = O("conv.ovf.i4.un", 0x84, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_I8_Un = O("conv.ovf.i8.un", 0x85, 5, 5, 5, 1, 22);
+        public static readonly OpCode Conv_Ovf_U1_Un = O("conv.ovf.u1.un", 0x86, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_U2_Un = O("conv.ovf.u2.un", 0x87, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_U4_Un = O("conv.ovf.u4.un", 0x88, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_U8_Un = O("conv.ovf.u8.un", 0x89, 5, 5, 5, 1, 22);
+        public static readonly OpCode Conv_Ovf_I_Un = O("conv.ovf.i.un", 0x8a, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_U_Un = O("conv.ovf.u.un", 0x8b, 5, 5, 5, 1, 21);
+        public static readonly OpCode Box = O("box", 0x8c, 13, 5, 5, 1, 25);
+        public static readonly OpCode Newarr = O("newarr", 0x8d, 13, 5, 3, 3, 25);
+        public static readonly OpCode Ldlen = O("ldlen", 0x8e, 5, 5, 3, 10, 21);
+        public static readonly OpCode Ldelema = O("ldelema", 0x8f, 13, 5, 3, 12, 21);
+        public static readonly OpCode Ldelem_I1 = O("ldelem.i1", 0x90, 5, 5, 3, 12, 21);
+        public static readonly OpCode Ldelem_U1 = O("ldelem.u1", 0x91, 5, 5, 3, 12, 21);
+        public static readonly OpCode Ldelem_I2 = O("ldelem.i2", 0x92, 5, 5, 3, 12, 21);
+        public static readonly OpCode Ldelem_U2 = O("ldelem.u2", 0x93, 5, 5, 3, 12, 21);
+        public static readonly OpCode Ldelem_I4 = O("ldelem.i4", 0x94, 5, 5, 3, 12, 21);
+        public static readonly OpCode Ldelem_U4 = O("ldelem.u4", 0x95, 5, 5, 3, 12, 21);
+        public static readonly OpCode Ldelem_I8 = O("ldelem.i8", 0x96, 5, 5, 3, 12, 22);
+        public static readonly OpCode Ldelem_I = O("ldelem.i", 0x97, 5, 5, 3, 12, 21);
+        public static readonly OpCode Ldelem_R4 = O("ldelem.r4", 0x98, 5, 5, 3, 12, 23);
+        public static readonly OpCode Ldelem_R8 = O("ldelem.r8", 0x99, 5, 5, 3, 12, 24);
+        public static readonly OpCode Ldelem_Ref = O("ldelem.ref", 0x9a, 5, 5, 3, 12, 25);
+        public static readonly OpCode Stelem_I = O("stelem.i", 0x9b, 5, 5, 3, 13, 18);
+        public static readonly OpCode Stelem_I1 = O("stelem.i1", 0x9c, 5, 5, 3, 13, 18);
+        public static readonly OpCode Stelem_I2 = O("stelem.i2", 0x9d, 5, 5, 3, 13, 18);
+        public static readonly OpCode Stelem_I4 = O("stelem.i4", 0x9e, 5, 5, 3, 13, 18);
+        public static readonly OpCode Stelem_I8 = O("stelem.i8", 0x9f, 5, 5, 3, 14, 18);
+        public static readonly OpCode Stelem_R4 = O("stelem.r4", 0xa0, 5, 5, 3, 15, 18);
+        public static readonly OpCode Stelem_R8 = O("stelem.r8", 0xa1, 5, 5, 3, 16, 18);
+        public static readonly OpCode Stelem_Ref = O("stelem.ref", 0xa2, 5, 5, 3, 17, 18);
+        public static readonly OpCode Ldelem = O("ldelem", 0xa3, 13, 5, 3, 12, 19);
+        public static readonly OpCode Stelem = O("stelem", 0xa4, 13, 5, 3, 28, 18);
+        public static readonly OpCode Unbox_Any = O("unbox.any", 0xa5, 13, 5, 3, 10, 19);
+        public static readonly OpCode Conv_Ovf_I1 = O("conv.ovf.i1", 0xb3, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_U1 = O("conv.ovf.u1", 0xb4, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_I2 = O("conv.ovf.i2", 0xb5, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_U2 = O("conv.ovf.u2", 0xb6, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_I4 = O("conv.ovf.i4", 0xb7, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_U4 = O("conv.ovf.u4", 0xb8, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_I8 = O("conv.ovf.i8", 0xb9, 5, 5, 5, 1, 22);
+        public static readonly OpCode Conv_Ovf_U8 = O("conv.ovf.u8", 0xba, 5, 5, 5, 1, 22);
+        public static readonly OpCode Refanyval = O("refanyval", 0xc2, 13, 5, 5, 1, 21);
+        public static readonly OpCode Ckfinite = O("ckfinite", 0xc3, 5, 5, 5, 1, 24);
+        public static readonly OpCode Mkrefany = O("mkrefany", 0xc6, 13, 5, 5, 3, 19);
+        public static readonly OpCode Ldtoken = O("ldtoken", 0xd0, 12, 5, 5, 0, 21);
+        public static readonly OpCode Conv_U2 = O("conv.u2", 0xd1, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_U1 = O("conv.u1", 0xd2, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_I = O("conv.i", 0xd3, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_I = O("conv.ovf.i", 0xd4, 5, 5, 5, 1, 21);
+        public static readonly OpCode Conv_Ovf_U = O("conv.ovf.u", 0xd5, 5, 5, 5, 1, 21);
+        public static readonly OpCode Add_Ovf = O("add.ovf", 0xd6, 5, 5, 5, 2, 19);
+        public static readonly OpCode Add_Ovf_Un = O("add.ovf.un", 0xd7, 5, 5, 5, 2, 19);
+        public static readonly OpCode Mul_Ovf = O("mul.ovf", 0xd8, 5, 5, 5, 2, 19);
+        public static readonly OpCode Mul_Ovf_Un = O("mul.ovf.un", 0xd9, 5, 5, 5, 2, 19);
+        public static readonly OpCode Sub_Ovf = O("sub.ovf", 0xda, 5, 5, 5, 2, 19);
+        public static readonly OpCode Sub_Ovf_Un = O("sub.ovf.un", 0xdb, 5, 5, 5, 2, 19);
+        public static readonly OpCode Endfinally = O("endfinally", 0xdc, 5, 7, 5, 0, 18);
+        public static readonly OpCode Leave = O("leave", 0xdd, 0, 0, 5, 0, 18);
+        public static readonly OpCode Leave_S = O("leave.s", 0xde, 15, 0, 5, 0, 18);
+        public static readonly OpCode Stind_I = O("stind.i", 0xdf, 5, 5, 5, 5, 18);
+        public static readonly OpCode Conv_U = O("conv.u", 0xe0, 5, 5, 5, 1, 21);
+        public static readonly OpCode Prefix7 = O("prefix7", 0xf8, 5, 4, 2, 0, 18);
+        public static readonly OpCode Prefix6 = O("prefix6", 0xf9, 5, 4, 2, 0, 18);
+        public static readonly OpCode Prefix5 = O("prefix5", 0xfa, 5, 4, 2, 0, 18);
+        public static readonly OpCode Prefix4 = O("prefix4", 0xfb, 5, 4, 2, 0, 18);
+        public static readonly OpCode Prefix3 = O("prefix3", 0xfc, 5, 4, 2, 0, 18);
+        public static readonly OpCode Prefix2 = O("prefix2", 0xfd, 5, 4, 2, 0, 18);
+        public static readonly OpCode Prefix1 = O("prefix1", 0xfe, 5, 4, 2, 0, 18);
+        public static readonly OpCode Prefixref = O("prefixref", 0xff, 5, 4, 2, 0, 18);
+        public static readonly OpCode Arglist = O("arglist", 0xfe00, 5, 5, 5, 0, 21);
+        public static readonly OpCode Ceq = O("ceq", 0xfe01, 5, 5, 5, 2, 21);
+        public static readonly OpCode Cgt = O("cgt", 0xfe02, 5, 5, 5, 2, 21);
+        public static readonly OpCode Cgt_Un = O("cgt.un", 0xfe03, 5, 5, 5, 2, 21);
+        public static readonly OpCode Clt = O("clt", 0xfe04, 5, 5, 5, 2, 21);
+        public static readonly OpCode Clt_Un = O("clt.un", 0xfe05, 5, 5, 5, 2, 21);
+        public static readonly OpCode Ldftn = O("ldftn", 0xfe06, 4, 5, 5, 0, 21);
+        public static readonly OpCode Ldvirtftn = O("ldvirtftn", 0xfe07, 4, 5, 5, 10, 21);
+        public static readonly OpCode Ldarg = O("ldarg", 0xfe09, 14, 5, 5, 0, 19);
+        public static readonly OpCode Ldarga = O("ldarga", 0xfe0a, 14, 5, 5, 0, 21);
+        public static readonly OpCode Starg = O("starg", 0xfe0b, 14, 5, 5, 1, 18);
+        public static readonly OpCode Ldloc = O("ldloc", 0xfe0c, 14, 5, 5, 0, 19);
+        public static readonly OpCode Ldloca = O("ldloca", 0xfe0d, 14, 5, 5, 0, 21);
+        public static readonly OpCode Stloc = O("stloc", 0xfe0e, 14, 5, 5, 1, 18);
+        public static readonly OpCode Localloc = O("localloc", 0xfe0f, 5, 5, 5, 3, 21);
+        public static readonly OpCode Endfilter = O("endfilter", 0xfe11, 5, 7, 5, 3, 18);
+        public static readonly OpCode Unaligned = O("unaligned.", 0xfe12, 16, 4, 4, 0, 18);
+        public static readonly OpCode Volatile = O("volatile.", 0xfe13, 5, 4, 4, 0, 18);
+        public static readonly OpCode Tailcall = O("tail.", 0xfe14, 5, 4, 4, 0, 18);
+        public static readonly OpCode Initobj = O("initobj", 0xfe15, 13, 5, 3, 3, 18);
+        public static readonly OpCode Constrained = O("constrained.", 0xfe16, 13, 4, 4, 0, 18);
+        public static readonly OpCode Cpblk = O("cpblk", 0xfe17, 5, 5, 5, 7, 18);
+        public static readonly OpCode Initblk = O("initblk", 0xfe18, 5, 5, 5, 7, 18);
+        public static readonly OpCode Rethrow = O("rethrow", 0xfe1a, 5, 8, 3, 0, 18);
+        public static readonly OpCode Sizeof = O("sizeof", 0xfe1c, 13, 5, 5, 0, 21);
+        public static readonly OpCode Refanytype = O("refanytype", 0xfe1d, 5, 5, 5, 1, 21);
+        public static readonly OpCode Readonly = O("readonly.", 0xfe1e, 5, 4, 4, 0, 18);
+    }
+}

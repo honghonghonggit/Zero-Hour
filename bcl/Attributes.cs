@@ -75,26 +75,20 @@ namespace System {
 }
 namespace System.ComponentModel {
     public enum EditorBrowsableState { Always, Never, Advanced }
-    public sealed class EditorBrowsableAttribute : Attribute { public EditorBrowsableAttribute() { } public EditorBrowsableAttribute(EditorBrowsableState state) { } }
-    public class DescriptionAttribute : Attribute {
-        string _v;
-        public DescriptionAttribute() { _v = ""; }
-        public DescriptionAttribute(string description) { _v = description; }
-        public virtual string Description { get { return _v; } }
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Constructor | AttributeTargets.Delegate | AttributeTargets.Enum | AttributeTargets.Event | AttributeTargets.Field | AttributeTargets.Interface | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Struct)] public sealed class EditorBrowsableAttribute : Attribute { public EditorBrowsableAttribute() { } public EditorBrowsableAttribute(EditorBrowsableState state) { State = state; } public EditorBrowsableState State { get; private set; } public override bool Equals(object o) { EditorBrowsableAttribute a = o as EditorBrowsableAttribute; return a != null && a.State == State; } public override int GetHashCode() { return base.GetHashCode(); } }
+    [AttributeUsage(AttributeTargets.All)] public class DescriptionAttribute : Attribute { public static readonly DescriptionAttribute Default = new DescriptionAttribute(); public DescriptionAttribute() : this("") { } public DescriptionAttribute(string description) { DescriptionValue = description; } public virtual string Description { get { return DescriptionValue; } } protected string DescriptionValue { get; set; } public override bool Equals(object o) { DescriptionAttribute a = o as DescriptionAttribute; return a != null && a.Description == Description; } public override int GetHashCode() { return Description.GetHashCode(); } public override bool IsDefaultAttribute() { return Equals(Default); } }
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Event)] public class DisplayNameAttribute : Attribute { public static readonly DisplayNameAttribute Default = new DisplayNameAttribute(); public DisplayNameAttribute() : this("") { } public DisplayNameAttribute(string displayName) { DisplayNameValue = displayName; } public virtual string DisplayName { get { return DisplayNameValue; } } protected string DisplayNameValue { get; set; } public override bool Equals(object o) { DisplayNameAttribute a = o as DisplayNameAttribute; return a != null && a.DisplayName == DisplayName; } public override int GetHashCode() { return DisplayName.GetHashCode(); } public override bool IsDefaultAttribute() { return Equals(Default); } }
+    [AttributeUsage(AttributeTargets.All)] public class CategoryAttribute : Attribute {
+        string _v; static CategoryAttribute Of(string n) { return new CategoryAttribute(n); } public CategoryAttribute() : this("Default") { } public CategoryAttribute(string category) { _v = category; } public string Category { get { return GetLocalizedString(_v) ?? (_v == "Default" ? "Misc" : _v); } } protected virtual string GetLocalizedString(string value) { return null; } public override bool Equals(object o) { CategoryAttribute a = o as CategoryAttribute; return a != null && a.Category == Category; } public override int GetHashCode() { return Category.GetHashCode(); } public override bool IsDefaultAttribute() { return Category == Default.Category; }
+        public static CategoryAttribute Default { get { return Of("Default"); } } public static CategoryAttribute Action { get { return Of("Action"); } } public static CategoryAttribute Appearance { get { return Of("Appearance"); } } public static CategoryAttribute Asynchronous { get { return Of("Asynchronous"); } } public static CategoryAttribute Behavior { get { return Of("Behavior"); } } public static CategoryAttribute Data { get { return Of("Data"); } } public static CategoryAttribute Design { get { return Of("Design"); } } public static CategoryAttribute DragDrop { get { return Of("Drag Drop"); } } public static CategoryAttribute Focus { get { return Of("Focus"); } } public static CategoryAttribute Format { get { return Of("Format"); } } public static CategoryAttribute Key { get { return Of("Key"); } } public static CategoryAttribute Layout { get { return Of("Layout"); } } public static CategoryAttribute Mouse { get { return Of("Mouse"); } } public static CategoryAttribute WindowStyle { get { return Of("Window Style"); } }
     }
-    public class DisplayNameAttribute : Attribute { string _v; public DisplayNameAttribute() { _v = ""; } public DisplayNameAttribute(string displayName) { _v = displayName; } public virtual string DisplayName { get { return _v; } } }
-    public class CategoryAttribute : Attribute { string _v; public CategoryAttribute() { _v = "Default"; } public CategoryAttribute(string category) { _v = category; } public string Category { get { return _v; } } }
-    public class DefaultValueAttribute : Attribute {
-        object _v;
-        public DefaultValueAttribute(object value) { _v = value; }
-        public DefaultValueAttribute(string value) { _v = value; }
-        public DefaultValueAttribute(int value) { _v = value; }
-        public DefaultValueAttribute(bool value) { _v = value; }
-        public DefaultValueAttribute(double value) { _v = value; }
-        public virtual object Value { get { return _v; } }
+    [AttributeUsage(AttributeTargets.All)] public class DefaultValueAttribute : Attribute {
+        object _v; public DefaultValueAttribute(Type type, string value) { try { _v = TypeDescriptor.GetConverter(type).ConvertFromInvariantString(value); } catch { } }
+        public DefaultValueAttribute(object value) { _v = value; } public DefaultValueAttribute(string value) { _v = value; } public DefaultValueAttribute(char value) { _v = value; } public DefaultValueAttribute(byte value) { _v = value; } public DefaultValueAttribute(short value) { _v = value; } public DefaultValueAttribute(int value) { _v = value; } public DefaultValueAttribute(long value) { _v = value; } public DefaultValueAttribute(bool value) { _v = value; } public DefaultValueAttribute(float value) { _v = value; } public DefaultValueAttribute(double value) { _v = value; }
+        public virtual object Value { get { return _v; } } protected void SetValue(object value) { _v = value; } public override bool Equals(object o) { DefaultValueAttribute a = o as DefaultValueAttribute; return a != null && Object.Equals(a.Value, Value); } public override int GetHashCode() { return base.GetHashCode(); }
     }
-    public sealed class BrowsableAttribute : Attribute { bool _v; public BrowsableAttribute(bool browsable) { _v = browsable; } public bool Browsable { get { return _v; } } }
-    public sealed class DesignerCategoryAttribute : Attribute { public DesignerCategoryAttribute() { } public DesignerCategoryAttribute(string category) { } }
+    [AttributeUsage(AttributeTargets.All)] public sealed class BrowsableAttribute : Attribute { public static readonly BrowsableAttribute Yes = new BrowsableAttribute(true), No = new BrowsableAttribute(false), Default = Yes; public BrowsableAttribute(bool browsable) { Browsable = browsable; } public bool Browsable { get; private set; } public override bool Equals(object o) { BrowsableAttribute a = o as BrowsableAttribute; return a != null && a.Browsable == Browsable; } public override int GetHashCode() { return Browsable.GetHashCode(); } public override bool IsDefaultAttribute() { return Browsable; } }
+    [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = true)] public sealed class DesignerCategoryAttribute : Attribute { public static readonly DesignerCategoryAttribute Component = new DesignerCategoryAttribute("Component"), Default = new DesignerCategoryAttribute(), Form = new DesignerCategoryAttribute("Form"), Generic = new DesignerCategoryAttribute("Designer"); public DesignerCategoryAttribute() : this("") { } public DesignerCategoryAttribute(string category) { Category = category; } public string Category { get; private set; } public override object TypeId { get { return GetType().FullName + Category; } } }
     [Serializable] public class Win32Exception : Runtime.InteropServices.ExternalException {
         int _code;
         public Win32Exception() : this(Runtime.InteropServices.Marshal.GetLastWin32Error()) { }
@@ -102,7 +96,7 @@ namespace System.ComponentModel {
         public Win32Exception(int error, string message) : base(message) { _code = error; }
         public Win32Exception(string message) : this(Runtime.InteropServices.Marshal.GetLastWin32Error(), message) { }
         public Win32Exception(string message, Exception inner) : base(message, inner) { _code = Runtime.InteropServices.Marshal.GetLastWin32Error(); }
-        public int NativeErrorCode { get { return _code; } }
+        public int NativeErrorCode { get { return _code; } } protected Win32Exception(Runtime.Serialization.SerializationInfo info, Runtime.Serialization.StreamingContext context) : base(info, context) { _code = info.GetInt32("NativeErrorCode"); } public override void GetObjectData(Runtime.Serialization.SerializationInfo info, Runtime.Serialization.StreamingContext context) { info.AddValue("NativeErrorCode", _code); base.GetObjectData(info, context); }
     }
     public delegate void PropertyChangedEventHandler(object sender, PropertyChangedEventArgs e);
     public class PropertyChangedEventArgs : EventArgs { string _n; public PropertyChangedEventArgs(string propertyName) { _n = propertyName; } public virtual string PropertyName { get { return _n; } } }
@@ -118,25 +112,23 @@ namespace System.ComponentModel {
     }
     public interface ISite : IServiceProvider { IComponent Component { get; } IContainer Container { get; } bool DesignMode { get; } string Name { get; set; } }
     public interface IComponent : IDisposable { ISite Site { get; set; } event EventHandler Disposed; }
-    public interface IContainer : IDisposable { void Add(IComponent component); void Add(IComponent component, string name); void Remove(IComponent component); }
+    public class ComponentCollection : System.Collections.ReadOnlyCollectionBase { public ComponentCollection(IComponent[] components) { InnerList.AddRange(components); } public virtual IComponent this[int index] { get { return (IComponent)InnerList[index]; } } public virtual IComponent this[string name] { get { if (name != null) foreach (IComponent c in InnerList) if (c != null && c.Site != null && string.Equals(c.Site.Name, name, StringComparison.OrdinalIgnoreCase)) return c; return null; } } public void CopyTo(IComponent[] array, int index) { InnerList.CopyTo(array, index); } }
+    public interface IContainer : IDisposable { ComponentCollection Components { get; } void Add(IComponent component); void Add(IComponent component, string name); void Remove(IComponent component); }
     public class Component : MarshalByRefObject, IComponent {
-        ISite _site;
-        public event EventHandler Disposed;
-        public virtual ISite Site { get { return _site; } set { _site = value; } }
-        public IContainer Container { get { return _site == null ? null : _site.Container; } }
-        protected bool DesignMode { get { return false; } }
-        ~Component() { Dispose(false); }
-        public void Dispose() { Dispose(true); GC.SuppressFinalize(this); }
-        protected virtual void Dispose(bool disposing) { if (disposing && Disposed != null) Disposed(this, EventArgs.Empty); }
+        static readonly object Gone = new object(); ISite _site; EventHandlerList _events; ~Component() { Dispose(false); }
+        public event EventHandler Disposed { add { Events.AddHandler(Gone, value); } remove { Events.RemoveHandler(Gone, value); } } protected EventHandlerList Events { get { return _events ?? (_events = new EventHandlerList()); } } protected virtual bool CanRaiseEvents { get { return true; } }
+        public virtual ISite Site { get { return _site; } set { _site = value; } } public IContainer Container { get { return _site == null ? null : _site.Container; } } protected bool DesignMode { get { return _site != null && _site.DesignMode; } } protected virtual object GetService(Type service) { return _site == null ? null : _site.GetService(service); }
+        public void Dispose() { Dispose(true); GC.SuppressFinalize(this); } protected virtual void Dispose(bool disposing) { if (!disposing) return; lock (this) { if (_site != null && _site.Container != null) _site.Container.Remove(this); if (_events != null) { EventHandler h = (EventHandler)_events[Gone]; if (h != null) h(this, EventArgs.Empty); } } }
+        public override string ToString() { return _site != null ? _site.Name + " [" + GetType().FullName + "]" : GetType().FullName; }
     }
     public class Container : IContainer {
-        System.Collections.Generic.List<IComponent> _all = new System.Collections.Generic.List<IComponent>();
-        public virtual void Add(IComponent component) { if (component != null) _all.Add(component); }
-        public virtual void Add(IComponent component, string name) { Add(component); }
-        public virtual void Remove(IComponent component) { _all.Remove(component); }
-        public void Dispose() { Dispose(true); GC.SuppressFinalize(this); }
-        protected virtual void Dispose(bool disposing) { if (!disposing) return; for (int i = _all.Count - 1; i >= 0; i--) _all[i].Dispose(); _all.Clear(); }
-        ~Container() { Dispose(false); }
+        sealed class Place : ISite { internal IComponent C; internal Container Box; internal string N; IComponent ISite.Component { get { return C; } } IContainer ISite.Container { get { return Box; } } bool ISite.DesignMode { get { return false; } } string ISite.Name { get { return N; } set { if (value == null || N == null || !value.Equals(N)) { Box.ValidateName(C, value); N = value; } } } object IServiceProvider.GetService(Type t) { return t == typeof(ISite) ? this : Box.GetService(t); } }
+        System.Collections.Generic.List<ISite> _s = new System.Collections.Generic.List<ISite>(); ~Container() { Dispose(false); }
+        public virtual ComponentCollection Components { get { IComponent[] a = new IComponent[_s.Count]; for (int i = 0; i < a.Length; i++) a[i] = _s[i].Component; return new ComponentCollection(a); } }
+        public virtual void Add(IComponent component) { Add(component, null); } public virtual void Add(IComponent component, string name) { if (component == null) return; ISite s = component.Site; if (s != null && s.Container == this) return; ValidateName(component, name); if (s != null) s.Container.Remove(component); s = CreateSite(component, name); _s.Add(s); component.Site = s; }
+        protected virtual ISite CreateSite(IComponent component, string name) { return new Place { C = component, Box = this, N = name }; } protected virtual object GetService(Type service) { return service == typeof(IContainer) ? this : null; } protected virtual void ValidateName(IComponent component, string name) { if (component == null) throw new ArgumentNullException("component"); if (name != null) foreach (ISite s in _s) if (string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase) && s.Component != component) throw new ArgumentException("Duplicate component name '" + name + "'.  Component names must be unique and case-insensitive."); }
+        public virtual void Remove(IComponent component) { Remove(component, false); } protected void RemoveWithoutUnsiting(IComponent component) { Remove(component, true); } void Remove(IComponent c, bool keep) { if (c == null || c.Site == null || c.Site.Container != this) return; ISite s = c.Site; if (!keep) c.Site = null; _s.Remove(s); }
+        public void Dispose() { Dispose(true); GC.SuppressFinalize(this); } protected virtual void Dispose(bool disposing) { if (disposing) while (_s.Count > 0) { ISite s = _s[_s.Count - 1]; _s.RemoveAt(_s.Count - 1); s.Component.Site = null; s.Component.Dispose(); } }
     }
 }
 namespace System.Reflection {
@@ -168,9 +160,9 @@ namespace System.Diagnostics {
     public sealed class DebuggerStepThroughAttribute : Attribute { }
     public sealed class DebuggerStepperBoundaryAttribute : Attribute { }
     public enum DebuggerBrowsableState { Never = 0, Collapsed = 2, RootHidden = 3 }
-    public sealed class DebuggerBrowsableAttribute : Attribute { public DebuggerBrowsableAttribute(DebuggerBrowsableState state) { } }
-    public sealed class DebuggerDisplayAttribute : Attribute { public DebuggerDisplayAttribute(string value) { } public string Name { get; set; } public string Type { get; set; } }
-    public sealed class DebuggerTypeProxyAttribute : Attribute { public DebuggerTypeProxyAttribute(Type type) { } }
+    public sealed class DebuggerBrowsableAttribute : Attribute { public DebuggerBrowsableAttribute(DebuggerBrowsableState state) { State = state; } public DebuggerBrowsableState State { get; private set; } }
+    public sealed class DebuggerDisplayAttribute : Attribute { readonly string _v; public DebuggerDisplayAttribute(string value) { _v = value ?? ""; Name = ""; Type = ""; } public string Value { get { return _v; } } public string Name { get; set; } public string Type { get; set; } }
+    public sealed class DebuggerTypeProxyAttribute : Attribute { public DebuggerTypeProxyAttribute(Type type) { ProxyTypeName = type.AssemblyQualifiedName; } public DebuggerTypeProxyAttribute(string typeName) { ProxyTypeName = typeName; } public string ProxyTypeName { get; private set; } public Type Target { get; set; } public string TargetTypeName { get; set; } }
 }
 namespace System.Diagnostics.CodeAnalysis {
     public sealed class SuppressMessageAttribute : Attribute { public SuppressMessageAttribute(string category, string checkId) { } public string Justification { get; set; } public string Scope { get; set; } public string Target { get; set; } public string MessageId { get; set; } }
@@ -191,7 +183,7 @@ namespace System.Security {
 namespace System.Security.Permissions {
     public enum SecurityAction { Demand = 2, Assert = 3, Deny = 4, PermitOnly = 5, LinkDemand = 6, InheritanceDemand = 7, RequestMinimum = 8 }
     [Flags] public enum SecurityPermissionFlag { NoFlags = 0, Assertion = 1, UnmanagedCode = 2, SkipVerification = 4, Execution = 8, ControlThread = 16, AllFlags = 16383 }
-    public abstract class SecurityAttribute : Attribute { protected SecurityAttribute(SecurityAction action) { } public bool Unrestricted { get; set; } }
+    public abstract class SecurityAttribute : Attribute { protected SecurityAttribute(SecurityAction action) { Action = action; } public SecurityAction Action { get; set; } public abstract IPermission CreatePermission(); public bool Unrestricted { get; set; } }
     public abstract class CodeAccessSecurityAttribute : SecurityAttribute { protected CodeAccessSecurityAttribute(SecurityAction action) : base(action) { } }
-    public sealed class SecurityPermissionAttribute : CodeAccessSecurityAttribute { public SecurityPermissionAttribute(SecurityAction action) : base(action) { } public bool SkipVerification { get; set; } public bool UnmanagedCode { get; set; } public SecurityPermissionFlag Flags { get; set; } }
+    public sealed class SecurityPermissionAttribute : CodeAccessSecurityAttribute { public SecurityPermissionAttribute(SecurityAction action) : base(action) { } public override IPermission CreatePermission() { return Unrestricted ? new SecurityPermission(PermissionState.Unrestricted) : new SecurityPermission(Flags); } public bool SkipVerification { get; set; } public bool UnmanagedCode { get; set; } public SecurityPermissionFlag Flags { get; set; } }
 }

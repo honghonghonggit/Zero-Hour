@@ -626,6 +626,8 @@ namespace System {
     }
 
     [Serializable, StructLayout(LayoutKind.Auto)] public struct DateTimeOffset : IComparable, IFormattable, IComparable<DateTimeOffset>, IEquatable<DateTimeOffset> {
+        public static DateTimeOffset ParseExact(string s, string[] formats, IFormatProvider p, DateTimeStyles st) { DateTimeOffset r; if (!TryParseExact(s, formats, p, st, out r)) throw new FormatException("String was not recognized as a valid DateTime."); return r; } public static bool TryParseExact(string s, string[] formats, IFormatProvider p, DateTimeStyles st, out DateTimeOffset r) { r = MinValue; if (s == null || formats == null) return false; foreach (string f in formats) if (TryParseExact(s, f, p, st, out r)) return true; return false; }
+
         // UTC 시각과 분 단위 차이
         DateTime _u; short _o;
         public static readonly DateTimeOffset MinValue = new DateTimeOffset(0, TimeSpan.Zero), MaxValue = new DateTimeOffset(DateTime.MaxValue.Ticks, TimeSpan.Zero);
@@ -724,6 +726,12 @@ namespace System {
 
     /// 가짜 PC의 시간대 하나와 UTC. 여름 시간은 없다
     [Serializable] public sealed class TimeZoneInfo : IEquatable<TimeZoneInfo> {
+        [Serializable] public struct TransitionTime : IEquatable<TransitionTime> { DateTime _t; int _m, _w, _d; DayOfWeek _k; bool _f; public DateTime TimeOfDay { get { return _t; } } public int Month { get { return _m; } } public int Week { get { return _w; } } public int Day { get { return _d; } } public DayOfWeek DayOfWeek { get { return _k; } } public bool IsFixedDateRule { get { return _f; } } public static TransitionTime CreateFixedDateRule(DateTime timeOfDay, int month, int day) { return new TransitionTime { _t = timeOfDay, _m = month, _d = day, _w = 1, _f = true }; } public static TransitionTime CreateFloatingDateRule(DateTime timeOfDay, int month, int week, DayOfWeek dayOfWeek) { return new TransitionTime { _t = timeOfDay, _m = month, _w = week, _k = dayOfWeek, _d = 1 }; } internal DateTime At(int y) { if (_f) return new DateTime(y, _m, Math.Min(_d, DateTime.DaysInMonth(y, _m))) + _t.TimeOfDay; DateTime a = new DateTime(y, _m, 1); a = a.AddDays(((int)_k - (int)a.DayOfWeek + 7) % 7 + 7 * (_w - 1)); if (a.Month != _m) a = a.AddDays(-7); return a + _t.TimeOfDay; } public bool Equals(TransitionTime o) { return _t == o._t && _m == o._m && _w == o._w && _d == o._d && _k == o._k && _f == o._f; } public override bool Equals(object obj) { return obj is TransitionTime && Equals((TransitionTime)obj); } public override int GetHashCode() { return _m ^ _w << 8; } public static bool operator ==(TransitionTime a, TransitionTime b) { return a.Equals(b); } public static bool operator !=(TransitionTime a, TransitionTime b) { return !a.Equals(b); } }
+        [Serializable] public sealed class AdjustmentRule : IEquatable<AdjustmentRule> { AdjustmentRule() { } public DateTime DateStart { get; private set; } public DateTime DateEnd { get; private set; } public TimeSpan DaylightDelta { get; private set; } public TransitionTime DaylightTransitionStart { get; private set; } public TransitionTime DaylightTransitionEnd { get; private set; } public static AdjustmentRule CreateAdjustmentRule(DateTime dateStart, DateTime dateEnd, TimeSpan daylightDelta, TransitionTime daylightTransitionStart, TransitionTime daylightTransitionEnd) { if (dateStart > dateEnd) throw new ArgumentException("The DateStart property must come before the DateEnd property.", "dateStart"); return new AdjustmentRule { DateStart = dateStart, DateEnd = dateEnd, DaylightDelta = daylightDelta, DaylightTransitionStart = daylightTransitionStart, DaylightTransitionEnd = daylightTransitionEnd }; } public bool Equals(AdjustmentRule o) { return o != null && DateStart == o.DateStart && DateEnd == o.DateEnd && DaylightDelta == o.DaylightDelta && DaylightTransitionStart == o.DaylightTransitionStart && DaylightTransitionEnd == o.DaylightTransitionEnd; } }
+        AdjustmentRule[] _rules; string _long, _day; public AdjustmentRule[] GetAdjustmentRules() { return _rules == null ? new AdjustmentRule[0] : (AdjustmentRule[])_rules.Clone(); } public static TimeZoneInfo CreateCustomTimeZone(string id, TimeSpan baseUtcOffset, string displayName, string standardDisplayName, string daylightDisplayName, AdjustmentRule[] adjustmentRules) { return new TimeZoneInfo(id, standardDisplayName, baseUtcOffset) { _long = displayName, _day = daylightDisplayName, _rules = adjustmentRules }; }
+        // 그 시각(이 시간대의 시계)이 서머타임이면 더할 시간
+        TimeSpan Extra(DateTime t) { if (_rules != null) foreach (AdjustmentRule r in _rules) if (t.Date >= r.DateStart && t.Date <= r.DateEnd) { DateTime a = r.DaylightTransitionStart.At(t.Year), b = r.DaylightTransitionEnd.At(t.Year); if (a < b ? t >= a && t < b : t >= a || t < b) return r.DaylightDelta; } return TimeSpan.Zero; }
+
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Info { public int Bias; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Std; public long s1, s2; public int StdBias; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Day; public long d1, d2; public int DayBias; }
         [DllImport("kernel32")] static extern int GetTimeZoneInformation(out Info i);
         static TimeZoneInfo _local, _utc;
@@ -734,18 +742,18 @@ namespace System {
         public static TimeZoneInfo Local { get { if (_local == null) { Info i; GetTimeZoneInformation(out i); _local = new TimeZoneInfo(i.Std, i.Std, new TimeSpan(-i.Bias * TimeSpan.TicksPerMinute)); } return _local; } }
         public string Id { get { return _id; } }
         public string StandardName { get { return _name; } }
-        public string DaylightName { get { return _name; } }
-        public string DisplayName { get { return this == Utc ? "(UTC) Coordinated Universal Time" : "(UTC" + (_off < TimeSpan.Zero ? "-" : "+") + _off.Duration().ToString(@"hh\:mm") + ") " + _name; } }
+        public string DaylightName { get { return _day ?? _name; } }
+        public string DisplayName { get { return _long != null ? _long : this == Utc ? "(UTC) Coordinated Universal Time" : "(UTC" + (_off < TimeSpan.Zero ? "-" : "+") + _off.Duration().ToString(@"hh\:mm") + ") " + _name; } }
         public TimeSpan BaseUtcOffset { get { return _off; } }
-        public bool SupportsDaylightSavingTime { get { return false; } }
-        public TimeSpan GetUtcOffset(DateTime t) { return _off; }
+        public bool SupportsDaylightSavingTime { get { return _rules != null && _rules.Length > 0; } }
+        public TimeSpan GetUtcOffset(DateTime t) { return _rules == null ? _off : t.Kind == DateTimeKind.Utc ? _off + Extra(t + _off) : _off + Extra(t); }
         public TimeSpan GetUtcOffset(DateTimeOffset t) { return _off; }
-        public bool IsDaylightSavingTime(DateTime t) { return false; }
+        public bool IsDaylightSavingTime(DateTime t) { return Extra(t.Kind == DateTimeKind.Utc ? t + _off : t) != TimeSpan.Zero; }
         public bool IsInvalidTime(DateTime t) { return false; }
         public bool IsAmbiguousTime(DateTime t) { return false; }
         public static DateTime ConvertTimeToUtc(DateTime t) { return t.ToUniversalTime(); }
-        public static DateTime ConvertTimeToUtc(DateTime t, TimeZoneInfo z) { return DateTime.SpecifyKind(t - z._off, DateTimeKind.Utc); }
-        public static DateTime ConvertTimeFromUtc(DateTime t, TimeZoneInfo z) { return new DateTime(t.Ticks + z._off.Ticks, z == Utc ? DateTimeKind.Utc : z == Local ? DateTimeKind.Local : DateTimeKind.Unspecified); }
+        public static DateTime ConvertTimeToUtc(DateTime t, TimeZoneInfo z) { return DateTime.SpecifyKind(t - z.GetUtcOffset(DateTime.SpecifyKind(t, 0)), DateTimeKind.Utc); }
+        public static DateTime ConvertTimeFromUtc(DateTime t, TimeZoneInfo z) { return new DateTime(t.Ticks + z.GetUtcOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)).Ticks, z == Utc ? DateTimeKind.Utc : z == Local ? DateTimeKind.Local : DateTimeKind.Unspecified); }
         public static DateTime ConvertTime(DateTime t, TimeZoneInfo z) { return ConvertTimeFromUtc(t.ToUniversalTime(), z); }
         public static DateTime ConvertTime(DateTime t, TimeZoneInfo from, TimeZoneInfo to) { return ConvertTimeFromUtc(ConvertTimeToUtc(t, from), to); }
         public static DateTime ConvertTimeBySystemTimeZoneId(DateTime t, string id) { return ConvertTime(t, FindSystemTimeZoneById(id)); }
@@ -764,6 +772,8 @@ namespace System {
     }
     [Serializable] public class TimeZoneNotFoundException : Exception { public TimeZoneNotFoundException() { } public TimeZoneNotFoundException(string message) : base(message) { } }
     [Serializable] public abstract class TimeZone {
+        public virtual DaylightTime GetDaylightChanges(int year) { return new DaylightTime(DateTime.MinValue, DateTime.MinValue, TimeSpan.Zero); }
+
         class Here : TimeZone { }
         public static TimeZone CurrentTimeZone { get { return new Here(); } }
         public virtual string StandardName { get { return TimeZoneInfo.Local.StandardName; } }

@@ -1,0 +1,44 @@
+// 암호: 해시, 대칭 암호, RSA, DSA, 타원 곡선, 난수
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+
+class T {
+    static void P(string n, object v) { Console.WriteLine(n + " = " + (v ?? "null")); }
+    static void E(string n, Func<object> a) { try { P(n, a()); } catch (Exception e) { P(n, e.GetType().Name); } }
+    static string X(byte[] b) { return b == null ? "null" : BitConverter.ToString(b).Replace("-", "").ToLowerInvariant(); }
+    static byte[] B(int n, int k = 7) { byte[] b = new byte[n]; for (int i = 0; i < n; i++) b[i] = (byte)(i * k + 3); return b; }
+    static void Main() {
+        byte[] data = B(1000), text = Encoding.UTF8.GetBytes("안녕 hello");
+        foreach (HashAlgorithm h in new HashAlgorithm[] { MD5.Create(), SHA1.Create(), SHA256.Create(), SHA384.Create(), SHA512.Create(), new SHA1Managed(), new SHA256Managed(), new SHA512Managed(), new MD5CryptoServiceProvider(), new SHA256CryptoServiceProvider(), new SHA1Cng(), RIPEMD160.Create(), new HMACMD5(text), new HMACSHA1(text), new HMACSHA256(text), new HMACSHA384(text), new HMACSHA512(B(300)), new HMACRIPEMD160(text), new MACTripleDES(B(24)) }) {
+            string n = h.GetType().Name; P(n, X(h.ComputeHash(text)) + " " + h.HashSize + " " + h.InputBlockSize + " " + h.CanReuseTransform); P(n + "2", X(h.ComputeHash(data, 100, 333))); P(n + "0", X(h.ComputeHash(new byte[0]))); P(n + "s", X(h.ComputeHash(new MemoryStream(data))));
+            h.Initialize(); h.TransformBlock(data, 0, 500, null, 0); h.TransformBlock(data, 500, 100, data, 500); byte[] fin = h.TransformFinalBlock(data, 600, 400); P(n + "t", X(h.Hash) + fin.Length); if (h is KeyedHashAlgorithm k) P(n + "k", X(k.Key).Length);
+        }
+        using (HashAlgorithm h = SHA1.Create()) { h.Dispose(); E("disp", () => h.ComputeHash(text)); } E("hnull", () => MD5.Create().ComputeHash((byte[])null)); P("create", HashAlgorithm.Create("SHA256").GetType().Name + HashAlgorithm.Create("nope")); P("cfg", CryptoConfig.MapNameToOID("SHA1") + " " + CryptoConfig.MapNameToOID("SHA256") + " " + (CryptoConfig.CreateFromName("AES") is Aes));
+        foreach (SymmetricAlgorithm s in new SymmetricAlgorithm[] { new RijndaelManaged(), new AesManaged(), new AesCryptoServiceProvider(), new DESCryptoServiceProvider(), new TripleDESCryptoServiceProvider(), new RC2CryptoServiceProvider() }) {
+            string n = s.GetType().Name; P(n, s.KeySize + " " + s.BlockSize + " " + s.FeedbackSize + " " + s.Mode + " " + s.Padding + " " + s.Key.Length + " " + s.IV.Length + " " + string.Join(",", s.LegalKeySizes.Select(x => x.MinSize + "-" + x.MaxSize + "-" + x.SkipSize)));
+            foreach (CipherMode m in new[] { CipherMode.CBC, CipherMode.ECB }) foreach (PaddingMode p in new[] { PaddingMode.PKCS7, PaddingMode.Zeros, PaddingMode.ANSIX923 }) {
+                s.Mode = m; s.Padding = p; s.Key = B(s.KeySize / 8, 5); s.IV = B(s.BlockSize / 8, 9); byte[] c; using (ICryptoTransform t = s.CreateEncryptor()) c = t.TransformFinalBlock(data, 0, 77); P(n + m + p, X(c)); using (ICryptoTransform t = s.CreateDecryptor()) P(n + m + p + "d", X(t.TransformFinalBlock(c, 0, c.Length)) == X(data.Take(p == PaddingMode.Zeros ? c.Length : 77).Select((x, i) => i < 77 ? x : (byte)0).ToArray()));
+                MemoryStream o = new MemoryStream(); using (CryptoStream q = new CryptoStream(o, s.CreateEncryptor(), CryptoStreamMode.Write)) { for (int i = 0; i < 200; i += 13) q.Write(data, i, Math.Min(13, 200 - i)); q.WriteByte(1); } P(n + m + p + "s", o.ToArray().Length + " " + X(MD5.Create().ComputeHash(o.ToArray()))); if (p != PaddingMode.Zeros) { CryptoStream q = new CryptoStream(new MemoryStream(o.ToArray()), s.CreateDecryptor(), CryptoStreamMode.Read); byte[] g = new byte[300]; int at = 0, r; while ((r = q.Read(g, at, Math.Min(17, 300 - at))) > 0) at += r; P(n + m + p + "r", at + X(g).Substring(0, 100)); }
+            }
+            s.Mode = CipherMode.CBC; s.Padding = PaddingMode.None; E(n + "none", () => s.CreateEncryptor().TransformFinalBlock(data, 0, 5)); s.Padding = PaddingMode.PKCS7; E(n + "badpad", () => s.CreateDecryptor().TransformFinalBlock(data, 0, 64)); E(n + "badkey", () => { s.Key = new byte[3]; return 1; }); E(n + "badiv", () => { s.IV = new byte[3]; return 1; }); s.GenerateKey(); s.GenerateIV(); P(n + "gen", s.Key.Length + s.IV.Length);
+        }
+        using (RijndaelManaged w = new RijndaelManaged()) foreach (int bs in new[] { 128, 192, 256 }) foreach (int ks in new[] { 128, 192, 256 }) { w.BlockSize = bs; w.KeySize = ks; byte[] c = w.CreateEncryptor(B(ks / 8), B(bs / 8, 3)).TransformFinalBlock(data, 0, 100); P("wide" + bs + ks, X(c)); P("wided" + bs + ks, X(w.CreateDecryptor(B(ks / 8), B(bs / 8, 3)).TransformFinalBlock(c, 0, c.Length)) == X(data.Take(100).ToArray())); }
+        using (var d = new Rfc2898DeriveBytes("비밀", B(16), 500)) { P("pb1", X(d.GetBytes(10))); P("pb2", X(d.GetBytes(37))); d.Reset(); P("pb3", X(d.GetBytes(20))); } using (var d = new Rfc2898DeriveBytes(text, B(9), 77, HashAlgorithmName.SHA256)) P("pb256", X(d.GetBytes(40))); P("pdb", X(new PasswordDeriveBytes("pw", B(8), "SHA1", 5).GetBytes(20)));
+        var rng = new RNGCryptoServiceProvider(); byte[] ra = new byte[32], rb = new byte[32]; rng.GetBytes(ra); rng.GetBytes(rb); P("rng", !ra.SequenceEqual(rb)); rng.GetNonZeroBytes(ra); P("nz", ra.All(x => x != 0));
+        P("b64", Encoding.ASCII.GetString(((Func<byte[]>)(() => { var o = new MemoryStream(); using (var q = new CryptoStream(o, new ToBase64Transform(), CryptoStreamMode.Write)) q.Write(data, 0, 50); return o.ToArray(); }))())); using (var q = new StreamReader(new CryptoStream(new MemoryStream(Encoding.ASCII.GetBytes("aGVs bG8g\r\nd29ybGQ=")), new FromBase64Transform(), CryptoStreamMode.Read))) P("unb64", q.ReadToEnd());
+        const string key = "<RSAKeyValue><Modulus>MOD</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
+        using (var rsa = new RSACryptoServiceProvider(1024)) {
+            P("rsa", rsa.KeySize + " " + rsa.PublicOnly + " " + rsa.LegalKeySizes.Length + " " + rsa.KeyExchangeAlgorithm); RSAParameters pr = rsa.ExportParameters(true), pu = rsa.ExportParameters(false); P("sizes", string.Join(",", new[] { pr.Modulus, pr.Exponent, pr.D, pr.P, pr.Q, pr.DP, pr.DQ, pr.InverseQ }.Select(x => x.Length)) + (pu.D == null));
+            byte[] c = rsa.Encrypt(text, false); P("enc", c.Length); P("dec", X(rsa.Decrypt(c, false))); c = rsa.Encrypt(text, true); P("oaep", X(rsa.Decrypt(c, true)) == X(text)); E("long", () => rsa.Encrypt(B(128), false));
+            byte[] g = rsa.SignData(data, "SHA256"); P("sig", g.Length + " " + rsa.VerifyData(data, "SHA256", g) + rsa.VerifyData(text, "SHA256", g)); g = rsa.SignHash(SHA1.Create().ComputeHash(data), CryptoConfig.MapNameToOID("SHA1")); P("sigh", rsa.VerifyHash(SHA1.Create().ComputeHash(data), CryptoConfig.MapNameToOID("SHA1"), g)); P("sigp", rsa.VerifyData(data, rsa.SignData(data, HashAlgorithmName.SHA512, RSASignaturePadding.Pkcs1), HashAlgorithmName.SHA512, RSASignaturePadding.Pkcs1));
+            string xml = rsa.ToXmlString(true); using (var two = new RSACryptoServiceProvider()) { two.FromXmlString(xml); P("xml", two.ToXmlString(true) == xml); P("xmldec", X(two.Decrypt(rsa.Encrypt(text, false), false)) == X(text)); two.FromXmlString(rsa.ToXmlString(false)); P("pub", two.PublicOnly); E("pubdec", () => two.Decrypt(c, true)); E("pubexp", () => two.ExportParameters(true)); byte[] blob = rsa.ExportCspBlob(true); two.ImportCspBlob(blob); P("blob", blob.Length + " " + X(two.ExportCspBlob(false)).Substring(0, 40) + (two.ToXmlString(true) == xml)); }
+            var fo = new RSAPKCS1SignatureFormatter(rsa); fo.SetHashAlgorithm("SHA1"); byte[] sg = fo.CreateSignature(SHA1.Create().ComputeHash(text)); var de = new RSAPKCS1SignatureDeformatter(rsa); de.SetHashAlgorithm("SHA1"); P("fmt", de.VerifySignature(SHA1.Create().ComputeHash(text), sg)); byte[] ex = new RSAPKCS1KeyExchangeFormatter(rsa).CreateKeyExchange(B(16)); P("kex", X(new RSAPKCS1KeyExchangeDeformatter(rsa).DecryptKeyExchange(ex)));
+        }
+        using (var dsa = new DSACryptoServiceProvider(512)) { byte[] g = dsa.SignData(data); P("dsa", g.Length + " " + dsa.VerifyData(data, g) + dsa.VerifyData(text, g)); using (var two = new DSACryptoServiceProvider()) { two.FromXmlString(dsa.ToXmlString(false)); P("dsa2", two.VerifyData(data, g) + " " + two.PublicOnly + " " + two.KeySize); } }
+        P("oid", new Oid("1.2.840.113549.1.1.1").FriendlyName + " " + new Oid("2.5.4.3").FriendlyName); P("asn", new AsnEncodedData(new byte[] { 1, 2, 255 }).Format(true).Trim());
+        byte[] mem = B(32); E("prot", () => { byte[] p = ProtectedData.Protect(text, null, DataProtectionScope.CurrentUser); return p.Length > text.Length && X(ProtectedData.Unprotect(p, null, DataProtectionScope.CurrentUser)) == X(text); });
+    }
+}

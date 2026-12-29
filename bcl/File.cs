@@ -328,7 +328,7 @@ namespace System.IO {
         public IEnumerable<DirectoryInfo> EnumerateDirectories() { return GetDirectories(); }
         public IEnumerable<DirectoryInfo> EnumerateDirectories(string searchPattern) { return GetDirectories(searchPattern); }
         public IEnumerable<DirectoryInfo> EnumerateDirectories(string searchPattern, SearchOption searchOption) { return GetDirectories(searchPattern, searchOption); }
-        public IEnumerable<FileSystemInfo> EnumerateFileSystemInfos() { return GetFileSystemInfos(); }
+        public IEnumerable<FileSystemInfo> EnumerateFileSystemInfos() { return GetFileSystemInfos(); } public IEnumerable<FileSystemInfo> EnumerateFileSystemInfos(string searchPattern) { return GetFileSystemInfos(searchPattern); } public IEnumerable<FileSystemInfo> EnumerateFileSystemInfos(string searchPattern, SearchOption searchOption) { return GetFileSystemInfos(searchPattern, searchOption); }
     }
     [Serializable] public sealed unsafe class DriveInfo {
         string _n;

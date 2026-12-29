@@ -149,6 +149,7 @@ namespace System {
         public OperationCanceledException(string message, Exception inner) : base(message, inner) { HResult = unchecked((int)0x8013153B); }
         public OperationCanceledException(Threading.CancellationToken token) : this() { _token = token; }
         public OperationCanceledException(string message, Threading.CancellationToken token) : this(message) { _token = token; }
+        public OperationCanceledException(string message, Exception inner, Threading.CancellationToken token) : this(message, inner) { _token = token; }
         protected OperationCanceledException(SerializationInfo info, StreamingContext context) : base(info, context) { }
         public Threading.CancellationToken CancellationToken { get { return _token; } }
     }
@@ -530,7 +531,7 @@ namespace System.Runtime.InteropServices {
         protected virtual void Dispose(bool disposing) { if (closed) return; closed = true; if (!IsInvalid) ReleaseHandle(); if (disposing) GC.SuppressFinalize(this); }
         protected abstract bool ReleaseHandle();
     }
-    public static unsafe class Marshal {
+    public static unsafe partial class Marshal {
         public static readonly int SystemDefaultCharSize = 2, SystemMaxDBCSCharSize = 1;
         [DllImport("kernel32")] static extern IntPtr LocalAlloc(uint flags, IntPtr n);
         [DllImport("kernel32")] static extern IntPtr LocalReAlloc(IntPtr p, IntPtr n, uint flags);
@@ -621,7 +622,6 @@ namespace System.Runtime.InteropServices {
         public static void ThrowExceptionForHR(int errorCode) { if (errorCode < 0) throw GetExceptionForHR(errorCode); }
         public static Exception GetExceptionForHR(int hr) { return hr >= 0 ? null : new COMException("Exception from HRESULT: 0x" + hr.ToString("X8")); }
         public static int GetExceptionCode() { return 0; }
-        public static void ZeroFreeGlobalAllocUnicode(IntPtr s) { FreeHGlobal(s); }
         public static int ReleaseComObject(object o) { return 0; }
         public static bool IsComObject(object o) { return false; }
     }

@@ -94,6 +94,14 @@ icalls! { r, a, m, o;
         r.new_text(a[0] as u32).map(|v| v as u64)
     },
     Buffer_Move => none(r.copy(a[0] as u32, a[1] as u32, a[2] as u32)),
+    BigInteger_Power => {
+        // 밑과 결과는 나누는 수와 같은 길이 n이다
+        let n = a[1] as u32;
+        let words = |r: &mut Run<_>, p: u64, n: u32| -> Go<Vec<u32>> { (0..n).map(|i| r.ld(p as u32 + 4 * i, 4).map(|v| v as u32)).collect() };
+        let (b, e, m) = (words(r, a[0], n)?, words(r, a[2], a[3] as u32)?, words(r, a[4], n)?);
+        for (i, v) in power(&b, &e, &m).iter().enumerate() { r.st(a[5] as u32 + 4 * i as u32, *v as u64, 4)?; }
+        Ok(0)
+    },
     Object_Kind => r.type_of(a[0] as u32).map(|t| t as u64),
     Object_MemberwiseClone => r.twin(a[0] as u32),
 
@@ -601,6 +609,9 @@ icalls! { r, a, m, o;
         let f = r.field_at(a[0] as Tid, a[1] as u32)?;
         Ok(f.ty as u64)
     },
+    // 필드 손잡이(형과 형 안에서의 차례)와 필드 표의 줄을 서로 바꾼다
+    Look_FieldRow => Ok(r.clr.w.t((a[0] >> 12) as Tid).fields.get(a[0] as usize & 0xfff).map_or(0, |f| f.row) as u64),
+    Look_FieldId => Ok(r.clr.w.t(a[0] as Tid).fields.iter().position(|f| f.row == a[1] as u32).map_or(0, |i| (a[0] & 0xffff_ffff) << 12 | i as u64)),
     Look_Get => {
         let f = r.field_at(a[0] as Tid, a[1] as u32)?;
         let p = r.field_place(a[0] as Tid, &f, a[2] as u32)?;
@@ -1035,4 +1046,57 @@ mod tests {
         let idle: Vec<_> = (0..super::NAMES.len() as u32).filter(|i| !used.contains(i)).map(|i| super::NAMES[i as usize]).collect();
         assert!(lost.is_empty() && idle.is_empty(), "없음 {lost:?}\n안 쓰임 {idle:?}");
     }
+}
+
+/// 몽고메리 곱: a × b ÷ 2^(32n) mod m
+fn mont(a: &[u32], b: &[u32], m: &[u32], inv: u32) -> Vec<u32> {
+    let n = m.len();
+    let mut t = vec![0u32; n + 2];
+    for i in 0..n {
+        let (mut c, x) = (0u64, a[i] as u64);
+        for j in 0..n { c += x * b[j] as u64 + t[j] as u64; t[j] = c as u32; c >>= 32; }
+        c += t[n] as u64; t[n] = c as u32; t[n + 1] = (c >> 32) as u32;
+        let q = t[0].wrapping_mul(inv) as u64;
+        c = (q * m[0] as u64 + t[0] as u64) >> 32;
+        for j in 1..n { c += q * m[j] as u64 + t[j] as u64; t[j - 1] = c as u32; c >>= 32; }
+        c += t[n] as u64; t[n - 1] = c as u32; t[n] = t[n + 1] + (c >> 32) as u32;
+    }
+    less(&mut t, m);
+    t.truncate(n);
+    t
+}
+
+/// t가 m보다 작지 않으면 한 번 뺀다. t는 m보다 길다
+fn less(t: &mut [u32], m: &[u32]) {
+    let n = m.len();
+    if t[n] == 0 && t[..n].iter().rev().lt(m.iter().rev()) { return; }
+    let mut c = 0i64;
+    for i in 0..n { c += t[i] as i64 - m[i] as i64; t[i] = c as u32; c >>= 32; }
+    t[n] = (t[n] as i64 + c) as u32;
+}
+
+/// b^e mod m. m은 홀수이고 b는 m보다 작다
+fn power(b: &[u32], e: &[u32], m: &[u32]) -> Vec<u32> {
+    let n = m.len();
+    let mut inv = 1u32;
+    for _ in 0..5 { inv = inv.wrapping_mul(2u32.wrapping_sub(m[0].wrapping_mul(inv))); }
+    let inv = inv.wrapping_neg();
+    // 1을 64n번 두 배로 늘려 2^(64n) mod m을 얻는다
+    let mut s = vec![0u32; n + 1];
+    s[0] = 1;
+    less(&mut s, m);
+    for _ in 0..64 * n {
+        let mut c = 0;
+        for w in s.iter_mut() { let v = *w; *w = v << 1 | c; c = v >> 31; }
+        less(&mut s, m);
+    }
+    s.truncate(n);
+    let mut one = vec![0u32; n];
+    one[0] = 1;
+    let (b, mut r) = (mont(b, &s, m, inv), mont(&one, &s, m, inv));
+    for i in (0..e.len() * 32).rev() {
+        r = mont(&r, &r, m, inv);
+        if e[i / 32] >> (i % 32) & 1 != 0 { r = mont(&r, &b, m, inv); }
+    }
+    mont(&r, &one, m, inv)
 }

@@ -109,6 +109,8 @@ namespace System.Globalization {
     }
 
     [Serializable] public class CultureInfo : ICloneable, IFormatProvider {
+        public CultureInfo GetConsoleFallbackUICulture() { return this; } public CultureTypes CultureTypes { get { return Name.Length == 0 || IsNeutralCulture ? CultureTypes.NeutralCultures : CultureTypes.SpecificCultures | CultureTypes.InstalledWin32Cultures; } }
+
         static CultureInfo _inv, _us;
         string _name; int _id;
         NumberFormatInfo _n; DateTimeFormatInfo _d; bool _ro;

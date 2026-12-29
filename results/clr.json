@@ -5,6 +5,12 @@
   "exit": true,
   "pass": true
  },
+ "t_bigint": {
+  "lines": 292,
+  "same": 292,
+  "exit": true,
+  "pass": true
+ },
  "t_binary": {
   "lines": 50,
   "same": 50,
@@ -14,6 +20,12 @@
  "t_collect": {
   "lines": 54,
   "same": 54,
+  "exit": true,
+  "pass": true
+ },
+ "t_component": {
+  "lines": 120,
+  "same": 120,
   "exit": true,
   "pass": true
  },
@@ -29,9 +41,33 @@
   "exit": true,
   "pass": true
  },
+ "t_crypto": {
+  "lines": 323,
+  "same": 323,
+  "exit": true,
+  "pass": true
+ },
  "t_deep": {
   "lines": 17,
   "same": 17,
+  "exit": true,
+  "pass": true
+ },
+ "t_dynamic": {
+  "lines": 144,
+  "same": 144,
+  "exit": true,
+  "pass": true
+ },
+ "t_emit": {
+  "lines": 45,
+  "same": 45,
+  "exit": true,
+  "pass": true
+ },
+ "t_expr": {
+  "lines": 122,
+  "same": 122,
   "exit": true,
   "pass": true
  },
@@ -56,6 +92,12 @@
  "t_more": {
   "lines": 104,
   "same": 104,
+  "exit": true,
+  "pass": true
+ },
+ "t_net": {
+  "lines": 58,
+  "same": 58,
   "exit": true,
   "pass": true
  },
@@ -122,6 +164,18 @@
  "t_x86": {
   "lines": 7,
   "same": 7,
+  "exit": true,
+  "pass": true
+ },
+ "t_xml": {
+  "lines": 217,
+  "same": 217,
+  "exit": true,
+  "pass": true
+ },
+ "t_zip": {
+  "lines": 25,
+  "same": 25,
   "exit": true,
   "pass": true
  }
