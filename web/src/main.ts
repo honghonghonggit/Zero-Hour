@@ -394,6 +394,10 @@ function head(again = false) {
     kids.push(el('h2', 'bad', `${tally(gone)}의 내용이 밖으로 나갔어요`), el('p', 'lead', '파일은 멀쩡해 보이지만, 그 내용을 몰래 어딘가로 보냈어요. 가짜 인터넷이라 진짜로 나간 것은 없어요.'), button('어디로 무엇을 보냈는지 보기', 'main', outside));
   } else if (lost.length) {
     kids.push(el('h2', 'bad', `원래 있던 파일 ${lost.length}개가 지워졌어요`), el('p', 'lead', '내용을 바꾸지는 않고 통째로 없앴어요. 시간 막대를 앞으로 끌면 지워지기 전으로 돌아가요.'));
+  } else if (all.length && altered()) {
+    const n = altered(), net = all.some(({ e }) => here.reports.get(e.i)?.verdict === 'Unknown');
+    kids.push(el('h2', 'bad', `원래 있던 파일 ${n}개의 내용이 바뀌었어요`), el('p', 'lead', net ? '.NET으로 만든 프로그램이라 무엇으로 어떻게 바꿨는지는 아직 밝히지 못해요. 시간을 되감아 바뀌기 전과 뒤를 비교해 볼 수 있어요.' : '열쇠로 잠근 흔적은 찾지 못했어요. 일부러 망가뜨린 것인지 고쳐 쓴 것인지는 단정하지 않아요. 파일을 누르면 무엇이 쓰였는지 보여 드려요.'),
+      button('처음 바뀐 순간 보기', 'main', () => inspect(all.reduce((a, b) => (a.e.n < b.e.n ? a : b)).t.id)));
   } else if (end.kind === 'idle' && !here.events.some((e) => e.kind === '쓰기')) {
     kids.push(el('h2', '', '창이 떴어요'), el('p', 'lead', '가짜 PC 속의 창을 직접 눌러 보고 글자도 쳐 보세요. 그동안 무슨 일을 하는지 모두 적어 둘게요.'));
   } else if (['exit', 'wait', 'idle'].includes(end.kind)) {
@@ -526,7 +530,7 @@ function story(e: Ev, r: Report, t: Tile | undefined, at: number, mid: number) {
     if (from) kids.push(el('div', 'plain', el('header', '', el('time', '', sec(here.clock.toMs(from.n))), el('b', '', `${nice(from.path)}에서 읽음`)), strip(from.value || r.after, 'o')));
     kids.push(el('div', 'plain', el('header', '', el('time', '', sec(at)), el('b', '', `${nice(e.path)}에 씀`)), strip(r.after, r.verdict === 'Changed' ? 'x' : 'o'), readable(r.after) && el('p', '', `“${readable(r.after)}…”`)));
   }
-  kids.push(el('p', 'note', `쓰인 ${r.len.toLocaleString()}바이트가 어디서 왔는지 실행을 거꾸로 따라갔어요. ${r.skipped ? `시간을 ${r.walked + r.skipped}토막으로 나눠 ${r.walked}토막을 다시 살펴봤고, 이 내용과 상관없는 ${r.skipped}토막은 건너뛰었어요.` : ''}`));
+  if (r.verdict !== 'Unknown') kids.push(el('p', 'note', `쓰인 ${r.len.toLocaleString()}바이트가 어디서 왔는지 실행을 거꾸로 따라갔어요. ${r.skipped ? `시간을 ${r.walked + r.skipped}토막으로 나눠 ${r.walked}토막을 다시 살펴봤고, 이 내용과 상관없는 ${r.skipped}토막은 건너뛰었어요.` : ''}`));
   const rest = touched().filter((x) => x.t !== t), more = rest.filter((x) => here.reports.has(x.e.i) && verdict(here.reports.get(x.e.i)!).bad);
   if (v.bad && more.length && rest.every((x) => here.reports.has(x.e.i))) {
     const same = more.filter((x) => here.reports.get(x.e.i)!.mix?.func === r.mix?.func).length;
@@ -675,6 +679,13 @@ function intact(): Set<number> {
     const b = core!.file(f.path);
     return t.item.data.every((v, i) => v === b[i]);
   }).map((t) => t.id));
+}
+/** 끝에 남아 있지만 내용이 처음과 달라진 원래 파일의 수 */
+function altered(): number {
+  const n = st!.n;
+  here.safe ??= intact();
+  core!.seek(n);
+  return tiles.filter((t) => !here.safe!.has(t.id) && st!.files.some((f) => f.id === t.id)).length;
 }
 /** ms부터 원래 파일을 지키게 하고 같은 프로그램을 다시 돌린다. */
 function block(ms: number) {

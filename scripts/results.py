@@ -119,4 +119,13 @@ o += [f"평범한 프로그램의 파일 쓰기 {fr['지금'][0][0]}번 가운�
 d = load("disasm.json")
 o += ["### 화면에 보이는 명령 글자", "", "범인 화면에는 파일을 망가뜨린 명령이 글자로 나온다. 받아 둔 프로그램의 명령을 이 글자로 바꾸어 binutils의 objdump와 견줬다. 표기만 다른 것은 한 모양으로 맞췄다. 코드 사이에 섞인 자료도 명령으로 읽으므로 실제로는 실행되지 않는 것이 들어 있다.", ""]
 table(["", "프로그램", "견준 명령", "다른 것", "가짜 CPU가 모르는 명령"], [[a, x["프로그램"], f"{x['같음'] + x['다름']:,}", x["다름"], f"{x['모르는 명령']:,}"] for a, x in d.items()])
+clr, cr = load("clr.json"), load("clr-rewind.json")
+o += ["## 8. .NET", "", f"C#으로 쓴 시험 프로그램 {len(clr)}개를 컴파일해 같은 exe를 mono 6.8과 가짜 PC에서 돌렸다. 출력과 종료 코드가 모두 같은 것이 {sum(x['pass'] for x in clr.values())}개, 줄로는 {sum(x['lines'] for x in clr.values()):,}줄 가운데 {sum(x['same'] for x in clr.values()):,}줄이다. 시험은 고치면서 맞춘 것이라 처음 보는 프로그램의 점수가 아니다. 공개된 .NET 프로그램은 아직 재지 않았다. 진짜 윈도우의 .NET Framework와 견준 것도 아니다.", ""]
+names = dict(basic="기본 문법", collect="모음", crash="받지 않은 예외", deep="깊은 부름과 겹친 예외", file="파일", generic="제네릭", input="인자와 표준 입력", more="드물게 쓰는 기능", number="수와 글자 바꾸기", reflect="리플렉션", side="곁의 dll", text="글자", thread="스레드와 async", unsafe="포인터와 P/Invoke", x64="64비트로 못박은 exe", x86="32비트로 못박은 exe")
+table(["시험", "줄", "같은 줄"], [[names[n[2:]], x["lines"], x["same"]] for n, x in clr.items()])
+table(["되감기", "저장 간격", "실행한 명령", "되감은 시점", "완전히 같음", "되감기 중앙값", "가장 오래 걸린 것"],
+      [[r["견본"], f"{r['간격']:,}", f"{r['명령']:,}", r["시점"], r["같음"], f"{r['되감기 중앙 ms']}ms", f"{r['되감기 최대 ms']}ms"] for r in cr["rewind"]])
+f = cr["whatif"][0]
+o += [f"화면에 들어가는 본체로는 시험 {len(cr['wasm'])}개를 {sum(r['points'] for r in cr['wasm'])}시점으로 되감아 {sum(r['same'] for r in cr['wasm'])}시점이 같았다. 파일 시험을 {f['moments']}개 순간에서 막아 본 것은 {f['exact']}번이 따로 산 세상과 같았다.", ""]
+o.pop()
 (R / "docs/RESULTS.md").write_text("\n".join(o) + "\n")

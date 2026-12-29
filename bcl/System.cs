@@ -298,8 +298,10 @@ namespace System {
         public static bool IsOutputRedirected { get { return !Real(GetStdHandle(-11)); } }
         public static bool IsErrorRedirected { get { return !Real(GetStdHandle(-12)); } }
         public static bool IsInputRedirected { get { return !Real(GetStdHandle(-10)); } }
-        public static Encoding OutputEncoding { get { return _oe ?? (_oe = Encoding.GetEncoding(GetConsoleOutputCP() is int c && c != 0 ? c : 437)); } set { if (value == null) throw new ArgumentNullException("value"); if (_out != null) _out.Flush(); _oe = value; SetConsoleOutputCP(value.CodePage); _out = _err = null; } }
-        public static Encoding InputEncoding { get { return _ie ?? (_ie = Encoding.GetEncoding(GetConsoleCP() is int c && c != 0 ? c : 437)); } set { if (value == null) throw new ArgumentNullException("value"); _ie = value; SetConsoleCP(value.CodePage); _in = null; } }
+        // 콘솔을 고친 적이 없으면(437) UTF-8로 쓴다. 가짜 PC의 화면은 UTF-8을 읽고, 437로는 한글이 모두 물음표가 된다
+        static Encoding Shown(int cp) { return Encoding.GetEncoding(cp == 0 || cp == 437 ? 65001 : cp); }
+        public static Encoding OutputEncoding { get { return _oe ?? (_oe = Shown(GetConsoleOutputCP())); } set { if (value == null) throw new ArgumentNullException("value"); if (_out != null) _out.Flush(); _oe = value; SetConsoleOutputCP(value.CodePage); _out = _err = null; } }
+        public static Encoding InputEncoding { get { return _ie ?? (_ie = Shown(GetConsoleCP())); } set { if (value == null) throw new ArgumentNullException("value"); _ie = value; SetConsoleCP(value.CodePage); _in = null; } }
         public static event ConsoleCancelEventHandler CancelKeyPress;
         public static string Title { get { StringBuilder b = new StringBuilder(1024); GetConsoleTitleW(b, 1024); return b.ToString(); } set { if (value == null) throw new ArgumentNullException("value"); SetConsoleTitleW(value); } }
         static Screen Info() { Screen s; GetConsoleScreenBufferInfo(GetStdHandle(-11), out s); return s; }

@@ -57,12 +57,13 @@ async function sha(b: Uint8Array): Promise<string> {
 function summary(f: Facts, hurt: Facts['items'], gone: string[]): HTMLElement {
   const said: string[] = [], lost = f.items.filter((x) => !x.after);
   if (hurt.length) said.push(`원래 있던 ${count(hurt.map((h) => h.item.path))}의 내용을 망가뜨렸습니다.`);
+  const other = f.items.filter((x) => !hurt.includes(x) && x.after && (x.after.length !== x.item.data.length || x.after.some((v, i) => v !== x.item.data[i])));
   if (gone.length) said.push(`${count(gone)}의 내용을 밖으로 보냈습니다.`);
   if (lost.length) said.push(`원래 있던 파일 ${lost.length}개를 지웠습니다.`);
   const odd = f.state.procs.filter((_, i) => explain(f.state.procs, i).bad).length;
   if (odd) said.push(`수상한 명령 ${odd}개를 시켰습니다.`);
   const stop = f.end.kind === 'missing' ? '가짜 윈도우에 없는 기능을 만나 중간에 멈췄으므로, 그 뒤에 하려던 일은 이 보고서에 없습니다.' : '';
-  return el('div', 'verdict' + (said.length ? ' bad' : ''), el('b', '', said.length ? '해로운 행동이 있었습니다' : '해로운 행동을 보지 못했습니다'), said.join(' ') || '원래 있던 사진과 문서는 그대로이고, 그 내용이 밖으로 나가지도 않았습니다.', stop && el('p', '', stop));
+  return el('div', 'verdict' + (said.length ? ' bad' : ''), el('b', '', said.length ? '해로운 행동이 있었습니다' : other.length ? '원래 있던 파일의 내용이 바뀌었습니다' : '해로운 행동을 보지 못했습니다'), said.join(' ') || (other.length ? `${count(other.map((x) => x.item.path))}의 내용이 달라졌지만, 해치려던 것인지는 단정하지 못합니다.` : '') || '원래 있던 사진과 문서는 그대로이고, 그 내용이 밖으로 나가지도 않았습니다.', stop && el('p', '', stop));
 }
 
 async function build(f: Facts): Promise<string> {

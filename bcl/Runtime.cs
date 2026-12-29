@@ -357,23 +357,83 @@ namespace System.Runtime.Serialization {
     public sealed class OnDeserializingAttribute : Attribute { }
     public sealed class OnDeserializedAttribute : Attribute { }
     public sealed class OptionalFieldAttribute : Attribute { public int VersionAdded { get; set; } }
+    public interface IFormatterConverter { object Convert(object value, Type type); object Convert(object value, TypeCode typeCode); bool ToBoolean(object value); byte ToByte(object value); char ToChar(object value); DateTime ToDateTime(object value); decimal ToDecimal(object value); double ToDouble(object value); short ToInt16(object value); int ToInt32(object value); long ToInt64(object value); sbyte ToSByte(object value); float ToSingle(object value); ushort ToUInt16(object value); uint ToUInt32(object value); ulong ToUInt64(object value); string ToString(object value); }
+    public class FormatterConverter : IFormatterConverter {
+        public object Convert(object value, Type type) { return System.Convert.ChangeType(value, type, System.Globalization.CultureInfo.InvariantCulture); }
+        public object Convert(object value, TypeCode typeCode) { return System.Convert.ChangeType(value, typeCode, System.Globalization.CultureInfo.InvariantCulture); }
+        public bool ToBoolean(object value) { return System.Convert.ToBoolean(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public byte ToByte(object value) { return System.Convert.ToByte(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public char ToChar(object value) { return System.Convert.ToChar(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public DateTime ToDateTime(object value) { return System.Convert.ToDateTime(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public decimal ToDecimal(object value) { return System.Convert.ToDecimal(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public double ToDouble(object value) { return System.Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public short ToInt16(object value) { return System.Convert.ToInt16(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public int ToInt32(object value) { return System.Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public long ToInt64(object value) { return System.Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public sbyte ToSByte(object value) { return System.Convert.ToSByte(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public float ToSingle(object value) { return System.Convert.ToSingle(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public ushort ToUInt16(object value) { return System.Convert.ToUInt16(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public uint ToUInt32(object value) { return System.Convert.ToUInt32(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public ulong ToUInt64(object value) { return System.Convert.ToUInt64(value, System.Globalization.CultureInfo.InvariantCulture); }
+        public string ToString(object value) { return System.Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture); }
+    }
     public sealed class SerializationInfo {
         Dictionary<string, object> _v = new Dictionary<string, object>();
         Type _t;
-        public SerializationInfo(Type type, object converter) { _t = type; }
+        void Put(string name, object value) { if (name == null) throw new ArgumentNullException("name"); if (_v.ContainsKey(name)) throw new SerializationException("Cannot add the same member twice to a SerializationInfo object."); _v.Add(name, value); }
+        public SerializationInfo(Type type, IFormatterConverter converter) { _t = type; }
         public Type ObjectType { get { return _t; } }
-        public void AddValue(string name, object value) { _v.Add(name, value); }
-        public void AddValue(string name, object value, Type type) { _v.Add(name, value); }
-        public void AddValue(string name, int value) { _v.Add(name, value); }
-        public void AddValue(string name, long value) { _v.Add(name, value); }
-        public void AddValue(string name, bool value) { _v.Add(name, value); }
-        public void AddValue(string name, double value) { _v.Add(name, value); }
-        public object GetValue(string name, Type type) { object v; if (!_v.TryGetValue(name, out v)) throw new SerializationException("Member '" + name + "' was not found."); return v; }
-        public string GetString(string name) { return (string)GetValue(name, typeof(string)); }
+        public void AddValue(string name, object value) { Put(name, value); }
+        public void AddValue(string name, object value, Type type) { Put(name, value); }
+        public void AddValue(string name, int value) { Put(name, value); }
+        public void AddValue(string name, long value) { Put(name, value); }
+        public void AddValue(string name, bool value) { Put(name, value); }
+        public void AddValue(string name, double value) { Put(name, value); }
+        public object GetValue(string name, Type type) { object v; if (!_v.TryGetValue(name, out v)) throw new SerializationException("Member '" + name + "' was not found."); return v == null || type == null || type.IsInstanceOfType(v) || !(v is IConvertible) ? v : new FormatterConverter().Convert(v, type); }
+        public SerializationInfo(Type type, IFormatterConverter converter, bool requireSameTokenInPartialTrust) { _t = type; }
+        public void AddValue(string name, byte value) { Put(name, value); }
+        public byte GetByte(string name) { return Convert.ToByte(GetValue(name, typeof(byte))); }
+        public void AddValue(string name, sbyte value) { Put(name, value); }
+        public sbyte GetSByte(string name) { return Convert.ToSByte(GetValue(name, typeof(sbyte))); }
+        public void AddValue(string name, char value) { Put(name, value); }
+        public char GetChar(string name) { return Convert.ToChar(GetValue(name, typeof(char))); }
+        public void AddValue(string name, short value) { Put(name, value); }
+        public short GetInt16(string name) { return Convert.ToInt16(GetValue(name, typeof(short))); }
+        public void AddValue(string name, ushort value) { Put(name, value); }
+        public ushort GetUInt16(string name) { return Convert.ToUInt16(GetValue(name, typeof(ushort))); }
+        public void AddValue(string name, uint value) { Put(name, value); }
+        public uint GetUInt32(string name) { return Convert.ToUInt32(GetValue(name, typeof(uint))); }
+        public void AddValue(string name, ulong value) { Put(name, value); }
+        public ulong GetUInt64(string name) { return Convert.ToUInt64(GetValue(name, typeof(ulong))); }
+        public void AddValue(string name, float value) { Put(name, value); }
+        public float GetSingle(string name) { return Convert.ToSingle(GetValue(name, typeof(float))); }
+        public void AddValue(string name, decimal value) { Put(name, value); }
+        public decimal GetDecimal(string name) { return Convert.ToDecimal(GetValue(name, typeof(decimal))); }
+        public void AddValue(string name, DateTime value) { Put(name, value); }
+        public DateTime GetDateTime(string name) { return Convert.ToDateTime(GetValue(name, typeof(DateTime))); }
+        public double GetDouble(string name) { return Convert.ToDouble(GetValue(name, typeof(double))); }
+        public SerializationInfoEnumerator GetEnumerator() { return new SerializationInfoEnumerator(_v); }
+        public void SetType(Type type) { if (type == null) throw new ArgumentNullException("type"); _t = type; }
+        string _full, _asm;
+        public string FullTypeName { get { return _full ?? _t.FullName; } set { if (value == null) throw new ArgumentNullException("value"); _full = value; } }
+        public string AssemblyName { get { return _asm ?? _t.Assembly.FullName; } set { if (value == null) throw new ArgumentNullException("value"); _asm = value; } }
+        public string GetString(string name) { object v = GetValue(name, typeof(string)); return v as string ?? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture); }
         public int GetInt32(string name) { return Convert.ToInt32(GetValue(name, typeof(int))); }
         public long GetInt64(string name) { return Convert.ToInt64(GetValue(name, typeof(long))); }
         public bool GetBoolean(string name) { return Convert.ToBoolean(GetValue(name, typeof(bool))); }
         public int MemberCount { get { return _v.Count; } }
+    }
+    public struct SerializationEntry { string _n; object _v; internal SerializationEntry(string n, object v) { _n = n; _v = v; } public string Name { get { return _n; } } public object Value { get { return _v; } } public Type ObjectType { get { return _v == null ? typeof(object) : _v.GetType(); } } }
+    public sealed class SerializationInfoEnumerator : IEnumerator {
+        IEnumerator<KeyValuePair<string, object>> _e;
+        internal SerializationInfoEnumerator(Dictionary<string, object> d) { _e = d.GetEnumerator(); }
+        public bool MoveNext() { return _e.MoveNext(); }
+        public SerializationEntry Current { get { return new SerializationEntry(_e.Current.Key, _e.Current.Value); } }
+        object IEnumerator.Current { get { return Current; } }
+        public void Reset() { _e.Reset(); }
+        public string Name { get { return Current.Name; } }
+        public object Value { get { return Current.Value; } }
+        public Type ObjectType { get { return Current.ObjectType; } }
     }
     public static class FormatterServices { public static object GetUninitializedObject(Type type) { return RuntimeHelpers.GetUninitializedObject(type); } }
 }

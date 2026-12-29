@@ -342,8 +342,8 @@ pub fn create_thread(x: &mut Ctx, size: u32, f: u32, arg: u64, flags: u32) -> Re
 pub fn spawn(x: &mut Ctx, size: u32, f: u32, arg: u64, flags: u32) -> Result<Option<(u32, u32)>, Stop> {
     let base = x.k.modules[0].base;
     let own = super::process::stack_size(|a| x.m.read(base + a, 4).ok());
-    // 크기를 적지 않으면 실행 파일에 적힌 크기다. 보통의 1MB일 때는 자리를 아낀다
-    let size = if own > 0x100000 && size <= own { own } else { size.clamp(0x40000, 0x100000).div_ceil(0x10000) * 0x10000 };
+    // 크기를 적지 않으면 실행 파일에 적힌 크기다. 보통의 1MB일 때는 자리를 아낀다. 더 크게 달라면 그만큼 준다
+    let size = if own > 0x100000 && size <= own { own } else { size.clamp(0x40000, 0x400_0000).div_ceil(0x10000) * 0x10000 };
     let Some(stack) = x.m.find_free(0x0800_0000, size) else { return Ok(None) };
     x.m.map(stack, size, mem::R | mem::W);
     let room = x.k.pick((0x1000, 0x2000));

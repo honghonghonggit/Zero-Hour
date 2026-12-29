@@ -156,6 +156,12 @@ namespace System {
         public static TimeSpan Parse(string input, IFormatProvider formatProvider) { return Parse(input); }
         public static bool TryParse(string s, out TimeSpan result) { return Read(s, out result) == 0; }
         public static bool TryParse(string s, IFormatProvider formatProvider, out TimeSpan result) { return Read(s, out result) == 0; }
+        public static TimeSpan ParseExact(string input, string format, IFormatProvider formatProvider, TimeSpanStyles styles) { TimeSpan r = ParseExact(input, format, formatProvider); return (styles & TimeSpanStyles.AssumeNegative) != 0 && format.Length > 1 ? -r : r; }
+        public static TimeSpan ParseExact(string input, string[] formats, IFormatProvider formatProvider) { TimeSpan r; if (!TryParseExact(input, formats, formatProvider, out r)) throw new FormatException("Input string was not in a correct format."); return r; }
+        public static TimeSpan ParseExact(string input, string[] formats, IFormatProvider formatProvider, TimeSpanStyles styles) { TimeSpan r; if (!TryParseExact(input, formats, formatProvider, styles, out r)) throw new FormatException("Input string was not in a correct format."); return r; }
+        public static bool TryParseExact(string input, string format, IFormatProvider formatProvider, TimeSpanStyles styles, out TimeSpan result) { bool ok = TryParseExact(input, format, formatProvider, out result); if (ok && (styles & TimeSpanStyles.AssumeNegative) != 0 && format.Length > 1) result = -result; return ok; }
+        public static bool TryParseExact(string input, string[] formats, IFormatProvider formatProvider, out TimeSpan result) { return TryParseExact(input, formats, formatProvider, TimeSpanStyles.None, out result); }
+        public static bool TryParseExact(string input, string[] formats, IFormatProvider formatProvider, TimeSpanStyles styles, out TimeSpan result) { result = Zero; if (formats == null) return false; foreach (string f in formats) if (TryParseExact(input, f, formatProvider, styles, out result)) return true; return false; }
         public static TimeSpan ParseExact(string input, string format, IFormatProvider formatProvider) { TimeSpan r; if (!TryParseExact(input, format, formatProvider, out r)) throw new FormatException("Input string was not in a correct format."); return r; }
         public static bool TryParseExact(string input, string format, IFormatProvider formatProvider, out TimeSpan result) {
             result = Zero;
@@ -310,6 +316,12 @@ namespace System {
         public string ToLongDateString() { return ToString("D"); }
         public string ToShortTimeString() { return ToString("t"); }
         public string ToLongTimeString() { return ToString("T"); }
+        public string[] GetDateTimeFormats(IFormatProvider provider) { DateTime me = this; return Array.ConvertAll(DateTimeFormatInfo.GetInstance(provider).GetAllDateTimePatterns(), f => me.ToString(f, provider)); }
+        public string[] GetDateTimeFormats(char format) { return new string[] { ToString(format.ToString()) }; }
+        public string[] GetDateTimeFormats(char format, IFormatProvider provider) { return new string[] { ToString(format.ToString(), provider) }; }
+        public DateTime(int year, int month, int day, int hour, int minute, int second, Calendar calendar) : this(calendar.ToDateTime(year, month, day, hour, minute, second, 0).Ticks) { }
+        public DateTime(int year, int month, int day, int hour, int minute, int second, int millisecond, Calendar calendar) : this(calendar.ToDateTime(year, month, day, hour, minute, second, millisecond).Ticks) { }
+        public DateTime(int year, int month, int day, int hour, int minute, int second, int millisecond, Calendar calendar, DateTimeKind kind) : this(calendar.ToDateTime(year, month, day, hour, minute, second, millisecond).Ticks, kind) { }
         public string[] GetDateTimeFormats() { DateTime me = this; return Array.ConvertAll(DateTimeFormatInfo.CurrentInfo.GetAllDateTimePatterns(), f => me.ToString(f)); }
         static FormatException Bad() { return new FormatException("String was not recognized as a valid DateTime."); }
         public static DateTime Parse(string s) { return Parse(s, null, DateTimeStyles.None); }
@@ -736,6 +748,10 @@ namespace System {
         public static DateTime ConvertTimeFromUtc(DateTime t, TimeZoneInfo z) { return new DateTime(t.Ticks + z._off.Ticks, z == Utc ? DateTimeKind.Utc : z == Local ? DateTimeKind.Local : DateTimeKind.Unspecified); }
         public static DateTime ConvertTime(DateTime t, TimeZoneInfo z) { return ConvertTimeFromUtc(t.ToUniversalTime(), z); }
         public static DateTime ConvertTime(DateTime t, TimeZoneInfo from, TimeZoneInfo to) { return ConvertTimeFromUtc(ConvertTimeToUtc(t, from), to); }
+        public static DateTime ConvertTimeBySystemTimeZoneId(DateTime t, string id) { return ConvertTime(t, FindSystemTimeZoneById(id)); }
+        public static DateTime ConvertTimeBySystemTimeZoneId(DateTime t, string from, string to) { return ConvertTime(t, FindSystemTimeZoneById(from), FindSystemTimeZoneById(to)); }
+        public static DateTimeOffset ConvertTimeBySystemTimeZoneId(DateTimeOffset t, string id) { return ConvertTime(t, FindSystemTimeZoneById(id)); }
+        public bool HasSameRules(TimeZoneInfo other) { if (other == null) throw new ArgumentNullException("other"); return other._off == _off; }
         public static DateTimeOffset ConvertTime(DateTimeOffset t, TimeZoneInfo z) { return t.ToOffset(z._off); }
         public static TimeZoneInfo FindSystemTimeZoneById(string id) { if (id == null) throw new ArgumentNullException("id"); if (id == "UTC") return Utc; if (id == Local._id) return Local; if (id == "Korea Standard Time" || id == "Tokyo Standard Time") return new TimeZoneInfo(id, id, new TimeSpan(9, 0, 0)); throw new TimeZoneNotFoundException("The time zone ID '" + id + "' was not found on the local computer."); }
         public static System.Collections.ObjectModel.ReadOnlyCollection<TimeZoneInfo> GetSystemTimeZones() { return new System.Collections.ObjectModel.ReadOnlyCollection<TimeZoneInfo>(new TimeZoneInfo[] { Utc, Local }); }

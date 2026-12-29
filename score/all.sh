@@ -37,5 +37,6 @@ rows = lambda n: [json.loads(x) for x in (t / n).read_text().splitlines()]
 rw = [dict(견본=n, 간격=e, **r) for (n, e), r in zip([("잠그는 견본", 500000), ("잠그는 견본", 3000), ("복사 견본", 500), ("오래 도는 견본", 500000), ("스레드 시험", 3000), ("예외 시험", 3000), ("다른 프로그램을 켜는 견본", 3000)], rows("rewind"))]
 pathlib.Path("results/checks.json").write_text(json.dumps(dict(cpu=rows("cpu"), win=rows("win"), image=rows("image"), rewind=rw, wasm=rows("wasm"), whatif=[dict(견본=n, **r) for n, r in zip(["암호 1", "암호 2", "암호 3", "암호 4", "암호 5", "암호 6", "여러 스레드로 잠그는 견본", "창을 띄우고 눌러야 잠그는 견본"], rows("whatif"))]), ensure_ascii=False, indent=1))
 P
+score/clr.sh
 score/x64.sh
 python3 scripts/results.py

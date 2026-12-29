@@ -258,6 +258,8 @@ pub enum Verdict {
     Changed,
     Copied,
     New,
+    /// .NET 프로그램이 쓴 것. 값의 내력을 아직 거꾸로 따라가지 못한다
+    Unknown,
 }
 
 #[derive(Clone, Debug)]
@@ -340,6 +342,11 @@ const BAKED: u8 = 4;
 pub fn investigate(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     let back = m.n;
     m.settle();
+    m.seek(n);
+    if m.k.clr.is_some() {
+        m.seek(back);
+        return Report { verdict: Verdict::Unknown, sources: vec![], mix: None, mixed: 0.0, indirect: false, walked: 0, skipped: 0, cipher: None, tables: HashSet::new() };
+    }
     let (mut r, passes) = attempt(m, n, buf, len, false);
     if !passes.is_empty() {
         r = ciphered(m, n, buf, len.min(4096));

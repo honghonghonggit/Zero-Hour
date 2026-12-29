@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 
 namespace System.IO {
     [Serializable] public abstract class TextReader : MarshalByRefObject, IDisposable {
+        public virtual Task<int> ReadBlockAsync(char[] buffer, int index, int count) { return Task.Run(() => ReadBlock(buffer, index, count)); }
+
         public static readonly TextReader Null = new Nothing();
         class Nothing : TextReader { }
         public virtual void Close() { Dispose(true); GC.SuppressFinalize(this); }
@@ -181,6 +183,10 @@ namespace System.IO {
         public virtual Task WriteAsync(char value) { return Task.Run(() => Write(value)); }
         public virtual Task WriteAsync(string value) { return Task.Run(() => Write(value)); }
         public virtual Task WriteAsync(char[] buffer, int index, int count) { return Task.Run(() => Write(buffer, index, count)); }
+        public Task WriteAsync(char[] buffer) { return buffer == null ? Task.CompletedTask : WriteAsync(buffer, 0, buffer.Length); }
+        public virtual Task WriteLineAsync(char value) { return Task.Run(() => WriteLine(value)); }
+        public virtual Task WriteLineAsync(char[] buffer, int index, int count) { return Task.Run(() => WriteLine(buffer, index, count)); }
+        public Task WriteLineAsync(char[] buffer) { return buffer == null ? WriteLineAsync() : WriteLineAsync(buffer, 0, buffer.Length); }
         public virtual Task WriteLineAsync() { return Task.Run(() => WriteLine()); }
         public virtual Task WriteLineAsync(string value) { return Task.Run(() => WriteLine(value)); }
         public virtual Task FlushAsync() { return Task.Run(() => Flush()); }

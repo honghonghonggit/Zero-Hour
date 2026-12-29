@@ -51,6 +51,13 @@ namespace System.Text {
         public virtual string HeaderName { get { return WebName; } }
         public virtual string BodyName { get { return WebName; } }
         public virtual string EncodingName { get { switch (_cp) { case 65001: return "Unicode (UTF-8)"; case 1200: return "Unicode"; case 1201: return "Unicode (Big-Endian)"; case 20127: return "US-ASCII"; case 12000: return "Unicode (UTF-32)"; case 1252: return "Western European (Windows)"; case 28591: return "Western European (ISO)"; case 437: return "OEM United States"; case 949: return "Korean"; } return WebName; } }
+        protected Encoding(int codePage, EncoderFallback encoderFallback, DecoderFallback decoderFallback) : this(codePage) { _ef = encoderFallback ?? _ef; _df = decoderFallback ?? _df; }
+        public virtual bool IsBrowserDisplay { get { return _cp == 65001 || _cp == 1252 || _cp == 28591 || _cp == 949; } }
+        public virtual bool IsBrowserSave { get { return IsBrowserDisplay; } }
+        public virtual bool IsMailNewsDisplay { get { return IsBrowserDisplay || _cp == 20127; } }
+        public virtual bool IsMailNewsSave { get { return IsMailNewsDisplay; } }
+        public bool IsAlwaysNormalized() { return IsAlwaysNormalized(NormalizationForm.FormC); }
+        public virtual bool IsAlwaysNormalized(NormalizationForm form) { return _cp == 20127 || form == NormalizationForm.FormC && (_cp == 28591 || _cp == 1252); }
         public virtual bool IsSingleByte { get { return false; } }
         public bool IsReadOnly { get { return true; } }
         public EncoderFallback EncoderFallback { get { return _ef; } set { _ef = value; } }
@@ -155,13 +162,19 @@ namespace System.Text {
         internal Decoder(Encoding e) { _e = e; }
         public virtual void Reset() { _h = new Encoding.Half(); }
         Encoding.Half Copy() { Encoding.Half h = new Encoding.Half(); h.high = _h.high; h.n = _h.n; _h.left.CopyTo(h.left, 0); return h; }
+        public DecoderFallback Fallback { get { return _e.DecoderFallback; } set { _e = (Encoding)_e.Clone(); _e.DecoderFallback = value; } }
+        public virtual int GetCharCount(byte* bytes, int count, bool flush) { return _e.In(bytes, count, null, Copy(), flush); }
+        public virtual int GetChars(byte* bytes, int byteCount, char* chars, int charCount, bool flush) { if (_e.In(bytes, byteCount, null, Copy(), flush) > charCount) throw new ArgumentException("The output char buffer is too small to contain the decoded characters, encoding '" + _e.EncodingName + "' fallback '" + _e.DecoderFallback.GetType() + "'.", "chars"); return _e.In(bytes, byteCount, chars, _h, flush); }
         public virtual int GetCharCount(byte[] bytes, int index, int count) { return GetCharCount(bytes, index, count, false); }
         public virtual int GetCharCount(byte[] bytes, int index, int count, bool flush) { fixed (byte* p = bytes) return _e.In(p + index, count, null, Copy(), flush); }
         public virtual int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex) { return GetChars(bytes, byteIndex, byteCount, chars, charIndex, false); }
         public virtual int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex, bool flush) { char none; fixed (byte* p = bytes) fixed (char* q = chars) return _e.In(p + byteIndex, byteCount, q == null ? &none : q + charIndex, _h, flush); }
         public virtual void Convert(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex, int charCount, bool flush, out int bytesUsed, out int charsUsed, out bool completed) {
-            for (bytesUsed = byteCount; bytesUsed > 0; bytesUsed /= 2, flush = false)
-                if (GetCharCount(bytes, byteIndex, bytesUsed, flush) <= charCount) { charsUsed = GetChars(bytes, byteIndex, bytesUsed, chars, charIndex, flush); completed = bytesUsed == byteCount && !_h.Any; return; }
+            // 들어가는 데까지 가장 많이 옮긴다
+            int low = 0, high = byteCount;
+            if (GetCharCount(bytes, byteIndex, byteCount, flush) > charCount) { flush = false; while (low < high) { int mid = (low + high + 1) / 2; if (GetCharCount(bytes, byteIndex, mid, false) <= charCount) low = mid; else high = mid - 1; } }
+            for (bytesUsed = high; bytesUsed > 0;)
+                { charsUsed = GetChars(bytes, byteIndex, bytesUsed, chars, charIndex, flush); completed = bytesUsed == byteCount && !_h.Any; return; }
             charsUsed = 0; completed = byteCount == 0;
         }
     }
@@ -170,6 +183,17 @@ namespace System.Text {
         protected Encoder() { }
         internal Encoder(Encoding e) { _e = e; }
         public virtual void Reset() { _h = new Encoding.Half(); }
+        public EncoderFallback Fallback { get { return _e.EncoderFallback; } set { _e = (Encoding)_e.Clone(); _e.EncoderFallback = value; } }
+        public virtual int GetByteCount(char* chars, int count, bool flush) { Encoding.Half h = new Encoding.Half(); h.high = _h.high; return _e.Out(chars, count, null, h, flush); }
+        public virtual int GetBytes(char* chars, int charCount, byte* bytes, int byteCount, bool flush) { return _e.Out(chars, charCount, bytes, _h, flush); }
+        public virtual void Convert(char[] chars, int charIndex, int charCount, byte[] bytes, int byteIndex, int byteCount, bool flush, out int charsUsed, out int bytesUsed, out bool completed) {
+            if (chars == null || bytes == null) throw new ArgumentNullException(chars == null ? "chars" : "bytes", "Array cannot be null.");
+            int low = 0, high = charCount;
+            if (GetByteCount(chars, charIndex, charCount, flush) > byteCount) { flush = false; while (low < high) { int mid = (low + high + 1) / 2; if (GetByteCount(chars, charIndex, mid, false) <= byteCount) low = mid; else high = mid - 1; } }
+            for (charsUsed = high; charsUsed > 0;)
+                { bytesUsed = GetBytes(chars, charIndex, charsUsed, bytes, byteIndex, flush); completed = charsUsed == charCount && !_h.Any; return; }
+            bytesUsed = 0; completed = charCount == 0;
+        }
         public virtual int GetByteCount(char[] chars, int index, int count, bool flush) { Encoding.Half h = new Encoding.Half(); h.high = _h.high; fixed (char* p = chars) return _e.Out(p + index, count, null, h, flush); }
         public virtual int GetBytes(char[] chars, int charIndex, int charCount, byte[] bytes, int byteIndex, bool flush) { byte none; fixed (char* p = chars) fixed (byte* q = bytes) return _e.Out(p + charIndex, charCount, q == null ? &none : q + byteIndex, _h, flush); }
     }

@@ -658,6 +658,12 @@ namespace System {
         void IProgress<T>.Report(T value) { OnReport(value); }
     }
     [Serializable] public struct ArraySegment<T> : IList<T> {
+        public override bool Equals(object obj) { return obj is ArraySegment<T> && Equals((ArraySegment<T>)obj); }
+        public bool Equals(ArraySegment<T> obj) { return obj._a == _a && obj._o == _o && obj._n == _n; }
+        public override int GetHashCode() { return _a == null ? 0 : _a.GetHashCode() ^ _o ^ _n; }
+        public static bool operator ==(ArraySegment<T> a, ArraySegment<T> b) { return a.Equals(b); }
+        public static bool operator !=(ArraySegment<T> a, ArraySegment<T> b) { return !a.Equals(b); }
+
         T[] _a; int _o, _n;
         public ArraySegment(T[] array) { if (array == null) throw new ArgumentNullException("array"); _a = array; _o = 0; _n = array.Length; }
         public ArraySegment(T[] array, int offset, int count) {

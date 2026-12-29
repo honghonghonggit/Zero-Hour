@@ -46,7 +46,7 @@ def build(src, lib=False):
 
 
 def go(cmd, limit=60, given=b''):
-    env = {'PATH': os.environ['PATH'], 'LANG': 'en_US.UTF-8', 'LC_CTYPE': 'C.UTF-8', 'HOME': '/tmp', 'TZ': 'UTC'}
+    env = {'PATH': os.environ['PATH'], 'LANG': 'en_US.UTF-8', 'HOME': '/tmp', 'TZ': 'UTC'}
     try:
         r = subprocess.run(cmd, capture_output=True, timeout=limit, env=env, input=given, cwd=OUT)
     except subprocess.TimeoutExpired as e:
@@ -85,6 +85,8 @@ def one(src):
 
 def main():
     OUT.mkdir(exist_ok=True)
+    if sys.argv[1:2] == ['--build']:  # 돌리지 않고 컴파일만. 화면 시험(score/web.cjs)이 쓴다
+        return print(build(HERE / sys.argv[2]))
     pick = sys.argv[1:]
     srcs = [s for s in sorted(HERE.glob('t_*.cs')) if not pick or any(p in s.stem for p in pick)]
     res = {}

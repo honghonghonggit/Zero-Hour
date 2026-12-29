@@ -5,6 +5,35 @@ using System.Runtime.CompilerServices;
 
 namespace System {
     [Serializable] public abstract unsafe class Array : ICloneable, IList, IStructuralComparable, IStructuralEquatable {
+        static int[] Small(long[] v) { if (v == null) throw new ArgumentNullException("indices"); int[] r = new int[v.Length]; for (int i = 0; i < r.Length; i++) { if (v[i] != (int)v[i]) throw new ArgumentOutOfRangeException("index", "Arrays larger than 2GB are not supported."); r[i] = (int)v[i]; } return r; }
+        public static Array CreateInstance(Type elementType, params long[] lengths) { return CreateInstance(elementType, Small(lengths)); }
+        public object GetValue(long index1, long index2) { return GetValue((int)index1, (int)index2); }
+        public object GetValue(long index1, long index2, long index3) { return GetValue((int)index1, (int)index2, (int)index3); }
+        public object GetValue(params long[] indices) { return GetValue(Small(indices)); }
+        public void SetValue(object value, long index) { SetValue(value, (int)index); }
+        public void SetValue(object value, long index1, long index2) { SetValue(value, (int)index1, (int)index2); }
+        public void SetValue(object value, long index1, long index2, long index3) { SetValue(value, (int)index1, (int)index2, (int)index3); }
+        public void SetValue(object value, params long[] indices) { SetValue(value, Small(indices)); }
+        public static int LastIndexOf(Array array, object value, int startIndex) { return LastIndexOf(array, value, startIndex, startIndex + 1); }
+        public static int LastIndexOf(Array array, object value, int startIndex, int count) {
+            if (array == null) throw new ArgumentNullException("array");
+            if (array.Length == 0) return -1;
+            if (startIndex < 0 || startIndex >= array.Length) throw new ArgumentOutOfRangeException("startIndex", "Index was out of range. Must be non-negative and less than the size of the collection.");
+            if (count < 0 || count > startIndex + 1) throw new ArgumentOutOfRangeException("count", "Count must be positive and count must refer to a location within the string/array/collection.");
+            for (int i = startIndex; i > startIndex - count; i--) if (object.Equals(array.GetValue(i), value)) return i;
+            return -1;
+        }
+        public static void Sort(Array keys, Array items, int index, int length) { Sort(keys, items, index, length, null); }
+        public static int FindLastIndex<T>(T[] array, int startIndex, Predicate<T> match) { return FindLastIndex(array, startIndex, startIndex + 1, match); }
+        public static int FindLastIndex<T>(T[] array, int startIndex, int count, Predicate<T> match) {
+            if (array == null) throw new ArgumentNullException("array");
+            if (match == null) throw new ArgumentNullException("match");
+            if (array.Length == 0 ? startIndex != -1 : (uint)startIndex >= (uint)array.Length) throw new ArgumentOutOfRangeException("startIndex", "Index was out of range. Must be non-negative and less than the size of the collection.");
+            if (count < 0 || startIndex - count + 1 < 0) throw new ArgumentOutOfRangeException("count", "Count must be positive and count must refer to a location within the string/array/collection.");
+            for (int i = startIndex; i > startIndex - count; i--) if (match(array[i])) return i;
+            return -1;
+        }
+
         // 본체가 아는 칸(ldlen)
         int _length;
         // 0이면 됨, 1은 담을 수 없는 물건, 2는 형이 맞지 않는 배열

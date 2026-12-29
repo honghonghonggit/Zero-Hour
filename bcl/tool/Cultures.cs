@@ -1,4 +1,4 @@
-// 나라별 수와 날짜의 모양을 mono에서 뽑아 bcl/Cultures.cs를 만든다(scripts/cultures.sh)
+// 나라별 수와 날짜의 모양을 mono에서 뽑아 bcl/Cultures.cs를 만든다. 만드는 법은 docs/RUN.md의 ".NET" 부분
 using System;
 using System.Globalization;
 using System.Linq;

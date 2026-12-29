@@ -34,6 +34,20 @@ namespace System.Threading.Tasks {
         protected bool TryExecuteTask(Task task) { task.Go(); return true; }
     }
     public class Task : IAsyncResult, IDisposable {
+        public Task(Action<object> action, object state, TaskCreationOptions creationOptions) : this(action, state, CancellationToken.None, creationOptions) { }
+        public Task(Action<object> action, object state, CancellationToken cancellationToken, TaskCreationOptions creationOptions) : this((Delegate)action, state, cancellationToken, creationOptions) { }
+        public Task ContinueWith(Action<Task, object> continuationAction, object state, CancellationToken cancellationToken) { return Follow(new Task(x => continuationAction(this, x), state, cancellationToken), 0, TaskScheduler.Current); }
+        public Task ContinueWith(Action<Task, object> continuationAction, object state, TaskContinuationOptions continuationOptions) { return Follow(new Task(x => continuationAction(this, x), state, CancellationToken.None), continuationOptions, TaskScheduler.Current); }
+        public Task ContinueWith(Action<Task, object> continuationAction, object state, TaskScheduler scheduler) { return Follow(new Task(x => continuationAction(this, x), state, CancellationToken.None), 0, scheduler); }
+        public Task ContinueWith(Action<Task, object> continuationAction, object state, CancellationToken cancellationToken, TaskContinuationOptions continuationOptions, TaskScheduler scheduler) { return Follow(new Task(x => continuationAction(this, x), state, cancellationToken), continuationOptions, scheduler); }
+        public Task<TResult> ContinueWith<TResult>(Func<Task, object, TResult> continuationFunction, object state) { return ContinueWith(continuationFunction, state, CancellationToken.None, 0, TaskScheduler.Current); }
+        public Task<TResult> ContinueWith<TResult>(Func<Task, object, TResult> continuationFunction, object state, CancellationToken cancellationToken) { return State(FollowT(() => continuationFunction(this, state), cancellationToken, 0, TaskScheduler.Current), state); }
+        public Task<TResult> ContinueWith<TResult>(Func<Task, object, TResult> continuationFunction, object state, TaskContinuationOptions continuationOptions) { return State(FollowT(() => continuationFunction(this, state), CancellationToken.None, continuationOptions, TaskScheduler.Current), state); }
+        public Task<TResult> ContinueWith<TResult>(Func<Task, object, TResult> continuationFunction, object state, TaskScheduler scheduler) { return State(FollowT(() => continuationFunction(this, state), CancellationToken.None, 0, scheduler), state); }
+        public Task<TResult> ContinueWith<TResult>(Func<Task, object, TResult> continuationFunction, object state, CancellationToken cancellationToken, TaskContinuationOptions continuationOptions, TaskScheduler scheduler) { return State(FollowT(() => continuationFunction(this, state), cancellationToken, continuationOptions, scheduler), state); }
+        /// 만들어 둔 작업에 AsyncState를 붙인다
+        internal static T State<T>(T t, object state) where T : Task { t._state = state; return t; }
+
         static int _ids;
         internal Delegate _f; internal object _state; internal CancellationToken _token; internal TaskStatus _st = TaskStatus.WaitingForActivation;
         internal List<Exception> _bad; List<Action> _next; int _id; ManualResetEvent _e; TaskCreationOptions _o; Task _parent; int _kids; TaskScheduler _sch;
@@ -224,6 +238,21 @@ namespace System.Threading.Tasks {
         public TResult Result { get { Wait(); return _r; } }
         public new TaskAwaiter<TResult> GetAwaiter() { return new TaskAwaiter<TResult>(this); }
         public new ConfiguredTaskAwaitable<TResult> ConfigureAwait(bool continueOnCapturedContext) { return new ConfiguredTaskAwaitable<TResult>(this, continueOnCapturedContext); }
+        public Task(Func<object, TResult> function, object state, CancellationToken cancellationToken) : base(function, state, cancellationToken, 0) { }
+        public Task(Func<object, TResult> function, object state, TaskCreationOptions creationOptions) : base(function, state, CancellationToken.None, creationOptions) { }
+        public Task ContinueWith(Action<Task<TResult>> continuationAction, CancellationToken cancellationToken) { return ContinueWith(continuationAction, cancellationToken, 0, TaskScheduler.Current); }
+        public Task ContinueWith(Action<Task<TResult>, object> continuationAction, object state) { return ContinueWith(continuationAction, state, CancellationToken.None, 0, TaskScheduler.Current); }
+        public Task ContinueWith(Action<Task<TResult>, object> continuationAction, object state, CancellationToken cancellationToken) { return State(FollowA(() => continuationAction(this, state), cancellationToken, 0, TaskScheduler.Current), state); }
+        public Task ContinueWith(Action<Task<TResult>, object> continuationAction, object state, TaskContinuationOptions continuationOptions) { return State(FollowA(() => continuationAction(this, state), CancellationToken.None, continuationOptions, TaskScheduler.Current), state); }
+        public Task ContinueWith(Action<Task<TResult>, object> continuationAction, object state, TaskScheduler scheduler) { return State(FollowA(() => continuationAction(this, state), CancellationToken.None, 0, scheduler), state); }
+        public Task ContinueWith(Action<Task<TResult>, object> continuationAction, object state, CancellationToken cancellationToken, TaskContinuationOptions continuationOptions, TaskScheduler scheduler) { return State(FollowA(() => continuationAction(this, state), cancellationToken, continuationOptions, scheduler), state); }
+        public Task<TNew> ContinueWith<TNew>(Func<Task<TResult>, TNew> f, CancellationToken cancellationToken) { return ContinueWith(f, cancellationToken, 0, TaskScheduler.Current); }
+        public Task<TNew> ContinueWith<TNew>(Func<Task<TResult>, TNew> f, TaskScheduler scheduler) { return ContinueWith(f, CancellationToken.None, 0, scheduler); }
+        public Task<TNew> ContinueWith<TNew>(Func<Task<TResult>, object, TNew> f, object state) { return ContinueWith(f, state, CancellationToken.None, 0, TaskScheduler.Current); }
+        public Task<TNew> ContinueWith<TNew>(Func<Task<TResult>, object, TNew> f, object state, CancellationToken cancellationToken) { return State(FollowT(() => f(this, state), cancellationToken, 0, TaskScheduler.Current), state); }
+        public Task<TNew> ContinueWith<TNew>(Func<Task<TResult>, object, TNew> f, object state, TaskContinuationOptions continuationOptions) { return State(FollowT(() => f(this, state), CancellationToken.None, continuationOptions, TaskScheduler.Current), state); }
+        public Task<TNew> ContinueWith<TNew>(Func<Task<TResult>, object, TNew> f, object state, TaskScheduler scheduler) { return State(FollowT(() => f(this, state), CancellationToken.None, 0, scheduler), state); }
+        public Task<TNew> ContinueWith<TNew>(Func<Task<TResult>, object, TNew> f, object state, CancellationToken cancellationToken, TaskContinuationOptions continuationOptions, TaskScheduler scheduler) { return State(FollowT(() => f(this, state), cancellationToken, continuationOptions, scheduler), state); }
         public Task ContinueWith(Action<Task<TResult>> continuationAction) { return FollowA(() => continuationAction(this), CancellationToken.None, 0, TaskScheduler.Current); }
         public Task ContinueWith(Action<Task<TResult>> continuationAction, TaskContinuationOptions o) { return FollowA(() => continuationAction(this), CancellationToken.None, o, TaskScheduler.Current); }
         public Task ContinueWith(Action<Task<TResult>> continuationAction, TaskScheduler s) { return FollowA(() => continuationAction(this), CancellationToken.None, 0, s); }
@@ -255,22 +284,56 @@ namespace System.Threading.Tasks {
         public Task<R> StartNew<R>(Func<object, R> function, object state, CancellationToken cancellationToken) { return Go(new Task<R>(function, state, cancellationToken, _o), null); }
         public Task<R> ContinueWhenAll<R>(Task[] tasks, Func<Task[], R> f) { Task all = new Task(() => { foreach (Task t in tasks) t.Quiet(-1, CancellationToken.None); }); all.Start(TaskScheduler.Default); return all.ContinueWith(x => f(tasks)); }
         public Task ContinueWhenAll(Task[] tasks, Action<Task[]> f) { return ContinueWhenAll(tasks, x => { f(x); return 0; }); }
+        static Task All(Task[] tasks) { if (tasks == null) throw new ArgumentNullException("tasks"); if (tasks.Length == 0) throw new ArgumentException("The tasks argument contains no tasks.", "tasks"); Task all = new Task(() => { foreach (Task t in tasks) t.Quiet(-1, CancellationToken.None); }); all.Start(TaskScheduler.Default); return all; }
+        public Task<R> ContinueWhenAll<R>(Task[] tasks, Func<Task[], R> f, CancellationToken c) { return ContinueWhenAll(tasks, f, c, 0, _s ?? TaskScheduler.Current); }
+        public Task<R> ContinueWhenAll<R>(Task[] tasks, Func<Task[], R> f, TaskContinuationOptions o) { return ContinueWhenAll(tasks, f, _c, o, _s ?? TaskScheduler.Current); }
+        public Task<R> ContinueWhenAll<R>(Task[] tasks, Func<Task[], R> f, CancellationToken c, TaskContinuationOptions o, TaskScheduler s) { return All(tasks).ContinueWith(x => f(tasks), c, o, s); }
+        public Task ContinueWhenAll(Task[] tasks, Action<Task[]> f, CancellationToken c) { return ContinueWhenAll(tasks, f, c, 0, _s ?? TaskScheduler.Current); }
+        public Task ContinueWhenAll(Task[] tasks, Action<Task[]> f, TaskContinuationOptions o) { return ContinueWhenAll(tasks, f, _c, o, _s ?? TaskScheduler.Current); }
+        public Task ContinueWhenAll(Task[] tasks, Action<Task[]> f, CancellationToken c, TaskContinuationOptions o, TaskScheduler s) { return All(tasks).ContinueWith(x => f(tasks), c, o, s); }
+        public Task<R> ContinueWhenAll<A, R>(Task<A>[] tasks, Func<Task<A>[], R> f) { return ContinueWhenAll(tasks, f, _c, 0, _s ?? TaskScheduler.Current); }
+        public Task<R> ContinueWhenAll<A, R>(Task<A>[] tasks, Func<Task<A>[], R> f, CancellationToken c) { return ContinueWhenAll(tasks, f, c, 0, _s ?? TaskScheduler.Current); }
+        public Task<R> ContinueWhenAll<A, R>(Task<A>[] tasks, Func<Task<A>[], R> f, TaskContinuationOptions o) { return ContinueWhenAll(tasks, f, _c, o, _s ?? TaskScheduler.Current); }
+        public Task<R> ContinueWhenAll<A, R>(Task<A>[] tasks, Func<Task<A>[], R> f, CancellationToken c, TaskContinuationOptions o, TaskScheduler s) { return All(tasks).ContinueWith(x => f(tasks), c, o, s); }
+        public Task ContinueWhenAll<A>(Task<A>[] tasks, Action<Task<A>[]> f) { return All(tasks).ContinueWith(x => f(tasks), _c, 0, _s ?? TaskScheduler.Current); }
+        public Task ContinueWhenAll<A>(Task<A>[] tasks, Action<Task<A>[]> f, CancellationToken c) { return All(tasks).ContinueWith(x => f(tasks), c, 0, _s ?? TaskScheduler.Current); }
+        public Task<R> ContinueWhenAny<R>(Task[] tasks, Func<Task, R> f) { return Task.WhenAny(tasks).ContinueWith(x => f(x.Result)); }
+        public Task<R> ContinueWhenAny<R>(Task[] tasks, Func<Task, R> f, CancellationToken c) { return Task.WhenAny(tasks).ContinueWith(x => f(x.Result), c); }
+        public Task ContinueWhenAny(Task[] tasks, Action<Task> f, CancellationToken c) { return Task.WhenAny(tasks).ContinueWith(x => f(x.Result), c); }
+        public Task<R> ContinueWhenAny<A, R>(Task<A>[] tasks, Func<Task<A>, R> f) { return Task.WhenAny(tasks).ContinueWith(x => f(x.Result)); }
+        public Task ContinueWhenAny<A>(Task<A>[] tasks, Action<Task<A>> f) { return Task.WhenAny(tasks).ContinueWith(x => f(x.Result)); }
+        public CancellationToken CancellationToken { get { return _c; } }
+        public TaskScheduler Scheduler { get { return _s; } }
+        public TaskCreationOptions CreationOptions { get { return _o; } }
         public Task ContinueWhenAny(Task[] tasks, Action<Task> f) { return Task.WhenAny(tasks).ContinueWith(x => f(x.Result)); }
         public Task FromAsync(Func<AsyncCallback, object, IAsyncResult> begin, Action<IAsyncResult> end, object state) { return FromAsync(begin, r => { end(r); return 0; }, state); }
         public Task<R> FromAsync<R>(Func<AsyncCallback, object, IAsyncResult> begin, Func<IAsyncResult, R> end, object state) { TaskCompletionSource<R> t = new TaskCompletionSource<R>(state); begin(r => { try { t.TrySetResult(end(r)); } catch (Exception e) { t.TrySetException(e); } }, state); return t.Task; }
     }
     public class TaskFactory<R> {
-        public Task<R> StartNew(Func<R> function) { return Task.Factory.StartNew(function); }
-        public Task<R> StartNew(Func<R> function, CancellationToken cancellationToken) { return Task.Factory.StartNew(function, cancellationToken); }
-        public Task<R> StartNew(Func<R> function, TaskCreationOptions creationOptions) { return Task.Factory.StartNew(function, creationOptions); }
-        public Task<R> StartNew(Func<object, R> function, object state) { return Task.Factory.StartNew(function, state); }
-        public Task<R> FromAsync(Func<AsyncCallback, object, IAsyncResult> begin, Func<IAsyncResult, R> end, object state) { return Task.Factory.FromAsync(begin, end, state); }
+        readonly TaskFactory _f;
+        public TaskFactory() { _f = new TaskFactory(); }
+        public TaskFactory(CancellationToken cancellationToken) { _f = new TaskFactory(cancellationToken); }
+        public TaskFactory(TaskScheduler scheduler) { _f = new TaskFactory(scheduler); }
+        public TaskFactory(TaskCreationOptions creationOptions, TaskContinuationOptions continuationOptions) { _f = new TaskFactory(creationOptions, continuationOptions); }
+        public TaskFactory(CancellationToken cancellationToken, TaskCreationOptions creationOptions, TaskContinuationOptions continuationOptions, TaskScheduler scheduler) { _f = new TaskFactory(cancellationToken, creationOptions, continuationOptions, scheduler); }
+        public Task<R> StartNew(Func<R> function) { return _f.StartNew(function); }
+        public Task<R> StartNew(Func<R> function, CancellationToken cancellationToken) { return _f.StartNew(function, cancellationToken); }
+        public Task<R> StartNew(Func<R> function, TaskCreationOptions creationOptions) { return _f.StartNew(function, creationOptions); }
+        public Task<R> StartNew(Func<R> function, CancellationToken cancellationToken, TaskCreationOptions creationOptions, TaskScheduler scheduler) { return _f.StartNew(function, cancellationToken, creationOptions, scheduler); }
+        public Task<R> StartNew(Func<object, R> function, object state) { return _f.StartNew(function, state); }
+        public Task<R> ContinueWhenAll(Task[] tasks, Func<Task[], R> f) { return _f.ContinueWhenAll(tasks, f); }
+        public Task<R> ContinueWhenAll(Task[] tasks, Func<Task[], R> f, CancellationToken c) { return _f.ContinueWhenAll(tasks, f, c); }
+        public Task<R> ContinueWhenAll<A>(Task<A>[] tasks, Func<Task<A>[], R> f) { return _f.ContinueWhenAll(tasks, f); }
+        public Task<R> ContinueWhenAny(Task[] tasks, Func<Task, R> f) { return _f.ContinueWhenAny(tasks, f); }
+        public Task<R> ContinueWhenAny<A>(Task<A>[] tasks, Func<Task<A>, R> f) { return _f.ContinueWhenAny(tasks, f); }
+        public Task<R> FromAsync(Func<AsyncCallback, object, IAsyncResult> begin, Func<IAsyncResult, R> end, object state) { return _f.FromAsync(begin, end, state); }
     }
     public class TaskCompletionSource<TResult> {
         Task<TResult> _t = new Task<TResult>();
         public TaskCompletionSource() { }
         public TaskCompletionSource(object state) { _t._state = state; }
         public TaskCompletionSource(TaskCreationOptions creationOptions) { }
+        public TaskCompletionSource(object state, TaskCreationOptions creationOptions) { _t._state = state; }
         public Task<TResult> Task { get { return _t; } }
         static void Must(bool ok) { if (!ok) throw new InvalidOperationException("An attempt was made to transition a task to a final state when it had already completed."); }
         public bool TrySetResult(TResult result) { return _t.Give(result); }
@@ -312,6 +375,15 @@ namespace System.Threading.Tasks {
             if (bad.Count > 0) throw new AggregateException(bad);
             ParallelLoopResult r; r._ok = !s._stop && !s._break; r._low = s.LowestBreakIteration;
             return r;
+        }
+        public static ParallelLoopResult For(long from, long to, Action<long, ParallelLoopState> body) { return For(from, to, null, body); }
+        public static ParallelLoopResult For(long from, long to, ParallelOptions o, Action<long> body) { return For(from, to, o, (i, s) => body(i)); }
+        public static ParallelLoopResult For(long from, long to, ParallelOptions o, Action<long, ParallelLoopState> body) { long i = from; return Loop<long>(b => { if (i >= to) return false; b.Value = i++; return true; }, body, o, x => x); }
+        public static ParallelLoopResult ForEach<T>(IEnumerable<T> source, Action<T, ParallelLoopState, long> body) { return ForEach(source, null, body); }
+        public static ParallelLoopResult ForEach<T>(IEnumerable<T> source, ParallelOptions o, Action<T, ParallelLoopState, long> body) {
+            if (source == null) throw new ArgumentNullException("source");
+            long n = 0;
+            using (IEnumerator<T> e = source.GetEnumerator()) return Loop<KeyValuePair<long, T>>(b => { if (!e.MoveNext()) return false; b.Value = new KeyValuePair<long, T>(n++, e.Current); return true; }, (x, s) => body(x.Value, s, x.Key), o, x => x.Key);
         }
         public static ParallelLoopResult For(int fromInclusive, int toExclusive, Action<int> body) { return For(fromInclusive, toExclusive, null, (i, s) => body(i)); }
         public static ParallelLoopResult For(int fromInclusive, int toExclusive, ParallelOptions parallelOptions, Action<int> body) { return For(fromInclusive, toExclusive, parallelOptions, (i, s) => body(i)); }

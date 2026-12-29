@@ -63,6 +63,20 @@ namespace System {
         public static bool ToBoolean(string value, IFormatProvider provider) { return value != null && bool.Parse(value); }
         public static bool ToBoolean(char value) { throw new InvalidCastException("Invalid cast from 'Char' to 'Boolean'."); }
         public static bool ToBoolean(DateTime value) { throw new InvalidCastException("Invalid cast from 'DateTime' to 'Boolean'."); }
+        public static DateTime ToDateTime(bool value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(char value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(byte value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(sbyte value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(short value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(ushort value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(int value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(uint value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(long value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(ulong value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(float value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(double value) { return ((IConvertible)value).ToDateTime(null); }
+        public static DateTime ToDateTime(decimal value) { return ((IConvertible)value).ToDateTime(null); }
+        public static int ToBase64CharArray(byte[] inArray, int offsetIn, int length, char[] outArray, int offsetOut, Base64FormattingOptions options) { string s = ToBase64String(inArray, offsetIn, length, options); s.CopyTo(0, outArray, offsetOut, s.Length); return s.Length; }
         public static DateTime ToDateTime(DateTime value) { return value; }
         public static DateTime ToDateTime(object value) { return value == null ? DateTime.MinValue : ((IConvertible)value).ToDateTime(null); }
         public static DateTime ToDateTime(object value, IFormatProvider provider) { return value == null ? DateTime.MinValue : ((IConvertible)value).ToDateTime(provider); }

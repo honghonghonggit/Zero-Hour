@@ -723,6 +723,16 @@ namespace System.Text {
         public StringBuilder Insert(int index, bool value) { return Insert(index, value.ToString()); }
         public StringBuilder Insert(int index, int value) { return Insert(index, value.ToString()); }
         public StringBuilder Insert(int index, long value) { return Insert(index, value.ToString()); }
+        public StringBuilder Insert(int index, byte value) { return Insert(index, value.ToString()); }
+        public StringBuilder Insert(int index, sbyte value) { return Insert(index, value.ToString()); }
+        public StringBuilder Insert(int index, short value) { return Insert(index, value.ToString()); }
+        public StringBuilder Insert(int index, ushort value) { return Insert(index, value.ToString()); }
+        public StringBuilder Insert(int index, uint value) { return Insert(index, value.ToString()); }
+        public StringBuilder Insert(int index, ulong value) { return Insert(index, value.ToString()); }
+        public StringBuilder Insert(int index, float value) { return Insert(index, value.ToString()); }
+        public StringBuilder Insert(int index, decimal value) { return Insert(index, value.ToString()); }
+        public StringBuilder Insert(int index, char[] value, int startIndex, int charCount) { if (value == null) { if (startIndex == 0 && charCount == 0) return this; throw new ArgumentNullException("value", "String reference not set to an instance of a String."); } return Insert(index, new string(value, startIndex, charCount)); }
+        public StringBuilder AppendFormat(IFormatProvider provider, string format, object arg0, object arg1, object arg2) { return AppendFormat(provider, format, new object[] { arg0, arg1, arg2 }); }
         public StringBuilder Insert(int index, double value) { return Insert(index, value.ToString()); }
         public StringBuilder Replace(char oldChar, char newChar) { return Replace(oldChar, newChar, 0, _length); }
         public StringBuilder Replace(char oldChar, char newChar, int startIndex, int count) { for (int i = startIndex; i < startIndex + count; i++) if (_chars[i] == oldChar) _chars[i] = newChar; return this; }

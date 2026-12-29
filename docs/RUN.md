@@ -32,6 +32,18 @@ python3 score/gui/fetch.py score/gui/wild64-a.txt /tmp/wild64   # 64비트 창 �
 score/x64.sh            # 64비트만 채점. all.sh에도 들어 있다
 score/all.sh            # 전체 채점. docs/RESULTS.md를 다시 만든다
 ```
+.NET(6단계). C# 컴파일러는 dotnet SDK에 든 것을 쓰고, 정답은 mono가 낸다.
+```
+sudo apt install dotnet-sdk-8.0 mono-devel
+sudo locale-gen en_US.UTF-8   # mono가 한글을 화면에 찍게 한다
+python3 bcl/build.py    # C#으로 쓴 기본 기능을 core/assets/bcl.dll로 묶는다(bcl/를 고쳤을 때만)
+python3 bcl/missing.py  # 진짜 .NET의 표와 견주어 빠진 것 찾기
+score/clr.sh            # .NET만 채점. all.sh에도 들어 있다
+python3 score/clr/run.py text file   # 이름을 골라 돌리기
+python3 scripts/unicode.py           # 글자 표(core/assets/unicode.bin, normal.bin) 다시 만들기
+```
+`bcl/Cultures.cs`는 `bcl/tool/Cultures.cs`를 컴파일해 mono로 돌린 출력이다.
+
 화면을 브라우저로 눌러 보는 시험(playwright 필요):
 ```
 cd web && npm run build && npx vite preview --port 4173

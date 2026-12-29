@@ -356,6 +356,16 @@ namespace System.Threading {
             for (int i = 0; i < w.Length; i++) h[i] = w[i].H;
             return Check(Kernel.WaitForMultipleObjects(w.Length, h, all, Kernel.Ms(ms)));
         }
+        public static bool SignalAndWait(WaitHandle toSignal, WaitHandle toWaitOn) { return SignalAndWait(toSignal, toWaitOn, -1, false); }
+        public static bool SignalAndWait(WaitHandle toSignal, WaitHandle toWaitOn, TimeSpan timeout, bool exitContext) { return SignalAndWait(toSignal, toWaitOn, Kernel.Ms(timeout), exitContext); }
+        public static bool SignalAndWait(WaitHandle toSignal, WaitHandle toWaitOn, int millisecondsTimeout, bool exitContext) {
+            if (toSignal == null || toWaitOn == null) throw new ArgumentNullException(toSignal == null ? "toSignal" : "toWaitOn");
+            if (toSignal is EventWaitHandle) ((EventWaitHandle)toSignal).Set(); else if (toSignal is Mutex) ((Mutex)toSignal).ReleaseMutex(); else ((Semaphore)toSignal).Release();
+            return toWaitOn.WaitOne(millisecondsTimeout);
+        }
+        public static bool WaitAll(WaitHandle[] waitHandles, int millisecondsTimeout, bool exitContext) { return WaitAll(waitHandles, millisecondsTimeout); }
+        public static bool WaitAll(WaitHandle[] waitHandles, TimeSpan timeout, bool exitContext) { return WaitAll(waitHandles, timeout); }
+        public static int WaitAny(WaitHandle[] waitHandles, TimeSpan timeout, bool exitContext) { return WaitAny(waitHandles, timeout); }
         public static bool WaitAll(WaitHandle[] waitHandles) { return WaitAll(waitHandles, -1); }
         public static bool WaitAll(WaitHandle[] waitHandles, int millisecondsTimeout) { return Many(waitHandles, true, millisecondsTimeout) != WaitTimeout; }
         public static bool WaitAll(WaitHandle[] waitHandles, TimeSpan timeout) { return WaitAll(waitHandles, Kernel.Ms(timeout)); }
@@ -550,13 +560,50 @@ namespace System.Threading {
         public void ExitUpgradeableReadLock() { lock (_l) { if (_u != Me) throw new SynchronizationLockException("The upgradeable lock is being released without being held."); if (--_ud == 0) _u = 0; Monitor.PulseAll(_l); } }
         public void Dispose() { }
     }
-    public sealed class ReaderWriterLock { ReaderWriterLockSlim _s = new ReaderWriterLockSlim(LockRecursionPolicy.SupportsRecursion); public void AcquireReaderLock(int ms) { if (!_s.TryEnterReadLock(ms)) throw new ApplicationException("This operation returned because the timeout period expired. (Exception from HRESULT: 0x800705B4)"); } public void AcquireWriterLock(int ms) { if (!_s.TryEnterWriteLock(ms)) throw new ApplicationException("This operation returned because the timeout period expired. (Exception from HRESULT: 0x800705B4)"); } public void ReleaseReaderLock() { _s.ExitReadLock(); } public void ReleaseWriterLock() { _s.ExitWriteLock(); } public bool IsReaderLockHeld { get { return _s.IsReadLockHeld; } } public bool IsWriterLockHeld { get { return _s.IsWriteLockHeld; } } }
+    public struct LockCookie { internal int read, write; public override int GetHashCode() { return read * 31 + write; } public bool Equals(LockCookie o) { return o.read == read && o.write == write; } public override bool Equals(object o) { return o is LockCookie && Equals((LockCookie)o); } public static bool operator ==(LockCookie a, LockCookie b) { return a.Equals(b); } public static bool operator !=(LockCookie a, LockCookie b) { return !a.Equals(b); } }
+    public sealed class ReaderWriterLock : MarshalByRefObject {
+        // 스레드마다 읽기를 몇 번 쥐었나, 누가 쓰기를 몇 번 쥐었나
+        readonly Dictionary<int, int> _r = new Dictionary<int, int>(); int _who, _deep, _seq = 1;
+        static int Me { get { return Thread.CurrentThread.ManagedThreadId; } }
+        static Exception Late() { return new ApplicationException("This operation returned because the timeout period expired. (Exception from HRESULT: 0x800705B4)"); }
+        static Exception NotMine() { return new ApplicationException("Attempt to release mutex not owned by caller. (Exception from HRESULT: 0x80070120)"); }
+        int Mine { get { int n; return _r.TryGetValue(Me, out n) ? n : 0; } }
+        void Until(Func<bool> free, int ms) {
+            int end = Environment.TickCount + ms;
+            while (!free()) { int left = ms < 0 ? -1 : end - Environment.TickCount; if (ms >= 0 && left <= 0 || !Monitor.Wait(_r, left) && !free()) throw Late(); }
+        }
+        public void AcquireReaderLock(int millisecondsTimeout) { lock (_r) { if (_who == Me) { _deep++; return; } if (Mine == 0) Until(() => _who == 0, millisecondsTimeout); _r[Me] = Mine + 1; } }
+        public void AcquireReaderLock(TimeSpan timeout) { AcquireReaderLock(Kernel.Ms(timeout)); }
+        public void AcquireWriterLock(int millisecondsTimeout) { lock (_r) { if (_who != Me) { Until(() => _who == 0 && _r.Count == 0, millisecondsTimeout); _who = Me; _seq++; } _deep++; } }
+        public void AcquireWriterLock(TimeSpan timeout) { AcquireWriterLock(Kernel.Ms(timeout)); }
+        public void ReleaseReaderLock() { lock (_r) { if (_who == Me) { ReleaseWriterLock(); return; } int n = Mine; if (n == 0) throw NotMine(); if (n == 1) _r.Remove(Me); else _r[Me] = n - 1; Monitor.PulseAll(_r); } }
+        public void ReleaseWriterLock() { lock (_r) { if (_who != Me) throw NotMine(); if (--_deep == 0) { _who = 0; Monitor.PulseAll(_r); } } }
+        public LockCookie UpgradeToWriterLock(int millisecondsTimeout) {
+            LockCookie c = default(LockCookie);
+            lock (_r) {
+                if (_who == Me) { c.write = _deep++; return c; }
+                c.read = Mine; _r.Remove(Me); Monitor.PulseAll(_r);
+                try { AcquireWriterLock(millisecondsTimeout); } catch { if (c.read > 0) { Until(() => _who == 0, -1); _r[Me] = c.read; } throw; }
+            }
+            return c;
+        }
+        public LockCookie UpgradeToWriterLock(TimeSpan timeout) { return UpgradeToWriterLock(Kernel.Ms(timeout)); }
+        public void DowngradeFromWriterLock(ref LockCookie lockCookie) { lock (_r) { if (_who != Me) throw NotMine(); if (lockCookie.write > 0) { _deep = lockCookie.write; return; } _who = 0; _deep = 0; if (lockCookie.read > 0) _r[Me] = lockCookie.read; Monitor.PulseAll(_r); } }
+        public LockCookie ReleaseLock() { LockCookie c = default(LockCookie); lock (_r) { if (_who == Me) { c.write = _deep; _who = _deep = 0; } else { c.read = Mine; _r.Remove(Me); } Monitor.PulseAll(_r); } return c; }
+        public void RestoreLock(ref LockCookie lockCookie) { lock (_r) { if (lockCookie.write > 0) { AcquireWriterLock(-1); _deep = lockCookie.write; } else if (lockCookie.read > 0) { AcquireReaderLock(-1); _r[Me] = lockCookie.read; } } }
+        public bool AnyWritersSince(int seqNum) { return _seq > seqNum; }
+        public int WriterSeqNum { get { return _seq; } }
+        public bool IsReaderLockHeld { get { lock (_r) return Mine > 0; } }
+        public bool IsWriterLockHeld { get { return _who == Me; } }
+    }
     public struct SpinLock {
         int _o;
         public SpinLock(bool enableThreadOwnerTracking) { _o = 0; }
         public bool IsHeld { get { return _o != 0; } }
         public bool IsHeldByCurrentThread { get { return _o == Thread.CurrentThread.ManagedThreadId; } }
         public void Enter(ref bool lockTaken) { while (Interlocked.CompareExchange(ref _o, Thread.CurrentThread.ManagedThreadId, 0) != 0) Kernel.Sleep(0); lockTaken = true; }
+        public void TryEnter(TimeSpan timeout, ref bool lockTaken) { TryEnter(Kernel.Ms(timeout), ref lockTaken); }
+        public void TryEnter(int millisecondsTimeout, ref bool lockTaken) { int end = Environment.TickCount + millisecondsTimeout; for (;;) { TryEnter(ref lockTaken); if (lockTaken || millisecondsTimeout >= 0 && end - Environment.TickCount <= 0) return; Kernel.Sleep(0); } }
         public void TryEnter(ref bool lockTaken) { lockTaken = Interlocked.CompareExchange(ref _o, Thread.CurrentThread.ManagedThreadId, 0) == 0; }
         public void Exit() { _o = 0; }
         public void Exit(bool useMemoryBarrier) { _o = 0; }
@@ -653,6 +700,9 @@ namespace System.Threading {
         public static bool QueueUserWorkItem(WaitCallback callBack) { return QueueUserWorkItem(callBack, null); }
         public static bool QueueUserWorkItem(WaitCallback callBack, object state) { if (callBack == null) throw new ArgumentNullException("callBack"); Put(() => callBack(state)); return true; }
         public static bool UnsafeQueueUserWorkItem(WaitCallback callBack, object state) { return QueueUserWorkItem(callBack, state); }
+        public static RegisteredWaitHandle RegisterWaitForSingleObject(WaitHandle waitObject, WaitOrTimerCallback callBack, object state, long ms, bool once) { return RegisterWaitForSingleObject(waitObject, callBack, state, (int)ms, once); }
+        public static RegisteredWaitHandle RegisterWaitForSingleObject(WaitHandle waitObject, WaitOrTimerCallback callBack, object state, uint ms, bool once) { return RegisterWaitForSingleObject(waitObject, callBack, state, (int)ms, once); }
+        public static RegisteredWaitHandle RegisterWaitForSingleObject(WaitHandle waitObject, WaitOrTimerCallback callBack, object state, TimeSpan timeout, bool once) { return RegisterWaitForSingleObject(waitObject, callBack, state, Kernel.Ms(timeout), once); }
         public static RegisteredWaitHandle RegisterWaitForSingleObject(WaitHandle waitObject, WaitOrTimerCallback callBack, object state, int ms, bool once) { RegisteredWaitHandle r = new RegisteredWaitHandle(); Thread.Pool(() => { do { bool ok = waitObject.WaitOne(ms); if (r.off) return; callBack(state, !ok); } while (!once); }).Start(); return r; }
         public static void GetMaxThreads(out int workerThreads, out int completionPortThreads) { workerThreads = _max; completionPortThreads = 1000; }
         public static void GetMinThreads(out int workerThreads, out int completionPortThreads) { workerThreads = _min; completionPortThreads = 4; }
@@ -667,6 +717,8 @@ namespace System.Threading {
         public Timer(TimerCallback callback, object state, int dueTime, int period) { if (callback == null) throw new ArgumentNullException("callback"); _f = callback; _s = state; Change(dueTime, period); }
         public Timer(TimerCallback callback, object state, long dueTime, long period) : this(callback, state, (int)dueTime, (int)period) { }
         public Timer(TimerCallback callback, object state, TimeSpan dueTime, TimeSpan period) : this(callback, state, Kernel.Ms(dueTime), Kernel.Ms(period)) { }
+        public Timer(TimerCallback callback, object state, uint dueTime, uint period) : this(callback, state, (int)dueTime, (int)period) { }
+        public bool Change(uint dueTime, uint period) { return Change((int)dueTime, (int)period); }
         public bool Change(TimeSpan dueTime, TimeSpan period) { return Change(Kernel.Ms(dueTime), Kernel.Ms(period)); }
         public bool Change(long dueTime, long period) { return Change((int)dueTime, (int)period); }
         public bool Change(int dueTime, int period) {

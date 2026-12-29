@@ -17,6 +17,12 @@
   "exit": true,
   "pass": true
  },
+ "t_deep": {
+  "lines": 17,
+  "same": 17,
+  "exit": true,
+  "pass": true
+ },
  "t_file": {
   "lines": 47,
   "same": 47,
@@ -26,6 +32,18 @@
  "t_generic": {
   "lines": 32,
   "same": 32,
+  "exit": true,
+  "pass": true
+ },
+ "t_input": {
+  "lines": 24,
+  "same": 24,
+  "exit": true,
+  "pass": true
+ },
+ "t_more": {
+  "lines": 104,
+  "same": 104,
   "exit": true,
   "pass": true
  },

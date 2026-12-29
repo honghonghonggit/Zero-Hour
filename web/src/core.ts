@@ -19,7 +19,7 @@ export type Windows = { cursor: number; list: Win[] };
 export type Source = { kind: 'file' | 'random' | 'clock' | 'baked' | 'net' | 'other'; n: number; ms: number; proc: number; api: string; bytes: number; value: string; path: string; off: number };
 export type Report = {
   event: number; n: number; ms: number; path: string; off: number; len: number;
-  verdict: 'Locked' | 'Scrambled' | 'Changed' | 'Copied' | 'New';
+  verdict: 'Locked' | 'Scrambled' | 'Changed' | 'Copied' | 'New' | 'Unknown';
   mixed: number; indirect: boolean; entropy: number; before: string; after: string; walked: number; skipped: number;
   mix: { n: number; ms: number; eip: number; func: number; text: string; count: number; proc: number; around: [number, string][] } | null;
   sources: Source[];

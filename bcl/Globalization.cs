@@ -220,6 +220,39 @@ namespace System.Globalization {
         public virtual int IndexOf(string s, string v, CompareOptions o) { return s.IndexOf(v, Way(o)); }
         public virtual int IndexOf(string s, string v, int i, CompareOptions o) { return s.IndexOf(v, i, Way(o)); }
         public virtual int IndexOf(string s, string v, int i, int n, CompareOptions o) { return s.IndexOf(v, i, n, Way(o)); }
+        public virtual int IndexOf(string s, char v, CompareOptions o) { return IndexOf(s, v.ToString(), o); }
+        public virtual int IndexOf(string s, char v, int i) { return s.IndexOf(v, i); }
+        public virtual int IndexOf(string s, char v, int i, CompareOptions o) { return IndexOf(s, v.ToString(), i, o); }
+        public virtual int IndexOf(string s, char v, int i, int n) { return s.IndexOf(v, i, n); }
+        public virtual int IndexOf(string s, char v, int i, int n, CompareOptions o) { return IndexOf(s, v.ToString(), i, n, o); }
+        public virtual int IndexOf(string s, string v, int i) { return IndexOf(s, v, i, CompareOptions.None); }
+        public virtual int IndexOf(string s, string v, int i, int n) { return IndexOf(s, v, i, n, CompareOptions.None); }
+        public virtual int LastIndexOf(string s, char v) { return s.LastIndexOf(v); }
+        public virtual int LastIndexOf(string s, char v, CompareOptions o) { return LastIndexOf(s, v.ToString(), o); }
+        public virtual int LastIndexOf(string s, char v, int i) { return s.LastIndexOf(v, i); }
+        public virtual int LastIndexOf(string s, char v, int i, CompareOptions o) { return LastIndexOf(s, v.ToString(), i, i + 1, o); }
+        public virtual int LastIndexOf(string s, char v, int i, int n) { return s.LastIndexOf(v, i, n); }
+        public virtual int LastIndexOf(string s, char v, int i, int n, CompareOptions o) { return LastIndexOf(s, v.ToString(), i, n, o); }
+        public virtual int LastIndexOf(string s, string v) { return LastIndexOf(s, v, CompareOptions.None); }
+        public virtual int LastIndexOf(string s, string v, int i) { return LastIndexOf(s, v, i, i + 1, CompareOptions.None); }
+        public virtual int LastIndexOf(string s, string v, int i, CompareOptions o) { return LastIndexOf(s, v, i, i + 1, o); }
+        public virtual int LastIndexOf(string s, string v, int i, int n) { return LastIndexOf(s, v, i, n, CompareOptions.None); }
+        public virtual int LastIndexOf(string s, string v, int i, int n, CompareOptions o) { return s.LastIndexOf(v, i, n, Way(o)); }
+        public virtual int Compare(string a, int i, int n, string b, int j, int m) { return Compare(a, i, n, b, j, m, CompareOptions.None); }
+        public virtual int GetHashCode(string s, CompareOptions o) { if (s == null) throw new ArgumentNullException("source"); return (Way(o) == StringComparison.OrdinalIgnoreCase ? s.ToUpperInvariant() : s).GetHashCode(); }
+        public static bool IsSortable(char c) { return !char.IsSurrogate(c); }
+        public static bool IsSortable(string s) { if (s == null) throw new ArgumentNullException("text"); return s.Length > 0; }
+        [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern int LCMapStringW(int lcid, uint flags, char* a, int na, byte* b, int nb);
+        public virtual SortKey GetSortKey(string s) { return GetSortKey(s, CompareOptions.None); }
+        public virtual SortKey GetSortKey(string s, CompareOptions o) {
+            if (s == null) throw new ArgumentNullException("source");
+            uint f = 0x400 | (uint)o & 7;
+            fixed (char* p = s) {
+                byte[] b = new byte[s.Length == 0 ? 0 : LCMapStringW(1033, f, p, s.Length, null, 0)];
+                fixed (byte* q = b) if (b.Length > 0) LCMapStringW(1033, f, p, s.Length, q, b.Length);
+                return new SortKey(s, b);
+            }
+        }
         public virtual int LastIndexOf(string s, string v, CompareOptions o) { return s.LastIndexOf(v, Way(o)); }
         public virtual bool IsPrefix(string s, string v) { return s.StartsWith(v, StringComparison.Ordinal); }
         public virtual bool IsPrefix(string s, string v, CompareOptions o) { return s.StartsWith(v, Way(o)); }
@@ -260,6 +293,21 @@ namespace System.Globalization {
         public object Clone() { return MemberwiseClone(); }
         public override string ToString() { return "TextInfo - " + _c.Name; }
     }
+    /// 글자 줄을 견주기 쉬운 바이트로 바꾼 것
+    [Serializable] public class SortKey {
+        readonly string _s; readonly byte[] _k;
+        internal SortKey(string s, byte[] k) { _s = s; _k = k; }
+        public virtual string OriginalString { get { return _s; } }
+        public virtual byte[] KeyData { get { return (byte[])_k.Clone(); } }
+        public static int Compare(SortKey a, SortKey b) {
+            if (a == null || b == null) throw new ArgumentNullException(a == null ? "sortkey1" : "sortkey2");
+            for (int i = 0; i < a._k.Length && i < b._k.Length; i++) if (a._k[i] != b._k[i]) return a._k[i] < b._k[i] ? -1 : 1;
+            return a._k.Length.CompareTo(b._k.Length);
+        }
+        public override bool Equals(object o) { SortKey k = o as SortKey; return k != null && Compare(this, k) == 0; }
+        public override int GetHashCode() { int h = 0; foreach (byte b in _k) h = h * 31 + b; return h; }
+        public override string ToString() { return "SortKey - 1033, None, " + _s; }
+    }
     public class StringInfo {
         string _s;
         public StringInfo(string value) { _s = value; }
@@ -269,6 +317,16 @@ namespace System.Globalization {
         public static int[] ParseCombiningCharacters(string s) { System.Collections.Generic.List<int> r = new System.Collections.Generic.List<int>(); for (int i = 0; i < s.Length; i = Next(s, i)) r.Add(i); return r.ToArray(); }
         public static string GetNextTextElement(string s) { return s.Length == 0 ? "" : s.Substring(0, Next(s, 0)); }
         public static string GetNextTextElement(string s, int i) { return s.Substring(i, Next(s, i) - i); }
+        public StringInfo() : this("") { }
+        public override bool Equals(object value) { StringInfo o = value as StringInfo; return o != null && o._s == _s; }
+        public override int GetHashCode() { return _s.GetHashCode(); }
+        public string SubstringByTextElements(int startingTextElement, int lengthInTextElements) {
+            int[] at = ParseCombiningCharacters(_s);
+            if (startingTextElement < 0 || startingTextElement >= at.Length) throw new ArgumentOutOfRangeException("startingTextElement", "Arg_ArgumentOutOfRangeException");
+            if (lengthInTextElements < 0 || startingTextElement > at.Length - lengthInTextElements) throw new ArgumentOutOfRangeException("lengthInTextElements", "Arg_ArgumentOutOfRangeException");
+            int end = startingTextElement + lengthInTextElements == at.Length ? _s.Length : at[startingTextElement + lengthInTextElements];
+            return _s.Substring(at[startingTextElement], end - at[startingTextElement]);
+        }
         public string SubstringByTextElements(int i) { return _s.Substring(ParseCombiningCharacters(_s)[i]); }
         public static TextElementEnumerator GetTextElementEnumerator(string s) { return new TextElementEnumerator(s, ParseCombiningCharacters(s)); }
     }
@@ -279,6 +337,23 @@ namespace System.Globalization {
         public virtual DateTime MaxSupportedDateTime { get { return DateTime.MaxValue; } }
         public virtual int[] Eras { get { return new int[] { 1 }; } }
         public virtual int TwoDigitYearMax { get { return 2029; } set { } }
+        public virtual DateTime AddMilliseconds(DateTime t, double n) { return t.AddMilliseconds(n); }
+        public virtual DateTime AddMinutes(DateTime t, int n) { return t.AddMinutes(n); }
+        public virtual DateTime AddSeconds(DateTime t, int n) { return t.AddSeconds(n); }
+        static void Era(int era) { if (era != 0 && era != 1) throw new ArgumentOutOfRangeException("era", "Era value was not valid."); }
+        public virtual int GetDaysInMonth(int year, int month, int era) { Era(era); return GetDaysInMonth(year, month); }
+        public virtual int GetDaysInYear(int year, int era) { Era(era); return GetDaysInYear(year); }
+        public virtual int GetMonthsInYear(int year, int era) { Era(era); return GetMonthsInYear(year); }
+        public virtual int GetLeapMonth(int year) { return 0; }
+        public virtual int GetLeapMonth(int year, int era) { Era(era); return 0; }
+        public virtual bool IsLeapDay(int year, int month, int day) { return month == 2 && day == 29 && IsLeapYear(year); }
+        public virtual bool IsLeapDay(int year, int month, int day, int era) { Era(era); return IsLeapDay(year, month, day); }
+        public virtual bool IsLeapMonth(int year, int month) { return false; }
+        public virtual bool IsLeapMonth(int year, int month, int era) { Era(era); return false; }
+        public virtual bool IsLeapYear(int year, int era) { Era(era); return IsLeapYear(year); }
+        public virtual DateTime ToDateTime(int y, int mo, int d, int h, int mi, int s, int ms, int era) { Era(era); return ToDateTime(y, mo, d, h, mi, s, ms); }
+        public virtual CalendarAlgorithmType AlgorithmType { get { return CalendarAlgorithmType.SolarCalendar; } }
+        public static Calendar ReadOnly(Calendar calendar) { return calendar; }
         public virtual int GetEra(DateTime t) { return 1; }
         public virtual int GetYear(DateTime t) { return t.Year; }
         public virtual int GetMonth(DateTime t) { return t.Month; }
@@ -316,6 +391,7 @@ namespace System.Globalization {
         public virtual object Clone() { return MemberwiseClone(); }
         public bool IsReadOnly { get { return false; } }
     }
-    [Serializable] public class GregorianCalendar : Calendar { public const int ADEra = 1; public GregorianCalendar() { } public GregorianCalendar(GregorianCalendarTypes type) { } }
-    public enum GregorianCalendarTypes { Localized = 1, USEnglish = 2 }
+    [Serializable] public class GregorianCalendar : Calendar { public const int ADEra = 1; public GregorianCalendar() { } GregorianCalendarTypes _t = GregorianCalendarTypes.Localized; public GregorianCalendar(GregorianCalendarTypes type) { _t = type; } public virtual GregorianCalendarTypes CalendarType { get { return _t; } set { _t = value; } } }
+    public enum CalendarAlgorithmType { Unknown, SolarCalendar, LunarCalendar, LunisolarCalendar }
+    public enum GregorianCalendarTypes { Localized = 1, USEnglish = 2, MiddleEastFrench = 9, Arabic = 10, TransliteratedEnglish = 11, TransliteratedFrench = 12 }
 }

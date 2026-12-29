@@ -186,7 +186,24 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     }
     fs.rmSync(dir, { recursive: true });
   };
-  await Promise.all([locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
+  // .NET exe: 바뀐 파일을 바뀌었다고 말하고, 아직 모르는 것은 모른다고 말한다
+  const net = async () => {
+    let exe;
+    try { exe = execFileSync('python3', [path.join(__dirname, 'clr/run.py'), '--build', 'w_photo.cs'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return console.log('건너뜀 .NET(dotnet SDK 없음)'); }
+    const p = await open(1440, 900), clean = await pixels(p);
+    await p.setInputFiles('input[type=file]', exe);
+    if (await p.locator('#fast').isVisible()) await p.click('#fast');
+    await p.waitForSelector('.sum .main', { timeout: 60000 });
+    ok('.NET: 바뀐 파일 8개를 셈', /파일 8개의 내용이 바뀌었어요/.test(await p.textContent('.sum h2')));
+    ok('.NET: 한글이 그대로 찍힘', /안녕하세요, \.NET/.test(await p.textContent('body')));
+    await shot(p, '20-net');
+    await p.click('.sum .main');
+    await still(p);
+    ok('.NET: 모르는 것은 모른다고 함', /아직 밝히지 못해요/.test(await p.textContent('#panel')));
+    await p.focus('#track'); await p.keyboard.press('Home');
+    ok('.NET: 처음으로 가면 모두 멀쩡함', (await pixels(p)) === clean);
+  };
+  await Promise.all([net(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
   await b.close();
   process.exit(bad ? 1 : 0);
 })();

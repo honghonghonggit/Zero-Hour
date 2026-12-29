@@ -61,6 +61,16 @@ namespace System.Collections.Generic {
     [Serializable] sealed class SameMaybe<T> : EqualityComparer<T?> where T : struct, IEquatable<T> { public override bool Equals(T? x, T? y) { return x.HasValue ? y.HasValue && x._value.Equals(y._value) : !y.HasValue; } public override int GetHashCode(T? o) { return o.GetHashCode(); } }
 
     [Serializable] public class List<T> : IList<T>, IList, IReadOnlyList<T> {
+        public int FindLastIndex(int startIndex, Predicate<T> match) { return FindLastIndex(startIndex, startIndex + 1, match); }
+        public int FindLastIndex(int startIndex, int count, Predicate<T> match) {
+            if (match == null) throw new ArgumentNullException("match");
+            if (_n == 0 ? startIndex != -1 : (uint)startIndex >= (uint)_n) throw new ArgumentOutOfRangeException("startIndex", "Index was out of range. Must be non-negative and less than the size of the collection.");
+            if (count < 0 || startIndex - count + 1 < 0) throw new ArgumentOutOfRangeException("count", "Count must be positive and count must refer to a location within the string/array/collection.");
+            for (int i = startIndex; i > startIndex - count; i--) if (match(_a[i])) return i;
+            return -1;
+        }
+        public int LastIndexOf(T item, int index, int count) { return _n == 0 ? -1 : Array.LastIndexOf(_a, item, index, count); }
+
         T[] _a; int _n, _ver;
         static readonly T[] None = new T[0];
         public List() { _a = None; }

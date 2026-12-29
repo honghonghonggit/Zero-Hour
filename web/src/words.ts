@@ -20,6 +20,8 @@ export function verdict(r: Report): { tag: string; bad: boolean; title: string; 
       return { tag: '바뀜', bad: false, title: `${f}의 내용이 바뀌었어요`, text: '원래 내용에서 계산한 값이 쓰였어요. 열쇠로 섞은 흔적은 찾지 못해서, 잠갔다고 단정하지 않아요.' };
     case 'Copied':
       return { tag: '그대로 옮김', bad: false, title: '망치지 않았어요', text: '읽은 내용을 한 글자도 바꾸지 않고 그대로 옮겨 적었어요.' };
+    case 'Unknown':
+      return { tag: '바뀜', bad: false, title: `${f}에 무언가를 썼어요`, text: '.NET으로 만든 프로그램이에요. 이런 프로그램은 어떤 값을 어떻게 바꿔 썼는지 아직 밝히지 못해요. 시간을 되감아 쓰기 전과 뒤를 비교해 볼 수 있어요.' };
     default:
       return { tag: '새 내용', bad: false, title: '새로 써넣은 내용이에요', text: '다른 파일에서 온 내용이 아니라 프로그램이 스스로 만든 내용이에요.' };
   }

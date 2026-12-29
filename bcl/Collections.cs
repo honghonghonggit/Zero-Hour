@@ -54,11 +54,20 @@ namespace System.Collections {
         }
     }
     [Serializable] public class CaseInsensitiveComparer : IComparer {
+        public CaseInsensitiveComparer() { }
+        public CaseInsensitiveComparer(System.Globalization.CultureInfo culture) { if (culture == null) throw new ArgumentNullException("culture"); }
         public static CaseInsensitiveComparer Default { get { return new CaseInsensitiveComparer(); } }
         public static CaseInsensitiveComparer DefaultInvariant { get { return new CaseInsensitiveComparer(); } }
         public int Compare(object a, object b) { string x = a as string, y = b as string; return x != null && y != null ? string.Compare(x, y, true) : Comparer.Default.Compare(a, b); }
     }
-    [Serializable] public class CaseInsensitiveHashCodeProvider { }
+    public interface IHashCodeProvider { int GetHashCode(object obj); }
+    [Serializable] public class CaseInsensitiveHashCodeProvider : IHashCodeProvider {
+        public CaseInsensitiveHashCodeProvider() { }
+        public CaseInsensitiveHashCodeProvider(System.Globalization.CultureInfo culture) { if (culture == null) throw new ArgumentNullException("culture"); }
+        public static CaseInsensitiveHashCodeProvider Default { get { return new CaseInsensitiveHashCodeProvider(); } }
+        public static CaseInsensitiveHashCodeProvider DefaultInvariant { get { return new CaseInsensitiveHashCodeProvider(); } }
+        public int GetHashCode(object obj) { if (obj == null) throw new ArgumentNullException("obj"); string s = obj as string; return s == null ? obj.GetHashCode() : s.ToLowerInvariant().GetHashCode(); }
+    }
 
     [Serializable] public class ArrayList : IList, ICloneable {
         object[] _a;
@@ -123,7 +132,67 @@ namespace System.Collections {
         public virtual Array ToArray(Type type) { Array r = Array.CreateInstance(type, _n); Array.Copy(_a, r, _n); return r; }
         public virtual void TrimToSize() { Capacity = _n; }
         public static ArrayList Adapter(IList list) { return new ArrayList(list); }
-        public static ArrayList Synchronized(ArrayList list) { return list; }
+        public virtual int IndexOf(object value, int startIndex, int count) { return Array.IndexOf<object>(_a, value, startIndex, count); }
+        public virtual int LastIndexOf(object value, int startIndex) { return LastIndexOf(value, startIndex, startIndex + 1); }
+        public virtual int LastIndexOf(object value, int startIndex, int count) { return _n == 0 ? -1 : Array.LastIndexOf<object>(_a, value, startIndex, count); }
+        public virtual int BinarySearch(int index, int count, object value, IComparer comparer) { return Array.BinarySearch((Array)_a, index, count, value, comparer); }
+        public virtual IEnumerator GetEnumerator(int index, int count) { return GetRange(index, count).GetEnumerator(); }
+        public virtual void SetRange(int index, ICollection c) { if (c == null) throw new ArgumentNullException("c", "Collection cannot be null."); if (index < 0 || index > _n - c.Count) throw Out(); c.CopyTo(_a, index); _ver++; }
+        public static ArrayList FixedSize(ArrayList list) { if (list == null) throw new ArgumentNullException("list"); return new Same(list); }
+        public static IList FixedSize(IList list) { return FixedSize(new ArrayList(list)); }
+        public static IList ReadOnly(IList list) { return ReadOnly(new ArrayList(list)); }
+        public static IList Synchronized(IList list) { return Synchronized(new ArrayList(list)); }
+        public static ArrayList Synchronized(ArrayList list) { if (list == null) throw new ArgumentNullException("list"); return new Shared(list); }
+        /// 크기를 바꿀 수 없는 목록
+        class Same : ArrayList {
+            public Same(ArrayList l) { _a = l._a; _n = l._n; }
+            static Exception No() { return new NotSupportedException("Collection was of a fixed size."); }
+            public override bool IsFixedSize { get { return true; } }
+            public override int Add(object v) { throw No(); }
+            public override void Clear() { throw No(); }
+            public override void Insert(int i, object v) { throw No(); }
+            public override void InsertRange(int i, ICollection c) { throw No(); }
+            public override void Remove(object v) { throw No(); }
+            public override void RemoveAt(int i) { throw No(); }
+            public override void RemoveRange(int i, int n) { throw No(); }
+        }
+        /// 여러 스레드가 함께 써도 되는 목록. 원래 목록을 잠그고 부른다
+        class Shared : ArrayList {
+            readonly ArrayList _l;
+            public Shared(ArrayList l) { _l = l; }
+            public override object SyncRoot { get { return _l.SyncRoot; } }
+            public override bool IsSynchronized { get { return true; } }
+            public override bool IsReadOnly { get { return _l.IsReadOnly; } }
+            public override bool IsFixedSize { get { return _l.IsFixedSize; } }
+            public override int Count { get { lock (SyncRoot) return _l.Count; } }
+            public override int Capacity { get { lock (SyncRoot) return _l.Capacity; } set { lock (SyncRoot) _l.Capacity = value; } }
+            public override object this[int i] { get { lock (SyncRoot) return _l[i]; } set { lock (SyncRoot) _l[i] = value; } }
+            public override int Add(object v) { lock (SyncRoot) return _l.Add(v); }
+            public override void AddRange(ICollection c) { lock (SyncRoot) _l.AddRange(c); }
+            public override void Clear() { lock (SyncRoot) _l.Clear(); }
+            public override object Clone() { lock (SyncRoot) return new Shared((ArrayList)_l.Clone()); }
+            public override void CopyTo(Array a, int i) { lock (SyncRoot) _l.CopyTo(a, i); }
+            public override void CopyTo(int k, Array a, int i, int n) { lock (SyncRoot) _l.CopyTo(k, a, i, n); }
+            public override IEnumerator GetEnumerator() { lock (SyncRoot) return _l.GetEnumerator(); }
+            public override int IndexOf(object v) { lock (SyncRoot) return _l.IndexOf(v); }
+            public override int IndexOf(object v, int i) { lock (SyncRoot) return _l.IndexOf(v, i); }
+            public override int LastIndexOf(object v) { lock (SyncRoot) return _l.LastIndexOf(v); }
+            public override void Insert(int i, object v) { lock (SyncRoot) _l.Insert(i, v); }
+            public override void InsertRange(int i, ICollection c) { lock (SyncRoot) _l.InsertRange(i, c); }
+            public override void RemoveAt(int i) { lock (SyncRoot) _l.RemoveAt(i); }
+            public override void Remove(object v) { lock (SyncRoot) _l.Remove(v); }
+            public override void RemoveRange(int i, int n) { lock (SyncRoot) _l.RemoveRange(i, n); }
+            public override ArrayList GetRange(int i, int n) { lock (SyncRoot) return _l.GetRange(i, n); }
+            public override void Reverse() { lock (SyncRoot) _l.Reverse(); }
+            public override void Reverse(int i, int n) { lock (SyncRoot) _l.Reverse(i, n); }
+            public override void Sort(int i, int n, IComparer c) { lock (SyncRoot) _l.Sort(i, n, c); }
+            public override void Sort() { lock (SyncRoot) _l.Sort(); }
+            public override void Sort(IComparer c) { lock (SyncRoot) _l.Sort(c); }
+            public override int BinarySearch(object v) { lock (SyncRoot) return _l.BinarySearch(v); }
+            public override int BinarySearch(object v, IComparer c) { lock (SyncRoot) return _l.BinarySearch(v, c); }
+            public override object[] ToArray() { lock (SyncRoot) return _l.ToArray(); }
+            public override Array ToArray(Type t) { lock (SyncRoot) return _l.ToArray(t); }
+        }
         public static ArrayList ReadOnly(ArrayList list) { return new Fixed(list); }
         public static ArrayList Repeat(object value, int count) { ArrayList r = new ArrayList(count); while (count-- > 0) r.Add(value); return r; }
         class Fixed : ArrayList {
@@ -238,7 +307,39 @@ namespace System.Collections {
         public virtual ICollection Values { get { return new Side(this, false); } }
         public virtual void CopyTo(Array array, int index) { foreach (DictionaryEntry e in this) array.SetValue(e, index++); }
         public virtual object Clone() { Hashtable r = (Hashtable)MemberwiseClone(); r._b = (Bucket[])_b.Clone(); return r; }
-        public static Hashtable Synchronized(Hashtable table) { return table; }
+        public Hashtable(int capacity, float loadFactor, IEqualityComparer equalityComparer) : this(capacity, loadFactor) { _c = equalityComparer; }
+        public Hashtable(IDictionary d, float loadFactor) : this(d) { }
+        public Hashtable(IDictionary d, float loadFactor, IEqualityComparer equalityComparer) : this(d.Count, loadFactor, equalityComparer) { foreach (DictionaryEntry e in d) Add(e.Key, e.Value); }
+        public Hashtable(IHashCodeProvider hcp, IComparer comparer) : this(0, 1.0f, hcp, comparer) { }
+        public Hashtable(int capacity, IHashCodeProvider hcp, IComparer comparer) : this(capacity, 1.0f, hcp, comparer) { }
+        public Hashtable(int capacity, float loadFactor, IHashCodeProvider hcp, IComparer comparer) : this(capacity, loadFactor) { if (hcp != null || comparer != null) _c = new Pair(hcp, comparer); }
+        protected IEqualityComparer EqualityComparer { get { return _c; } }
+        class Pair : IEqualityComparer {
+            readonly IHashCodeProvider _h; readonly IComparer _o;
+            public Pair(IHashCodeProvider h, IComparer o) { _h = h; _o = o; }
+            public new bool Equals(object a, object b) { return a == b || a != null && b != null && (_o != null ? _o.Compare(a, b) == 0 : a.Equals(b)); }
+            public int GetHashCode(object o) { return _h != null ? _h.GetHashCode(o) : o.GetHashCode(); }
+        }
+        public static Hashtable Synchronized(Hashtable table) { if (table == null) throw new ArgumentNullException("table"); return new Shared(table); }
+        class Shared : Hashtable {
+            readonly Hashtable _t;
+            public Shared(Hashtable t) { _t = t; }
+            public override object SyncRoot { get { return _t.SyncRoot; } }
+            public override bool IsSynchronized { get { return true; } }
+            public override int Count { get { return _t.Count; } }
+            public override object this[object key] { get { return _t[key]; } set { lock (SyncRoot) _t[key] = value; } }
+            public override void Add(object key, object value) { lock (SyncRoot) _t.Add(key, value); }
+            public override void Clear() { lock (SyncRoot) _t.Clear(); }
+            public override bool Contains(object key) { return _t.Contains(key); }
+            public override bool ContainsKey(object key) { return _t.ContainsKey(key); }
+            public override bool ContainsValue(object value) { lock (SyncRoot) return _t.ContainsValue(value); }
+            public override void Remove(object key) { lock (SyncRoot) _t.Remove(key); }
+            public override void CopyTo(Array a, int i) { lock (SyncRoot) _t.CopyTo(a, i); }
+            public override object Clone() { lock (SyncRoot) return new Shared((Hashtable)_t.Clone()); }
+            public override IDictionaryEnumerator GetEnumerator() { return _t.GetEnumerator(); }
+            public override ICollection Keys { get { lock (SyncRoot) return _t.Keys; } }
+            public override ICollection Values { get { lock (SyncRoot) return _t.Values; } }
+        }
         public virtual IDictionaryEnumerator GetEnumerator() { return new Walk(this, 2); }
         IEnumerator IEnumerable.GetEnumerator() { return new Walk(this, 2); }
         class Walk : IDictionaryEnumerator {
@@ -278,6 +379,24 @@ namespace System.Collections {
         internal static int Expand(int old) { return Next(2 * old); }
     }
     [Serializable] public class Stack : ICollection, ICloneable {
+        public static Stack Synchronized(Stack stack) { if (stack == null) throw new ArgumentNullException("stack"); return new Shared(stack); }
+        class Shared : Stack {
+            readonly Stack _l;
+            public Shared(Stack l) { _l = l; }
+            public override object SyncRoot { get { return _l.SyncRoot; } }
+            public override bool IsSynchronized { get { return true; } }
+            public override int Count { get { lock (SyncRoot) return _l.Count; } }
+            public override void Push(object o) { lock (SyncRoot) _l.Push(o); }
+            public override object Pop() { lock (SyncRoot) return _l.Pop(); }
+            public override object Peek() { lock (SyncRoot) return _l.Peek(); }
+            public override void Clear() { lock (SyncRoot) _l.Clear(); }
+            public override bool Contains(object o) { lock (SyncRoot) return _l.Contains(o); }
+            public override object[] ToArray() { lock (SyncRoot) return _l.ToArray(); }
+            public override void CopyTo(Array a, int i) { lock (SyncRoot) _l.CopyTo(a, i); }
+            public override IEnumerator GetEnumerator() { lock (SyncRoot) return _l.GetEnumerator(); }
+            public override object Clone() { lock (SyncRoot) return new Shared((Stack)_l.Clone()); }
+        }
+
         object[] _a = new object[10]; int _n, _ver;
         public Stack() { }
         public Stack(int initialCapacity) { _a = new object[Math.Max(10, initialCapacity)]; }
@@ -312,9 +431,32 @@ namespace System.Collections {
         public virtual bool IsSynchronized { get { return false; } }
         public virtual object SyncRoot { get { return this; } }
         public virtual IEnumerator GetEnumerator() { return _q.GetEnumerator(); }
-        public static Queue Synchronized(Queue queue) { return queue; }
+        public Queue(int capacity, float growFactor) : this(capacity) { }
+        public virtual void TrimToSize() { _q.TrimExcess(); }
+        public static Queue Synchronized(Queue queue) { if (queue == null) throw new ArgumentNullException("queue"); return new Shared(queue); }
+        class Shared : Queue {
+            readonly Queue _l;
+            public Shared(Queue l) { _l = l; }
+            public override object SyncRoot { get { return _l.SyncRoot; } }
+            public override bool IsSynchronized { get { return true; } }
+            public override int Count { get { lock (SyncRoot) return _l.Count; } }
+            public override void Enqueue(object o) { lock (SyncRoot) _l.Enqueue(o); }
+            public override object Dequeue() { lock (SyncRoot) return _l.Dequeue(); }
+            public override object Peek() { lock (SyncRoot) return _l.Peek(); }
+            public override void Clear() { lock (SyncRoot) _l.Clear(); }
+            public override bool Contains(object o) { lock (SyncRoot) return _l.Contains(o); }
+            public override object[] ToArray() { lock (SyncRoot) return _l.ToArray(); }
+            public override void CopyTo(Array a, int i) { lock (SyncRoot) _l.CopyTo(a, i); }
+            public override IEnumerator GetEnumerator() { lock (SyncRoot) return _l.GetEnumerator(); }
+            public override object Clone() { lock (SyncRoot) return new Shared((Queue)_l.Clone()); }
+        }
     }
     [Serializable] public class SortedList : IDictionary, ICloneable {
+        public SortedList(IComparer comparer, int capacity) : this(comparer) { }
+        public SortedList(IDictionary d, IComparer comparer) : this(comparer) { if (d == null) throw new ArgumentNullException("d", "Dictionary cannot be null."); foreach (DictionaryEntry e in d) Add(e.Key, e.Value); }
+        public virtual int Capacity { get { return Math.Max(_k.Capacity, 16); } set { if (value < Count) throw new ArgumentOutOfRangeException("value", "capacity was less than the current size."); } }
+        public virtual void TrimToSize() { }
+
         ArrayList _k = new ArrayList(), _v = new ArrayList();
         IComparer _c = Comparer.Default;
         public SortedList() { }
@@ -457,7 +599,7 @@ namespace System.Collections {
         protected Hashtable InnerHashtable { get { return _h; } }
         protected IDictionary Dictionary { get { return this; } }
         public int Count { get { return _h.Count; } }
-        public void Clear() { _h.Clear(); }
+        public void Clear() { OnClear(); _h.Clear(); OnClearComplete(); }
         public void CopyTo(Array array, int index) { _h.CopyTo(array, index); }
         public IDictionaryEnumerator GetEnumerator() { return _h.GetEnumerator(); }
         IEnumerator IEnumerable.GetEnumerator() { return _h.GetEnumerator(); }
@@ -467,10 +609,30 @@ namespace System.Collections {
         bool IDictionary.IsFixedSize { get { return false; } }
         ICollection IDictionary.Keys { get { return _h.Keys; } }
         ICollection IDictionary.Values { get { return _h.Values; } }
-        object IDictionary.this[object key] { get { return OnGet(key, _h[key]); } set { OnValidate(key, value); _h[key] = value; } }
+        object IDictionary.this[object key] { get { return OnGet(key, _h[key]); } set {
+                OnValidate(key, value);
+                bool had = _h.Contains(key); object old = _h[key];
+                OnSet(key, old, value);
+                _h[key] = value;
+                try { OnSetComplete(key, old, value); } catch { if (had) _h[key] = old; else _h.Remove(key); throw; }
+            }
+        }
         bool IDictionary.Contains(object key) { return _h.Contains(key); }
-        void IDictionary.Add(object key, object value) { OnValidate(key, value); OnInsert(key, value); _h.Add(key, value); }
-        void IDictionary.Remove(object key) { _h.Remove(key); }
+        void IDictionary.Add(object key, object value) { OnValidate(key, value); OnInsert(key, value); _h.Add(key, value); try { OnInsertComplete(key, value); } catch { _h.Remove(key); throw; } }
+        void IDictionary.Remove(object key) {
+            if (!_h.Contains(key)) return;
+            object old = _h[key];
+            OnValidate(key, old); OnRemove(key, old);
+            _h.Remove(key);
+            try { OnRemoveComplete(key, old); } catch { _h.Add(key, old); throw; }
+        }
+        protected virtual void OnClear() { }
+        protected virtual void OnClearComplete() { }
+        protected virtual void OnInsertComplete(object key, object value) { }
+        protected virtual void OnRemove(object key, object value) { }
+        protected virtual void OnRemoveComplete(object key, object value) { }
+        protected virtual void OnSet(object key, object oldValue, object newValue) { }
+        protected virtual void OnSetComplete(object key, object oldValue, object newValue) { }
         protected virtual object OnGet(object key, object currentValue) { return currentValue; }
         protected virtual void OnInsert(object key, object value) { }
         protected virtual void OnValidate(object key, object value) { }
