@@ -10,6 +10,8 @@
 - 본체(core/)에서 실제 시계, 난수, 순서가 정해지지 않은 표의 순회를 결과에 쓰지 않는다. 되감기가 틀어진다.
 - 수치는 score/all.sh가 results/에 적고 scripts/results.py가 docs/RESULTS.md를 만든다. 손으로 고치지 않는다.
 - core/나 samples/를 고치면 scripts/build.sh로 web/public을 다시 만들고 함께 커밋한다.
+- .NET 공개 프로그램의 보지 않는 묶음(results/clr-held*.json)은 이름별 결과를 열어 보지 않는다. clr-apps-first.json, clr-held-first.json은 다시 적지 않는다.
+- bcl/Shapes.cs는 진짜 표에서 뽑은 겉모양이다. 같은 형식을 손으로 쓰면 그 줄을 지운다.
 - bcl/를 고치면 python3 bcl/build.py로 core/assets/bcl.dll을 다시 만들고 score/clr.sh를 돌린다. .NET의 값은 모두 가짜 PC 메모리에 둔다. 실행기 안에 따로 기억하는 것은 저장점에 함께 적는다. 아니면 되감기가 틀어진다.
 - guest/를 고치면 guest/build.sh를 먼저 돌린다. 만들어진 DLL(core/assets)도 함께 커밋한다.
 - 받은 프로그램은 저장소에 넣지 않는다. score/apps/fetch.py에 주소와 지문만 적는다.

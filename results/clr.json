@@ -17,6 +17,12 @@
   "exit": true,
   "pass": true
  },
+ "t_codedom": {
+  "lines": 226,
+  "same": 226,
+  "exit": true,
+  "pass": true
+ },
  "t_collect": {
   "lines": 54,
   "same": 54,
@@ -32,6 +38,12 @@
  "t_concurrent": {
   "lines": 84,
   "same": 84,
+  "exit": true,
+  "pass": true
+ },
+ "t_config": {
+  "lines": 16,
+  "same": 16,
   "exit": true,
   "pass": true
  },
@@ -86,6 +98,12 @@
  "t_input": {
   "lines": 24,
   "same": 24,
+  "exit": true,
+  "pass": true
+ },
+ "t_linqxml": {
+  "lines": 106,
+  "same": 106,
   "exit": true,
   "pass": true
  },
@@ -170,6 +188,18 @@
  "t_xml": {
   "lines": 217,
   "same": 217,
+  "exit": true,
+  "pass": true
+ },
+ "t_xmlser": {
+  "lines": 180,
+  "same": 180,
+  "exit": true,
+  "pass": true
+ },
+ "t_xslt": {
+  "lines": 54,
+  "same": 54,
   "exit": true,
   "pass": true
  },
