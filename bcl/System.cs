@@ -40,7 +40,7 @@ namespace System {
         public static string[] GetCommandLineArgs() { return (string[])All().Clone(); }
         public static string CommandLine { get { return new string(GetCommandLineW()); } }
         /// 끝나기 전에 할 일: 앞쪽 스레드 기다리기, 끝남 알림, 밀린 글자 내보내기
-        internal static void Leave() { Threading.Thread.JoinAll(); AppDomain.CurrentDomain.Bye(); Console.Out.Flush(); }
+        internal static void Leave() { Threading.Thread.JoinAll(); AppDomain.CurrentDomain.Bye(); try { Console.Out.Flush(); } catch (ObjectDisposedException) { /* 프로그램이 스스로 닫은 출력 */ } }
         public static int ExitCode { get { return _exit; } set { _exit = value; } }
         public static void Exit(int exitCode) { AppDomain.CurrentDomain.Bye(); Console.Out.Flush(); Native.ExitProcess((uint)exitCode); }
         public static void FailFast(string message) { FailFast(message, null); }

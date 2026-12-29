@@ -26,6 +26,8 @@ sys.path.insert(0, str(HERE))
 BESIDE = ['Mono.Security.dll', 'Commons.Xml.Relaxng.dll', 'Mono.Cecil.dll', 'ICSharpCode.SharpZipLib.dll', 'Mono.Options.dll', 'Mono.CSharp.dll', 'Mono.CompilerServices.SymbolWriter.dll', 'Mono.Posix.dll', 'Mono.CodeContracts.dll']
 MASK = [(r'\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)?', '<때>'), (r'\d{1,2}/\d{1,2}/\d{4}( \d{1,2}:\d\d:\d\d( [AP]M)?)?', '<날>'), (r'(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d+ \w+ \d{4}( \d\d:\d\d:\d\d)?', '<날>'), (r'\b20[2-3]\d\b', '<해>')]
 
+LONG = re.compile(r'(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, [A-Z][a-z]+ \d+, \S+ \d{1,2}:\d\d:\d\d [AP]M')
+
 
 def held(app):
     return hashlib.sha1(app.encode()).digest()[0] % 3 == 0
@@ -129,7 +131,8 @@ def ours(p, args, inp):
 
 def one(c):
     w, z = mono(*c), ours(*c)
-    a, b = w['out'].split('\n'), z['out'].split('\n')
+    # 가짜 PC의 시계는 늘 12월 25일이라 요일부터 적는 긴 날짜는 양쪽 다 가린다
+    a, b = (LONG.sub('<긴날>', x['out']).split('\n') for x in (w, z))
     if w['shaky'] is None:
         same = True  # 줄 수까지 흔들리면 출력은 견줄 수 없다
     else:

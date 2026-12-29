@@ -451,7 +451,7 @@ namespace System.Runtime.InteropServices {
         public DllImportAttribute(string dllName) { }
         public string EntryPoint; public CharSet CharSet; public bool SetLastError, ExactSpelling, PreserveSig, BestFitMapping, ThrowOnUnmappableChar; public CallingConvention CallingConvention;
     }
-    public sealed class StructLayoutAttribute : Attribute { public StructLayoutAttribute(LayoutKind layoutKind) { } public StructLayoutAttribute(short layoutKind) { } public int Pack, Size; public CharSet CharSet; }
+    public sealed class StructLayoutAttribute : Attribute { readonly LayoutKind _k; public StructLayoutAttribute(LayoutKind layoutKind) { _k = layoutKind; } public StructLayoutAttribute(short layoutKind) { _k = (LayoutKind)layoutKind; } public LayoutKind Value { get { return _k; } } public int Pack, Size; public CharSet CharSet; }
     public sealed class FieldOffsetAttribute : Attribute { public FieldOffsetAttribute(int offset) { } }
     public sealed class MarshalAsAttribute : Attribute { public MarshalAsAttribute(UnmanagedType unmanagedType) { } public MarshalAsAttribute(short unmanagedType) { } public UnmanagedType ArraySubType; public int SizeConst; public short SizeParamIndex; public string MarshalType, MarshalCookie; public Type MarshalTypeRef; public VarEnum SafeArraySubType; public int IidParameterIndex; }
     public sealed class InAttribute : Attribute { }
