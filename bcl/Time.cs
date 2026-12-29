@@ -411,7 +411,7 @@ namespace System {
                     }
                     case 't': { string s = t.Hour < 12 ? d.AMDesignator : d.PMDesignator; b.Append(n == 1 && s.Length > 1 ? s.Substring(0, 1) : s); break; }
                     case 'd': b.Append(n <= 2 ? Pad(t.Day, n) : n == 3 ? d.AbbreviatedDayNames[(int)t.DayOfWeek] : d.DayNames[(int)t.DayOfWeek]); break;
-                    case 'M': b.Append(n <= 2 ? Pad(t.Month, n) : n == 3 ? d.AbbreviatedMonthNames[t.Month - 1] : d.MonthNames[t.Month - 1]); break;
+                    case 'M': b.Append(n <= 2 ? Pad(t.Month, n) : n == 3 ? d.AbbreviatedMonthNames[t.Month - 1] : (Genitive(f) ? d.MonthGenitiveNames : d.MonthNames)[t.Month - 1]); break;
                     case 'y': b.Append(n <= 2 ? Pad(t.Year % 100, n) : Pad(t.Year, n)); break;
                     case 'z': b.Append(Zone(off ?? (t.Kind == DateTimeKind.Utc ? TimeSpan.Zero : new TimeSpan(TimeZoneInfo.Offset)), n)); break;
                     case 'K': n = 1; if (off != null) b.Append(Zone(off.Value, 3)); else if (t.Kind == DateTimeKind.Utc) b.Append('Z'); else if (t.Kind == DateTimeKind.Local) b.Append(Zone(new TimeSpan(TimeZoneInfo.Offset), 3)); break;
@@ -429,6 +429,15 @@ namespace System {
 
         // ---- 읽기 ----
 
+        /// 러시아어처럼 날과 함께 쓰는 달 이름이 따로 있는 말이 있다. 모양에 날(d 하나나 둘)이 있으면 그 이름을 쓴다
+        static bool Genitive(string f) {
+            for (int i = 0; i < f.Length; i++) {
+                if (f[i] == '\\') { i++; continue; }
+                if (f[i] == '\'' || f[i] == '"') { int e = f.IndexOf(f[i], i + 1); if (e < 0) return false; i = e; continue; }
+                if (f[i] == 'd') { int n = Run(f, i); if (n <= 2) return true; i += n - 1; }
+            }
+            return false;
+        }
         class Parts {
             public int y = -1, mo = -1, d = -1, h = -1, mi = -1, s = -1, wd = -1, pm = -1;
             public long f;
@@ -457,7 +466,7 @@ namespace System {
         static bool Digits(string s, ref int i, int min, int max, out int v) { int k = 0; v = 0; while (k < max && i < s.Length && s[i] >= '0' && s[i] <= '9') { v = v * 10 + s[i++] - '0'; k++; } return k >= min; }
         static int Name(string s, ref int i, params string[][] lists) {
             int best = -1, len = 0;
-            foreach (string[] l in lists) for (int k = 0; k < l.Length; k++) if (l[k].Length > len && string.Compare(s, i, l[k], 0, l[k].Length, StringComparison.OrdinalIgnoreCase) == 0) { best = k; len = l[k].Length; }
+            foreach (string[] l in lists) for (int k = 0; k < l.Length; k++) if (l[k] != null && l[k].Length > len && string.Compare(s, i, l[k], 0, l[k].Length, StringComparison.OrdinalIgnoreCase) == 0) { best = k; len = l[k].Length; }
             i += len;
             return best;
         }
@@ -495,7 +504,7 @@ namespace System {
                         if (!Digits(s, ref i, n <= 2 ? n : n, n <= 2 ? 2 : Math.Max(n, 4), out v)) return false;
                         p.y = n <= 2 ? v > 29 ? 1900 + v : 2000 + v : v;
                         break;
-                    case 'M': if (n <= 2) { if (!Digits(s, ref i, n, 2, out p.mo)) return false; } else { v = Name(s, ref i, n == 3 ? d.AbbreviatedMonthNames : d.MonthNames); if (v < 0) return false; p.mo = v + 1; } break;
+                    case 'M': if (n <= 2) { if (!Digits(s, ref i, n, 2, out p.mo)) return false; } else { v = Name(s, ref i, n == 3 ? d.AbbreviatedMonthNames : d.MonthNames, n == 3 ? d.AbbreviatedMonthGenitiveNames : d.MonthGenitiveNames); if (v < 0) return false; p.mo = v + 1; } break;
                     case 'd': if (n <= 2) { if (!Digits(s, ref i, n, 2, out p.d)) return false; } else { p.wd = Name(s, ref i, n == 3 ? d.AbbreviatedDayNames : d.DayNames); if (p.wd < 0) return false; } break;
                     case 'h': case 'H': if (!Digits(s, ref i, Math.Min(n, 2), 2, out p.h)) return false; if (c == 'h' && p.h > 12) return false; break;
                     case 'm': if (!Digits(s, ref i, Math.Min(n, 2), 2, out p.mi)) return false; break;
@@ -531,6 +540,7 @@ namespace System {
             int i = 0, n = 0, named = -1;
             int[] num = new int[3], len = new int[3];
             char sep = '\0';
+            bool marked = false;
             while (i < s.Length) {
                 char c = s[i];
                 if (char.IsWhiteSpace(c) || c == ',') { i++; continue; }
@@ -551,6 +561,10 @@ namespace System {
                         if (z < s.Length && (s[z] == '+' || s[z] == '-' || s[z] == 'Z' && z == i)) { i = z; if (!ZoneOf(s, ref i, p)) return false; }
                         continue;
                     }
+                    if (i < s.Length) {
+                        int unit = "\ub144\uc6d4\uc77c\u5e74\u6708\u65e5".IndexOf(s[i]);   // 년 월 일 年 月 日
+                        if (unit >= 0) { i++; marked = true; if (unit % 3 == 0) p.y = v; else if (unit % 3 == 1) p.mo = v; else p.d = v; continue; }
+                    }
                     // "3 PM"
                     int j = i;
                     while (j < s.Length && s[j] == ' ') j++;
@@ -565,10 +579,9 @@ namespace System {
                     if (c == 'T' && i + 1 < s.Length && char.IsDigit(s[i + 1]) && n == 3) { i++; continue; }
                     if (c == 'Z' && i == s.Length - 1 && p.h >= 0) { ZoneOf(s, ref i, p); continue; }
                     if (string.Compare(s, i, "GMT", 0, 3, StringComparison.OrdinalIgnoreCase) == 0) { i += 3; p.zoned = p.z = true; continue; }
-                    int v = Name(s, ref i, new string[] { d.AMDesignator, d.PMDesignator });
-                    if (v >= 0 && p.h >= 0) { p.pm = v; continue; }
-                    if (v >= 0) i -= 2;
-                    v = Name(s, ref i, d.MonthNames, d.AbbreviatedMonthNames);
+                    int v = Name(s, ref i, new string[] { d.AMDesignator, d.PMDesignator }, new string[] { "AM", "PM" });
+                    if (v >= 0) { p.pm = v; continue; }
+                    v = Name(s, ref i, d.MonthNames, d.AbbreviatedMonthNames, d.MonthGenitiveNames, d.AbbreviatedMonthGenitiveNames);
                     if (v >= 0) { if (named >= 0) return false; named = n; p.mo = v + 1; if (i < s.Length && (s[i] == '-' || s[i] == '.')) i++; continue; }
                     v = Name(s, ref i, d.DayNames, d.AbbreviatedDayNames);
                     if (v >= 0) { p.wd = v; continue; }
@@ -577,7 +590,11 @@ namespace System {
                 if (c == '-' && named >= 0) { i++; continue; }
                 return false;
             }
-            if (named >= 0) {
+            // 숫자 셋의 차례는 그 나라의 짧은 날짜 모양을 따른다
+            string order = d.ShortDatePattern;
+            bool dayFirst = order.IndexOf('d') < order.IndexOf('M');
+            if (marked) { if (n > 0) return false; }
+            else if (named >= 0) {
                 if (n == 0) return false;
                 if (n == 1) { if (len[0] > 2 || num[0] > 31) p.y = num[0]; else p.d = num[0]; }
                 else if (n == 2) { bool first = len[0] > 2; p.y = first ? num[0] : Year(num[1], len[1]); p.d = first ? num[1] : num[0]; }
@@ -585,9 +602,10 @@ namespace System {
             }
             else if (n == 3) {
                 if (len[0] > 2) { p.y = num[0]; p.mo = num[1]; p.d = num[2]; }
-                else { p.mo = num[0]; p.d = num[1]; p.y = Year(num[2], len[2]); }
+                else if (order.IndexOf('y') < order.IndexOf('M') && len[2] <= 2) { p.y = Year(num[0], len[0]); p.mo = num[1]; p.d = num[2]; }
+                else { p.mo = num[dayFirst ? 1 : 0]; p.d = num[dayFirst ? 0 : 1]; p.y = Year(num[2], len[2]); }
             }
-            else if (n == 2) { if (len[0] > 2) { p.y = num[0]; p.mo = num[1]; } else if (len[1] > 2) { p.mo = num[0]; p.y = num[1]; } else { p.mo = num[0]; p.d = num[1]; } }
+            else if (n == 2) { if (len[0] > 2) { p.y = num[0]; p.mo = num[1]; } else if (len[1] > 2) { p.mo = num[0]; p.y = num[1]; } else { p.mo = num[dayFirst ? 1 : 0]; p.d = num[dayFirst ? 0 : 1]; } }
             else if (n == 1 || p.h < 0) return false;
             return Finish(p, st, d, out r, out off);
         }

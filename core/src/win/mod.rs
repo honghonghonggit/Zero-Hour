@@ -156,7 +156,7 @@ macro_rules! apis {
 pub fn tables() -> &'static [&'static [Api]] {
     use misc::*;
     &[
-        kernel::K32, sched::SCHED, os::OS, pipes::PIPES, process::PROCESS, psapi::K32, psapi::PSAPI, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, SHCORE, CFGMGR32, net::HOST, net::WS2, net::PING, net::PING_OLD, SENSAPI, SECUR32,
+        crate::il::MSCOREE, kernel::K32, sched::SCHED, os::OS, pipes::PIPES, process::PROCESS, psapi::K32, psapi::PSAPI, seh::NTDLL, seh::CONTEXTS, user::USER32, user::GDI32, user::SHELL32, SHELL_MORE, GETUNAME, advapi::ADVAPI32, advapi::REG_MORE, TOKENS, crypt::CRYPT, PRNG, SHCORE, CFGMGR32, net::HOST, net::WS2, net::PING, net::PING_OLD, SENSAPI, SECUR32,
         CRYPT32, watch::WATCH, WINTRUST, OLE32, OLEAUT32, version::VERSION, USERENV, WINMM, MSACM, DDRAW, DINPUT, DINPUT7, HHCTRL, DBGHELP, SETUPAPI, absent::DISKS, absent::SERVICES, absent::DEVICES, absent::MIXER, absent::URLS, absent::SIGNED, absent::SHELL_REST, absent::POLICY, absent::COM, absent::D3D, absent::IME, absent::DWM, absent::ACCESS, absent::VIDEO, absent::DOMAIN, absent::DRIVES, absent::PRINTERS, absent::ADAPTERS, absent::SESSIONS, absent::OLEDLG, refuse::ACCOUNTS, refuse::KERNEL, refuse::CERTS, refuse::ROUTES, refuse::TERMINAL, refuse::ETC, absent::DOWNLOAD, refuse::SHARES, refuse::SOUND, refuse::CODECS, refuse::FILMS, refuse::NAMES, refuse::INSTALLED,
     ]
 }

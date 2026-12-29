@@ -122,6 +122,8 @@ pub enum K {
     NewDel,
     /// 여러 메서드를 묶은 대리자(delegate)의 다음 것을 부른다
     Many,
+    /// 대리자의 BeginInvoke와 EndInvoke. x가 몇 번째 걸음인지 말한다(call.rs later)
+    Later,
     /// 스레드마다 따로인 정적 필드의 주소
     Local,
     ChkFinite,
@@ -211,6 +213,13 @@ pub struct Body {
     pub fails: Vec<String>,
 }
 
+impl Body {
+    /// 몸이 없는 메서드와 다리 틀에 쓰는, 명령 몇 개뿐인 몸
+    pub fn only(ops: Vec<Op>, size: u32, fails: Vec<String>) -> Body {
+        Body { ops, size: size + 16 & !15, clear: (0, 0), calls: vec![], tables: vec![], regions: vec![], leaves: vec![], temp: 0, code: 0, len: 0, fails }
+    }
+}
+
 /// 스택 칸 하나의 종류
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Ty {
@@ -245,6 +254,7 @@ pub fn round(n: u32) -> u32 {
 struct Work<'a> {
     w: &'a mut Types,
     asm: u32,
+    mid: Mid,
     ty: Tid,
     inst: Vec<Tid>,
     args: Vec<Tid>,
@@ -312,9 +322,17 @@ pub fn compile(w: &mut Types, m: Mid) -> Res<Body> {
         }
     }
     let body = Body { ops: vec![], size: 0, clear: (low, at), calls: vec![], tables: vec![], regions, leaves: vec![], temp: at, code: a.base + code.rva, len: il.len() as u32, fails: vec![] };
-    let mut k = Work { w, asm: me.asm, ty: me.ty, inst: me.inst.clone(), args: owner.args.clone(), vars, params, stack: vec![], temp: at, top: at, scratch: at, b: body, il: 0, jumps: vec![], fresh: None };
+    let mut k = Work { w, mid: m, asm: me.asm, ty: me.ty, inst: me.inst.clone(), args: owner.args.clone(), vars, params, stack: vec![], temp: at, top: at, scratch: at, b: body, il: 0, jumps: vec![], fresh: None };
     k.run(il, me.ret)?;
     Ok(k.b)
+}
+
+/// Icall 명령의 v: 메서드와 본체 함수의 번호
+pub fn icall_op(w: &Types, m: Mid) -> u64 {
+    let me = w.m(m);
+    let t = w.t(me.ty);
+    let id = super::icall::find(&w.asms[t.asm as usize].m.full_name(t.row), &me.name).unwrap_or(u32::MAX);
+    m as u64 | (id as u64) << 32
 }
 
 /// 명령 하나의 크기(명령 번호 뒤의 값까지)
@@ -852,7 +870,7 @@ impl Work<'_> {
         self.w.wire(t)?;
         let x = self.w.t(t);
         // beforefieldinit이면 필드를 만질 때만, 아니면 정적 메서드와 생성자를 부를 때도
-        if x.cctor.is_some() && t != self.ty && (access || x.flags & 0x10_0000 == 0) {
+        if x.cctor.is_some() && x.cctor != Some(self.mid) && (t != self.ty || x.flags & 0x10_0000 != 0) && self.w.ready.get(t as usize) != Some(&super::call::DONE) && (access || x.flags & 0x10_0000 == 0) {
             self.emit(Init, 0, 0, 0, 0, t as u64);
         }
         Ok(())
@@ -932,12 +950,14 @@ impl Work<'_> {
         self.b.calls.push(CallInfo { args, ret: size });
         let i = self.b.calls.len() as u32 - 1;
         let k = if native { Icall } else if virt { CallV } else { Call };
+        // 본체의 함수는 이름을 번호로 바꿔 둔다. 없는 것이면 불렀을 때 알린다
+        let v = if native { icall_op(self.w, m) } else { m as u64 };
         match ret {
             Some(t) => {
-                self.out(k, check as u16, 0, i, m as u64, t);
+                self.out(k, check as u16, 0, i, v, t);
                 self.stack.last_mut().unwrap().narrow = Self::narrow(self.w.t(me.ret).rep);
             }
-            None => drop(self.emit(k, check as u16, 0, 0, i, m as u64)),
+            None => drop(self.emit(k, check as u16, 0, 0, i, v)),
         }
         Ok(())
     }

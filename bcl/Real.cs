@@ -150,7 +150,7 @@ namespace System {
             if (double.IsNaN(v) || double.IsInfinity(v)) throw Big();
             Digits d = Digits.Of(v, precision);
             decimal r = default(decimal);
-            if (d.n == 0) return r;
+            if (d.n == 0 || d.scale < -28) return r;
             fixed (char* p = d.d) if (!Make(p, d.n, d.n - d.scale, d.neg, &r)) throw Big();
             return r;
         }
@@ -170,7 +170,7 @@ namespace System {
         public static decimal operator -(decimal a, decimal b) { return Two(a, b, 1); }
         public static decimal operator *(decimal a, decimal b) { return Two(a, b, 2); }
         public static decimal operator /(decimal a, decimal b) { return Two(a, b, 3); }
-        public static decimal operator %(decimal a, decimal b) { return Two(a, b, 4); }
+        public static decimal operator %(decimal a, decimal b) { return Remainder(a, b); }
         public static decimal operator +(decimal a) { return a; }
         public static decimal operator -(decimal a) { a.flags ^= int.MinValue; return a; }
         public static decimal operator ++(decimal a) { return a + 1m; }

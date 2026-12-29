@@ -43,6 +43,8 @@ pub struct Cpu {
     pub fl: u32,
     /// 스레드 정보(TEB)의 자리. 32비트는 fs, 64비트는 gs가 가리킨다.
     pub fs: u32,
+    /// 지금 도는 것이 기계어인가(0) .NET의 코드인가(1). 2~4는 그 사이를 건너는 중이다(il/mod.rs)
+    pub il: u8,
     /// 64비트로 도는 중인가
     pub long: bool,
     /// 가짜 PC의 메모리는 4GB라서 64비트 프로그램도 그 안에 산다. 하지만 "0x1_4000_0000에만 올려 달라"고 적힌 exe가 있다.
@@ -65,7 +67,7 @@ pub fn step<T: Trace>(c: &mut Cpu, m: &mut Mem, t: &mut T, i: &Insn) -> Result<(
 
 impl Cpu {
     pub fn new() -> Self {
-        Cpu { r: [0; 16], eip: 0, fl: 0x202, fs: 0, long: false, far: 0, image: (0, 0), fpu: fpu::Fpu::new(), x: [[0; 16]; 16], mm: [0; 8], mxcsr: 0x1f80 }
+        Cpu { r: [0; 16], eip: 0, fl: 0x202, fs: 0, long: false, far: 0, image: (0, 0), fpu: fpu::Fpu::new(), x: [[0; 16]; 16], mm: [0; 8], mxcsr: 0x1f80, il: 0 }
     }
     /// 메모리 자리를 프로그램이 아는 온전한 주소로 바꾼다.
     #[inline(always)]

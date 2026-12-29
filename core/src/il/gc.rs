@@ -239,7 +239,7 @@ impl<T: Trace> Run<'_, T> {
                 g.maybe(self.m, self.m.load(t.statics + r, 4)? as u32);
             }
         }
-        let held = clr.strs.values().chain(clr.pool.values()).chain(clr.kinds.values()).copied();
+        let held = clr.strs.values().chain(clr.pool.values()).copied();
         let held = held.chain(clr.handles.iter().filter(|h| h.0 > 1).map(|h| h.1)).chain(clr.thunks.iter().map(|t| t.0)).chain(clr.dying.iter().copied()).chain(clr.locks.keys().copied()).collect::<Vec<_>>();
         held.into_iter().for_each(|o| g.maybe(self.m, o));
         g.run(self.m, &w)?;

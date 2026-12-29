@@ -1,6 +1,7 @@
 // 형 정보. 본체는 표의 칸을 그대로 보여 주기만 하고(Look), 모으고 고르는 일은 여기서 한다.
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -68,7 +69,11 @@ namespace System.Reflection {
     public delegate bool MemberFilter(MemberInfo m, object filterCriteria);
     public struct ParameterModifier { bool[] _b; public ParameterModifier(int n) { _b = new bool[n]; } public bool this[int i] { get { return _b[i]; } set { _b[i] = value; } } }
     public struct InterfaceMapping { public Type InterfaceType, TargetType; public MethodInfo[] InterfaceMethods, TargetMethods; }
-    public class Pointer { }
+    public sealed unsafe class Pointer {
+        void* _p; Type _t;
+        public static object Box(void* ptr, Type type) { if (type == null) throw new ArgumentNullException("type"); if (!type.IsPointer) throw new ArgumentException("Type must be a Pointer.", "ptr"); Pointer p = new Pointer(); p._p = ptr; p._t = type; return p; }
+        public static void* Unbox(object ptr) { Pointer p = ptr as Pointer; if (p == null) throw new ArgumentException("Type must be a Pointer.", "ptr"); return p._p; }
+    }
     public class Missing { public static readonly Missing Value = new Missing(); }
     public abstract class Binder { }
     public interface ICustomAttributeProvider { object[] GetCustomAttributes(bool inherit); object[] GetCustomAttributes(Type attributeType, bool inherit); bool IsDefined(Type attributeType, bool inherit); }
@@ -192,6 +197,30 @@ namespace System.Reflection {
             if (k == 14) return Encoding.Unicode.GetString(b);
             return new Values(a, b).Read(Simple[k - 2]);
         }
+        /// 이름표 하나의 생성자 인자와, 이름을 대고 준 값들
+        internal static List<KeyValuePair<MemberInfo, object>> Parts(int a, int r, ConstructorInfo c, out object[] args) {
+            Type t = c.DeclaringType;
+            Values v = new Values(a, Look.Blob(a, Look.Attr, r, 2));
+            v._i = 2;
+            ParameterInfo[] p = c.GetParameters();
+            args = new object[p.Length];
+            for (int i = 0; i < p.Length; i++) args[i] = v.Read(p[i].ParameterType);
+            List<KeyValuePair<MemberInfo, object>> l = new List<KeyValuePair<MemberInfo, object>>();
+            int n = v._b.Length >= v._i + 2 ? (int)v.Int(2) : 0;
+            while (n-- > 0) {
+                int kind = v._b[v._i++];
+                Type vt = v.Tag();
+                string name = v.Text();
+                object x = v.Read(vt);
+                l.Add(new KeyValuePair<MemberInfo, object>(kind == 0x53 ? (MemberInfo)t.GetField(name) : t.GetProperty(name), x));
+            }
+            return l;
+        }
+        internal static IList<CustomAttributeData> Data(int a, int tok) {
+            List<CustomAttributeData> l = new List<CustomAttributeData>();
+            foreach (int r in Look.Where(a, Look.Attr, 0, tok)) { int m = Look.Callee(a, Look.Tok(a, Look.Attr, r, 1), 0); if (m != 0) l.Add(new CustomAttributeData(a, r, (ConstructorInfo)MethodBase.Of(m))); }
+            return l;
+        }
         /// 표의 한 줄에 붙은 이름표 가운데 want의 것들을 만든다
         internal static void Attributes(int a, int tok, Type want, List<object> to) {
             foreach (int r in Look.Where(a, Look.Attr, 0, tok)) {
@@ -200,20 +229,10 @@ namespace System.Reflection {
                 ConstructorInfo c = (ConstructorInfo)MethodBase.Of(m);
                 Type t = c.DeclaringType;
                 if (want != null && !want.IsAssignableFrom(t)) continue;
-                Values v = new Values(a, Look.Blob(a, Look.Attr, r, 2));
-                v._i = 2;
-                ParameterInfo[] p = c.GetParameters();
-                object[] args = new object[p.Length];
-                for (int i = 0; i < p.Length; i++) args[i] = v.Read(p[i].ParameterType);
+                object[] args;
+                List<KeyValuePair<MemberInfo, object>> named = Parts(a, r, c, out args);
                 object o = c.Invoke(args);
-                int n = v._b.Length >= v._i + 2 ? (int)v.Int(2) : 0;
-                while (n-- > 0) {
-                    int kind = v._b[v._i++];
-                    Type vt = v.Tag();
-                    string name = v.Text();
-                    object x = v.Read(vt);
-                    if (kind == 0x53) t.GetField(name).SetValue(o, x); else t.GetProperty(name).SetValue(o, x, null);
-                }
+                foreach (KeyValuePair<MemberInfo, object> x in named) if (x.Key is FieldInfo) ((FieldInfo)x.Key).SetValue(o, x.Value); else ((PropertyInfo)x.Key).SetValue(o, x.Value, null);
                 to.Add(o);
             }
         }
@@ -239,14 +258,111 @@ namespace System.Reflection {
         }
         public virtual bool IsDefined(Type attributeType, bool inherit) { if (attributeType == null) throw new ArgumentNullException("attributeType"); for (MemberInfo m = this; m != null; m = inherit ? m.Up : null) if ((m.Token & 0xffffff) != 0 && Values.Any(m.At, m.Token, attributeType)) return true; return false; }
         public IEnumerable<CustomAttributeData> CustomAttributes { get { return GetCustomAttributesData(); } }
-        public virtual IList<CustomAttributeData> GetCustomAttributesData() { List<CustomAttributeData> l = new List<CustomAttributeData>(); foreach (object o in GetCustomAttributes(false)) l.Add(new CustomAttributeData(o.GetType())); return l; }
+        public virtual IList<CustomAttributeData> GetCustomAttributesData() { return Values.Data(At, Token); }
         public static bool operator ==(MemberInfo a, MemberInfo b) { return (object)a == b; }
         public static bool operator !=(MemberInfo a, MemberInfo b) { return (object)a != b; }
         public override bool Equals(object o) { return (object)this == o; }
         public override int GetHashCode() { return base.GetHashCode(); }
     }
-    public class CustomAttributeData { Type _t; internal CustomAttributeData(Type t) { _t = t; } public Type AttributeType { get { return _t; } } public override string ToString() { return "[" + _t + "()]"; } }
+    /// 이름표를 만들지 않고 적힌 대로만 본 것
+    [Serializable] public class CustomAttributeData {
+        ConstructorInfo _c; IList<CustomAttributeTypedArgument> _args; IList<CustomAttributeNamedArgument> _named;
+        protected CustomAttributeData() { }
+        internal CustomAttributeData(int a, int row, ConstructorInfo c) {
+            _c = c;
+            object[] v;
+            List<KeyValuePair<MemberInfo, object>> n = Values.Parts(a, row, c, out v);
+            ParameterInfo[] p = c.GetParameters();
+            _args = new List<CustomAttributeTypedArgument>(); _named = new List<CustomAttributeNamedArgument>();
+            for (int i = 0; i < v.Length; i++) _args.Add(new CustomAttributeTypedArgument(p[i].ParameterType, v[i]));
+            foreach (KeyValuePair<MemberInfo, object> x in n) _named.Add(new CustomAttributeNamedArgument(x.Key, x.Value));
+        }
+        public Type AttributeType { get { return _c.DeclaringType; } }
+        public virtual ConstructorInfo Constructor { get { return _c; } }
+        public virtual IList<CustomAttributeTypedArgument> ConstructorArguments { get { return _args; } }
+        public virtual IList<CustomAttributeNamedArgument> NamedArguments { get { return _named; } }
+        public static IList<CustomAttributeData> GetCustomAttributes(MemberInfo target) { if (target == null) throw new ArgumentNullException("target"); return target.GetCustomAttributesData(); }
+        public static IList<CustomAttributeData> GetCustomAttributes(Assembly target) { if (target == null) throw new ArgumentNullException("target"); return target.GetCustomAttributesData(); }
+        public static IList<CustomAttributeData> GetCustomAttributes(ParameterInfo target) { if (target == null) throw new ArgumentNullException("target"); return target.GetCustomAttributesData(); }
+        public override string ToString() {
+            StringBuilder b = new StringBuilder("[").Append(_c.DeclaringType.FullName).Append('(');
+            int n = 0;
+            foreach (CustomAttributeTypedArgument a in _args) b.Append(n++ > 0 ? ", " : "").Append(a);
+            foreach (CustomAttributeNamedArgument a in _named) b.Append(n++ > 0 ? ", " : "").Append(a);
+            return b.Append(")]").ToString();
+        }
+    }
+    [Serializable] public struct CustomAttributeTypedArgument {
+        Type _t; object _v;
+        public CustomAttributeTypedArgument(Type argumentType, object value) {
+            if (argumentType == null) throw new ArgumentNullException("argumentType");
+            _t = argumentType; _v = value;
+            Array a = value as Array;
+            if (a != null) { Type e = _t.IsArray ? _t.GetElementType() : a.GetType().GetElementType(); List<CustomAttributeTypedArgument> l = new List<CustomAttributeTypedArgument>(); foreach (object o in a) l.Add(new CustomAttributeTypedArgument(e, o)); _v = new ReadOnlyCollection<CustomAttributeTypedArgument>(l); }
+            else if (value != null && (_t == typeof(object) || value.GetType().IsEnum)) { _t = value is Type ? typeof(Type) : value.GetType(); if (_t.IsEnum) _v = Convert.ChangeType(value, _t.GetEnumUnderlyingType(), CultureInfo.InvariantCulture); }
+        }
+        public CustomAttributeTypedArgument(object value) : this(value.GetType(), value) { }
+        public Type ArgumentType { get { return _t; } }
+        public object Value { get { return _v; } }
+        public override string ToString() { return Say(false); }
+        internal string Say(bool typed) {
+            if (_t == null) return base.ToString();
+            if (_t.IsEnum) return string.Format(CultureInfo.CurrentCulture, typed ? "{0}" : "({1}){0}", _v, _t.FullName);
+            if (_v == null) return string.Format(CultureInfo.CurrentCulture, typed ? "null" : "({0})null", _t.Name);
+            if (_t == typeof(string)) return "\"" + _v + "\"";
+            if (_t == typeof(char)) return "'" + _v + "'";
+            if (_t == typeof(Type)) return "typeof(" + ((Type)_v).FullName + ")";
+            if (_t.IsArray) { IList<CustomAttributeTypedArgument> l = (IList<CustomAttributeTypedArgument>)_v; StringBuilder b = new StringBuilder("new ").Append(_t.GetElementType().FullName).Append('[').Append(l.Count).Append("] { "); for (int i = 0; i < l.Count; i++) b.Append(i > 0 ? ", " : "").Append(l[i].Say(_t.GetElementType() != typeof(object))); return b.Append(" }").ToString(); }
+            return string.Format(CultureInfo.CurrentCulture, typed ? "{0}" : "({1}){0}", _v, _t.Name);
+        }
+        public override int GetHashCode() { return base.GetHashCode(); }
+        public override bool Equals(object obj) { return obj is CustomAttributeTypedArgument && ((CustomAttributeTypedArgument)obj)._t == _t && Equals(((CustomAttributeTypedArgument)obj)._v, _v); }
+        public static bool operator ==(CustomAttributeTypedArgument left, CustomAttributeTypedArgument right) { return left.Equals(right); }
+        public static bool operator !=(CustomAttributeTypedArgument left, CustomAttributeTypedArgument right) { return !left.Equals(right); }
+    }
+    [Serializable] public struct CustomAttributeNamedArgument {
+        MemberInfo _m; CustomAttributeTypedArgument _v;
+        public CustomAttributeNamedArgument(MemberInfo memberInfo, object value) { if (memberInfo == null) throw new ArgumentNullException("memberInfo"); _m = memberInfo; FieldInfo f = memberInfo as FieldInfo; _v = new CustomAttributeTypedArgument(f != null ? f.FieldType : ((PropertyInfo)memberInfo).PropertyType, value); }
+        public CustomAttributeNamedArgument(MemberInfo memberInfo, CustomAttributeTypedArgument typedArgument) { if (memberInfo == null) throw new ArgumentNullException("memberInfo"); _m = memberInfo; _v = typedArgument; }
+        public MemberInfo MemberInfo { get { return _m; } }
+        public CustomAttributeTypedArgument TypedValue { get { return _v; } }
+        public string MemberName { get { return _m.Name; } }
+        public bool IsField { get { return _m is FieldInfo; } }
+        public override string ToString() { return _m == null ? base.ToString() : _m.Name + " = " + _v.Say(_v.ArgumentType != typeof(object)); }
+        public override int GetHashCode() { return base.GetHashCode(); }
+        public override bool Equals(object obj) { return obj is CustomAttributeNamedArgument && ((CustomAttributeNamedArgument)obj)._m == _m && ((CustomAttributeNamedArgument)obj)._v == _v; }
+        public static bool operator ==(CustomAttributeNamedArgument left, CustomAttributeNamedArgument right) { return left.Equals(right); }
+        public static bool operator !=(CustomAttributeNamedArgument left, CustomAttributeNamedArgument right) { return !left.Equals(right); }
+    }
     public static class CustomAttributeExtensions {
+        public static Attribute GetCustomAttribute(this Assembly element, Type attributeType) { return Attribute.GetCustomAttribute(element, attributeType); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this Assembly element) { return Attribute.GetCustomAttributes(element); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this Assembly element, Type attributeType) { return Attribute.GetCustomAttributes(element, attributeType); }
+        public static IEnumerable<T> GetCustomAttributes<T>(this Assembly element) where T : Attribute { return (T[])element.GetCustomAttributes(typeof(T), false); }
+        public static bool IsDefined(this Assembly element, Type attributeType) { return element.IsDefined(attributeType, false); }
+        public static Attribute GetCustomAttribute(this Module element, Type attributeType) { return Attribute.GetCustomAttribute(element, attributeType); }
+        public static T GetCustomAttribute<T>(this Module element) where T : Attribute { return (T)Attribute.GetCustomAttribute(element, typeof(T)); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this Module element) { return Attribute.GetCustomAttributes(element); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this Module element, Type attributeType) { return Attribute.GetCustomAttributes(element, attributeType); }
+        public static IEnumerable<T> GetCustomAttributes<T>(this Module element) where T : Attribute { return (T[])element.GetCustomAttributes(typeof(T), false); }
+        public static bool IsDefined(this Module element, Type attributeType) { return element.IsDefined(attributeType, false); }
+        public static Attribute GetCustomAttribute(this MemberInfo element, Type attributeType, bool inherit) { return Attribute.GetCustomAttribute(element, attributeType, inherit); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this MemberInfo element, bool inherit) { return Attribute.GetCustomAttributes(element, inherit); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this MemberInfo element, Type attributeType) { return Attribute.GetCustomAttributes(element, attributeType); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this MemberInfo element, Type attributeType, bool inherit) { return Attribute.GetCustomAttributes(element, attributeType, inherit); }
+        public static bool IsDefined(this MemberInfo element, Type attributeType, bool inherit) { return element.IsDefined(attributeType, inherit); }
+        public static Attribute GetCustomAttribute(this ParameterInfo element, Type attributeType) { return Attribute.GetCustomAttribute(element, attributeType); }
+        public static Attribute GetCustomAttribute(this ParameterInfo element, Type attributeType, bool inherit) { return Attribute.GetCustomAttribute(element, attributeType, inherit); }
+        public static T GetCustomAttribute<T>(this ParameterInfo element, bool inherit) where T : Attribute { return (T)Attribute.GetCustomAttribute(element, typeof(T), inherit); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this ParameterInfo element) { return Attribute.GetCustomAttributes(element); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this ParameterInfo element, bool inherit) { return Attribute.GetCustomAttributes(element, inherit); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this ParameterInfo element, Type attributeType) { return Attribute.GetCustomAttributes(element, attributeType); }
+        public static IEnumerable<Attribute> GetCustomAttributes(this ParameterInfo element, Type attributeType, bool inherit) { return Attribute.GetCustomAttributes(element, attributeType, inherit); }
+        public static IEnumerable<T> GetCustomAttributes<T>(this ParameterInfo element) where T : Attribute { return (T[])element.GetCustomAttributes(typeof(T), true); }
+        public static IEnumerable<T> GetCustomAttributes<T>(this ParameterInfo element, bool inherit) where T : Attribute { return (T[])element.GetCustomAttributes(typeof(T), inherit); }
+        public static bool IsDefined(this ParameterInfo element, Type attributeType) { return element.IsDefined(attributeType, true); }
+        public static bool IsDefined(this ParameterInfo element, Type attributeType, bool inherit) { return element.IsDefined(attributeType, inherit); }
+
         public static T GetCustomAttribute<T>(this MemberInfo m) where T : Attribute { return GetCustomAttribute<T>(m, true); }
         public static T GetCustomAttribute<T>(this MemberInfo m, bool inherit) where T : Attribute { return (T)Attribute.GetCustomAttribute(m, typeof(T), inherit); }
         public static Attribute GetCustomAttribute(this MemberInfo m, Type t) { return Attribute.GetCustomAttribute(m, t, true); }
@@ -261,6 +377,12 @@ namespace System.Reflection {
     public static class IntrospectionExtensions { public static TypeInfo GetTypeInfo(this Type t) { return (TypeInfo)t; } }
 
     [Serializable] public abstract class MethodBase : MemberInfo {
+        public virtual bool IsSecurityCritical { get { return true; } }
+        public virtual bool IsSecuritySafeCritical { get { return false; } }
+        public virtual bool IsSecurityTransparent { get { return false; } }
+
+        public static bool operator ==(MethodBase left, MethodBase right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
+        public static bool operator !=(MethodBase left, MethodBase right) { return !(left == right); }
         internal int _id; ParameterInfo[] _p;
         static Dictionary<int, MethodBase> _all = new Dictionary<int, MethodBase>();
         internal static MethodBase Of(int id) {
@@ -333,6 +455,8 @@ namespace System.Reflection {
     }
     public sealed class MethodBody { }
     [Serializable] public abstract class ConstructorInfo : MethodBase {
+        public static bool operator ==(ConstructorInfo left, ConstructorInfo right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
+        public static bool operator !=(ConstructorInfo left, ConstructorInfo right) { return !(left == right); }
         public static readonly string ConstructorName = ".ctor", TypeConstructorName = ".cctor";
         public override MemberTypes MemberType { get { return MemberTypes.Constructor; } }
         public object Invoke(object[] parameters) {
@@ -348,6 +472,8 @@ namespace System.Reflection {
     }
     sealed class RuntimeConstructorInfo : ConstructorInfo { }
     [Serializable] public abstract class MethodInfo : MethodBase {
+        public static bool operator ==(MethodInfo left, MethodInfo right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
+        public static bool operator !=(MethodInfo left, MethodInfo right) { return !(left == right); }
         public override MemberTypes MemberType { get { return MemberTypes.Method; } }
         public virtual Type ReturnType { get { return Type.In(N(5), this); } }
         public virtual ParameterInfo ReturnParameter { get { return new ParameterInfo(this, -1, ReturnType); } }
@@ -366,6 +492,13 @@ namespace System.Reflection {
     }
     sealed class RuntimeMethodInfo : MethodInfo { }
     public class ParameterInfo : ICustomAttributeProvider {
+        public IEnumerable<CustomAttributeData> CustomAttributes { get { return GetCustomAttributesData(); } }
+        public virtual IList<CustomAttributeData> GetCustomAttributesData() { return _row == 0 ? new List<CustomAttributeData>() : Values.Data(_m.At, Look.Param << 24 | _row); }
+        public virtual int MetadataToken { get { return Look.Param << 24 | _row; } }
+        public bool IsLcid { get { return (Attributes & ParameterAttributes.Lcid) != 0; } }
+        public virtual Type[] GetRequiredCustomModifiers() { return Type.EmptyTypes; }
+        public virtual Type[] GetOptionalCustomModifiers() { return Type.EmptyTypes; }
+
         MethodBase _m; int _i, _row; Type _t;
         internal ParameterInfo(MethodBase m, int i, Type t) { _m = m; _i = i; _t = t; foreach (int r in Look.Span(m.At, Look.Method, m.N(1), 5, Look.Param)) if (Look.Cell(m.At, Look.Param, r, 1) == i + 1) _row = r; }
         public virtual string Name { get { return _row == 0 ? null : Look.Str(_m.At, Look.Param, _row, 2); } }
@@ -386,6 +519,15 @@ namespace System.Reflection {
         public override string ToString() { return _t.Short() + " " + Name; }
     }
     [Serializable] public abstract class FieldInfo : MemberInfo {
+        public bool IsFamilyAndAssembly { get { return See == FieldAttributes.FamANDAssem; } }
+        public bool IsPinvokeImpl { get { return (Attributes & FieldAttributes.PinvokeImpl) != 0; } }
+        public virtual bool IsSecurityCritical { get { return true; } }
+        public virtual bool IsSecuritySafeCritical { get { return false; } }
+        public virtual bool IsSecurityTransparent { get { return false; } }
+        public virtual Type[] GetOptionalCustomModifiers() { return Type.EmptyTypes; }
+
+        public static bool operator ==(FieldInfo left, FieldInfo right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
+        public static bool operator !=(FieldInfo left, FieldInfo right) { return !(left == right); }
         internal int _t, _row;
         internal override int At { get { return Look.Num(_t, 0); } }
         internal override int Token { get { return Look.Field << 24 | _row; } }
@@ -415,6 +557,8 @@ namespace System.Reflection {
     }
     sealed class RuntimeFieldInfo : FieldInfo { internal RuntimeFieldInfo(int t, int row) { _t = t; _row = row; } }
     [Serializable] public abstract class PropertyInfo : MemberInfo {
+        public static bool operator ==(PropertyInfo left, PropertyInfo right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
+        public static bool operator !=(PropertyInfo left, PropertyInfo right) { return !(left == right); }
         internal int _t, _row; internal MethodInfo _get, _set;
         internal override int At { get { return Look.Num(_t, 0); } }
         internal override int Token { get { return Look.Prop << 24 | _row; } }
@@ -447,6 +591,15 @@ namespace System.Reflection {
     }
     sealed class RuntimePropertyInfo : PropertyInfo { internal RuntimePropertyInfo(int t, int row) { _t = t; _row = row; } }
     public abstract class EventInfo : MemberInfo {
+        public bool IsMulticast { get { return true; } }
+        public bool IsSpecialName { get { return (Attributes & EventAttributes.SpecialName) != 0; } }
+        public virtual MethodInfo RaiseMethod { get { return _raise; } }
+        public MethodInfo GetRaiseMethod(bool nonPublic) { return _raise != null && (nonPublic || _raise.IsPublic) ? _raise : null; }
+        public MethodInfo[] GetOtherMethods() { return new MethodInfo[0]; }
+        public virtual MethodInfo[] GetOtherMethods(bool nonPublic) { return new MethodInfo[0]; }
+
+        public static bool operator ==(EventInfo left, EventInfo right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
+        public static bool operator !=(EventInfo left, EventInfo right) { return !(left == right); }
         internal int _t, _row; internal MethodInfo _add, _remove, _raise;
         internal override int At { get { return Look.Num(_t, 0); } }
         internal override int Token { get { return Look.Event << 24 | _row; } }
@@ -500,6 +653,30 @@ namespace System.Reflection {
         public override string ToString() { return FullName; }
     }
     public class Module : ICustomAttributeProvider {
+        public IEnumerable<CustomAttributeData> CustomAttributes { get { return GetCustomAttributesData(); } }
+        public virtual IList<CustomAttributeData> GetCustomAttributesData() { return Values.Data(_a._id, 1); }
+        public virtual int MetadataToken { get { return 1; } }
+        public virtual int MDStreamVersion { get { return 0x20000; } }
+        public virtual bool IsResource() { return false; }
+        public virtual Type GetType(string className, bool ignoreCase) { return _a.GetType(className, false, ignoreCase); }
+        public virtual Type GetType(string className, bool throwOnError, bool ignoreCase) { return _a.GetType(className, throwOnError, ignoreCase); }
+        public virtual Type[] FindTypes(TypeFilter filter, object filterCriteria) { List<Type> l = new List<Type>(); foreach (Type t in GetTypes()) if (filter == null || filter(t, filterCriteria)) l.Add(t); return l.ToArray(); }
+        // 형 밖에 놓인 메서드와 필드는 첫 형(<Module>)의 것이다
+        Type Outside { get { return Type.Of(Look.TypeAt(_a._id, Look.TypeDef << 24 | 1, 0)); } }
+        const BindingFlags Open = BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance;
+        public FieldInfo GetField(string name) { return GetField(name, Open); }
+        public virtual FieldInfo GetField(string name, BindingFlags bindingAttr) { return Outside.GetField(name, bindingAttr); }
+        public FieldInfo[] GetFields() { return GetFields(Open); }
+        public virtual FieldInfo[] GetFields(BindingFlags bindingFlags) { return Outside.GetFields(bindingFlags); }
+        public MethodInfo GetMethod(string name) { return Outside.GetMethod(name, Open); }
+        public MethodInfo GetMethod(string name, Type[] types) { return Outside.GetMethod(name, Open, null, types, null); }
+        public MethodInfo[] GetMethods() { return GetMethods(Open); }
+        public virtual MethodInfo[] GetMethods(BindingFlags bindingFlags) { return Outside.GetMethods(bindingFlags); }
+        public FieldInfo ResolveField(int metadataToken) { foreach (Type t in GetTypes()) foreach (FieldInfo f in t.GetFields((BindingFlags)62)) if (f.MetadataToken == metadataToken) return f; throw new ArgumentException("Token " + metadataToken.ToString("x8") + " is not a valid FieldInfo token in the scope of module " + Name + "."); }
+        public MemberInfo ResolveMember(int metadataToken) { switch (metadataToken >> 24) { case 1: case 2: case 27: return ResolveType(metadataToken); case 4: return ResolveField(metadataToken); } return ResolveMethod(metadataToken); }
+
+        public static bool operator ==(Module left, Module right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
+        public static bool operator !=(Module left, Module right) { return !(left == right); }
         Assembly _a;
         internal Module(Assembly a) { _a = a; }
         public virtual Assembly Assembly { get { return _a; } }
@@ -518,6 +695,11 @@ namespace System.Reflection {
         public override string ToString() { return ScopeName; }
     }
     [Serializable] public class Assembly : ICustomAttributeProvider {
+        public IEnumerable<CustomAttributeData> CustomAttributes { get { return GetCustomAttributesData(); } }
+        public virtual IList<CustomAttributeData> GetCustomAttributesData() { return Values.Data(_id, Look.Asm << 24 | 1); }
+
+        public static bool operator ==(Assembly left, Assembly right) { return ReferenceEquals(left, null) ? ReferenceEquals(right, null) : left.Equals(right); }
+        public static bool operator !=(Assembly left, Assembly right) { return !(left == right); }
         internal int _id; Module _m;
         static List<Assembly> _all = new List<Assembly>();
         protected Assembly() { }
@@ -616,6 +798,9 @@ namespace System {
                 return _all[id];
             }
         }
+        /// 기본 비교기처럼 사전조차 아직 못 쓰는 곳에서 제네릭 형을 채우고 만든다. 생성자가 하는 일이 없는 형에만 쓴다.
+        internal static Type Fill(Type d, Type a) { return Of(Look.Make(0, d.N(0), d.N(1), new[] { a._id })); }
+        internal static object Bare(Type d, Type a) { return RuntimeHelpers.GetUninitializedObject(Fill(d, a)); }
         internal int N(int what) { return Look.Num(_id, what); }
         internal int Shape { get { return N(3); } }
         internal static int[] Ids(Type[] t) { int[] r = new int[t.Length]; for (int i = 0; i < r.Length; i++) { if (t[i] == null) throw new ArgumentNullException(); r[i] = t[i]._id; } return r; }
@@ -751,7 +936,7 @@ namespace System {
         public virtual MethodBase DeclaringMethod { get { return null; } }
         public virtual Type BaseType { get { int s = Shape; if (s == Iface || s == Ptr || s == Ref) return null; if (s == Sz || s == Md) return typeof(Array); return Of(N(2)); } }
         public virtual Type UnderlyingSystemType { get { return this; } }
-        public TypeAttributes Attributes { get { return Shape == Sz || Shape == Md ? TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.Serializable : (TypeAttributes)N(6); } }
+        public TypeAttributes Attributes { get { return Shape == Ptr || Shape == Ref ? TypeAttributes.Public : Shape == Sz || Shape == Md ? TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.Serializable : (TypeAttributes)N(6); } }
         TypeAttributes See { get { return Attributes & TypeAttributes.VisibilityMask; } }
         public bool IsPublic { get { return See == TypeAttributes.Public; } }
         public bool IsNotPublic { get { return See == TypeAttributes.NotPublic; } }

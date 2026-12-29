@@ -547,6 +547,11 @@ namespace System {
     public ref struct RuntimeArgumentHandle { IntPtr _v; }
     public ref struct ArgIterator { IntPtr _v; }
     [Serializable] public struct RuntimeTypeHandle {
+        public static bool operator ==(RuntimeTypeHandle left, object right) { return left.Equals(right); }
+        public static bool operator !=(RuntimeTypeHandle left, object right) { return !left.Equals(right); }
+        public static bool operator ==(object left, RuntimeTypeHandle right) { return right.Equals(left); }
+        public static bool operator !=(object left, RuntimeTypeHandle right) { return !right.Equals(left); }
+
         internal IntPtr _v;
         public IntPtr Value { get { return _v; } }
         public override bool Equals(object o) { return o is RuntimeTypeHandle && ((RuntimeTypeHandle)o)._v == _v; }
@@ -554,11 +559,23 @@ namespace System {
         public override int GetHashCode() { return (int)_v; }
     }
     [Serializable] public struct RuntimeMethodHandle {
+        public bool Equals(RuntimeMethodHandle handle) { return handle._v == _v; }
+        public override bool Equals(object obj) { return obj is RuntimeMethodHandle && ((RuntimeMethodHandle)obj)._v == _v; }
+        public override int GetHashCode() { return (int)_v; }
+        public static bool operator ==(RuntimeMethodHandle left, RuntimeMethodHandle right) { return left._v == right._v; }
+        public static bool operator !=(RuntimeMethodHandle left, RuntimeMethodHandle right) { return left._v != right._v; }
+
         internal IntPtr _v;
         public IntPtr Value { get { return _v; } }
         public IntPtr GetFunctionPointer() { return _v; }
     }
-    [Serializable] public struct RuntimeFieldHandle { internal IntPtr _v; public IntPtr Value { get { return _v; } } }
+    [Serializable] public struct RuntimeFieldHandle {
+        public bool Equals(RuntimeFieldHandle handle) { return handle._v == _v; }
+        public override bool Equals(object obj) { return obj is RuntimeFieldHandle && ((RuntimeFieldHandle)obj)._v == _v; }
+        public override int GetHashCode() { return (int)_v; }
+        public static bool operator ==(RuntimeFieldHandle left, RuntimeFieldHandle right) { return left._v == right._v; }
+        public static bool operator !=(RuntimeFieldHandle left, RuntimeFieldHandle right) { return left._v != right._v; }
+ internal IntPtr _v; public IntPtr Value { get { return _v; } } }
     public class MarshalByRefObject {
         public virtual object InitializeLifetimeService() { return null; }
         public object GetLifetimeService() { return null; }

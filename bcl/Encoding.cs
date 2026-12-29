@@ -13,7 +13,7 @@ namespace System.Text {
         public static Encoding Unicode { get { return _uni ?? (_uni = new UnicodeEncoding(false, true)); } }
         public static Encoding BigEndianUnicode { get { return _be ?? (_be = new UnicodeEncoding(true, true)); } }
         public static Encoding UTF32 { get { return _u32 ?? (_u32 = new UTF32Encoding(false, true)); } }
-        public static Encoding UTF7 { get { return _u7 ?? (_u7 = new CodePage_(65000)); } }
+        public static Encoding UTF7 { get { return _u7 ?? (_u7 = new UTF7Encoding()); } }
         public static Encoding ASCII { get { return _ascii ?? (_ascii = new ASCIIEncoding()); } }
         [DllImport("kernel32")] static extern int GetACP();
         public static Encoding Default { get { return _def ?? (_def = GetEncoding(GetACP())); } }
@@ -59,12 +59,35 @@ namespace System.Text {
         internal virtual Encoding Bare() { return this; }
         internal bool Throws { get { return _ef is EncoderExceptionFallback; } }
         internal bool ThrowsBack { get { return _df is DecoderExceptionFallback; } }
-        internal Exception NoByte(int c, int at) { return new EncoderFallbackException("Unable to translate Unicode character \\u" + c.ToString("X4") + " at index " + at + " to specified code page."); }
+        internal Exception NoByte(int c, int at) { return new EncoderFallbackException("Unable to translate Unicode character \\u" + c.ToString("X4") + " at index " + at + " to specified code page.", (char)c, at); }
+
+        /// 못 바꾸는 글자 대신 쓰라고 정해 준 글. 정해 주지 않았으면 null이고 인코딩마다 제 것을 쓴다
+        internal string Sub { get { return _ef == EncoderFallback.ReplacementFallback || !(_ef is EncoderReplacementFallback) ? null : ((EncoderReplacementFallback)_ef).DefaultString; } }
+        internal string SubBack { get { return _df == DecoderFallback.ReplacementFallback || !(_df is DecoderReplacementFallback) ? null : ((DecoderReplacementFallback)_df).DefaultString; } }
+        /// 대신 쓰는 글을 바이트로 적고 길이를 돌려준다
+        internal int Put(string r, byte* to) { fixed (char* p = r) return Out(p, r.Length, to, null, true); }
+        internal static int Put(string r, char* to) { if (to != null) for (int i = 0; i < r.Length; i++) to[i] = r[i]; return r.Length; }
+        internal Exception NoChar(byte* s, int n, int at) {
+            string t = ""; byte[] b = new byte[n];
+            for (int i = 0; i < n; i++) { b[i] = s[i]; t += "[" + b[i].ToString("X2") + "]"; }
+            return new DecoderFallbackException("Unable to translate bytes " + t + " at index " + at + " from specified code page to Unicode.", b, at);
+        }
 
         /// 글자를 바이트로. to가 null이면 세기만 한다. keep이 있으면 반쪽 글자를 다음까지 들고 있는다
-        internal abstract int Out(char* s, int n, byte* to, Half keep, bool flush);
+        internal virtual int Out(char* s, int n, byte* to, Half keep, bool flush) {
+            // 프로그램이 직접 만든 인코딩은 배열을 받는 것만 갖추면 된다
+            char[] c = new char[n]; for (int i = 0; i < n; i++) c[i] = s[i];
+            if (to == null) return GetByteCount(c, 0, n);
+            byte[] b = GetBytes(c, 0, n); for (int i = 0; i < b.Length; i++) to[i] = b[i];
+            return b.Length;
+        }
         /// 바이트를 글자로
-        internal abstract int In(byte* s, int n, char* to, Half keep, bool flush);
+        internal virtual int In(byte* s, int n, char* to, Half keep, bool flush) {
+            byte[] b = new byte[n]; for (int i = 0; i < n; i++) b[i] = s[i];
+            if (to == null) return GetCharCount(b, 0, n);
+            char[] c = new char[GetCharCount(b, 0, n)]; int m = GetChars(b, 0, n, c, 0); for (int i = 0; i < m; i++) to[i] = c[i];
+            return m;
+        }
         internal sealed class Half { public char high; public byte[] left = new byte[8]; public int n; public bool Any { get { return n > 0 || high != 0; } } }
 
         static void Range(Array a, string name, int i, int n) {
@@ -124,8 +147,8 @@ namespace System.Text {
     [Serializable] public abstract class DecoderFallback { static readonly DecoderFallback _r = new DecoderReplacementFallback(), _e = new DecoderExceptionFallback(); public static DecoderFallback ReplacementFallback { get { return _r; } } public static DecoderFallback ExceptionFallback { get { return _e; } } }
     [Serializable] public sealed class DecoderReplacementFallback : DecoderFallback { string _s; public DecoderReplacementFallback() : this("?") { } public DecoderReplacementFallback(string replacement) { _s = replacement; } public string DefaultString { get { return _s; } } }
     [Serializable] public sealed class DecoderExceptionFallback : DecoderFallback { }
-    [Serializable] public sealed class DecoderFallbackException : ArgumentException { public DecoderFallbackException() { } public DecoderFallbackException(string message) : base(message) { } }
-    [Serializable] public sealed class EncoderFallbackException : ArgumentException { public EncoderFallbackException() { } public EncoderFallbackException(string message) : base(message) { } }
+    [Serializable] public sealed class DecoderFallbackException : ArgumentException { byte[] _b; int _i; public DecoderFallbackException(string message, Exception innerException) : base(message, innerException) { } public DecoderFallbackException(string message, byte[] bytesUnknown, int index) : base(message) { _b = bytesUnknown; _i = index; } public byte[] BytesUnknown { get { return _b; } } public int Index { get { return _i; } } public DecoderFallbackException() { } public DecoderFallbackException(string message) : base(message) { } }
+    [Serializable] public sealed class EncoderFallbackException : ArgumentException { char _c; int _i; public EncoderFallbackException(string message, Exception innerException) : base(message, innerException) { } internal EncoderFallbackException(string message, char c, int i) : base(message) { _c = c; _i = i; } public char CharUnknown { get { return _c; } } public int Index { get { return _i; } } public bool IsUnknownSurrogate() { return false; } public EncoderFallbackException() { } public EncoderFallbackException(string message) : base(message) { } }
     [Serializable] public unsafe class Decoder {
         Encoding _e; Encoding.Half _h = new Encoding.Half();
         protected Decoder() { }
@@ -163,18 +186,19 @@ namespace System.Text {
         internal override int Out(char* s, int n, byte* to, Half keep, bool flush) {
             int k = 0, i = 0;
             char high = keep == null ? '\0' : keep.high;
+            string sub = Sub;
             while (i < n || high != 0) {
                 int c;
                 if (high != 0) {
                     if (i >= n && !flush) break;
                     if (i < n && char.IsLowSurrogate(s[i])) c = char.ConvertToUtf32(high, s[i++]);
-                    else { if (Throws) throw NoByte(high, i - 1); c = 0xfffd; }
+                    else { if (Throws) throw NoByte(high, i - 1); if (sub != null) { k += Put(sub, to == null ? null : to + k); high = '\0'; continue; } c = 0xfffd; }
                     high = '\0';
                 }
                 else {
                     c = s[i++];
                     if (c >= 0xd800 && c < 0xdc00) { high = (char)c; continue; }
-                    if (c >= 0xdc00 && c < 0xe000) { if (Throws) throw NoByte(c, i - 1); c = 0xfffd; }
+                    if (c >= 0xdc00 && c < 0xe000) { if (Throws) throw NoByte(c, i - 1); if (sub != null) { k += Put(sub, to == null ? null : to + k); continue; } c = 0xfffd; }
                 }
                 if (to == null) { k += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; continue; }
                 if (c < 0x80) to[k++] = (byte)c;
@@ -193,6 +217,7 @@ namespace System.Text {
         }
         internal override int In(byte* s, int n, char* to, Half keep, bool flush) {
             // 앞에서 남은 바이트가 있으면 이어 붙인 것처럼 읽는다
+            string sub = SubBack;
             int k = 0, i = 0, had = keep == null ? 0 : keep.n, all = had + n;
             while (i < all) {
                 int b = i < had ? keep.left[i] : s[i - had], c = b, len = 1;
@@ -203,10 +228,14 @@ namespace System.Text {
                         if (i + len >= all) { if (flush) { c = -1; break; } goto Partial; }
                         int j = i + len, d = j < had ? keep.left[j] : s[j - had], lo = 0x80, hi = 0xbf;
                         if (len == 1) { if (b == 0xe0) lo = 0xa0; if (b == 0xf0) lo = 0x90; if (b == 0xed) hi = 0x9f; if (b == 0xf4) hi = 0x8f; }
-                        if (d < lo || d > hi) { c = -1; break; }
+                        if (d < lo || d > hi) { if (d >= 0x80 && d < 0xc0) len++; c = -1; break; } // 이어지는 바이트이긴 하지만 값이 틀린 것은 앞의 것과 한 덩어리로 버린다
                         c = c << 6 | d & 63;
                     }
-                    if (c < 0) { if (ThrowsBack) throw new DecoderFallbackException("Unable to translate bytes [" + b.ToString("X2") + "] at index " + i + " from specified code page to Unicode."); c = 0xfffd; }
+                    if (c < 0) {
+                        if (ThrowsBack) { byte* bad = stackalloc byte[4]; for (int j = 0; j < len; j++) bad[j] = i + j < had ? keep.left[i + j] : s[i + j - had]; throw NoChar(bad, len, i); }
+                        if (sub != null) { k += Put(sub, to == null ? null : to + k); i += len; continue; }
+                        c = 0xfffd;
+                    }
                 }
                 i += len;
                 if (c >= 0x10000) { if (to != null) { to[k] = (char)((c - 0x10000 >> 10) + 0xd800); to[k + 1] = (char)((c & 1023) + 0xdc00); } k += 2; }
@@ -224,7 +253,7 @@ namespace System.Text {
         bool _big, _bom;
         public UnicodeEncoding() : this(false, true) { }
         public UnicodeEncoding(bool bigEndian, bool byteOrderMark) : base(bigEndian ? 1201 : 1200) { _big = bigEndian; _bom = byteOrderMark; }
-        public UnicodeEncoding(bool bigEndian, bool byteOrderMark, bool throwOnInvalidBytes) : this(bigEndian, byteOrderMark) { }
+        public UnicodeEncoding(bool bigEndian, bool byteOrderMark, bool throwOnInvalidBytes) : this(bigEndian, byteOrderMark) { if (throwOnInvalidBytes) { EncoderFallback = EncoderFallback.ExceptionFallback; DecoderFallback = DecoderFallback.ExceptionFallback; } }
         public override byte[] GetPreamble() { return !_bom ? new byte[0] : _big ? new byte[] { 0xfe, 0xff } : new byte[] { 0xff, 0xfe }; }
         internal override Encoding Bare() { return new UnicodeEncoding(_big, false); }
         public override int GetMaxByteCount(int charCount) { return (charCount + 1) * 2; }
@@ -234,7 +263,7 @@ namespace System.Text {
                 for (int i = 0; i < n; i++) {
                     char c = s[i];
                     // 짝 없는 반쪽 글자는 물음표 마름모가 된다. 조각내 쓰는 중이면 짝이 다른 조각에 있을 수 있어 그냥 둔다
-                    if (keep == null && (char.IsHighSurrogate(c) && !(i + 1 < n && char.IsLowSurrogate(s[i + 1])) || char.IsLowSurrogate(c) && !(i > 0 && char.IsHighSurrogate(s[i - 1])))) c = '\ufffd';
+                    if (keep == null && (char.IsHighSurrogate(c) && !(i + 1 < n && char.IsLowSurrogate(s[i + 1])) || char.IsLowSurrogate(c) && !(i > 0 && char.IsHighSurrogate(s[i - 1])))) { if (Throws) throw NoByte(c, i); c = '\ufffd'; }
                     to[2 * i] = (byte)(_big ? c >> 8 : c); to[2 * i + 1] = (byte)(_big ? c : c >> 8);
                 }
             return 2 * n;
@@ -243,9 +272,9 @@ namespace System.Text {
             int k = 0, i = 0;
             if (keep != null && keep.n > 0 && n > 0) { if (to != null) to[0] = Pair(keep.left[0], s[0]); k = i = 1; keep.n = 0; }
             for (; i + 1 < n; i += 2) { if (to != null) to[k] = Pair(s[i], s[i + 1]); k++; }
-            if (i < n) { if (keep != null && !flush) { keep.left[0] = s[i]; keep.n = 1; } else { if (to != null) to[k] = '\ufffd'; k++; } }
+            if (i < n) { if (keep != null && !flush) { keep.left[0] = s[i]; keep.n = 1; } else { if (ThrowsBack) throw NoChar(s + i, 1, i); if (to != null) to[k] = '\ufffd'; k++; } }
             if (to != null && keep == null)
-                for (int j = 0; j < k; j++) { if (char.IsHighSurrogate(to[j]) && j + 1 < k && char.IsLowSurrogate(to[j + 1])) j++; else if (char.IsSurrogate(to[j])) to[j] = '\ufffd'; }
+                for (int j = 0; j < k; j++) { if (char.IsHighSurrogate(to[j]) && j + 1 < k && char.IsLowSurrogate(to[j + 1])) j++; else if (char.IsSurrogate(to[j])) { if (ThrowsBack) throw NoChar(s + 2 * j, 2, 2 * j); to[j] = '\ufffd'; } }
             return k;
         }
         char Pair(byte a, byte b) { return (char)(_big ? a << 8 | b : a | b << 8); }
@@ -253,6 +282,7 @@ namespace System.Text {
     [Serializable] public unsafe sealed class UTF32Encoding : Encoding {
         bool _big, _bom;
         public UTF32Encoding() : this(false, true) { }
+        public UTF32Encoding(bool bigEndian, bool byteOrderMark, bool throwOnInvalidCharacters) : this(bigEndian, byteOrderMark) { if (throwOnInvalidCharacters) { EncoderFallback = EncoderFallback.ExceptionFallback; DecoderFallback = DecoderFallback.ExceptionFallback; } }
         public UTF32Encoding(bool bigEndian, bool byteOrderMark) : base(bigEndian ? 12001 : 12000) { _big = bigEndian; _bom = byteOrderMark; }
         public override byte[] GetPreamble() { return !_bom ? new byte[0] : _big ? new byte[] { 0, 0, 0xfe, 0xff } : new byte[] { 0xff, 0xfe, 0, 0 }; }
         internal override Encoding Bare() { return new UTF32Encoding(_big, false); }
@@ -262,7 +292,7 @@ namespace System.Text {
             int k = 0;
             for (int i = 0; i < n; i++, k += 4) {
                 int c = s[i];
-                if (char.IsHighSurrogate(s[i]) && i + 1 < n && char.IsLowSurrogate(s[i + 1])) { c = char.ConvertToUtf32(s[i], s[i + 1]); i++; } else if (char.IsSurrogate(s[i])) c = 0xfffd;
+                if (char.IsHighSurrogate(s[i]) && i + 1 < n && char.IsLowSurrogate(s[i + 1])) { c = char.ConvertToUtf32(s[i], s[i + 1]); i++; } else if (char.IsSurrogate(s[i])) { if (Throws) throw NoByte(c, i); c = 0xfffd; }
                 if (to != null) for (int j = 0; j < 4; j++) to[k + j] = (byte)(c >> (_big ? 24 - 8 * j : 8 * j));
             }
             return k;
@@ -272,7 +302,7 @@ namespace System.Text {
             for (int i = 0; i < n; i += 4) {
                 int c = 0;
                 if (i + 4 > n) c = 0xfffd; else for (int j = 0; j < 4; j++) c |= s[i + j] << (_big ? 24 - 8 * j : 8 * j);
-                if ((uint)c > 0x10ffff || c >= 0xd800 && c < 0xe000) c = 0xfffd;
+                if (i + 4 > n || (uint)c > 0x10ffff || c >= 0xd800 && c < 0xe000) { if (ThrowsBack) throw NoChar(s + i, Math.Min(4, n - i), i); c = 0xfffd; }
                 if (c >= 0x10000) { if (to != null) { to[k] = (char)((c - 0x10000 >> 10) + 0xd800); to[k + 1] = (char)((c & 1023) + 0xdc00); } k += 2; } else { if (to != null) to[k] = (char)c; k++; }
             }
             return k;
@@ -283,8 +313,81 @@ namespace System.Text {
         public override bool IsSingleByte { get { return true; } }
         public override int GetMaxByteCount(int charCount) { return charCount + 1; }
         public override int GetMaxCharCount(int byteCount) { return byteCount; }
-        internal override int Out(char* s, int n, byte* to, Half keep, bool flush) { for (int i = 0; i < n; i++) { if (s[i] > 127 && Throws) throw NoByte(s[i], i); if (to != null) to[i] = s[i] > 127 ? (byte)'?' : (byte)s[i]; } return n; }
-        internal override int In(byte* s, int n, char* to, Half keep, bool flush) { if (to != null) for (int i = 0; i < n; i++) to[i] = s[i] > 127 ? '?' : (char)s[i]; return n; }
+        internal override int Out(char* s, int n, byte* to, Half keep, bool flush) {
+            int k = 0;
+            for (int i = 0; i < n; i++) {
+                if (s[i] > 127) { if (Throws) throw NoByte(s[i], i); if (Sub != null) { k += Put(Sub, to == null ? null : to + k); continue; } }
+                if (to != null) to[k] = s[i] > 127 ? (byte)'?' : (byte)s[i];
+                k++;
+            }
+            return k;
+        }
+        internal override int In(byte* s, int n, char* to, Half keep, bool flush) {
+            int k = 0;
+            for (int i = 0; i < n; i++) {
+                if (s[i] > 127) { if (ThrowsBack) throw NoChar(s + i, 1, i); if (SubBack != null) { k += Put(SubBack, to == null ? null : to + k); continue; } }
+                if (to != null) to[k] = s[i] > 127 ? '?' : (char)s[i];
+                k++;
+            }
+            return k;
+        }
+    }
+    /// 메일에서 쓰던 7비트 인코딩. 아스키가 아닌 글자는 +와 - 사이에 base64로 적는다.
+    [Serializable] public unsafe class UTF7Encoding : Encoding {
+        const string Digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", Plain = "\t\n\r '(),-./:?", More = "!\"#$%&*;<=>@[]^_`{|}";
+        bool _more;
+        public UTF7Encoding() : this(false) { }
+        public UTF7Encoding(bool allowOptionals) : base(65000) { _more = allowOptionals; }
+        public override int GetMaxByteCount(int charCount) { return charCount * 3 + 2; }
+        public override int GetMaxCharCount(int byteCount) { return byteCount == 0 ? 1 : byteCount; }
+        bool Direct(char c) { return c < 128 && (c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || Plain.IndexOf(c) >= 0 || _more && More.IndexOf(c) >= 0); }
+        internal override int Out(char* s, int n, byte* to, Half keep, bool flush) {
+            int k = 0, bits = -1, v = 0; // bits가 -1이면 base64 밖이다
+            for (int i = 0; i < n; i++) {
+                char c = s[i];
+                if (Direct(c)) {
+                    if (bits >= 0) {
+                        if (bits > 0) { if (to != null) to[k] = (byte)Digits[v << 6 - bits & 63]; k++; }
+                        if (Digits.IndexOf(c) >= 0 || c == '-') { if (to != null) to[k] = (byte)'-'; k++; }
+                        bits = -1; v = 0;
+                    }
+                    if (to != null) to[k] = (byte)c;
+                    k++;
+                    continue;
+                }
+                if (bits < 0 && c == '+') { if (to != null) { to[k] = (byte)'+'; to[k + 1] = (byte)'-'; } k += 2; continue; }
+                if (bits < 0) { if (to != null) to[k] = (byte)'+'; k++; bits = 0; }
+                v = v << 16 | c; bits += 16;
+                while (bits >= 6) { bits -= 6; if (to != null) to[k] = (byte)Digits[v >> bits & 63]; k++; }
+                v &= 63;
+            }
+            if (bits >= 0) {
+                if (bits > 0) { if (to != null) to[k] = (byte)Digits[v << 6 - bits & 63]; k++; }
+                if (to != null) to[k] = (byte)'-';
+                k++;
+            }
+            return k;
+        }
+        internal override int In(byte* s, int n, char* to, Half keep, bool flush) {
+            int k = 0, bits = -1, v = 0; bool first = false;
+            for (int i = 0; i < n; i++) {
+                char c = (char)s[i];
+                if (bits >= 0) {
+                    int d = c < 128 ? Digits.IndexOf(c) : -1;
+                    if (d >= 0) {
+                        first = false; v = v << 6 | d; bits += 6;
+                        if (bits >= 16) { bits -= 16; if (to != null) to[k] = (char)(v >> bits); k++; v &= (1 << bits) - 1; }
+                        continue;
+                    }
+                    bits = -1; v = 0;
+                    if (c == '-') { if (first) { if (to != null) to[k] = '+'; k++; } continue; }
+                }
+                else if (c == '+') { bits = 0; first = true; continue; }
+                if (to != null) to[k] = c;
+                k++;
+            }
+            return k;
+        }
     }
     /// 그 밖의 코드 페이지. 표는 가짜 PC의 kernel32에 있다
     [Serializable] unsafe class CodePage_ : Encoding {
@@ -297,7 +400,19 @@ namespace System.Text {
         public override bool IsSingleByte { get { return !_two && CodePage != 65000; } }
         public override int GetMaxByteCount(int charCount) { return (charCount + 1) * (_two ? 2 : 1); }
         public override int GetMaxCharCount(int byteCount) { return byteCount; }
-        internal override int Out(char* s, int n, byte* to, Half keep, bool flush) { return n == 0 ? 0 : WideCharToMultiByte(CodePage, 0, s, n, to, to == null ? 0 : n * 8, IntPtr.Zero, IntPtr.Zero); }
+        internal override int Out(char* s, int n, byte* to, Half keep, bool flush) {
+            if (n > 0 && (Throws || Sub != null)) {
+                // 못 바꾸는 글자를 알아내려면 한 글자씩 물어야 한다
+                int k = 0, no;
+                for (int i = 0; i < n; i++) {
+                    int m = WideCharToMultiByte(CodePage, 0x400, s + i, 1, to == null ? null : to + k, to == null ? 0 : 8, IntPtr.Zero, (IntPtr)(&no));
+                    if (no != 0) { if (Throws) throw NoByte(s[i], i); m = Put(Sub, to == null ? null : to + k); }
+                    k += m;
+                }
+                return k;
+            }
+            return n == 0 ? 0 : WideCharToMultiByte(CodePage, 0, s, n, to, to == null ? 0 : n * 8, IntPtr.Zero, IntPtr.Zero);
+        }
         internal override int In(byte* s, int n, char* to, Half keep, bool flush) {
             if (n == 0) return 0;
             int k = 0;

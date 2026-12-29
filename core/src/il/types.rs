@@ -127,6 +127,10 @@ impl Method {
     pub fn virt(&self) -> bool {
         self.flags & 0x40 != 0
     }
+    /// 대리자 부르기. 같은 대리자의 BeginInvoke와 EndInvoke는 보통 메서드처럼 부른다
+    pub fn is_invoke(&self) -> bool {
+        self.impl_flags & 3 == 3 && &*self.name == "Invoke"
+    }
     pub fn hollow(&self) -> bool {
         self.flags & 0x400 != 0
     }
@@ -163,7 +167,7 @@ known! {
     object "System.Object" void "System.Void" boolean "System.Boolean" char "System.Char" i1 "System.SByte" u1 "System.Byte" i2 "System.Int16" u2 "System.UInt16"
     i4 "System.Int32" u4 "System.UInt32" i8 "System.Int64" u8 "System.UInt64" r4 "System.Single" r8 "System.Double" string "System.String" nat "System.IntPtr" unat "System.UIntPtr"
     value "System.ValueType" enumt "System.Enum" array "System.Array" array_of "System.ArrayOf`1" delegate "System.Delegate" multicast "System.MulticastDelegate" nullable "System.Nullable`1"
-    exception "System.Exception" typedref "System.TypedReference" rt "Zh.Rt" type_ "System.RuntimeType" decimal "System.Decimal" builder "System.Text.StringBuilder"
+    exception "System.Exception" typedref "System.TypedReference" rt "Zh.Rt" type_ "System.RuntimeType" decimal "System.Decimal" builder "System.Text.StringBuilder" later "System.Runtime.Remoting.Messaging.AsyncResult"
     type_handle "System.RuntimeTypeHandle" method_handle "System.RuntimeMethodHandle" field_handle "System.RuntimeFieldHandle" guid "System.Guid" handle "System.Runtime.InteropServices.SafeHandle"
 }
 
@@ -187,6 +191,8 @@ pub struct Types {
     pub locals: u32,
     /// 정적 칸을 가진 형들
     pub rooted: Vec<Tid>,
+    /// 정적 생성자가 어디까지 돌았나(call.rs의 DONE, BROKEN). 다 끝난 형은 다시 묻지 않게 옮긴다
+    pub ready: Vec<u32>,
 }
 
 impl Types {
@@ -195,6 +201,21 @@ impl Types {
     }
     pub fn m(&self, m: Mid) -> &Method {
         &self.methods[m as usize]
+    }
+    pub fn nullable(&self, t: Tid) -> bool {
+        let (t, n) = (self.t(t), self.t(self.known.nullable));
+        t.row == n.row && t.asm == n.asm && t.rep == Rep::Vt && !t.args.is_empty()
+    }
+    /// 이미 따져 본 형 바꾸기의 답
+    pub fn fast(&self, have: Tid, want: Tid) -> Option<bool> {
+        if want == self.known.object && self.t(have).rep != Rep::Ptr {
+            return Some(true);
+        }
+        self.casts.get(&(have, want)).copied()
+    }
+    /// 이미 찾아 본 가상 메서드
+    pub fn known_target(&self, t: Tid, m: Mid) -> Option<Mid> {
+        if self.m(m).virt() { self.impls.get(&(t, m)).copied().flatten() } else { Some(m) }
     }
     pub fn meta(&self, a: u32) -> Rc<Asm> {
         self.asms[a as usize].clone()
@@ -513,38 +534,23 @@ impl Types {
                 fields.push(fd); // 제네릭의 원형. 실제로 만들어지는 일은 없다
                 continue;
             }
-            let rep = self.t(ty).rep;
-            let (len, al) = if flags & 0x10 == 0 && ty == id { (self.rep_size(rep), self.rep_size(rep)) } else { self.room(ty)? };
-            let put = |refs: &mut Vec<u32>, off: u32, s: &Types| match rep {
-                Rep::Obj => refs.push(off),
-                Rep::Vt => refs.extend(s.t(ty).refs.iter().map(|r| off + r)),
-                _ => {}
-            };
             if flags & 0x10 != 0 {
-                if flags & 0x100 != 0 {
-                    fd.off = a.base + a.m.find(FIELDRVA, 1, f).next().map_or(0, |r| a.m.get(FIELDRVA, r, 0));
-                } else if self.attribute(t.asm, FIELD, f, "System.ThreadStaticAttribute").is_some() {
-                    self.locals += 1;
-                    fd.local = Some(self.locals - 1);
-                } else {
-                    at_static = at_static.next_multiple_of(al.max(4));
-                    fd.off = at_static;
-                    put(&mut n.static_refs, fd.off, self);
-                    at_static += len.max(1);
-                }
-            } else {
-                let al = al.min(pack).max(1);
-                fd.off = if t.flags & 0x18 == 0x10 { a.m.find(FIELDLAYOUT, 1, f).next().map_or(0, |r| a.m.get(FIELDLAYOUT, r, 0)) + start } else { top.next_multiple_of(al) };
-                put(&mut refs, fd.off, self);
-                top = top.max(fd.off + len);
-                size = size.max(top);
-                align = align.max(al);
-                plain &= match rep {
-                    Rep::Obj => false,
-                    Rep::Vt => self.t(ty).plain,
-                    _ => ty != self.known.boolean && ty != self.known.char,
-                };
+                fields.push(fd); // 정적 필드의 자리는 아래에서
+                continue;
             }
+            let rep = self.t(ty).rep;
+            let (len, al) = if ty == id { (self.rep_size(rep), self.rep_size(rep)) } else { self.room(ty)? };
+            let al = al.min(pack).max(1);
+            fd.off = if t.flags & 0x18 == 0x10 { a.m.find(FIELDLAYOUT, 1, f).next().map_or(0, |r| a.m.get(FIELDLAYOUT, r, 0)) + start } else { top.next_multiple_of(al) };
+            self.refs_at(ty, fd.off, &mut refs);
+            top = top.max(fd.off + len);
+            size = size.max(top);
+            align = align.max(al);
+            plain &= match rep {
+                Rep::Obj => false,
+                Rep::Vt => self.t(ty).plain,
+                _ => ty != self.known.boolean && ty != self.known.char,
+            };
             fields.push(fd);
         }
         if let Some(l) = layout {
@@ -552,6 +558,25 @@ impl Types {
         }
         if !class {
             size = if size == 0 { 1 } else { size.next_multiple_of(align) };
+        }
+        (n.size, n.align, n.refs, n.plain, n.fields) = (size, align, Rc::new(refs), plain && t.flags & 0x18 != 0, fields.clone());
+        // 구조체가 자기 형의 정적 필드를 갖는 일이 흔하다(Guid.Empty). 크기부터 정해 두고 정적 필드를 본다
+        self.settled(id, n.clone());
+        for f in &mut fields {
+            if f.flags & 0x50 != 0x10 || matches!(self.t(f.ty).shape, Shape::Var(..)) {
+                continue;
+            }
+            if f.flags & 0x100 != 0 {
+                f.off = a.base + a.m.find(FIELDRVA, 1, f.row).next().map_or(0, |r| a.m.get(FIELDRVA, r, 0));
+            } else if self.attribute(t.asm, FIELD, f.row, "System.ThreadStaticAttribute").is_some() {
+                self.locals += 1;
+                f.local = Some(self.locals - 1);
+            } else {
+                let (len, al) = self.room(f.ty)?;
+                f.off = at_static.next_multiple_of(al.max(4));
+                self.refs_at(f.ty, f.off, &mut n.static_refs);
+                at_static = f.off + len.max(1);
+            }
         }
         if at_static > 0 {
             self.arena = self.arena.next_multiple_of(8);
@@ -565,12 +590,23 @@ impl Types {
             }
             self.rooted.push(id);
         }
-        (n.size, n.align, n.refs, n.plain, n.fields) = (size, align, Rc::new(refs), plain && t.flags & 0x18 != 0, fields);
-        // 필드를 살피는 동안 wire가 먼저 끝났을 수도 있다
+        n.fields = fields;
+        self.settled(id, n);
+        Ok(())
+    }
+    /// 자리를 정한 형을 표에 넣는다. 필드를 살피는 동안 wire가 먼저 끝났을 수도 있다.
+    fn settled(&mut self, id: Tid, mut n: Type) {
         let now = self.t(id);
         (n.wired, n.vtable, n.ifaces, n.cctor, n.finalizer) = (now.wired, now.vtable.clone(), now.ifaces.clone(), now.cctor, now.finalizer);
         self.types[id as usize] = Rc::new(n);
-        Ok(())
+    }
+    /// 형 ty의 값이 off에 있을 때 그 안의 참조들
+    fn refs_at(&self, ty: Tid, off: u32, refs: &mut Vec<u32>) {
+        match self.t(ty).rep {
+            Rep::Obj => refs.push(off),
+            Rep::Vt => refs.extend(self.t(ty).refs.iter().map(|r| off + r)),
+            _ => {}
+        }
     }
 
     // ---- 메서드 ----
@@ -587,6 +623,19 @@ impl Types {
         let (_, generic, ret, params) = self.method_sig(t.asm, &mut b, Gen { t: &t.args, m: inst })?;
         let m = Method { ty, asm: t.asm, row, inst: inst.to_vec(), name: a.m.str(METHOD, row, 3).into(), flags: a.m.get(METHOD, row, 2), impl_flags: a.m.get(METHOD, row, 1), params, ret, generic, slot: None, body: None };
         self.methods.push(Rc::new(m));
+        let id = self.methods.len() as Mid - 1;
+        self.mkeys.insert(key, id);
+        Ok(id)
+    }
+    /// 네이티브 함수의 주소 p를 대리자 t로 부를 때 쓸 메서드. 몸은 DllImport와 같은 다리다.
+    pub fn pointer(&mut self, t: Tid, p: u32) -> Res<Mid> {
+        let key = (t, 0, vec![p]);
+        if let Some(m) = self.mkeys.get(&key) {
+            return Ok(*m);
+        }
+        let i = self.method_named(t, "Invoke")?;
+        let me = self.methods[i as usize].clone();
+        self.methods.push(Rc::new(Method { row: 0, inst: vec![], name: "Native".into(), flags: 0x2010, impl_flags: 0, slot: None, body: None, ..(*me).clone() }));
         let id = self.methods.len() as Mid - 1;
         self.mkeys.insert(key, id);
         Ok(id)
@@ -803,8 +852,10 @@ impl Types {
         let mut iface = me.ty;
         if !self.t(t).ifaces.contains(&iface) {
             // IEnumerable<string>을 IEnumerable<object>로 부르는 경우
+            // 배열은 원소가 통하면 ICollection<부모>로도 부를 수 있다. 통하는지는 형을 바꿀 때 이미 보았다
             let all = self.t(t).ifaces.clone();
-            match all.iter().find(|i| self.t(**i).row == self.t(iface).row && self.t(**i).asm == self.t(iface).asm && self.casts_to(**i, iface)) {
+            let array = matches!(self.t(t).shape, Shape::Sz(_));
+            match all.iter().find(|i| self.t(**i).row == self.t(iface).row && self.t(**i).asm == self.t(iface).asm && (array || self.casts_to(**i, iface))) {
                 Some(i) => iface = *i,
                 None => return Ok(None),
             }
@@ -964,6 +1015,41 @@ impl Types {
                 }
                 s
             }
+        }
+    }
+    /// 지나온 길에 적는 메서드의 이름. "이름공간.형.메서드(형 이름, ...)"
+    pub fn full(&mut self, m: Mid) -> String {
+        let me = self.methods[m as usize].clone();
+        let t = self.types[me.ty as usize].clone();
+        let a = self.meta(t.asm);
+        let mut s = format!("{}.{}", a.m.full_name(t.row).replace('+', "."), me.name);
+        let holes = |kind: usize, row: u32| -> Vec<String> {
+            let mut v: Vec<(u32, String)> = a.m.find(GENPARAM, 2, (kind as u32) << 24 | row).map(|g| (a.m.get(GENPARAM, g, 0), a.m.str(GENPARAM, g, 3))).collect();
+            v.sort();
+            v.into_iter().map(|x| x.1).collect()
+        };
+        let (of_type, of_method) = (holes(TYPEDEF, t.row), holes(METHOD, me.row));
+        if !of_method.is_empty() {
+            s += &format!("[{}]", of_method.join(","));
+        }
+        let params = if me.row == 0 { me.params.clone() } else { self.method_sig(t.asm, &mut Blob::new(a.m.blob(METHOD, me.row, 4)), Gen::default()).map_or(vec![], |x| x.3) };
+        let v: Vec<String> = params.iter().enumerate().map(|(i, p)| {
+            let n = a.m.span(METHOD, me.row, 5, PARAM).find(|p| a.m.get(PARAM, *p, 1) == i as u32 + 1).map_or(String::new(), |p| a.m.str(PARAM, p, 2));
+            format!("{} {n}", self.short(*p, &of_type, &of_method))
+        }).collect();
+        s + &format!("({})", v.join(", "))
+    }
+    /// 이름공간과 제네릭 인자를 뺀 이름
+    fn short(&self, id: Tid, ts: &[String], ms: &[String]) -> String {
+        let t = self.t(id);
+        match t.shape {
+            Shape::Sz(e) => self.short(e, ts, ms) + "[]",
+            Shape::Md(e, n) => format!("{}[{}]", self.short(e, ts, ms), ",".repeat(n as usize - 1)),
+            Shape::Ptr(e) => self.short(e, ts, ms) + "*",
+            Shape::Ref(e) => self.short(e, ts, ms) + "&",
+            Shape::Var(m, i) => if m { ms } else { ts }.get(i as usize).cloned().unwrap_or_default(),
+            Shape::Fn => "IntPtr".into(),
+            _ => self.asms[t.asm as usize].m.str(TYPEDEF, t.row, 1),
         }
     }
     /// 이름표(attribute)가 붙어 있으면 그 값의 덩어리를 돌려준다.

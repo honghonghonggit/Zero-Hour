@@ -68,6 +68,17 @@ impl Fpu {
         }
         b
     }
+    /// 맨 위의 값을 꺼낸다. .NET이 네이티브 함수의 실수 답을 받을 때 쓴다.
+    pub fn pop(&mut self) -> f64 {
+        let s = &mut self.st[self.top as usize & 7];
+        s.full = false;
+        self.top = (self.top + 1) & 7;
+        s.v.to_f64(0, &mut 0)
+    }
+    pub fn push(&mut self, v: f64) {
+        self.top = (self.top + 7) & 7;
+        self.st[self.top as usize] = St { v: F80::from_f64(v), full: true };
+    }
     pub fn load(&mut self, b: &[u8]) {
         self.cw = u16::from_le_bytes([b[0], b[1]]) as u32;
         self.set_sw(u16::from_le_bytes([b[2], b[3]]) as u32);

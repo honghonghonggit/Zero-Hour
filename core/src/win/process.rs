@@ -220,7 +220,7 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
     let mut inits = vec![];
     k.threads.push(Thread::new(k.proc, tid, teb, stack, obj));
     let base = pe::add(m, k, exe, &s.path, &mut inits)?;
-    let entry = k.modules[0].entry;
+    let entry = if Image::parse(exe)?.clr { API_BASE + 16 * find_api("zh-clr", "_CorExeMain").unwrap() } else { k.modules[0].entry };
     k.procs[k.proc].image = (base, k.modules[0].size);
     for d in ["ntdll.dll", "kernel32.dll"] {
         let b = pe::ensure(m, k, d, &mut inits)?.unwrap();

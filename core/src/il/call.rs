@@ -3,7 +3,7 @@ use super::compile::{self, *};
 use super::run::*;
 use super::types::*;
 use crate::cpu::{Kind, Trace, ESP};
-use crate::win::Stop;
+use crate::win::{Ctx, Origin, Stop};
 use std::rc::Rc;
 
 /// 형이 준비된 정도. 이보다 큰 값이면 그 번호의 스레드가 준비하는 중이다
@@ -33,8 +33,13 @@ impl<T: Trace> Run<'_, T> {
         self.k.threads[self.k.cur].stack.0 + 0x4000
     }
     pub fn overflow<X>(&mut self) -> Go<X> {
-        self.say_error("\r\nProcess is terminated due to StackOverflowException.\r\n");
-        Err(Halt::Stop(Stop::Exit(0xc000_00fd)))
+        // 스택이 없어 관리 코드로는 아무것도 할 수 없다. 곧바로 적고 끝낸다
+        let h = self.k.std[2];
+        let mut x = Ctx { c: self.c, m: self.m, k: self.k, n: self.n, outs: vec![], ret_from: Origin::Other, events: vec![], wide: None };
+        crate::win::kernel::scream(&mut x, h, b"\r\nProcess is terminated due to StackOverflowException.\r\n");
+        let v = crate::win::process::exit(&mut x, 0xc000_00fd);
+        self.events.append(&mut x.events);
+        Err(v.err().unwrap_or(Stop::Block).into())
     }
 
     /// 틀을 새로 놓을 자리
@@ -47,6 +52,9 @@ impl<T: Trace> Run<'_, T> {
     }
     /// 새 틀로 들어간다. 인자는 이미 놓여 있다.
     fn begin(&mut self, m: Mid, b: Rc<Body>, fp: u32, flags: u32) -> Go<()> {
+        if super::LOG.load(std::sync::atomic::Ordering::Relaxed) {
+            eprintln!("{} [{}] {fp:x} {}", self.n, self.k.cur, self.clr.types().full(m));
+        }
         self.m.store(fp, self.fp as u64 | (self.pc as u64) << 32, 8)?;
         self.m.store(fp + 8, m as u64 | (flags as u64) << 32, 8)?;
         if T::ON {
@@ -65,16 +73,12 @@ impl<T: Trace> Run<'_, T> {
         if me.flags & 0x2000 != 0 {
             return self.to_native(m);
         }
-        if me.impl_flags & 0x1000 != 0 {
-            // 가상으로 불린 본체의 함수. 틀을 만든 채로 처리하고 돌아간다
-            return self.icall_in_frame(m);
-        }
         Err(Halt::Moved)
     }
 
     /// 지금 명령에 적힌 재료로 메서드를 부른다. this가 있으면 첫 재료를 바꿔 넣는다.
     pub fn call(&mut self, m: Mid, info: u32, flags: u32, this: Option<u32>) -> Go<()> {
-        if self.clr.w.m(m).impl_flags & 3 == 3 {
+        if self.clr.w.m(m).is_invoke() {
             return self.invoke(m, info);
         }
         self.enter(m, info, flags, 0, 0, this)
@@ -117,7 +121,7 @@ impl<T: Trace> Run<'_, T> {
     }
     /// 값들로 메서드를 부른다. 묶음(Vt)인 인자는 값 대신 주소로 받는다.
     pub fn push(&mut self, m: Mid, v: &[u64], flags: u32) -> Go<()> {
-        if self.clr.w.m(m).impl_flags & 3 == 3 {
+        if self.clr.w.m(m).is_invoke() {
             let d = v[0] as u32;
             if d == 0 {
                 return Err(Halt::Raise("Null", vec![]));
@@ -147,6 +151,51 @@ impl<T: Trace> Run<'_, T> {
 
     // ---- 대리자(delegate) ----
 
+    /// 대리자를 다른 스레드에서 부르기. 기다리고 알리는 일은 C#(AsyncResult)이 하고, 여기서는 인자를 싸고 푼다.
+    pub fn later(&mut self, o: &Op) -> Go<()> {
+        let m = o.v as Mid;
+        let (lay, _) = compile::layout(self.clr.types(), m)?;
+        let me = self.clr.w.methods[m as usize].clone();
+        let t = self.clr.w.known.later;
+        let (name, inst, args) = match o.x {
+            0 => {
+                let n = lay.len();
+                let mut v = vec![];
+                for (at, t, _) in &lay[1..n - 2] {
+                    v.push(match self.clr.w.t(*t).shape {
+                        Shape::Ref(e) => {
+                            let p = self.g4(*at)?;
+                            self.boxed(e, p)?
+                        }
+                        _ => self.boxed(*t, self.fp + at)?,
+                    });
+                }
+                let a = self.list(self.clr.w.known.object, &v)?;
+                let end = |i: usize| self.m.load(self.fp + lay[i].0, 4);
+                ("Begin", vec![], vec![end(0)?, a, end(n - 2)?, end(n - 1)?])
+            }
+            1 => ("Wait", vec![], vec![self.g4(o.b)? as u64]),
+            2 => {
+                // ref 인자가 바뀐 것을 부른 쪽에 돌려준다. EndInvoke의 인자는 ref인 것만 모아 둔 것이다
+                let list = self.g4(o.b)?;
+                let b = self.clr.types().method_named(me.ty, "Invoke")?;
+                let all = self.clr.w.m(b).params.clone();
+                let refs = all.iter().enumerate().filter_map(|(i, t)| if let Shape::Ref(e) = self.clr.w.t(*t).shape { Some((i as u32, e)) } else { None }).collect::<Vec<_>>();
+                for ((i, e), (at, ..)) in refs.into_iter().zip(&lay[1..]) {
+                    let (v, p) = (self.m.load(list + ITEMS + 4 * i, 4)? as u32, self.g4(*at)?);
+                    self.fit(v, e, p)?;
+                }
+                return Ok(());
+            }
+            _ => ("End", if me.ret == self.clr.w.known.void { vec![self.clr.w.known.object] } else { vec![me.ret] }, vec![self.g4(o.b)? as u64]),
+        };
+        let w = self.clr.types();
+        let f = w.method_named(t, name)?;
+        let f = if inst.is_empty() { f } else { w.method(t, w.m(f).row, &inst)? };
+        Err(Halt::Call(f, args))
+    }
+
+
     /// 대리자 속의 (물건, 메서드, 여럿이면 그 목록)
     pub fn delegate(&mut self, d: u32) -> Go<(u32, Mid, u32)> {
         let (a, b, c) = self.clr.del;
@@ -173,8 +222,11 @@ impl<T: Trace> Run<'_, T> {
     }
     fn invoke(&mut self, m: Mid, info: u32) -> Go<()> {
         let c = self.body.calls[info as usize].args[0];
-        let Src::Slot(at) = c.from else { return Err("대리자가 칸이 아님".to_string().into()) };
-        let d = self.ld(self.fp + at, 4)? as u32;
+        let d = match c.from {
+            Src::Slot(at) => self.ld(self.fp + at, 4)? as u32,
+            Src::Imm(v) => v as u32, // null을 바로 부른 것
+            Src::Addr(_) => return Err("대리자가 칸이 아님".to_string().into()),
+        };
         if d == 0 {
             return Err(Halt::Raise("Null", vec![]));
         }
@@ -225,7 +277,7 @@ impl<T: Trace> Run<'_, T> {
             let t = self.clr.w.m(me).ty;
             self.clr.set_ready(t, DONE);
         }
-        let above = self.m.load(up + 8, 4)? as Mid;
+        let above = self.head(up)?.2;
         if above == 0 {
             return self.to_caller(up, me, at, n);
         }
@@ -303,6 +355,10 @@ impl<T: Trace> Run<'_, T> {
         let rt = self.clr.w.known.rt;
         let m = self.clr.types().method_named(rt, name)?;
         self.push(m, v, RETRY)
+    }
+    /// 잡았던 예외를 다른 곳에서 다시 던진다. 지나온 길을 지우지 않고 이어 적는다.
+    pub fn again(&mut self, e: u32) -> Go<()> {
+        self.look(e, self.fp, self.pc, self.fp, self.pc, 0, true)
     }
     /// 예외 물건을 던진다. fresh면 지나온 길을 새로 적는다.
     pub fn throw(&mut self, e: u32, fresh: bool) -> Go<()> {
@@ -423,12 +479,11 @@ impl<T: Trace> Run<'_, T> {
             let mut size = self.body.size;
             let mut fp = self.fp;
             let mut above = self.m.load(up + 8, 4)? as Mid;
+            // 네이티브가 부른 자리면, 그 네이티브를 부른 관리 틀까지 사이를 모두 버린다
             while above == 0 {
-                (fp, size) = (up, 0);
-                (up, up_pc) = (self.head(up)?.0, 0);
-                above = self.m.load(up + 8, 4)? as Mid;
-                let _ = fp;
-                fp = up;
+                (fp, size) = (self.head(up)?.0, 0);
+                (up, up_pc) = (fp, 0);
+                above = self.head(up)?.2;
             }
             self.c.r[ESP] = (fp + size) as u64;
             self.fp = up;
@@ -488,7 +543,7 @@ impl<T: Trace> Run<'_, T> {
                     if !s.is_empty() {
                         s += "\r\n";
                     }
-                    s += &format!("   at {}", self.clr.w.full(m));
+                    s += &format!("   at {}", self.clr.types().full(m));
                 }
             }
             if f == to || up == 0 {
@@ -529,9 +584,31 @@ fn stub(w: &mut Types, m: Mid) -> Res<Body> {
     let (lay, end) = layout(w, m)?;
     let me = w.methods[m as usize].clone();
     let op = |k, a, b, v| Op { k, x: 0, a, b, c: 0, v, il: 0 };
+    if me.impl_flags & 0x1000 != 0 {
+        // 가상으로 부르거나 대리자로 부른 본체의 함수
+        let n = if me.ret == w.known.void { 0 } else { w.room(me.ret)?.0 };
+        let args = lay.iter().map(|(at, _, n)| Arg { from: Src::Slot(*at), size: (*n).max(4), to: *at }).collect();
+        let mut b = Body::only(vec![op(K::Icall, end, 0, icall_op(w, m)), op(K::Ret, 0, end, if n == 0 { 0 } else { n.max(4) as u64 })], end + 8, vec![]);
+        b.calls.push(CallInfo { args, ret: n });
+        return Ok(b);
+    }
     if me.impl_flags & 3 != 3 {
         // 인자 뒤에 네이티브로 넘길 임시 자리의 주소를 인자마다 한 칸, 그리고 결과를 둘 자리
         return Ok(Body::only(vec![op(K::Fail, 0, 0, u64::MAX)], end + 8 * lay.len() as u32 + 32, vec![]));
+    }
+    let last = lay.last().map_or(end, |l| l.0);
+    let step = |x, a, b, c| Op { k: K::Later, x, a, b, c, v: m as u64, il: 0 };
+    if &*me.name == "BeginInvoke" {
+        let mut b = Body::only(vec![step(0, end, 0, 0), op(K::Ret, 0, end, 4)], end + 8, vec![]);
+        b.calls.push(CallInfo { args: vec![], ret: 4 });
+        return Ok(b);
+    }
+    if &*me.name == "EndInvoke" {
+        let n = if me.ret == w.known.void { 0 } else { w.room(me.ret)?.0.max(4) };
+        let mut b = Body::only(vec![step(1, end, last, 1), step(2, 0, end, 0), step(3, end, last, 0), op(K::Ret, 0, end, n as u64)], end + compile::round(n) + 8, vec![]);
+        b.clear = (end, 8);
+        b.calls.extend([CallInfo { args: vec![], ret: n }, CallInfo { args: vec![], ret: 4 }]);
+        return Ok(b);
     }
     if &*me.name != "Invoke" {
         return Err(format!("대리자의 {}", me.name));

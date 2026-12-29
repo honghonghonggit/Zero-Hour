@@ -262,6 +262,25 @@ impl Machine {
     /// 한 스레드를 lim까지 쭉 실행한다.
     fn stretch<T: Trace>(&mut self, lim: u64, t: &mut T) -> Option<Stop> {
         while self.n < lim {
+            if self.cpu.il != 0 {
+                let (v, events) = crate::il::run(&mut self.cpu, &mut self.mem, &mut self.k, &mut self.n, lim, t);
+                self.log_events(events);
+                match v {
+                    Ok(()) => {}
+                    Err(Stop::Block) => {
+                        self.n += 1;
+                        return None;
+                    }
+                    Err(s) => return Some(s),
+                }
+                if !self.mem.code_writes.is_empty() {
+                    self.fresh();
+                }
+                if self.k.resched {
+                    return None;
+                }
+                continue;
+            }
             if T::ON {
                 t.tick(self.n);
             }
@@ -727,6 +746,7 @@ impl Machine {
         }
         self.cpu.mm.iter().for_each(|v| f(*v));
         f(self.cpu.mxcsr as u64);
+        f(self.cpu.il as u64);
         // 파일의 내용은 글자로 풀지 않고 그대로 섞는다. 가짜 윈도우의 프로그램들까지 풀면 지문 하나에 수십 ms가 든다.
         let mut k = self.k.clone();
         for x in Rc::make_mut(&mut k.fs).values_mut() {

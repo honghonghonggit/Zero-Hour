@@ -13,6 +13,8 @@ pub struct Image<'a> {
     pub size: u32,
     pub dll: bool,
     pub long: bool,
+    /// .NET 프로그램(IL)인가
+    pub clr: bool,
     /// 원하는 주소의 위쪽 32비트. 64비트 파일은 4GB 밖을 바라는 일이 많다.
     high: u32,
     /// 다른 자리에는 올릴 수 없다고 스스로 적어 둔 파일
@@ -80,9 +82,6 @@ impl<'a> Image<'a> {
         for (i, d) in dirs.iter_mut().enumerate().take(nd) {
             *d = (rd(b, tail + 4 + 8 * i, 4)?, rd(b, tail + 8 + 8 * i, 4)?);
         }
-        if dirs[14].0 != 0 {
-            return Err(".NET 프로그램은 아직 돌릴 수 없어요".into());
-        }
         let mut sections = vec![];
         for i in 0..ns {
             let s = op + osz + 40 * i;
@@ -103,6 +102,7 @@ impl<'a> Image<'a> {
             base: rd(b, op + if long { 24 } else { 28 }, 4)?,
             high: if long { rd(b, op + 28, 4)? } else { 0 },
             long,
+            clr: dirs[14].0 != 0,
             entry: rd(b, op + 16, 4)?,
             size,
             dll: rd(b, pe + 22, 2)? & 0x2000 != 0,
@@ -243,7 +243,8 @@ impl<'a> Image<'a> {
             name: dll_name(win::base(path)),
             path: path.into(),
             base,
-            entry: if self.entry == 0 { 0 } else { base + self.entry },
+            // .NET 파일의 시작점은 mscoree를 부르는 한 줄뿐이다. 시작은 process::settle이 정한다
+            entry: if self.entry == 0 || self.clr { 0 } else { base + self.entry },
             size: self.size,
             exports: Rc::new(exports),
             ords: Rc::new(ords),
@@ -660,7 +661,7 @@ pub fn resolve(m: &mut Mem, k: &mut Kernel, dll: &str, name: &str, inits: &mut V
 /// PEB가 가리키는 "올라온 DLL 목록". 운영체제에 묻지 않고 이 목록을 직접 더듬는 프로그램이 있다.
 pub const LDR: u32 = 0x0022_0000;
 pub const LDR_ROOM: u32 = 0x1_0000;
-fn list(m: &mut Mem, k: &Kernel) -> Result<(), String> {
+pub(crate) fn list(m: &mut Mem, k: &Kernel) -> Result<(), String> {
     // 진짜 윈도우처럼 프로그램, ntdll, kernel32, 나머지 순서
     let mut all: Vec<&Module> = k.modules.iter().collect();
     all.sort_by_key(|d| if d.base == k.modules[0].base { 0 } else { ["ntdll.dll", "kernel32.dll"].iter().position(|n| *n == d.name).map_or(9, |p| p + 1) });

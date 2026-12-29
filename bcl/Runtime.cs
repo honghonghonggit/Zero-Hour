@@ -12,6 +12,7 @@ namespace Zh {
     /// 본체(core/src/il)가 이름으로 찾아 부르는 함수들. 여기 있는 틀은 예외의 지나온 길에 나오지 않는다.
     static class Rt {
         static void Null() { throw new NullReferenceException(); }
+        static void NoObject() { throw new ArgumentNullException("obj"); }
         static void Index() { throw new IndexOutOfRangeException(); }
         static void Store() { throw new ArrayTypeMismatchException(); }
         static void Divide() { throw new DivideByZeroException(); }
@@ -47,7 +48,8 @@ namespace Zh {
             System.Environment.Leave();
             AllDead();
             Bury();
-            return r;
+            // 돌려주는 것이 없는 Main이면 Environment.ExitCode가 답이다
+            return Look.MNum(Look.Entry(), 5) == typeof(void)._id ? System.Environment.ExitCode : r;
         }
         internal static void Unhandled(object e) {
             System.Environment.Failed = true;
@@ -150,6 +152,10 @@ namespace System {
         public Threading.CancellationToken CancellationToken { get { return _token; } }
     }
     [Serializable] public class BadImageFormatException : SystemException {
+        public BadImageFormatException(string message, Exception inner) : base(message, inner) { HResult = unchecked((int)0x8007000B); }
+        public BadImageFormatException(string message, string fileName, Exception inner) : base(message, inner) { _file = fileName; HResult = unchecked((int)0x8007000B); }
+        public string FusionLog { get { return null; } }
+
         string _file;
         public BadImageFormatException() : base("Format of the executable (.exe) or library (.dll) is invalid.") { }
         public BadImageFormatException(string message) : base(message) { }
@@ -197,6 +203,9 @@ namespace System {
 }
 namespace System.IO {
     [Serializable] public class FileNotFoundException : IOException {
+        public string FusionLog { get { return null; } }
+        public override string Message { get { return _message ?? (_message = "Could not load file or assembly '" + _file + "' or one of its dependencies. The system cannot find the file specified."); } }
+
         string _file;
         public FileNotFoundException() : base("Unable to find the specified file.") { HResult = unchecked((int)0x80070002); }
         public FileNotFoundException(string message) : base(message) { HResult = unchecked((int)0x80070002); }
@@ -211,7 +220,16 @@ namespace System.IO {
             return StackTrace == null ? s : s + "\r\n" + StackTrace;
         }
     }
-    [Serializable] public class FileLoadException : IOException { public FileLoadException() { } public FileLoadException(string message) : base(message) { } public FileLoadException(string message, string fileName) : base(message) { } }
+    [Serializable] public class FileLoadException : IOException {
+        string _file;
+        public FileLoadException() : base("Could not load the specified file.") { HResult = unchecked((int)0x80131621); }
+        public FileLoadException(string message) : base(message) { HResult = unchecked((int)0x80131621); }
+        public FileLoadException(string message, Exception inner) : base(message, inner) { HResult = unchecked((int)0x80131621); }
+        public FileLoadException(string message, string fileName) : base(message) { _file = fileName; HResult = unchecked((int)0x80131621); }
+        public FileLoadException(string message, string fileName, Exception inner) : base(message, inner) { _file = fileName; HResult = unchecked((int)0x80131621); }
+        public string FileName { get { return _file; } }
+        public string FusionLog { get { return null; } }
+    }
 }
 namespace System.Reflection {
     [Serializable] public sealed class TargetInvocationException : ApplicationException {
@@ -553,4 +571,41 @@ namespace Microsoft.Win32.SafeHandles {
     public sealed class SafeFileHandle : SafeHandleZeroOrMinusOneIsInvalid { SafeFileHandle() : base(true) { } public SafeFileHandle(IntPtr preexistingHandle, bool ownsHandle) : base(ownsHandle) { SetHandle(preexistingHandle); } protected override bool ReleaseHandle() { return System.IO.Native.CloseHandle(handle); } }
     public sealed class SafeWaitHandle : SafeHandleZeroOrMinusOneIsInvalid { SafeWaitHandle() : base(true) { } public SafeWaitHandle(IntPtr existingHandle, bool ownsHandle) : base(ownsHandle) { SetHandle(existingHandle); } protected override bool ReleaseHandle() { return System.IO.Native.CloseHandle(handle); } }
     public sealed class SafeProcessHandle : SafeHandleZeroOrMinusOneIsInvalid { SafeProcessHandle() : base(true) { } public SafeProcessHandle(IntPtr existingHandle, bool ownsHandle) : base(ownsHandle) { SetHandle(existingHandle); } protected override bool ReleaseHandle() { return System.IO.Native.CloseHandle(handle); } }
+}
+
+namespace System {
+    [Serializable] public class TypeLoadException : SystemException {
+        protected TypeLoadException(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) : base(info, context) { }
+        internal string _type;
+        public TypeLoadException() : base("Failure has occurred while loading a type.") { HResult = unchecked((int)0x80131522); }
+        public TypeLoadException(string message) : base(message) { HResult = unchecked((int)0x80131522); }
+        public TypeLoadException(string message, Exception inner) : base(message, inner) { HResult = unchecked((int)0x80131522); }
+        public string TypeName { get { return _type ?? ""; } }
+    }
+    [Serializable] public class MissingMemberException : MemberAccessException {
+        protected MissingMemberException(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) : base(info, context) { }
+        protected string ClassName, MemberName; protected byte[] Signature;
+        public MissingMemberException() : base("Attempted to access a missing member.") { HResult = unchecked((int)0x80131512); }
+        public MissingMemberException(string message) : base(message) { HResult = unchecked((int)0x80131512); }
+        public MissingMemberException(string message, Exception inner) : base(message, inner) { HResult = unchecked((int)0x80131512); }
+        public MissingMemberException(string className, string memberName) { ClassName = className; MemberName = memberName; HResult = unchecked((int)0x80131512); }
+        public override string Message { get { return ClassName == null ? base.Message : What + " '" + ClassName + "." + MemberName + "' not found."; } }
+        internal virtual string What { get { return "Member"; } }
+    }
+    [Serializable] public class MissingMethodException : MissingMemberException {
+        protected MissingMethodException(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) : base(info, context) { }
+        public MissingMethodException() : base("Attempted to access a missing method.") { HResult = unchecked((int)0x80131513); }
+        public MissingMethodException(string message) : base(message) { HResult = unchecked((int)0x80131513); }
+        public MissingMethodException(string message, Exception inner) : base(message, inner) { HResult = unchecked((int)0x80131513); }
+        public MissingMethodException(string className, string memberName) : base(className, memberName) { HResult = unchecked((int)0x80131513); }
+        internal override string What { get { return "Method"; } }
+    }
+    [Serializable] public class MissingFieldException : MissingMemberException {
+        protected MissingFieldException(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) : base(info, context) { }
+        public MissingFieldException() : base("Attempted to access a non-existing field.") { HResult = unchecked((int)0x80131511); }
+        public MissingFieldException(string message) : base(message) { HResult = unchecked((int)0x80131511); }
+        public MissingFieldException(string message, Exception inner) : base(message, inner) { HResult = unchecked((int)0x80131511); }
+        public MissingFieldException(string className, string memberName) : base(className, memberName) { HResult = unchecked((int)0x80131511); }
+        internal override string What { get { return "Field"; } }
+    }
 }

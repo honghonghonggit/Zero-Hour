@@ -329,6 +329,7 @@ fn main() {
         }
     }
     m.log = std::env::var("ZH_LOG").is_ok();
+    zero_hour::il::LOG.store(std::env::var("ZH_IL").is_ok(), std::sync::atomic::Ordering::Relaxed);
     let t = std::time::Instant::now();
     if a[1] == "missing" {
         m.k.missing.iter().for_each(|f| println!("{}{}", f.text(), if f.args.is_none() { " (모름)" } else { "" }));

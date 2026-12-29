@@ -28,9 +28,9 @@ namespace System.Collections.Generic {
         public static Comparer<T> Default { get { return _d ?? (_d = Pick()); } }
         static Comparer<T> Pick() {
             Type t = typeof(T);
-            if (typeof(IComparable<T>).IsAssignableFrom(t)) return (Comparer<T>)Activator.CreateInstance(typeof(Direct<>).MakeGenericType(t));
+            if (typeof(IComparable<T>).IsAssignableFrom(t)) return (Comparer<T>)Type.Bare(typeof(Direct<>), t);
             Type u = Nullable.GetUnderlyingType(t);
-            if (u != null && typeof(IComparable<>).MakeGenericType(u).IsAssignableFrom(u)) return (Comparer<T>)Activator.CreateInstance(typeof(Maybe<>).MakeGenericType(u));
+            if (u != null && Type.Fill(typeof(IComparable<>), u).IsAssignableFrom(u)) return (Comparer<T>)Type.Bare(typeof(Maybe<>), u);
             return new Any();
         }
         public static Comparer<T> Create(Comparison<T> comparison) { if (comparison == null) throw new ArgumentNullException("comparison"); return new By(comparison); }
@@ -46,9 +46,9 @@ namespace System.Collections.Generic {
         public static EqualityComparer<T> Default { get { return _d ?? (_d = Pick()); } }
         static EqualityComparer<T> Pick() {
             Type t = typeof(T);
-            if (typeof(IEquatable<T>).IsAssignableFrom(t)) return (EqualityComparer<T>)Activator.CreateInstance(typeof(Same<>).MakeGenericType(t));
+            if (typeof(IEquatable<T>).IsAssignableFrom(t)) return (EqualityComparer<T>)Type.Bare(typeof(Same<>), t);
             Type u = Nullable.GetUnderlyingType(t);
-            if (u != null && typeof(IEquatable<>).MakeGenericType(u).IsAssignableFrom(u)) return (EqualityComparer<T>)Activator.CreateInstance(typeof(SameMaybe<>).MakeGenericType(u));
+            if (u != null && Type.Fill(typeof(IEquatable<>), u).IsAssignableFrom(u)) return (EqualityComparer<T>)Type.Bare(typeof(SameMaybe<>), u);
             return new Any();
         }
         public abstract bool Equals(T x, T y);

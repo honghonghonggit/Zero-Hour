@@ -427,3 +427,37 @@ namespace System.Runtime.CompilerServices {
         public void AwaitUnsafeOnCompleted<A, S>(ref A awaiter, ref S stateMachine) where A : ICriticalNotifyCompletion where S : IAsyncStateMachine { Task<TResult> t = Task; awaiter.UnsafeOnCompleted(_c.Move(ref stateMachine)); }
     }
 }
+namespace System.Runtime.Remoting.Messaging {
+    /// 대리자의 BeginInvoke가 돌려주는 것. 인자를 싸고 푸는 일은 본체가 한다(core/src/il/call.rs later)
+    public class AsyncResult : IAsyncResult {
+        Delegate _d; object[] _a; object _r, _state; Exception _e; bool _done, _ended; System.Threading.ManualResetEvent _ev;
+        internal static AsyncResult Begin(Delegate d, object[] args, AsyncCallback callback, object state) {
+            if (d.GetInvocationList().Length > 1) throw new ArgumentException("The delegate must have only one target.");
+            AsyncResult r = new AsyncResult(); r._d = d; r._a = args; r._state = state;
+            System.Threading.ThreadPool.QueueUserWorkItem(o => {
+                try { r._r = d.DynamicInvoke(args); }
+                catch (System.Reflection.TargetInvocationException e) { r._e = e.InnerException; }
+                catch (Exception e) { r._e = e; }
+                lock (r._a) { r._done = true; if (r._ev != null) r._ev.Set(); System.Threading.Monitor.PulseAll(r._a); }
+                if (callback != null) callback(r);
+            });
+            return r;
+        }
+        internal static object[] Wait(IAsyncResult a) {
+            AsyncResult r = a as AsyncResult;
+            if (r == null) throw new InvalidOperationException("The IAsyncResult object provided does not match this delegate.");
+            if (r._ended) throw new InvalidOperationException("EndInvoke can only be called once for each asynchronous operation.");
+            lock (r._a) while (!r._done) System.Threading.Monitor.Wait(r._a);
+            r._ended = true;
+            if (r._e != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(r._e).Throw();
+            return r._a;
+        }
+        internal static T End<T>(IAsyncResult a) { object v = ((AsyncResult)a)._r; return v == null ? default(T) : (T)v; }
+        public virtual object AsyncDelegate { get { return _d; } }
+        public virtual object AsyncState { get { return _state; } }
+        public virtual System.Threading.WaitHandle AsyncWaitHandle { get { lock (_a) return _ev ?? (_ev = new System.Threading.ManualResetEvent(_done)); } }
+        public virtual bool CompletedSynchronously { get { return false; } }
+        public virtual bool IsCompleted { get { return _done; } }
+        public bool EndInvokeCalled { get { return _ended; } set { _ended = value; } }
+    }
+}

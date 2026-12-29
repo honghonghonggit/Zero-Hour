@@ -21,14 +21,10 @@ System.AccessViolationException|SystemException|80004003|Attempted to read or wr
 System.TimeoutException|SystemException|80131505|The operation has timed out.
 System.UnauthorizedAccessException|SystemException|80070005|Attempted to perform an unauthorized operation.
 System.RankException|SystemException|80131517|Attempted to operate on an array with the incorrect number of dimensions.
-System.TypeLoadException|SystemException|80131522|Failure has occurred while loading a type.
 System.DllNotFoundException|TypeLoadException|80131524|Dll was not found.
 System.EntryPointNotFoundException|TypeLoadException|80131523|Entry point was not found.
 System.TypeAccessException|TypeLoadException|80131543|Attempt to access the type failed.
 System.MemberAccessException|SystemException|8013151A|Cannot access member.
-System.MissingMemberException|MemberAccessException|80131512|Attempted to access a missing member.
-System.MissingMethodException|MissingMemberException|80131513|Attempted to access a missing method.
-System.MissingFieldException|MissingMemberException|80131511|Attempted to access a non-existing field.
 System.FieldAccessException|MemberAccessException|80131507|Attempted to access a field that is not accessible by the caller.
 System.MethodAccessException|MemberAccessException|80131510|Attempt to access the method failed.
 System.MulticastNotSupportedException|SystemException|80131514|Attempted to add multiple callbacks to a delegate that does not support multicast.

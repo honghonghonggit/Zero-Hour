@@ -157,6 +157,8 @@ pub struct Kernel {
     // 프로그램마다 따로인 것(own! 참고)
     /// 64비트 프로그램인가
     pub long: bool,
+    /// .NET 프로그램이면 그 형과 물건들의 상태(il/mod.rs)
+    pub clr: Option<Box<crate::il::Clr>>,
     /// 4GB 밖에만 놓일 수 있는 실행 파일의 자리: 주소의 위쪽 32비트, 아래 32비트의 시작, 크기(cpu::Cpu::far)
     pub far: (u32, u32, u32),
     pub handles: Rc<BTreeMap<u32, Held>>,
@@ -284,6 +286,7 @@ macro_rules! own {
 }
 own! {
     long: bool,
+    clr: Option<Box<crate::il::Clr>>,
     far: (u32, u32, u32),
     handles: Rc<BTreeMap<u32, Held>>,
     next_handle: u32,
@@ -336,6 +339,7 @@ impl Kernel {
             proc: 0,
             x64: false,
             long: false,
+            clr: None,
             far: (0, 0, 0),
             handles: Rc::default(),
             next_handle: 0x40,

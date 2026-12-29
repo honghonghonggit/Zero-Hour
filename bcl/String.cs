@@ -466,9 +466,11 @@ namespace System {
         public object Clone() { return this; }
         public override string ToString() { return this; }
         public string ToString(IFormatProvider provider) { return this; }
-        public bool IsNormalized() { return true; }
-        public string Normalize() { return this; }
-        public string Normalize(NormalizationForm form) { return this; }
+        public bool IsNormalized() { return Normalize() == this; }
+        public bool IsNormalized(NormalizationForm form) { return Normalize(form) == this; }
+        [MethodImpl(MethodImplOptions.InternalCall)] static extern string Normal(string s, int form);
+        public string Normalize() { return Normalize(NormalizationForm.FormC); }
+        public string Normalize(NormalizationForm form) { string r = Normal(this, (int)form); if (r == null) throw new ArgumentException("Invalid Unicode code point found at index 0.", "strInput"); return r; }
         public CharEnumerator GetEnumerator() { return new CharEnumerator(this); }
         IEnumerator IEnumerable.GetEnumerator() { return new CharEnumerator(this); }
         IEnumerator<char> IEnumerable<char>.GetEnumerator() { return new CharEnumerator(this); }
@@ -524,7 +526,7 @@ namespace System {
         public static bool IsDigit(char c) { return c < 128 ? c >= '0' && c <= '9' : Category(c) == (int)UnicodeCategory.DecimalDigitNumber; }
         public static bool IsLetter(char c) { return c < 128 ? (uint)((c | 32) - 'a') < 26 : Category(c) <= (int)UnicodeCategory.OtherLetter; }
         public static bool IsLetterOrDigit(char c) { return IsLetter(c) || IsDigit(c); }
-        public static bool IsWhiteSpace(char c) { return c == ' ' || c >= '\t' && c <= '\r' || c == '\x85' || c == '\xa0' || c > 128 && Category(c) - 11 <= 2u; }
+        public static bool IsWhiteSpace(char c) { return c == ' ' || c >= '\t' && c <= '\r' || c == '\x85' || c == '\xa0' || c > 128 && (uint)(Category(c) - 11) <= 2; }
         public static bool IsUpper(char c) { return c < 128 ? c >= 'A' && c <= 'Z' : Category(c) == (int)UnicodeCategory.UppercaseLetter; }
         public static bool IsLower(char c) { return c < 128 ? c >= 'a' && c <= 'z' : Category(c) == (int)UnicodeCategory.LowercaseLetter; }
         public static bool IsPunctuation(char c) { int k = Category(c); return k >= (int)UnicodeCategory.ConnectorPunctuation && k <= (int)UnicodeCategory.OtherPunctuation; }

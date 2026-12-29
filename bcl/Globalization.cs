@@ -1,5 +1,6 @@
 // 나라별 모양. 가짜 PC는 en-US라 en-US와 언어 중립 두 가지만 다르고, 다른 이름을 달라면 이름만 다른 en-US를 준다.
 using System.Collections;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -15,7 +16,15 @@ namespace System.Globalization {
 
     [Serializable] public sealed class NumberFormatInfo : ICloneable, IFormatProvider {
         static NumberFormatInfo _inv;
-        internal static NumberFormatInfo Us() { NumberFormatInfo n = new NumberFormatInfo(); n.CurrencySymbol = "$"; n.PercentNegativePattern = n.PercentPositivePattern = 1; return n; }
+        internal static NumberFormatInfo Us() { NumberFormatInfo n = new NumberFormatInfo(); n.CurrencySymbol = "$"; return n; }
+        internal static NumberFormatInfo From(string[] r) {
+            NumberFormatInfo n = new NumberFormatInfo();
+            n.NumberDecimalSeparator = n.PercentDecimalSeparator = r[6]; n.NumberGroupSeparator = n.PercentGroupSeparator = r[7];
+            n._ng = n._cg = n._pg = Array.ConvertAll(r[8].Split(';'), int.Parse);
+            n.CurrencyDecimalSeparator = r[9]; n.CurrencyGroupSeparator = r[10]; n.CurrencySymbol = r[11]; n.CurrencyDecimalDigits = int.Parse(r[12]);
+            n.CurrencyPositivePattern = int.Parse(r[13]); n.CurrencyNegativePattern = int.Parse(r[14]); n.PercentPositivePattern = int.Parse(r[15]); n.PercentNegativePattern = int.Parse(r[16]); n.NegativeSign = r[17];
+            return n;
+        }
         int[] _ng = { 3 }, _cg = { 3 }, _pg = { 3 };
         public NumberFormatInfo() {
             NumberDecimalDigits = CurrencyDecimalDigits = PercentDecimalDigits = 2;
@@ -54,6 +63,13 @@ namespace System.Globalization {
         static DateTimeFormatInfo _inv;
         bool _us;
         internal static DateTimeFormatInfo Us() { DateTimeFormatInfo d = new DateTimeFormatInfo(); d._us = true; d.ShortDatePattern = "M/d/yyyy"; d.LongDatePattern = "dddd, MMMM d, yyyy"; d.ShortTimePattern = "h:mm tt"; d.LongTimePattern = "h:mm:ss tt"; d.MonthDayPattern = "MMMM d"; d.YearMonthPattern = "MMMM yyyy"; return d; }
+        internal static DateTimeFormatInfo From(string[] r) {
+            DateTimeFormatInfo d = new DateTimeFormatInfo();
+            d.ShortDatePattern = r[18]; d.LongDatePattern = r[19]; d.ShortTimePattern = r[20]; d.LongTimePattern = r[21]; d.MonthDayPattern = r[22]; d.YearMonthPattern = r[23];
+            d.DateSeparator = r[24]; d.TimeSeparator = r[25]; d.AMDesignator = r[26]; d.PMDesignator = r[27]; d.FirstDayOfWeek = (DayOfWeek)int.Parse(r[28]);
+            d.DayNames = r[29].Split(';'); d.AbbreviatedDayNames = r[30].Split(';'); d.ShortestDayNames = r[31].Split(';'); d.MonthNames = r[32].Split(';'); d.AbbreviatedMonthNames = r[33].Split(';'); d.MonthGenitiveNames = r[34].Split(';'); d.AbbreviatedMonthGenitiveNames = r[35].Split(';');
+            return d;
+        }
         public DateTimeFormatInfo() {
             ShortDatePattern = "MM/dd/yyyy"; LongDatePattern = "dddd, dd MMMM yyyy"; ShortTimePattern = "HH:mm"; LongTimePattern = "HH:mm:ss"; MonthDayPattern = "MMMM dd"; YearMonthPattern = "yyyy MMMM";
             DateSeparator = "/"; TimeSeparator = ":"; AMDesignator = "AM"; PMDesignator = "PM";
@@ -96,19 +112,36 @@ namespace System.Globalization {
         static CultureInfo _inv, _us;
         string _name; int _id;
         NumberFormatInfo _n; DateTimeFormatInfo _d; bool _ro;
-        // 이름, 번호, 영어 이름
-        static readonly string[] Known = { "", "127", "Invariant Language (Invariant Country)", "en-US", "1033", "English (United States)", "en", "9", "English", "ko-KR", "1042", "Korean (Korea)", "ko", "18", "Korean", "ja-JP", "1041", "Japanese (Japan)", "de-DE", "1031", "German (Germany)", "fr-FR", "1036", "French (France)", "en-GB", "2057", "English (United Kingdom)", "zh-CN", "2052", "Chinese (Simplified, PRC)", "ru-RU", "1049", "Russian (Russia)", "es-ES", "3082", "Spanish (Spain)" };
+        string[] _row;   // CultureTable의 한 줄. 미국과 불변 문화권은 표에 없다
+        static string[] Row(string name, int id) {
+            foreach (string r in CultureTable.Rows) {
+                int a = r.IndexOf('|');
+                if (id == 0 ? a == name.Length && string.Compare(r, 0, name, 0, a, StringComparison.OrdinalIgnoreCase) == 0 : string.CompareOrdinal(r, a + 1, id + "|", 0, id.ToString().Length + 1) == 0) return r.Split('|');
+            }
+            return null;
+        }
         public CultureInfo(string name) : this(name, true) { }
         public CultureInfo(string name, bool useUserOverride) {
             if (name == null) throw new ArgumentNullException("name");
-            for (int i = 0; i < Known.Length; i += 3) if (string.Equals(Known[i], name, StringComparison.OrdinalIgnoreCase)) { _name = Known[i]; _id = int.Parse(Known[i + 1]); return; }
+            string low = name.ToLowerInvariant();
+            if (low == "") { _name = ""; _id = 127; return; }
+            if (low == "en-us" || low == "en") { _name = low == "en" ? "en" : "en-US"; _id = low == "en" ? 9 : 1033; return; }
+            _row = Row(name, 0);
+            if (_row != null) { _name = _row[0]; _id = int.Parse(_row[1]); return; }
             foreach (char c in name) if (!char.IsLetterOrDigit(c) && c != '-') throw new CultureNotFoundException("name", name, "Culture is not supported.");
             if (name.Length < 2 || name.IndexOf('-') < 0 && name.Length > 3) throw new CultureNotFoundException("name", name, "Culture is not supported.");
             _name = name;
             _id = 4096;
         }
         public CultureInfo(int culture) : this(culture, true) { }
-        public CultureInfo(int culture, bool useUserOverride) { for (int i = 0; i < Known.Length; i += 3) if (Known[i + 1] == culture.ToString(InvariantCulture)) { _name = Known[i]; _id = culture; return; } throw new CultureNotFoundException("culture", culture, "Culture is not supported."); }
+        public CultureInfo(int culture, bool useUserOverride) {
+            if (culture < 0) throw new ArgumentOutOfRangeException("culture", "Positive number required.");
+            _id = culture;
+            if (culture == 127 || culture == 9 || culture == 1033) { _name = culture == 127 ? "" : culture == 9 ? "en" : "en-US"; return; }
+            _row = Row(null, culture);
+            if (_row == null) throw new CultureNotFoundException("culture", culture, "Culture is not supported.");
+            _name = _row[0];
+        }
         CultureInfo(string name, int id) { _name = name; _id = id; _ro = true; }
         public static CultureInfo InvariantCulture { get { return _inv ?? (_inv = new CultureInfo("", 127)); } }
         static CultureInfo Us { get { return _us ?? (_us = new CultureInfo("en-US", 1033)); } }
@@ -122,23 +155,29 @@ namespace System.Globalization {
         public static CultureInfo InstalledUICulture { get { return Us; } }
         public static CultureInfo GetCultureInfo(string name) { return name == "" ? InvariantCulture : name == "en-US" ? Us : new CultureInfo(name); }
         public static CultureInfo GetCultureInfo(int culture) { return culture == 127 ? InvariantCulture : culture == 1033 ? Us : new CultureInfo(culture); }
-        public static CultureInfo CreateSpecificCulture(string name) { return new CultureInfo(name == "en" ? "en-US" : name == "ko" ? "ko-KR" : name); }
-        public static CultureInfo[] GetCultures(CultureTypes types) { return new CultureInfo[] { InvariantCulture, Us }; }
+        public static CultureInfo CreateSpecificCulture(string name) { CultureInfo c = new CultureInfo(name); if (!c.IsNeutralCulture) return c; if (c._id == 9) return Us; foreach (string r in CultureTable.Rows) if (r.StartsWith(c._name + "-", StringComparison.Ordinal)) return new CultureInfo(r.Substring(0, r.IndexOf('|'))); return c; }
+        public static CultureInfo[] GetCultures(CultureTypes types) {
+            List<CultureInfo> l = new List<CultureInfo>();
+            if ((types & CultureTypes.NeutralCultures) != 0) { l.Add(InvariantCulture); l.Add(new CultureInfo("en")); }
+            if ((types & CultureTypes.SpecificCultures) != 0) l.Add(Us);
+            foreach (string r in CultureTable.Rows) if ((types & (r[2] == '|' ? CultureTypes.NeutralCultures : CultureTypes.SpecificCultures)) != 0) l.Add(new CultureInfo(r.Substring(0, r.IndexOf('|'))));
+            return l.ToArray();
+        }
         public virtual string Name { get { return _name; } }
         public string IetfLanguageTag { get { return _name; } }
         public virtual int LCID { get { return _id; } }
-        public virtual string EnglishName { get { int i = Array.IndexOf(Known, _name); return i < 0 ? _name : Known[i + 2]; } }
+        public virtual string EnglishName { get { return _row != null ? _row[2] : _name == "" ? "Invariant Language (Invariant Country)" : _id == 9 ? "English" : _id == 1033 ? "English (United States)" : _name; } }
         public virtual string DisplayName { get { return EnglishName; } }
-        public virtual string NativeName { get { return EnglishName; } }
+        public virtual string NativeName { get { return _row != null ? _row[3] : EnglishName; } }
         public virtual string TwoLetterISOLanguageName { get { return _name == "" ? "iv" : _name.Split('-')[0]; } }
-        public virtual string ThreeLetterISOLanguageName { get { return _name == "" ? "ivl" : TwoLetterISOLanguageName == "en" ? "eng" : TwoLetterISOLanguageName == "ko" ? "kor" : TwoLetterISOLanguageName; } }
-        public virtual string ThreeLetterWindowsLanguageName { get { return _name == "" ? "IVL" : _name == "en-US" ? "ENU" : _name == "ko-KR" ? "KOR" : "ENG"; } }
+        public virtual string ThreeLetterISOLanguageName { get { return _row != null ? _row[4] : _name == "" ? "ivl" : TwoLetterISOLanguageName == "en" ? "eng" : TwoLetterISOLanguageName; } }
+        public virtual string ThreeLetterWindowsLanguageName { get { return _row != null ? _row[5] : _name == "" ? "IVL" : "ENU"; } }
         public virtual CultureInfo Parent { get { int i = _name.IndexOf('-'); return i < 0 ? InvariantCulture : new CultureInfo(_name.Substring(0, i)); } }
         public virtual bool IsNeutralCulture { get { return _name != "" && _name.IndexOf('-') < 0; } }
         public bool IsReadOnly { get { return _ro; } }
         public bool UseUserOverride { get { return !_ro; } }
-        public virtual NumberFormatInfo NumberFormat { get { return _n ?? (_n = _id == 127 ? new NumberFormatInfo() : NumberFormatInfo.Us()); } set { _n = value; } }
-        public virtual DateTimeFormatInfo DateTimeFormat { get { return _d ?? (_d = _id == 127 ? new DateTimeFormatInfo() : DateTimeFormatInfo.Us()); } set { _d = value; } }
+        public virtual NumberFormatInfo NumberFormat { get { return _n ?? (_n = _id == 127 ? new NumberFormatInfo() : _row != null ? NumberFormatInfo.From(_row) : NumberFormatInfo.Us()); } set { _n = value; } }
+        public virtual DateTimeFormatInfo DateTimeFormat { get { return _d ?? (_d = _id == 127 ? new DateTimeFormatInfo() : _row != null ? DateTimeFormatInfo.From(_row) : DateTimeFormatInfo.Us()); } set { _d = value; } }
         public virtual CompareInfo CompareInfo { get { return CompareInfo.One; } }
         public virtual TextInfo TextInfo { get { return new TextInfo(this); } }
         public virtual Calendar Calendar { get { return new GregorianCalendar(); } }

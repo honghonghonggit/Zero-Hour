@@ -450,6 +450,23 @@ pub fn io_write(x: &mut Ctx, h: u32, buf: u32, n: u32, done: u32, o: u32, place:
     }
 }
 
+/// 프로그램의 메모리를 거치지 않고 표준 오류에 적는다.
+pub fn scream(x: &mut Ctx, h: u32, b: &[u8]) {
+    match x.k.hnd(h).cloned() {
+        Some(Handle::Std(1 | 2)) => Rc::make_mut(&mut x.k.out).extend(b),
+        Some(Handle::File { key, .. }) => {
+            if let Some(f) = Rc::make_mut(&mut x.k.fs).get_mut(&key) {
+                Rc::make_mut(&mut f.data).extend(b);
+            }
+        }
+        Some(Handle::Pipe(id, true)) => {
+            Rc::make_mut(&mut x.k.pipes).get_mut(&id).unwrap().data.extend(b);
+            x.k.wake(os::PIPE | id as u64, false);
+        }
+        _ => {}
+    }
+}
+
 fn write_console<const W: bool>(x: &mut Ctx) -> R {
     let n = x.a(2)?;
     let b = x.m.read_bytes(x.a(1)?, if W { 2 * n } else { n })?;

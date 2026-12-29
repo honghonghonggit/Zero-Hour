@@ -16,6 +16,7 @@ pub const CCTOR: u32 = 1;
 pub const RETRY: u32 = 2;
 /// 네이티브 코드가 부른 자리(메서드 번호는 0)
 pub const BRIDGE: u32 = 4;
+pub use super::icall::BOXED;
 
 /// 명령이 평소대로 끝나지 못한 이유
 pub enum Halt {
@@ -57,7 +58,7 @@ pub struct Run<'a, T: Trace> {
     pub m: &'a mut Mem,
     pub k: &'a mut Kernel,
     pub t: &'a mut T,
-    pub clr: &'a mut Clr,
+    pub clr: Box<Clr>,
     pub n: u64,
     pub fp: u32,
     pub pc: usize,
@@ -93,7 +94,7 @@ impl<T: Trace> Run<'_, T> {
         Ok(self.m.store(a, v, n)?)
     }
     #[inline(always)]
-    fn g4(&mut self, off: u32) -> Go<u32> {
+    pub fn g4(&mut self, off: u32) -> Go<u32> {
         Ok(self.ld(self.fp.wrapping_add(off), 4)? as u32)
     }
     #[inline(always)]
@@ -159,6 +160,20 @@ impl<T: Trace> Run<'_, T> {
         }
         self.m.write_bytes(a, &vec![v; n as usize])?;
         Ok(())
+    }
+    /// 스레드마다 따로인 정적 필드 i의 자리
+    pub fn local_place(&mut self, i: u32, t: Tid, n: u32) -> Go<u32> {
+        let p = self.locals()? + 8 * i;
+        if n <= 8 {
+            return Ok(p);
+        }
+        // 큰 묶음은 상자에 담아 둔다
+        let mut b = self.m.load(p, 4)? as u32;
+        if b == 0 {
+            b = self.alloc(t, 8 + n)?;
+            self.m.store(p, b as u64, 4)?;
+        }
+        Ok(b + 8)
     }
     pub fn eip(&self) -> u32 {
         self.body.code + self.body.ops.get(self.pc).map_or(0, |o| o.il)
@@ -725,7 +740,11 @@ impl<T: Trace> Run<'_, T> {
             K::Call => self.call(o.v as Mid, o.c, 0, None),
             K::CallV => {
                 let c = self.body.calls[o.c as usize].args[0];
-                let Src::Slot(at) = c.from else { return Err("가상 메서드의 this가 칸이 아님".to_string().into()) };
+                let at = match c.from {
+                    Src::Slot(at) => at,
+                    Src::Imm(_) => return Err(Halt::Raise("Null", vec![])), // 물건 자리에 놓이는 상수는 null뿐이다
+                    Src::Addr(_) => return Err("가상 메서드의 this가 칸이 아님".to_string().into()),
+                };
                 let this = self.g4(at)?;
                 let t = self.type_of(this)?;
                 let m = o.v as Mid;
@@ -783,19 +802,9 @@ impl<T: Trace> Run<'_, T> {
                 self.fill(a, b as u8, n)
             }
             K::Many => self.many(o),
+            K::Later => self.later(o),
             K::Local => {
-                let base = self.locals()?;
-                let (i, t) = (o.v as u32, (o.v >> 32) as u32);
-                let mut p = base + 8 * i;
-                if o.c > 8 {
-                    // 큰 묶음은 상자에 담아 둔다
-                    let mut b = self.m.load(p, 4)? as u32;
-                    if b == 0 {
-                        b = self.alloc(t, 8 + o.c)?;
-                        self.m.store(p, b as u64, 4)?;
-                    }
-                    p = b + 8;
-                }
+                let p = self.local_place(o.v as u32, (o.v >> 32) as u32, o.c)?;
                 if self.clr.w.ptr == 8 { self.s8(o.a, p as u64) } else { self.s4(o.a, p) }
             }
             K::ChkFinite => {

@@ -6,10 +6,12 @@
 //! 네이티브 프로그램과 똑같이 시간 막대에 남는다.
 pub mod call;
 pub mod compile;
+pub mod decimal;
 pub mod gc;
 pub mod icall;
 pub mod meta;
 pub mod native;
+mod normal;
 pub mod run;
 pub mod types;
 
@@ -35,8 +37,19 @@ pub const LOCALS: u32 = 0x2000;
 /// 정적 필드의 자리
 const ARENA: u32 = 0x10_0000;
 
-/// 모니터(lock) 하나: 쥔 스레드, 겹쳐 쥔 횟수
-pub type Lock = (u32, u32);
+/// 부르는 메서드를 하나씩 찍을까. 만드는 동안 들여다보는 용도이고 결과에는 아무 영향이 없다(ZH_IL).
+pub static LOG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 모니터(lock) 하나
+#[derive(Clone, Debug, Default)]
+pub struct Lock {
+    /// 쥔 스레드와 겹쳐 쥔 횟수
+    pub owner: u32,
+    pub depth: u32,
+    /// 쥐려고 줄 선 스레드와 신호(Monitor.Wait)를 기다리는 스레드의 이벤트 손잡이, 온 순서대로
+    pub queue: Vec<u32>,
+    pub rest: Vec<u32>,
+}
 
 /// 프로그램 하나의 .NET 상태. 저장점마다 복사되므로 큰 것은 모두 나눠 갖는다.
 #[derive(Clone)]
@@ -46,16 +59,12 @@ pub struct Clr {
     /// 코드에 적힌 글자: (어셈블리, 자리) → 물건
     pub strs: Rc<HashMap<(u32, u32), u32>>,
     pub pool: Rc<HashMap<Vec<u16>, u32>>,
-    /// 형마다의 Type 물건
-    pub kinds: Rc<HashMap<Tid, u32>>,
     /// GCHandle: 종류(0 약함, 1 되살아나도 따라감, 2 보통, 3 고정, 255 빈칸)와 물건
     pub handles: Rc<Vec<(u8, u32)>>,
     pub thunks: Rc<Vec<(u32, Mid)>>,
     pub thunk: u32,
     pub entries: Rc<HashMap<Mid, u32>>,
     pub locks: Rc<BTreeMap<u32, Lock>>,
-    /// Monitor.Wait로 기다리는 스레드들: (물건, 스레드, 깨웠는가), 온 순서대로
-    pub waits: Rc<Vec<(u32, u32, bool)>>,
     /// 마무리(finalizer)가 있는 물건, 죽어서 마무리를 기다리는 물건
     pub finals: Rc<Vec<u32>>,
     pub dying: Rc<Vec<u32>>,
@@ -72,7 +81,7 @@ pub struct Clr {
 impl fmt::Debug for Clr {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         let h = &self.heap;
-        write!(f, "clr {} {} {} {} {} {} {} {} {} {:?} {:?} {:?} {:?} {:?} {} {}", self.w.types.len(), self.w.methods.len(), self.w.arena, h.since, h.live, h.runs, self.strs.len(), self.pool.len(), self.kinds.len(), self.handles, self.locks, self.waits, self.finals, self.dying, self.burying, self.hash)
+        write!(f, "clr {} {} {} {} {} {} {} {} {:?} {:?} {:?} {:?} {} {}", self.w.types.len(), self.w.methods.len(), self.w.arena, h.since, h.live, h.runs, self.strs.len(), self.pool.len(), self.handles, self.locks, self.finals, self.dying, self.burying, self.hash)
     }
 }
 impl PartialEq for Clr {
@@ -112,7 +121,8 @@ fn attach(m: &mut Mem, k: &mut Kernel, b: Rc<Vec<u8>>, path: &str, base: Option<
 }
 /// 프로그램이 시작할 때 한 번: 우리 라이브러리와 프로그램, 프로그램 곁에 있는 어셈블리를 올린다.
 fn boot(m: &mut Mem, k: &mut Kernel) -> Result<Clr, String> {
-    let mut w = Types { ptr: k.cell(), ..Default::default() };
+    let mut w = Types::default();
+    w.ptr = k.cell();
     w.asms.push(Rc::new(attach(m, k, Rc::new(BCL.to_vec()), "C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\mscorlib.dll", None)?));
     let exe = k.exe.clone();
     let b = k.file(&exe).map(|f| f.data.clone()).ok_or("실행 파일이 사라졌어요")?;
@@ -151,19 +161,19 @@ fn boot(m: &mut Mem, k: &mut Kernel) -> Result<Clr, String> {
     let trace_at = at(n.exception, "_trace")?;
     let del = (at(n.delegate, "_target")?, at(n.delegate, "_method")?, at(n.delegate, "_list")?);
     let sb = (at(n.builder, "_chars")?, at(n.builder, "_length")?);
-    Ok(Clr { w: Rc::new(w), heap: Default::default(), strs: Rc::default(), pool: Rc::default(), kinds: Rc::default(), handles: Rc::default(), thunks: Rc::default(), thunk: 0, entries: Rc::default(), locks: Rc::default(), waits: Rc::default(), finals: Rc::default(), dying: Rc::default(), burying: false, lacked: Rc::default(), hash: 0, trace_at, del, sb })
+    Ok(Clr { w: Rc::new(w), heap: Default::default(), strs: Rc::default(), pool: Rc::default(), handles: Rc::default(), thunks: Rc::default(), thunk: 0, entries: Rc::default(), locks: Rc::default(), finals: Rc::default(), dying: Rc::default(), burying: false, lacked: Rc::default(), hash: 0, trace_at, del, sb })
 }
 
 /// CPU가 관리 코드에 있는 동안 돌린다. 돌린 만큼 n이 늘어난다.
 pub fn run<T: Trace>(c: &mut Cpu, m: &mut Mem, k: &mut Kernel, n: &mut u64, lim: u64, t: &mut T) -> (Result<(), Stop>, Vec<Event>) {
-    let mut clr = match k.clr.take() {
+    let clr = match k.clr.take() {
         Some(c) => c,
         None => match boot(m, k) {
             Ok(c) => Box::new(c),
             Err(e) => return (Err(Stop::Crash(e)), vec![]),
         },
     };
-    let mut r = Run { c, m, k, t, clr: &mut clr, n: *n, fp: 0, pc: 0, body: Rc::new(Body::only(vec![], 0, vec![])), events: vec![], outs: vec![], born: Origin::Other };
+    let mut r = Run { c, m, k, t, clr, n: *n, fp: 0, pc: 0, body: Rc::new(Body::only(vec![], 0, vec![])), events: vec![], outs: vec![], born: Origin::Other };
     let mode = r.c.il;
     let mut v = Ok(());
     if mode == 1 {
@@ -195,7 +205,7 @@ pub fn run<T: Trace>(c: &mut Cpu, m: &mut Mem, k: &mut Kernel, n: &mut u64, lim:
         r.sync();
     }
     *n = r.n;
-    let (events, k) = (r.events, r.k);
+    let Run { events, k, clr, .. } = r;
     k.clr = Some(clr);
     (v, events)
 }
@@ -204,7 +214,8 @@ fn jump(x: &mut Ctx, how: u8) -> R {
     x.c.il = how;
     Err(Stop::Jump)
 }
-pub const MSCOREE: &[Api] = apis! {"mscoree.dll";
+/// 이름은 진짜 DLL의 것을 쓰지 않는다. 보통 프로그램은 mscoree.dll이 올라와 있는지로 .NET 안인지를 가린다.
+pub const MSCOREE: &[Api] = apis! {"zh-clr";
     _CorExeMain 0 |x| jump(x, 4);
     ZhReturn 0 |x| jump(x, 2);
     ZhCall 0 |x| jump(x, 3);

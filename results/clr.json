@@ -1,0 +1,80 @@
+{
+ "t_basic": {
+  "lines": 81,
+  "same": 81,
+  "exit": true,
+  "pass": true
+ },
+ "t_collect": {
+  "lines": 54,
+  "same": 54,
+  "exit": true,
+  "pass": true
+ },
+ "t_crash": {
+  "lines": 23,
+  "same": 23,
+  "exit": true,
+  "pass": true
+ },
+ "t_file": {
+  "lines": 47,
+  "same": 47,
+  "exit": true,
+  "pass": true
+ },
+ "t_generic": {
+  "lines": 32,
+  "same": 32,
+  "exit": true,
+  "pass": true
+ },
+ "t_number": {
+  "lines": 449,
+  "same": 449,
+  "exit": true,
+  "pass": true
+ },
+ "t_reflect": {
+  "lines": 74,
+  "same": 74,
+  "exit": true,
+  "pass": true
+ },
+ "t_side": {
+  "lines": 16,
+  "same": 16,
+  "exit": true,
+  "pass": true
+ },
+ "t_text": {
+  "lines": 194,
+  "same": 194,
+  "exit": true,
+  "pass": true
+ },
+ "t_thread": {
+  "lines": 35,
+  "same": 35,
+  "exit": true,
+  "pass": true
+ },
+ "t_unsafe": {
+  "lines": 26,
+  "same": 26,
+  "exit": true,
+  "pass": true
+ },
+ "t_x64": {
+  "lines": 8,
+  "same": 8,
+  "exit": true,
+  "pass": true
+ },
+ "t_x86": {
+  "lines": 7,
+  "same": 7,
+  "exit": true,
+  "pass": true
+ }
+}

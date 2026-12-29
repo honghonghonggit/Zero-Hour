@@ -123,6 +123,15 @@ namespace System.Threading {
         public static void MemoryBarrier() { }
     }
     public static class Volatile {
+        public static short Read(ref short location) { return location; }
+        public static void Write(ref short location, short value) { location = value; }
+        public static sbyte Read(ref sbyte location) { return location; }
+        public static void Write(ref sbyte location, sbyte value) { location = value; }
+        public static ushort Read(ref ushort location) { return location; }
+        public static void Write(ref ushort location, ushort value) { location = value; }
+        public static UIntPtr Read(ref UIntPtr location) { return location; }
+        public static void Write(ref UIntPtr location, UIntPtr value) { location = value; }
+
         public static bool Read(ref bool location) { return location; }
         public static byte Read(ref byte location) { return location; }
         public static int Read(ref int location) { return location; }
@@ -161,6 +170,29 @@ namespace System.Threading {
     public static class Timeout { public const int Infinite = -1; public static readonly TimeSpan InfiniteTimeSpan = new TimeSpan(0, 0, 0, 0, -1); }
     public sealed class LocalDataStoreSlot { internal ThreadLocal<object> v = new ThreadLocal<object>(); internal string name; }
     public sealed class Thread : Runtime.ConstrainedExecution.CriticalFinalizerObject {
+        public static byte VolatileRead(ref byte address) { return address; }
+        public static void VolatileWrite(ref byte address, byte value) { address = value; }
+        public static double VolatileRead(ref double address) { return address; }
+        public static void VolatileWrite(ref double address, double value) { address = value; }
+        public static short VolatileRead(ref short address) { return address; }
+        public static void VolatileWrite(ref short address, short value) { address = value; }
+        public static long VolatileRead(ref long address) { return address; }
+        public static void VolatileWrite(ref long address, long value) { address = value; }
+        public static IntPtr VolatileRead(ref IntPtr address) { return address; }
+        public static void VolatileWrite(ref IntPtr address, IntPtr value) { address = value; }
+        public static sbyte VolatileRead(ref sbyte address) { return address; }
+        public static void VolatileWrite(ref sbyte address, sbyte value) { address = value; }
+        public static float VolatileRead(ref float address) { return address; }
+        public static void VolatileWrite(ref float address, float value) { address = value; }
+        public static ushort VolatileRead(ref ushort address) { return address; }
+        public static void VolatileWrite(ref ushort address, ushort value) { address = value; }
+        public static uint VolatileRead(ref uint address) { return address; }
+        public static void VolatileWrite(ref uint address, uint value) { address = value; }
+        public static ulong VolatileRead(ref ulong address) { return address; }
+        public static void VolatileWrite(ref ulong address, ulong value) { address = value; }
+        public static UIntPtr VolatileRead(ref UIntPtr address) { return address; }
+        public static void VolatileWrite(ref UIntPtr address, UIntPtr value) { address = value; }
+
         delegate int Entry(IntPtr arg);
         [ThreadStatic] static Thread _now;
         static int _ids; static readonly List<Thread> _front = new List<Thread>();
@@ -284,7 +316,13 @@ namespace System.Threading {
         public static void RestoreFlow() { }
         public void Dispose() { }
     }
-    public struct AsyncFlowControl : IDisposable { public void Undo() { } public void Dispose() { } }
+    public struct AsyncFlowControl : IDisposable {
+        public bool Equals(AsyncFlowControl obj) { return true; }
+        public override bool Equals(object obj) { return obj is AsyncFlowControl; }
+        public override int GetHashCode() { return 0; }
+        public static bool operator ==(AsyncFlowControl a, AsyncFlowControl b) { return true; }
+        public static bool operator !=(AsyncFlowControl a, AsyncFlowControl b) { return false; }
+ public void Undo() { } public void Dispose() { } }
     public class SynchronizationContext {
         [ThreadStatic] static SynchronizationContext _c;
         public static SynchronizationContext Current { get { return _c; } }
@@ -561,6 +599,9 @@ namespace System.Threading {
         public static bool operator !=(CancellationToken a, CancellationToken b) { return !a.Equals(b); }
     }
     public struct CancellationTokenRegistration : IEquatable<CancellationTokenRegistration>, IDisposable {
+        public static bool operator ==(CancellationTokenRegistration left, CancellationTokenRegistration right) { return left.Equals(right); }
+        public static bool operator !=(CancellationTokenRegistration left, CancellationTokenRegistration right) { return !left.Equals(right); }
+
         internal CancellationTokenSource _s; internal Action _a;
         public void Dispose() { if (_s != null) _s.Drop(_a); }
         public bool Equals(CancellationTokenRegistration o) { return o._s == _s && o._a == _a; }

@@ -3,6 +3,30 @@ using System.Reflection;
 namespace System {
     [Flags] public enum AttributeTargets { Assembly = 1, Module = 2, Class = 4, Struct = 8, Enum = 16, Constructor = 32, Method = 64, Property = 128, Field = 256, Event = 512, Interface = 1024, Parameter = 2048, Delegate = 4096, ReturnValue = 8192, GenericParameter = 16384, All = 32767 }
     [Serializable, AttributeUsage(AttributeTargets.All, Inherited = true, AllowMultiple = false)] public abstract class Attribute {
+        public static Attribute GetCustomAttribute(Assembly element, Type type, bool inherit) { object[] a = element.GetCustomAttributes(type, inherit); return a.Length == 0 ? null : (Attribute)a[0]; }
+        public static Attribute[] GetCustomAttributes(Assembly element) { return Cast(element.GetCustomAttributes(false)); }
+        public static Attribute[] GetCustomAttributes(Assembly element, bool inherit) { return Cast(element.GetCustomAttributes(inherit)); }
+        public static Attribute[] GetCustomAttributes(Assembly element, Type type) { return Cast(element.GetCustomAttributes(type, false)); }
+        public static Attribute[] GetCustomAttributes(Assembly element, Type type, bool inherit) { return Cast(element.GetCustomAttributes(type, inherit)); }
+        public static bool IsDefined(Assembly element, Type type) { return element.IsDefined(type, false); }
+        public static bool IsDefined(Assembly element, Type type, bool inherit) { return element.IsDefined(type, inherit); }
+        public static Attribute GetCustomAttribute(Module element, Type type) { return GetCustomAttribute(element, type, false); }
+        public static Attribute GetCustomAttribute(Module element, Type type, bool inherit) { object[] a = element.GetCustomAttributes(type, inherit); return a.Length == 0 ? null : (Attribute)a[0]; }
+        public static Attribute[] GetCustomAttributes(Module element) { return Cast(element.GetCustomAttributes(false)); }
+        public static Attribute[] GetCustomAttributes(Module element, bool inherit) { return Cast(element.GetCustomAttributes(inherit)); }
+        public static Attribute[] GetCustomAttributes(Module element, Type type) { return Cast(element.GetCustomAttributes(type, false)); }
+        public static Attribute[] GetCustomAttributes(Module element, Type type, bool inherit) { return Cast(element.GetCustomAttributes(type, inherit)); }
+        public static bool IsDefined(Module element, Type type) { return element.IsDefined(type, false); }
+        public static bool IsDefined(Module element, Type type, bool inherit) { return element.IsDefined(type, inherit); }
+        public static Attribute GetCustomAttribute(ParameterInfo element, Type type) { return GetCustomAttribute(element, type, true); }
+        public static Attribute GetCustomAttribute(ParameterInfo element, Type type, bool inherit) { object[] a = element.GetCustomAttributes(type, inherit); return a.Length == 0 ? null : (Attribute)a[0]; }
+        public static Attribute[] GetCustomAttributes(ParameterInfo element) { return Cast(element.GetCustomAttributes(true)); }
+        public static Attribute[] GetCustomAttributes(ParameterInfo element, bool inherit) { return Cast(element.GetCustomAttributes(inherit)); }
+        public static Attribute[] GetCustomAttributes(ParameterInfo element, Type type) { return Cast(element.GetCustomAttributes(type, true)); }
+        public static Attribute[] GetCustomAttributes(ParameterInfo element, Type type, bool inherit) { return Cast(element.GetCustomAttributes(type, inherit)); }
+        public static bool IsDefined(ParameterInfo element, Type type) { return element.IsDefined(type, true); }
+        public static bool IsDefined(ParameterInfo element, Type type, bool inherit) { return element.IsDefined(type, inherit); }
+
         public static Attribute GetCustomAttribute(MemberInfo element, Type type) { return GetCustomAttribute(element, type, true); }
         public static Attribute GetCustomAttribute(MemberInfo element, Type type, bool inherit) { object[] a = element.GetCustomAttributes(type, inherit); return a.Length == 0 ? null : (Attribute)a[0]; }
         public static Attribute GetCustomAttribute(Assembly element, Type type) { object[] a = element.GetCustomAttributes(type, false); return a.Length == 0 ? null : (Attribute)a[0]; }

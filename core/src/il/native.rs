@@ -16,7 +16,7 @@ use std::rc::Rc;
 
 /// C에서 값이 놓이는 모양
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Wire {
+pub(super) enum Wire {
     /// 그대로(크기)
     Same(u32),
     /// 참거짓. 네이티브에서의 크기
@@ -40,7 +40,7 @@ enum Wire {
 
 impl<T: Trace> Run<'_, T> {
     fn slot(&self, name: &str) -> u32 {
-        API_BASE + 16 * win::find_api("mscoree.dll", name).unwrap_or(0)
+        API_BASE + 16 * win::find_api("zh-clr", name).unwrap_or(0)
     }
     /// 매개 변수나 필드에 붙은 MarshalAs의 값
     fn marshal(&self, asm: u32, table: usize, row: u32) -> Vec<u8> {
@@ -106,7 +106,7 @@ impl<T: Trace> Run<'_, T> {
     }
     /// 구조체의 필드마다 (관리 쪽 자리, C 쪽 자리, 모양, 형), 전체 크기와 줄 맞춤
     #[allow(clippy::type_complexity)]
-    fn fields(&mut self, t: Tid) -> Go<(Vec<(u32, u32, Wire, Tid)>, u32, u32)> {
+    pub(super) fn fields(&mut self, t: Tid) -> Go<(Vec<(u32, u32, Wire, Tid)>, u32, u32)> {
         self.clr.types().lay(t)?;
         let ty = self.clr.w.types[t as usize].clone();
         let (mut v, mut at, mut al) = (vec![], 0u32, 1u32);
@@ -132,6 +132,11 @@ impl<T: Trace> Run<'_, T> {
         }
         let n = at.next_multiple_of(al).max(1).max(layout.map_or(0, |l| l.1));
         Ok((v, n, al))
+    }
+    /// Marshal.SizeOf
+    pub(super) fn native_size(&mut self, t: Tid) -> Go<u32> {
+        let w = if self.clr.w.t(t).rep == Rep::Obj { Wire::Class(t) } else { self.wire(t, &[], false, false)? };
+        Ok(self.room(w)?.0)
     }
     fn chars(&self, s: u32, wide: bool) -> Go<Vec<u8>> {
         let mut v = self.read16(s)?;
@@ -209,7 +214,7 @@ impl<T: Trace> Run<'_, T> {
             }
         }
     }
-    fn put_struct(&mut self, t: Tid, a: u32, to: u32) -> Go<()> {
+    pub(super) fn put_struct(&mut self, t: Tid, a: u32, to: u32) -> Go<()> {
         let (f, n, _) = self.fields(t)?;
         self.fill(to, 0, n)?;
         for (from, at, w, ty) in f {
@@ -218,7 +223,7 @@ impl<T: Trace> Run<'_, T> {
         Ok(())
     }
     /// C 쪽 구조체를 관리 쪽으로 되옮긴다.
-    fn take_struct(&mut self, t: Tid, from: u32, a: u32) -> Go<()> {
+    pub(super) fn take_struct(&mut self, t: Tid, from: u32, a: u32) -> Go<()> {
         for (off, at, w, ty) in self.fields(t)?.0 {
             let (p, q) = (from + at, a + off);
             match w {
@@ -380,6 +385,8 @@ impl<T: Trace> Run<'_, T> {
         self.m.store(sp, self.slot("ZhReturn") as u64, cell)?;
         self.c.r[ESP] = sp as u64;
         self.c.r[EBP] = self.fp as u64;
+        // 남은 값이 네이티브 스택에 실려도 어디서 끊어 돌렸는지와 상관없이 같아야 한다
+        self.c.r[ESI] = self.pc as u64;
         self.c.eip = to;
         self.c.il = 0;
         Ok(())
