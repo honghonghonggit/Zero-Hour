@@ -49,7 +49,7 @@ namespace Zh {
             Bury();
             return r;
         }
-        static void Unhandled(object e) {
+        internal static void Unhandled(object e) {
             System.Environment.Failed = true;
             try { AppDomain.CurrentDomain.Died(e); } catch (Exception) { }
             try { Console.Out.Flush(); } catch (Exception) { }

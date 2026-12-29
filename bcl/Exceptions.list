@@ -54,7 +54,6 @@ System.Security.Cryptography.CryptographicUnexpectedOperationException|Cryptogra
 System.Security.Authentication.AuthenticationException|SystemException|80131501|System error.
 System.Threading.ThreadInterruptedException|SystemException|80131519|Thread was interrupted from a waiting state.
 System.Threading.ThreadStateException|SystemException|80131520|Thread was in an invalid state for the operation being executed.
-System.Threading.ThreadAbortException|SystemException|80131530|Thread was being aborted.
 System.Threading.SynchronizationLockException|SystemException|80131518|Object synchronization method was called from an unsynchronized block of code.
 System.Threading.SemaphoreFullException|SystemException|80131501|Adding the specified count to the semaphore would cause it to exceed its maximum count.
 System.Threading.WaitHandleCannotBeOpenedException|ApplicationException|8013152C|No handle of the given name exists.

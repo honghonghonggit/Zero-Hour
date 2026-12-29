@@ -310,7 +310,7 @@ namespace System {
         public string ToLongDateString() { return ToString("D"); }
         public string ToShortTimeString() { return ToString("t"); }
         public string ToLongTimeString() { return ToString("T"); }
-        public string[] GetDateTimeFormats() { return Array.ConvertAll(DateTimeFormatInfo.CurrentInfo.GetAllDateTimePatterns(), f => ToString(f)); }
+        public string[] GetDateTimeFormats() { DateTime me = this; return Array.ConvertAll(DateTimeFormatInfo.CurrentInfo.GetAllDateTimePatterns(), f => me.ToString(f)); }
         static FormatException Bad() { return new FormatException("String was not recognized as a valid DateTime."); }
         public static DateTime Parse(string s) { return Parse(s, null, DateTimeStyles.None); }
         public static DateTime Parse(string s, IFormatProvider provider) { return Parse(s, provider, DateTimeStyles.None); }
