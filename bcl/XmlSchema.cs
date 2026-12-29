@@ -240,9 +240,5 @@ namespace System.Xml.Schema {
     }
 }
 namespace System.Xml.Serialization {
-    public class XmlSerializerNamespaces {
-        readonly List<XmlQualifiedName> _l = new List<XmlQualifiedName>(); public XmlSerializerNamespaces() { } public XmlSerializerNamespaces(XmlSerializerNamespaces namespaces) { _l.AddRange(namespaces._l); } public XmlSerializerNamespaces(XmlQualifiedName[] namespaces) { foreach (XmlQualifiedName q in namespaces) Add(q.Name, q.Namespace); }
-        public void Add(string prefix, string ns) { if (!string.IsNullOrEmpty(prefix)) { XmlConvert.VerifyNCName(prefix); if (string.IsNullOrEmpty(ns)) throw new ArgumentException("Cannot use a prefix with an empty namespace."); } int i = _l.FindIndex(q => q.Name == (prefix ?? "")); XmlQualifiedName n = new XmlQualifiedName(prefix, ns); if (i >= 0) _l[i] = n; else _l.Add(n); }
-        public XmlQualifiedName[] ToArray() { return _l.ToArray(); } public int Count { get { return _l.Count; } }
-    }
+    
 }

@@ -10,6 +10,9 @@ namespace System {
     [Flags] public enum StringSplitOptions { None = 0, RemoveEmptyEntries = 1 }
 
     [Serializable] public sealed unsafe class String : IComparable, ICloneable, IConvertible, IEnumerable, IComparable<string>, IEnumerable<char>, IEquatable<string> {
+        public string Trim(char trimChar) { return Cut(new[] { trimChar }, true, true); } public string TrimStart(char trimChar) { return Cut(new[] { trimChar }, true, false); } public string TrimEnd(char trimChar) { return Cut(new[] { trimChar }, false, true); } public string TrimStart() { return Cut(null, true, false); } public string TrimEnd() { return Cut(null, false, true); }
+        public string[] Split(char separator, StringSplitOptions options = StringSplitOptions.None) { return Split(new[] { separator }, int.MaxValue, options); } public string[] Split(char separator, int count, StringSplitOptions options = StringSplitOptions.None) { return Split(new[] { separator }, count, options); } public string[] Split(string separator, StringSplitOptions options = StringSplitOptions.None) { return Split(new[] { separator ?? "" }, int.MaxValue, options); } public string[] Split(string separator, int count, StringSplitOptions options = StringSplitOptions.None) { return Split(new[] { separator ?? "" }, count, options); }
+
         int _len;
         char _first;
         public static readonly string Empty = "";
