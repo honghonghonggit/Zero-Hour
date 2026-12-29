@@ -305,7 +305,7 @@ pub fn compile(w: &mut Types, m: Mid) -> Res<Body> {
     }).collect();
     let mut regions = vec![];
     for c in &code.clauses {
-        let catch = if c.kind == 0 { w.token(me.asm, c.token, g).unwrap_or(0) } else { 0 };
+        let catch = if c.kind == 0 { w.soft(me.asm, c.token, g, false)? } else { 0 };
         regions.push(Region { kind: c.kind, from: c.from, to: c.to, at: c.at, end: c.end, go: c.at, filter: c.token, catch, rec: at });
         at += 16;
     }
@@ -1179,7 +1179,9 @@ impl Work<'_> {
             0x72 => self.out(Str, 0, 0, 0, (self.asm as u64) << 32 | (t & 0xff_ffff) as u64, Ty::O),
             0x73 => self.new_obj(t)?,
             0x74 | 0x75 => {
-                let ty = self.tok(t)?;
+                // 없는 형으로 만들어진 물건은 있을 수 없으니 "x is 없는 형"은 거짓이면 된다
+                let (g, m) = self.g();
+                let ty = self.w.soft(self.asm, t, Gen { t: &g, m: &m }, false)?;
                 let x = self.pop()?;
                 let s = self.slot(x);
                 self.w.wire(ty)?;

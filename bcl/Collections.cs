@@ -209,7 +209,11 @@ namespace System.Collections {
         }
     }
 
-    [Serializable] public class Hashtable : IDictionary, ICloneable {
+    [Serializable] public class Hashtable : IDictionary, ICloneable, System.Runtime.Serialization.ISerializable, System.Runtime.Serialization.IDeserializationCallback {
+        System.Runtime.Serialization.SerializationInfo _si;
+        protected Hashtable(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) { _si = info; }
+        public virtual void GetObjectData(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) { if (info == null) throw new ArgumentNullException("info"); info.AddValue("LoadFactor", _load / 0.72f); info.AddValue("Version", _ver); info.AddValue("Comparer", null, typeof(IComparer)); info.AddValue("HashCodeProvider", null, typeof(IHashCodeProvider)); if (_c != null) info.AddValue("KeyComparer", _c, typeof(IEqualityComparer)); info.AddValue("HashSize", _b.Length); object[] k = new object[_n], v = new object[_n]; Keys.CopyTo(k, 0); Values.CopyTo(v, 0); info.AddValue("Keys", k, typeof(object[])); info.AddValue("Values", v, typeof(object[])); }
+        public virtual void OnDeserialization(object sender) { System.Runtime.Serialization.SerializationInfo i = _si; if (i == null) return; _si = null; _load = 0.72f * i.GetSingle("LoadFactor"); IComparer o = (IComparer)i.Seek("Comparer"); IHashCodeProvider h = (IHashCodeProvider)i.Seek("HashCodeProvider"); _c = (IEqualityComparer)i.Seek("KeyComparer") ?? (o != null || h != null ? new Pair(h, o) : null); _b = new Bucket[i.GetInt32("HashSize")]; _limit = (int)(_load * _b.Length); object[] k = (object[])i.Seek("Keys"), v = (object[])i.Seek("Values"); for (int j = 0; j < k.Length; j++) Insert(k[j], v[j], true); _ver = i.GetInt32("Version"); }
         // 이중 해시. 자리 수와 걸음이 .NET Framework와 같아야 꺼내는 차례가 같다
         struct Bucket { public object key, val; public int hash; }
         static readonly object Gone = new object();
@@ -314,7 +318,7 @@ namespace System.Collections {
         public Hashtable(int capacity, IHashCodeProvider hcp, IComparer comparer) : this(capacity, 1.0f, hcp, comparer) { }
         public Hashtable(int capacity, float loadFactor, IHashCodeProvider hcp, IComparer comparer) : this(capacity, loadFactor) { if (hcp != null || comparer != null) _c = new Pair(hcp, comparer); }
         protected IEqualityComparer EqualityComparer { get { return _c; } }
-        class Pair : IEqualityComparer {
+        [Serializable] class Pair : IEqualityComparer {
             readonly IHashCodeProvider _h; readonly IComparer _o;
             public Pair(IHashCodeProvider h, IComparer o) { _h = h; _o = o; }
             public new bool Equals(object a, object b) { return a == b || a != null && b != null && (_o != null ? _o.Compare(a, b) == 0 : a.Equals(b)); }

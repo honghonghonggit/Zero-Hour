@@ -1,0 +1,2 @@
+<?xml version='1.0'?>
+<Obfuscator><Var name="InPath" value="lib" /><Var name="OutPath" value="obf" /><Var name="KeepPublicApi" value="true" /><Var name="HidePrivateApi" value="true" /><Module file="$(InPath)/lib.dll" /></Obfuscator>

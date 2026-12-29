@@ -391,21 +391,32 @@ fn delete_value<const W: bool>(x: &mut Ctx) -> R {
     let Some(p) = value_path::<W>(x, 1)? else { return Ok(6) };
     let gone = Rc::make_mut(&mut x.k.reg).remove(&p.to_lowercase()).is_some();
     if gone {
+        keep(x, &p);
         x.event("레지스트리", &p, "지움".into());
     }
     Ok(if gone { 0 } else { 2 })
+}
+/// 안에 든 것의 이름으로만 있던 폴더가, 마지막 하나가 지워질 때 함께 사라지지 않게 표시를 남긴다.
+fn keep(x: &mut Ctx, gone: &str) {
+    let Some((up, _)) = gone.rsplit_once('\\') else { return };
+    let low = up.to_lowercase() + "\\";
+    if up.contains('\\') && !x.k.reg.keys().any(|k| k.starts_with(&low)) {
+        Rc::make_mut(&mut x.k.reg).insert(low, (up.to_string() + "\\", 0, vec![]));
+    }
 }
 pub fn delete_key<const W: bool>(x: &mut Ctx) -> R {
     let Some(p) = root(x, x.a(0)?) else { return Ok(6) };
     let sub = x.s::<W>(x.a(1)?)?;
     // 빈 이름은 손잡이가 가리키는 폴더 자신이다
-    let low = if sub.is_empty() { format!("{p}\\") } else { format!("{p}\\{sub}\\") }.to_lowercase();
+    let full = if sub.is_empty() { format!("{p}\\") } else { format!("{p}\\{sub}\\") };
+    let low = full.to_lowercase();
     // 하위 폴더가 있으면 지울 수 없다.
     if x.k.reg.keys().any(|k| k.strip_prefix(&low).is_some_and(|r| r.contains('\\'))) {
         return Ok(5);
     }
     let before = x.k.reg.len();
     Rc::make_mut(&mut x.k.reg).retain(|k, _| !k.starts_with(&low));
+    keep(x, full.trim_end_matches('\\'));
     Ok(if x.k.reg.len() < before { 0 } else { 2 })
 }
 

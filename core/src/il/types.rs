@@ -49,6 +49,8 @@ pub enum Shape {
     /// 제네릭의 빈자리. 참이면 메서드의 것
     Var(bool, u32),
     Fn,
+    /// 우리에게 없는 형. 이름은 lost에 있고, 참이면 값 형이다
+    Lost(u32, bool),
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -193,6 +195,8 @@ pub struct Types {
     pub rooted: Vec<Tid>,
     /// 정적 생성자가 어디까지 돌았나(call.rs의 DONE, BROKEN). 다 끝난 형은 다시 묻지 않게 옮긴다
     pub ready: Vec<u32>,
+    /// 서명에만 나오고 우리에게 없는 형의 이름들. 실제로 쓰는 명령에 닿기 전에는 상관없다
+    pub lost: Vec<String>,
 }
 
 impl Types {
@@ -290,7 +294,7 @@ impl Types {
         }
         let id = self.intern(key, |_| Ok(t))?;
         // 부모는 자기 자신을 인자로 받기도 한다(class A : B<A>). 번호를 먼저 받아 두고 찾는다.
-        let p = if up == 0 { 0 } else { self.token(asm, up, Gen { t: args, m: &[] })? };
+        let p = if up == 0 { 0 } else { self.soft(asm, up, Gen { t: args, m: &[] }, false)? };
         Rc::make_mut(&mut self.types[id as usize]).parent = p;
         Ok(id)
     }
@@ -316,6 +320,8 @@ impl Types {
                 Shape::Md(..) => (Rep::Obj, k.array),
                 Shape::Ptr(_) | Shape::Ref(_) => (Rep::Ptr, 0),
                 Shape::Fn => (Rep::Nat, 0),
+                // 이름만 보고는 모양을 알 수 없다. 틀에 많은 열거형으로 본다
+                Shape::Lost(_, true) => (Rep::I4, k.object),
                 _ => (Rep::Obj, k.object),
             };
             Ok(Type { shape: s, parent, rep, laid: false, wired: false, ..blank })
@@ -340,6 +346,17 @@ impl Types {
             }
             _ => Err(format!("형이 아닌 값 {tok:#x}")),
         }
+    }
+    /// 서명 속의 형. 없는 형이어도 자리만 채워 둔다. 그 형을 만들거나 부르는 명령만 실패하면 된다.
+    pub fn soft(&mut self, asm: u32, tok: u32, g: Gen, value: bool) -> Res<Tid> {
+        self.token(asm, tok, g).or_else(|name| self.vanished(name, value))
+    }
+    fn vanished(&mut self, name: String, value: bool) -> Res<Tid> {
+        let i = self.lost.iter().position(|n| *n == name).unwrap_or_else(|| {
+            self.lost.push(name);
+            self.lost.len() - 1
+        });
+        self.of(Shape::Lost(i as u32, value))
     }
     /// 형 참조가 가리키는 (어셈블리, 형 줄)
     fn refer(&self, asm: u32, row: u32) -> Res<(u32, u32)> {
@@ -388,9 +405,9 @@ impl Types {
                 let t = self.sig(asm, b, g)?;
                 self.of(Shape::Ref(t))?
             }
-            0x11 | 0x12 => {
+            c @ (0x11 | 0x12) => {
                 let t = b.token();
-                self.token(asm, t, g)?
+                self.soft(asm, t, g, c == 0x11)?
             }
             0x13 => {
                 let i = b.num();
@@ -418,17 +435,20 @@ impl Types {
                 self.of(Shape::Md(e, rank))?
             }
             0x15 => {
-                b.u8();
+                let value = b.u8() == 0x11;
                 let t = b.token();
-                let (a, r) = match (t >> 24) as usize {
-                    TYPEREF => self.refer(asm, t & 0xff_ffff)?,
-                    _ => (asm, t & 0xff_ffff),
+                let at = match (t >> 24) as usize {
+                    TYPEREF => self.refer(asm, t & 0xff_ffff),
+                    _ => Ok((asm, t & 0xff_ffff)),
                 };
                 let mut args = vec![];
                 for _ in 0..b.num() {
                     args.push(self.sig(asm, b, g)?);
                 }
-                self.def(a, r, &args)?
+                match at {
+                    Ok((a, r)) => self.def(a, r, &args)?,
+                    Err(name) => self.vanished(name, value)?,
+                }
             }
             0x16 => k.typedref,
             0x18 => k.nat,
@@ -757,7 +777,7 @@ impl Types {
             let g = Gen { t: &t.args, m: &[] };
             let mine: Vec<u32> = a.m.find(IFACEIMPL, 0, t.row).map(|i| a.m.tok(IFACEIMPL, i, 1)).collect();
             for i in mine {
-                let i = self.token(t.asm, i, g)?;
+                let i = self.soft(t.asm, i, g, false)?;
                 self.wire(i)?;
                 for x in std::iter::once(i).chain(self.t(i).ifaces.to_vec()) {
                     if !ifaces.contains(&x) {
@@ -1007,6 +1027,7 @@ impl Types {
             Shape::Ref(e) => self.name(e) + "&",
             Shape::Var(m, i) => if m { format!("!!{i}") } else { format!("!{i}") },
             Shape::Fn => "(fnptr)".into(),
+            Shape::Lost(i, _) => self.lost[i as usize].clone(),
             _ => {
                 let mut s = self.asms[t.asm as usize].m.full_name(t.row);
                 if !t.args.is_empty() {
@@ -1049,6 +1070,7 @@ impl Types {
             Shape::Ref(e) => self.short(e, ts, ms) + "&",
             Shape::Var(m, i) => if m { ms } else { ts }.get(i as usize).cloned().unwrap_or_default(),
             Shape::Fn => "IntPtr".into(),
+            Shape::Lost(i, _) => self.lost[i as usize].rsplit(['.', '+']).next().unwrap_or("").into(),
             _ => self.asms[t.asm as usize].m.str(TYPEDEF, t.row, 1),
         }
     }

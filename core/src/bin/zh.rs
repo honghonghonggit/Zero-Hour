@@ -278,8 +278,10 @@ fn main() {
     let mut limit = 2_000_000_000u64;
     if app {
         s.exe_path = format!("C:\\app\\{name}");
-        read_dir(path.parent().unwrap(), "C:\\app", false, &mut s.files, &mut s.dirs);
-        s.files.retain(|f| [".dll", ".zip", "._pth"].iter().any(|e| f.0.to_lowercase().ends_with(e)));
+        // ZH_ALL: 프로그램 폴더를 안쪽까지 통째로. .NET 프로그램은 설정 파일과 곁의 폴더를 찾는다
+        let all = std::env::var_os("ZH_ALL").is_some();
+        read_dir(path.parent().unwrap(), "C:\\app", all, &mut s.files, &mut s.dirs);
+        s.files.retain(|f| all || [".dll", ".zip", "._pth"].iter().any(|e| f.0.to_lowercase().ends_with(e)));
         s.dirs.push("C:\\t".into());
         read_dir(Path::new(&a[3]), "C:\\t", true, &mut s.files, &mut s.dirs);
         s.cwd = "C:\\t".into();

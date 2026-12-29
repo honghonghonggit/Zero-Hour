@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?define Name = "Hello" ?>
+  <Product Id="{7C1F2A5E-6B1B-4B62-9D3B-0E2A4C9D1F11}" Name="$(var.Name)" Language="1033" Version="1.0.0" Manufacturer="Me" UpgradeCode="{0F6B8D37-52A1-4D54-8B0C-3B7E5F0A9C22}">
+    <Package InstallerVersion="200" Compressed="yes" />
+    <Media Id="1" Cabinet="a.cab" EmbedCab="yes" />
+    <Directory Id="TARGETDIR" Name="SourceDir"><Directory Id="ProgramFilesFolder"><Directory Id="D" Name="Hello"><Component Id="C" Guid="{2A9A3B6C-0F0E-4C55-8D54-9D2B1C7A6E33}"><File Id="F" Source="a.md" KeyPath="yes" /></Component></Directory></Directory></Directory>
+    <Feature Id="Main" Level="1"><ComponentRef Id="C" /></Feature>
+  </Product>
+</Wix>

@@ -1,0 +1,215 @@
+[
+ {
+  "app": "ilmerge/ILMerge.exe",
+  "args": "/help",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "ilmerge/ILMerge.exe",
+  "args": "",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "xunit/xunit.console.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "xunit/xunit.console.exe",
+  "args": "xu/xu.dll -noappdomain -nologo -parallel none",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "xunit/xunit.console.exe",
+  "args": "xu/xu.dll -noappdomain -trait a=b -xml r.xml",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "reportgenerator/ReportGenerator.exe",
+  "args": "-help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "reportgenerator/ReportGenerator.exe",
+  "args": "-reports:cover.xml -targetdir:rep -reporttypes:TextSummary;Badges;CsvSummary",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "nuget/NuGet.exe",
+  "args": "help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nuget/NuGet.exe",
+  "args": "help pack",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nuget/NuGet.exe",
+  "args": "pack demo.nuspec -NonInteractive",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "nuget/NuGet.exe",
+  "args": "spec new",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "nuget/NuGet.exe",
+  "args": "wrong",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "fake/FAKE.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "fake/FAKE.exe",
+  "args": "--version",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "cake/Cake.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "cake/Cake.exe",
+  "args": "--version",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "cake/Cake.exe",
+  "args": "build.cake --description",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mdoc/mdoc.exe",
+  "args": "help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mdoc/mdoc.exe",
+  "args": "--version",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mdoc/mdoc.exe",
+  "args": "update -o docs lib/lib.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "webconfig/WebConfigTransformRunner.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "webconfig/WebConfigTransformRunner.exe",
+  "args": "web.config web.release.config o.config",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "mspec/mspec-clr4.exe",
+  "args": "--help",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "mspec/mspec-clr4.exe",
+  "args": "lib/lib.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ }
+]

@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<project name="demo" default="all" basedir=".">
+  <property name="v" value="1.${1 + 2}" />
+  <target name="init"><mkdir dir="out" /><echo file="out/v.txt" message="${v}" /></target>
+  <target name="all" depends="init">
+    <copy todir="out"><fileset><include name="*.md" /></fileset></copy>
+    <foreach item="String" in="a b c" delim=" " property="x"><echo message="${string::to-upper(x)} ${string::get-length(v)}" /></foreach>
+    <if test="${file::exists('out/a.md')}"><echo message="copied" /></if>
+    <xmlpeek file="web.config" xpath="/configuration/appSettings/add[@key='mode']/@value" property="m" /><echo message="mode ${m}" />
+  </target>
+  <target name="broken"><fail message="stop here" /></target>
+</project>

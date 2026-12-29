@@ -5,9 +5,21 @@
   "exit": true,
   "pass": true
  },
+ "t_binary": {
+  "lines": 50,
+  "same": 50,
+  "exit": true,
+  "pass": true
+ },
  "t_collect": {
   "lines": 54,
   "same": 54,
+  "exit": true,
+  "pass": true
+ },
+ "t_concurrent": {
+  "lines": 84,
+  "same": 84,
   "exit": true,
   "pass": true
  },
@@ -59,6 +71,18 @@
   "exit": true,
   "pass": true
  },
+ "t_regex": {
+  "lines": 198,
+  "same": 198,
+  "exit": true,
+  "pass": true
+ },
+ "t_registry": {
+  "lines": 59,
+  "same": 59,
+  "exit": true,
+  "pass": true
+ },
  "t_side": {
   "lines": 16,
   "same": 16,
@@ -80,6 +104,12 @@
  "t_unsafe": {
   "lines": 26,
   "same": 26,
+  "exit": true,
+  "pass": true
+ },
+ "t_uri": {
+  "lines": 43,
+  "same": 43,
   "exit": true,
   "pass": true
  },

@@ -546,6 +546,7 @@ icalls! { r, a, m, o;
                 Shape::Ref(_) => 7,
                 Shape::Var(..) => 8,
                 Shape::Fn => 9,
+                Shape::Lost(..) => 0,
             },
             4 => match t.shape {
                 Shape::Enum(x) | Shape::Sz(x) | Shape::Md(x, _) | Shape::Ptr(x) | Shape::Ref(x) | Shape::Var(_, x) => x,

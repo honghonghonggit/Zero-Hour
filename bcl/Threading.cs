@@ -764,34 +764,5 @@ namespace System.Diagnostics {
         public TimeSpan Elapsed { get { return new TimeSpan((long)(ElapsedTicks * (10000000.0 / Frequency))); } }
         public long ElapsedMilliseconds { get { return Elapsed.Ticks / 10000; } }
     }
-    public static class Debug {
-        [Conditional("DEBUG")] public static void WriteLine(string message) { Trace.Say(message + "\r\n"); }
-        [Conditional("DEBUG")] public static void WriteLine(object value) { Trace.Say(value + "\r\n"); }
-        [Conditional("DEBUG")] public static void WriteLine(string format, params object[] args) { Trace.Say(string.Format(format, args) + "\r\n"); }
-        [Conditional("DEBUG")] public static void Write(string message) { Trace.Say(message); }
-        [Conditional("DEBUG")] public static void Assert(bool condition) { if (!condition) Trace.Fail(""); }
-        [Conditional("DEBUG")] public static void Assert(bool condition, string message) { if (!condition) Trace.Fail(message); }
-        [Conditional("DEBUG")] public static void Assert(bool condition, string message, string detailMessage) { if (!condition) Trace.Fail(message + "\r\n" + detailMessage); }
-        [Conditional("DEBUG")] public static void Fail(string message) { Trace.Fail(message); }
-        [Conditional("DEBUG")] public static void Flush() { }
-        [Conditional("DEBUG")] public static void Indent() { }
-        [Conditional("DEBUG")] public static void Unindent() { }
-    }
-    public static class Trace {
-        [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern void OutputDebugStringW(string s);
-        internal static void Say(string s) { OutputDebugStringW(s); }
-        public static bool AutoFlush { get; set; }
-        [Conditional("TRACE")] public static void WriteLine(string message) { Say(message + "\r\n"); }
-        [Conditional("TRACE")] public static void WriteLine(object value) { Say(value + "\r\n"); }
-        [Conditional("TRACE")] public static void Write(string message) { Say(message); }
-        [Conditional("TRACE")] public static void Assert(bool condition) { }
-        [Conditional("TRACE")] public static void Assert(bool condition, string message) { if (!condition) Fail(message); }
-        [Conditional("TRACE")] public static void TraceError(string message) { Say(message + "\r\n"); }
-        [Conditional("TRACE")] public static void TraceWarning(string message) { Say(message + "\r\n"); }
-        [Conditional("TRACE")] public static void TraceInformation(string message) { Say(message + "\r\n"); }
-        [Conditional("TRACE")] public static void Flush() { }
-        [Conditional("TRACE")] public static void Close() { }
-        public static void Fail(string message) { Say("Fail: " + message + "\r\n"); }
-    }
     public static class Debugger { public static bool IsAttached { get { return false; } } public static void Break() { } public static bool Launch() { return false; } public static void Log(int level, string category, string message) { } }
 }

@@ -1,0 +1,118 @@
+# 프로그램/exe | 인자 | 표준 입력(in/의 파일 이름). 정답은 mono 6.8이 낸다. mono에서도 못 도는 문제는 넣지 않는다.
+ilrepack/ILRepack.exe | /help |
+ilrepack/ILRepack.exe | /ndebug /out:o.dll lib/lib.dll xu/xu.dll /lib:xu |
+ilrepack/ILRepack.exe | /out:o.dll nothing.dll |
+ilmerge/ILMerge.exe | /help |
+ilmerge/ILMerge.exe | |
+nunit3/nunit3-console.exe | --help |
+nunit3/nunit3-console.exe | --version |
+nunit3/nunit3-console.exe | --list-extensions |
+nunit3/nunit3-console.exe | --nope |
+nunit3/nunit3-console.exe | --inprocess --explore nu/nu.dll |
+nunit3/nunit3-console.exe | --inprocess --workers=1 nu/nu.dll |
+nunit2/nunit-console.exe | -help |
+nunit2/nunit-console.exe | -nologo missing.dll |
+nunitlite/nunitlite-runner.exe | --help |
+nunitlite/nunitlite-runner.exe | nu/nu.dll --explore |
+nunitlite/nunitlite-runner.exe | nu/nu.dll --noresult --workers=0 |
+xunit/xunit.console.exe | |
+xunit/xunit.console.exe | xu/xu.dll -noappdomain -nologo -parallel none |
+xunit/xunit.console.exe | xu/xu.dll -noappdomain -trait a=b -xml r.xml |
+reportgenerator/ReportGenerator.exe | -help |
+reportgenerator/ReportGenerator.exe | -reports:cover.xml -targetdir:rep -reporttypes:TextSummary;Badges;CsvSummary |
+nuget/NuGet.exe | help |
+nuget/NuGet.exe | help pack |
+nuget/NuGet.exe | pack demo.nuspec -NonInteractive |
+nuget/NuGet.exe | spec new |
+nuget/NuGet.exe | wrong |
+fake/FAKE.exe | --help |
+fake/FAKE.exe | --version |
+cake/Cake.exe | --help |
+cake/Cake.exe | --version |
+cake/Cake.exe | build.cake --description |
+antlr4/Antlr4.exe | |
+texttransform/TextTransform.exe | -h |
+texttransform/TextTransform.exe | -o=a.out.txt a.tt |
+wix/candle.exe | -? |
+wix/candle.exe | -nologo a.wxs |
+wix/candle.exe | -nologo a.xml |
+wix/candle.exe | -nologo -dName=X -arch x64 -out b.wixobj a.wxs |
+wix/dark.exe | -? |
+wix/light.exe | -? |
+wix/lit.exe | -nologo a.wxs |
+wix/heat.exe | -? |
+wix/pyro.exe | -? |
+wix/torch.exe | -? |
+nswag/NSwag.exe | version |
+nswag/NSwag.exe | help openapi2csclient |
+nswag/NSwag.exe | openapi2csclient /input:swagger.json /output:c.cs /namespace:Pets |
+nswag/NSwag.exe | openapi2tsclient /input:swagger.json /output:c.ts |
+ironpython/ipy.exe | -V |
+ironpython/ipy.exe | -c "print 1+1" |
+ironpython/ipy.exe | a.py |
+ironpython/ipy.exe | -h |
+ironpython/ipy.exe | in.py.txt |
+scriptcs/scriptcs.exe | -version |
+scriptcs/scriptcs.exe | -help |
+scriptcs/scriptcs.exe | a.csx |
+docfx/docfx.exe | help |
+docfx/docfx.exe | help metadata |
+mdoc/mdoc.exe | help |
+mdoc/mdoc.exe | --version |
+mdoc/mdoc.exe | update -o docs lib/lib.dll |
+confuser/Confuser.CLI.exe | |
+nant/NAnt.exe | -help |
+pdbgit/PdbGit.exe | |
+webconfig/WebConfigTransformRunner.exe | |
+webconfig/WebConfigTransformRunner.exe | web.config web.release.config o.config |
+obfuscar/Obfuscar.Console.exe | -h |
+obfuscar/Obfuscar.Console.exe | -V |
+obfuscar/Obfuscar.Console.exe | -s obf.xml |
+coveralls-net/csmacnz.Coveralls.exe | --help |
+coveralls-net/csmacnz.Coveralls.exe | --opencover -i cover.xml --dryrun --repoToken x -o c.json |
+coveralls-io/coveralls.net.exe | --help |
+gitreleasenotes/GitReleaseNotes.exe | /? |
+roundhouse/rh.exe | /? |
+migrator/Migrate.exe | --help |
+migrator/Migrate.exe | --provider=nope --target=lib/lib.dll --conn=x |
+ef6/ef6.exe | --help |
+ef6/ef6.exe | --version |
+ef6/ef6.exe | migrations --help |
+mspec/mspec-clr4.exe | --help |
+mspec/mspec-clr4.exe | lib/lib.dll |
+gendarme/gendarme.exe | |
+pickles/pickles.exe | --help |
+pickles/pickles.exe | -f=features -o=pk -df=json |
+strongname/StrongNameSigner.Console.exe | |
+strongname/StrongNameSigner.Console.exe | -AssemblyFile lib/lib.dll |
+roslyn/csc.exe | -help |
+roslyn/csc.exe | -nologo -out:h.exe hello.cs |
+roslyn/csc.exe | -nologo bad.cs |
+roslyn/csc.exe | -nologo -target:library -deterministic -out:l.dll lib.cs |
+roslyn/vbc.exe | -nologo -help |
+fixie/Fixie.Console.exe | --help |
+fixie/Fixie.Console.exe | lib/lib.dll |
+cmark/cmark.exe | |
+cmark/cmark.exe | --help |
+cmark/cmark.exe | a.md |
+cmark/cmark.exe | --ast a.md |
+cmark/cmark.exe | --out a.html a.md |
+linqtoxsd/LinqToXsd.exe | |
+nupkgmerge/NupkgMerge.exe | --help |
+mono/ikdasm.exe | lib/lib.dll |
+mono/mcs.exe | --help |
+mono/mcs.exe | -out:h.exe hello.cs |
+mono/mcs.exe | bad.cs |
+mono/monop.exe | -r:lib/lib.dll Shapes.Circle |
+mono/monop.exe | -r:lib/lib.dll |
+mono/xsd.exe | a.xsd /c /n:Books |
+mono/resgen.exe | /? |
+mono/sn.exe | -v lib/lib.dll |
+mono/sn.exe | -h |
+mono/mono-xmltool.exe | --prettyprint a.xml |
+mono/mono-xmltool.exe | --validate-xsd a.xsd a.xml |
+mono/mono-api-info.exe | lib/lib.dll |
+mono/ilasm.exe | |
+mono/cert2spc.exe | |
+mono/genxs.exe | |
+mono/mono-symbolicate.exe | |

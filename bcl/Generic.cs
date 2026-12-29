@@ -209,9 +209,11 @@ namespace System.Collections.Generic {
         public Dictionary(int capacity, IEqualityComparer<TKey> comparer) { if (capacity < 0) throw new ArgumentOutOfRangeException("capacity", "Non-negative number required."); if (capacity > 0) Start(capacity); _c = comparer ?? EqualityComparer<TKey>.Default; }
         public Dictionary(IDictionary<TKey, TValue> dictionary) : this(dictionary, null) { }
         public Dictionary(IDictionary<TKey, TValue> dictionary, IEqualityComparer<TKey> comparer) : this(dictionary == null ? 0 : dictionary.Count, comparer) { if (dictionary == null) throw new ArgumentNullException("dictionary"); foreach (KeyValuePair<TKey, TValue> p in dictionary) Add(p.Key, p.Value); }
-        protected Dictionary(SerializationInfo info, StreamingContext context) : this() { }
-        public virtual void GetObjectData(SerializationInfo info, StreamingContext context) { }
-        public virtual void OnDeserialization(object sender) { }
+        SerializationInfo _si;
+        // 열쇠의 해시는 다 되살아난 뒤에야 알 수 있어 OnDeserialization까지 미룬다
+        protected Dictionary(SerializationInfo info, StreamingContext context) { _si = info; }
+        public virtual void GetObjectData(SerializationInfo info, StreamingContext context) { if (info == null) throw new ArgumentNullException("info"); info.AddValue("Version", _ver); info.AddValue("Comparer", _c, typeof(IEqualityComparer<TKey>)); info.AddValue("HashSize", _b == null ? 0 : _b.Length); if (_b != null) { KeyValuePair<TKey, TValue>[] a = new KeyValuePair<TKey, TValue>[Count]; ((ICollection<KeyValuePair<TKey, TValue>>)this).CopyTo(a, 0); info.AddValue("KeyValuePairs", a, typeof(KeyValuePair<TKey, TValue>[])); } }
+        public virtual void OnDeserialization(object sender) { SerializationInfo i = _si; if (i == null) return; _si = null; _c = (IEqualityComparer<TKey>)i.GetValue("Comparer", typeof(IEqualityComparer<TKey>)) ?? EqualityComparer<TKey>.Default; int n = i.GetInt32("HashSize"); if (n != 0) { Start(n); foreach (KeyValuePair<TKey, TValue> p in (KeyValuePair<TKey, TValue>[])i.GetValue("KeyValuePairs", typeof(KeyValuePair<TKey, TValue>[]))) Insert(p.Key, p.Value, true); } _ver = i.GetInt32("Version"); }
         void Start(int n) { n = Primes.Next(n); _b = new int[n]; for (int i = 0; i < n; i++) _b[i] = -1; _e = new Entry[n]; _free = -1; }
         public IEqualityComparer<TKey> Comparer { get { return _c; } }
         public int Count { get { return _used - _frees; } }
@@ -379,9 +381,10 @@ namespace System.Collections.Generic {
         public HashSet(IEqualityComparer<T> comparer) { _c = comparer ?? EqualityComparer<T>.Default; }
         public HashSet(IEnumerable<T> collection) : this(collection, null) { }
         public HashSet(IEnumerable<T> collection, IEqualityComparer<T> comparer) : this(comparer) { if (collection == null) throw new ArgumentNullException("collection"); ICollection<T> c = collection as ICollection<T>; if (c != null && c.Count > 0) Start(c.Count); UnionWith(collection); }
-        protected HashSet(SerializationInfo info, StreamingContext context) : this() { }
-        public virtual void GetObjectData(SerializationInfo info, StreamingContext context) { }
-        public virtual void OnDeserialization(object sender) { }
+        SerializationInfo _si;
+        protected HashSet(SerializationInfo info, StreamingContext context) { _si = info; }
+        public virtual void GetObjectData(SerializationInfo info, StreamingContext context) { if (info == null) throw new ArgumentNullException("info"); info.AddValue("Version", _ver); info.AddValue("Comparer", _c, typeof(IEqualityComparer<T>)); info.AddValue("Capacity", _b == null ? 0 : _b.Length); if (_b != null) { T[] a = new T[Count]; CopyTo(a); info.AddValue("Elements", a, typeof(T[])); } }
+        public virtual void OnDeserialization(object sender) { SerializationInfo i = _si; if (i == null) return; _si = null; _c = (IEqualityComparer<T>)i.GetValue("Comparer", typeof(IEqualityComparer<T>)) ?? EqualityComparer<T>.Default; int n = i.GetInt32("Capacity"); if (n != 0) { Start(n); foreach (T v in (T[])i.GetValue("Elements", typeof(T[]))) Add(v); } _ver = i.GetInt32("Version"); }
         void Start(int n) { n = Primes.Next(n); _b = new int[n]; _s = new Slot[n]; }
         int Hash(T v) { return v == null ? 0 : _c.GetHashCode(v) & int.MaxValue; }
         int Find(T v) { if (_b == null) return -1; int h = Hash(v); for (int i = _b[h % _b.Length] - 1; i >= 0; i = _s[i].next) if (_s[i].hash == h && _c.Equals(_s[i].value, v)) return i; return -1; }
@@ -768,8 +771,14 @@ namespace System.Collections.Generic {
             bool ICollection.IsSynchronized { get { return false; } }
             object ICollection.SyncRoot { get { return _d; } }
         }
-        public sealed class KeyCollection : Side<TKey> { public KeyCollection(SortedDictionary<TKey, TValue> dictionary) { _d = dictionary; } internal override TKey Take(KeyValuePair<TKey, TValue> p) { return p.Key; } }
-        public sealed class ValueCollection : Side<TValue> { public ValueCollection(SortedDictionary<TKey, TValue> dictionary) { _d = dictionary; } internal override TValue Take(KeyValuePair<TKey, TValue> p) { return p.Value; } }
+        public sealed class KeyCollection : Side<TKey> { public KeyCollection(SortedDictionary<TKey, TValue> dictionary) { _d = dictionary; } internal override TKey Take(KeyValuePair<TKey, TValue> p) { return p.Key; }
+            public new Enumerator GetEnumerator() { return new Enumerator(((IEnumerable<TKey>)this).GetEnumerator()); }
+            public struct Enumerator : IEnumerator<TKey> { IEnumerator<TKey> _e; internal Enumerator(IEnumerator<TKey> e) { _e = e; } public bool MoveNext() { return _e.MoveNext(); } public TKey Current { get { return _e.Current; } } object IEnumerator.Current { get { return _e.Current; } } public void Dispose() { _e.Dispose(); } void IEnumerator.Reset() { _e.Reset(); } }
+        }
+        public sealed class ValueCollection : Side<TValue> { public ValueCollection(SortedDictionary<TKey, TValue> dictionary) { _d = dictionary; } internal override TValue Take(KeyValuePair<TKey, TValue> p) { return p.Value; }
+            public new Enumerator GetEnumerator() { return new Enumerator(((IEnumerable<TValue>)this).GetEnumerator()); }
+            public struct Enumerator : IEnumerator<TValue> { IEnumerator<TValue> _e; internal Enumerator(IEnumerator<TValue> e) { _e = e; } public bool MoveNext() { return _e.MoveNext(); } public TValue Current { get { return _e.Current; } } object IEnumerator.Current { get { return _e.Current; } } public void Dispose() { _e.Dispose(); } void IEnumerator.Reset() { _e.Reset(); } }
+        }
     }
 }
 namespace System.Collections.ObjectModel {
@@ -842,7 +851,7 @@ namespace System.Collections.ObjectModel {
         void IList.Remove(object value) { throw No(); }
         void IList.RemoveAt(int index) { throw No(); }
     }
-    [Serializable] public class ReadOnlyDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IReadOnlyDictionary<TKey, TValue> {
+    [Serializable] public class ReadOnlyDictionary<TKey, TValue> : IDictionary<TKey, TValue>, IReadOnlyDictionary<TKey, TValue>, IDictionary {
         IDictionary<TKey, TValue> _d;
         public ReadOnlyDictionary(IDictionary<TKey, TValue> dictionary) { if (dictionary == null) throw new ArgumentNullException("dictionary"); _d = dictionary; }
         protected IDictionary<TKey, TValue> Dictionary { get { return _d; } }
@@ -850,8 +859,53 @@ namespace System.Collections.ObjectModel {
         public int Count { get { return _d.Count; } }
         public TValue this[TKey key] { get { return _d[key]; } }
         TValue IDictionary<TKey, TValue>.this[TKey key] { get { return _d[key]; } set { throw No(); } }
-        public ICollection<TKey> Keys { get { return _d.Keys; } }
-        public ICollection<TValue> Values { get { return _d.Values; } }
+        public KeyCollection Keys { get { return new KeyCollection(_d.Keys); } }
+        public ValueCollection Values { get { return new ValueCollection(_d.Values); } }
+        ICollection<TKey> IDictionary<TKey, TValue>.Keys { get { return Keys; } }
+        ICollection<TValue> IDictionary<TKey, TValue>.Values { get { return Values; } }
+        ICollection IDictionary.Keys { get { return Keys; } }
+        ICollection IDictionary.Values { get { return Values; } }
+        void IDictionary.Add(object key, object value) { throw No(); }
+        void IDictionary.Clear() { throw No(); }
+        void IDictionary.Remove(object key) { throw No(); }
+        bool IDictionary.Contains(object key) { return key is TKey && ContainsKey((TKey)key); }
+        bool IDictionary.IsFixedSize { get { return true; } }
+        bool IDictionary.IsReadOnly { get { return true; } }
+        object IDictionary.this[object key] { get { TValue v; return key is TKey && TryGetValue((TKey)key, out v) ? (object)v : null; } set { throw No(); } }
+        IDictionaryEnumerator IDictionary.GetEnumerator() { return ((IDictionary)new Dictionary<TKey, TValue>(_d)).GetEnumerator(); }
+        void ICollection.CopyTo(Array array, int index) { foreach (KeyValuePair<TKey, TValue> p in _d) array.SetValue(p, index++); }
+        bool ICollection.IsSynchronized { get { return false; } }
+        object ICollection.SyncRoot { get { return this; } }
+        public sealed class KeyCollection : ICollection<TKey>, ICollection, IReadOnlyCollection<TKey> {
+            ICollection<TKey> _c; internal KeyCollection(ICollection<TKey> c) { _c = c; }
+            public int Count { get { return _c.Count; } }
+            public void CopyTo(TKey[] array, int arrayIndex) { _c.CopyTo(array, arrayIndex); }
+            public IEnumerator<TKey> GetEnumerator() { return _c.GetEnumerator(); }
+            IEnumerator IEnumerable.GetEnumerator() { return _c.GetEnumerator(); }
+            bool ICollection<TKey>.Contains(TKey x) { return _c.Contains(x); }
+            bool ICollection<TKey>.IsReadOnly { get { return true; } }
+            void ICollection<TKey>.Add(TKey x) { throw No(); }
+            void ICollection<TKey>.Clear() { throw No(); }
+            bool ICollection<TKey>.Remove(TKey x) { throw No(); }
+            void ICollection.CopyTo(Array array, int index) { foreach (TKey x in _c) array.SetValue(x, index++); }
+            bool ICollection.IsSynchronized { get { return false; } }
+            object ICollection.SyncRoot { get { return this; } }
+        }
+        public sealed class ValueCollection : ICollection<TValue>, ICollection, IReadOnlyCollection<TValue> {
+            ICollection<TValue> _c; internal ValueCollection(ICollection<TValue> c) { _c = c; }
+            public int Count { get { return _c.Count; } }
+            public void CopyTo(TValue[] array, int arrayIndex) { _c.CopyTo(array, arrayIndex); }
+            public IEnumerator<TValue> GetEnumerator() { return _c.GetEnumerator(); }
+            IEnumerator IEnumerable.GetEnumerator() { return _c.GetEnumerator(); }
+            bool ICollection<TValue>.Contains(TValue x) { return _c.Contains(x); }
+            bool ICollection<TValue>.IsReadOnly { get { return true; } }
+            void ICollection<TValue>.Add(TValue x) { throw No(); }
+            void ICollection<TValue>.Clear() { throw No(); }
+            bool ICollection<TValue>.Remove(TValue x) { throw No(); }
+            void ICollection.CopyTo(Array array, int index) { foreach (TValue x in _c) array.SetValue(x, index++); }
+            bool ICollection.IsSynchronized { get { return false; } }
+            object ICollection.SyncRoot { get { return this; } }
+        }
         IEnumerable<TKey> IReadOnlyDictionary<TKey, TValue>.Keys { get { return _d.Keys; } }
         IEnumerable<TValue> IReadOnlyDictionary<TKey, TValue>.Values { get { return _d.Values; } }
         public bool ContainsKey(TKey key) { return _d.ContainsKey(key); }

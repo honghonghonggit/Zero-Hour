@@ -75,7 +75,7 @@ namespace System {
         public Exception() { }
         public Exception(string message) { _message = message; }
         public Exception(string message, Exception innerException) { _message = message; _inner = innerException; }
-        protected Exception(SerializationInfo info, StreamingContext context) { if (info == null) throw new ArgumentNullException("info"); _message = info.GetString("Message"); }
+        protected Exception(SerializationInfo info, StreamingContext context) { if (info == null) throw new ArgumentNullException("info"); _message = (string)info.GetValue("Message", typeof(string)); _data = (IDictionary)info.Seek("Data"); _inner = (Exception)info.Seek("InnerException"); _help = (string)info.Seek("HelpURL"); _trace = (string)info.Seek("StackTraceString"); _source = (string)info.Seek("Source"); object h = info.Seek("HResult"); if (h != null) _hr = (int)h; }
         public virtual string Message { get { return _message ?? "Exception of type '" + GetType() + "' was thrown."; } }
         public Exception InnerException { get { return _inner; } }
         public virtual string StackTrace { get { return _trace; } }
@@ -86,7 +86,7 @@ namespace System {
         internal void SetHResult(int v) { _hr = v; }
         public MethodBase TargetSite { get { return null; } }
         public virtual Exception GetBaseException() { Exception e = this; while (e.InnerException != null) e = e.InnerException; return e; }
-        public virtual void GetObjectData(SerializationInfo info, StreamingContext context) { info.AddValue("Message", _message); }
+        public virtual void GetObjectData(SerializationInfo info, StreamingContext context) { if (info == null) throw new ArgumentNullException("info"); info.AddValue("ClassName", GetType().ToString(), typeof(string)); info.AddValue("Message", _message, typeof(string)); info.AddValue("Data", _data, typeof(IDictionary)); info.AddValue("InnerException", _inner, typeof(Exception)); info.AddValue("HelpURL", _help, typeof(string)); info.AddValue("StackTraceString", _trace, typeof(string)); info.AddValue("RemoteStackTraceString", null, typeof(string)); info.AddValue("RemoteStackIndex", 0); info.AddValue("ExceptionMethod", null, typeof(string)); info.AddValue("HResult", _hr); info.AddValue("Source", Source, typeof(string)); }
         public new Type GetType() { return base.GetType(); }
         public override string ToString() {
             string m = Message;
@@ -104,7 +104,8 @@ namespace System {
         public ArgumentException(string message, Exception inner) : base(message, inner) { HResult = unchecked((int)0x80070057); }
         public ArgumentException(string message, string paramName) : this(message) { _param = paramName; }
         public ArgumentException(string message, string paramName, Exception inner) : this(message, inner) { _param = paramName; }
-        protected ArgumentException(SerializationInfo info, StreamingContext context) : base(info, context) { }
+        protected ArgumentException(SerializationInfo info, StreamingContext context) : base(info, context) { _param = (string)info.Seek("ParamName"); }
+        public override void GetObjectData(SerializationInfo info, StreamingContext context) { base.GetObjectData(info, context); info.AddValue("ParamName", _param, typeof(string)); }
         public virtual string ParamName { get { return _param; } }
         public override string Message { get { return string.IsNullOrEmpty(_param) ? base.Message : base.Message + "\r\nParameter name: " + _param; } }
     }
@@ -378,18 +379,20 @@ namespace System.Runtime.Serialization {
         public string ToString(object value) { return System.Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture); }
     }
     public sealed class SerializationInfo {
-        Dictionary<string, object> _v = new Dictionary<string, object>();
+        Dictionary<string, SerializationEntry> _v = new Dictionary<string, SerializationEntry>();
         Type _t;
-        void Put(string name, object value) { if (name == null) throw new ArgumentNullException("name"); if (_v.ContainsKey(name)) throw new SerializationException("Cannot add the same member twice to a SerializationInfo object."); _v.Add(name, value); }
+        internal object Seek(string name) { SerializationEntry v; return _v.TryGetValue(name, out v) ? v.Value : null; }
+        void Put(string name, object value) { Put(name, value, value == null ? typeof(object) : value.GetType()); }
+        void Put(string name, object value, Type type) { if (name == null) throw new ArgumentNullException("name"); if (_v.ContainsKey(name)) throw new SerializationException("Cannot add the same member twice to a SerializationInfo object."); _v.Add(name, new SerializationEntry(name, value, type)); }
         public SerializationInfo(Type type, IFormatterConverter converter) { _t = type; }
         public Type ObjectType { get { return _t; } }
         public void AddValue(string name, object value) { Put(name, value); }
-        public void AddValue(string name, object value, Type type) { Put(name, value); }
+        public void AddValue(string name, object value, Type type) { if (type == null) throw new ArgumentNullException("type"); Put(name, value, type); }
         public void AddValue(string name, int value) { Put(name, value); }
         public void AddValue(string name, long value) { Put(name, value); }
         public void AddValue(string name, bool value) { Put(name, value); }
         public void AddValue(string name, double value) { Put(name, value); }
-        public object GetValue(string name, Type type) { object v; if (!_v.TryGetValue(name, out v)) throw new SerializationException("Member '" + name + "' was not found."); return v == null || type == null || type.IsInstanceOfType(v) || !(v is IConvertible) ? v : new FormatterConverter().Convert(v, type); }
+        public object GetValue(string name, Type type) { SerializationEntry x; if (!_v.TryGetValue(name, out x)) throw new SerializationException("Member '" + name + "' was not found."); object v = x.Value; return v == null || type == null || type.IsInstanceOfType(v) || !(v is IConvertible) ? v : new FormatterConverter().Convert(v, type); }
         public SerializationInfo(Type type, IFormatterConverter converter, bool requireSameTokenInPartialTrust) { _t = type; }
         public void AddValue(string name, byte value) { Put(name, value); }
         public byte GetByte(string name) { return Convert.ToByte(GetValue(name, typeof(byte))); }
@@ -423,19 +426,18 @@ namespace System.Runtime.Serialization {
         public bool GetBoolean(string name) { return Convert.ToBoolean(GetValue(name, typeof(bool))); }
         public int MemberCount { get { return _v.Count; } }
     }
-    public struct SerializationEntry { string _n; object _v; internal SerializationEntry(string n, object v) { _n = n; _v = v; } public string Name { get { return _n; } } public object Value { get { return _v; } } public Type ObjectType { get { return _v == null ? typeof(object) : _v.GetType(); } } }
+    public struct SerializationEntry { string _n; object _v; Type _t; internal SerializationEntry(string n, object v, Type t) { _n = n; _v = v; _t = t; } public string Name { get { return _n; } } public object Value { get { return _v; } } public Type ObjectType { get { return _t; } } }
     public sealed class SerializationInfoEnumerator : IEnumerator {
-        IEnumerator<KeyValuePair<string, object>> _e;
-        internal SerializationInfoEnumerator(Dictionary<string, object> d) { _e = d.GetEnumerator(); }
+        IEnumerator<KeyValuePair<string, SerializationEntry>> _e;
+        internal SerializationInfoEnumerator(Dictionary<string, SerializationEntry> d) { _e = d.GetEnumerator(); }
         public bool MoveNext() { return _e.MoveNext(); }
-        public SerializationEntry Current { get { return new SerializationEntry(_e.Current.Key, _e.Current.Value); } }
+        public SerializationEntry Current { get { return _e.Current.Value; } }
         object IEnumerator.Current { get { return Current; } }
         public void Reset() { _e.Reset(); }
         public string Name { get { return Current.Name; } }
         public object Value { get { return Current.Value; } }
         public Type ObjectType { get { return Current.ObjectType; } }
     }
-    public static class FormatterServices { public static object GetUninitializedObject(Type type) { return RuntimeHelpers.GetUninitializedObject(type); } }
 }
 
 namespace System.Runtime.InteropServices {

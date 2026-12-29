@@ -1,0 +1,832 @@
+[
+ {
+  "app": "ilrepack/ILRepack.exe",
+  "args": "/help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "ilrepack/ILRepack.exe",
+  "args": "/ndebug /out:o.dll lib/lib.dll xu/xu.dll /lib:xu",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "ilrepack/ILRepack.exe",
+  "args": "/out:o.dll nothing.dll",
+  "ok": false,
+  "bad": [
+   "out"
+  ]
+ },
+ {
+  "app": "nunit3/nunit3-console.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nunit3/nunit3-console.exe",
+  "args": "--version",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nunit3/nunit3-console.exe",
+  "args": "--list-extensions",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nunit3/nunit3-console.exe",
+  "args": "--nope",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nunit3/nunit3-console.exe",
+  "args": "--inprocess --explore nu/nu.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nunit3/nunit3-console.exe",
+  "args": "--inprocess --workers=1 nu/nu.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "nunit2/nunit-console.exe",
+  "args": "-help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nunit2/nunit-console.exe",
+  "args": "-nologo missing.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nunitlite/nunitlite-runner.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nunitlite/nunitlite-runner.exe",
+  "args": "nu/nu.dll --explore",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nunitlite/nunitlite-runner.exe",
+  "args": "nu/nu.dll --noresult --workers=0",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "antlr4/Antlr4.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "texttransform/TextTransform.exe",
+  "args": "-h",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "texttransform/TextTransform.exe",
+  "args": "-o=a.out.txt a.tt",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "wix/candle.exe",
+  "args": "-?",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "wix/candle.exe",
+  "args": "-nologo a.wxs",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "wix/candle.exe",
+  "args": "-nologo a.xml",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "wix/candle.exe",
+  "args": "-nologo -dName=X -arch x64 -out b.wixobj a.wxs",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "wix/dark.exe",
+  "args": "-?",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "wix/light.exe",
+  "args": "-?",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "wix/lit.exe",
+  "args": "-nologo a.wxs",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "wix/heat.exe",
+  "args": "-?",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "wix/pyro.exe",
+  "args": "-?",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "wix/torch.exe",
+  "args": "-?",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nswag/NSwag.exe",
+  "args": "version",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nswag/NSwag.exe",
+  "args": "help openapi2csclient",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nswag/NSwag.exe",
+  "args": "openapi2csclient /input:swagger.json /output:c.cs /namespace:Pets",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "nswag/NSwag.exe",
+  "args": "openapi2tsclient /input:swagger.json /output:c.ts",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "ironpython/ipy.exe",
+  "args": "-V",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "ironpython/ipy.exe",
+  "args": "-c \"print 1+1\"",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "ironpython/ipy.exe",
+  "args": "a.py",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "ironpython/ipy.exe",
+  "args": "-h",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "ironpython/ipy.exe",
+  "args": "in.py.txt",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "scriptcs/scriptcs.exe",
+  "args": "-version",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "scriptcs/scriptcs.exe",
+  "args": "-help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "scriptcs/scriptcs.exe",
+  "args": "a.csx",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "docfx/docfx.exe",
+  "args": "help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "docfx/docfx.exe",
+  "args": "help metadata",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "confuser/Confuser.CLI.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nant/NAnt.exe",
+  "args": "-help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "pdbgit/PdbGit.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "obfuscar/Obfuscar.Console.exe",
+  "args": "-h",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "obfuscar/Obfuscar.Console.exe",
+  "args": "-V",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "obfuscar/Obfuscar.Console.exe",
+  "args": "-s obf.xml",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "coveralls-net/csmacnz.Coveralls.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "coveralls-net/csmacnz.Coveralls.exe",
+  "args": "--opencover -i cover.xml --dryrun --repoToken x -o c.json",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "coveralls-io/coveralls.net.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "gitreleasenotes/GitReleaseNotes.exe",
+  "args": "/?",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "roundhouse/rh.exe",
+  "args": "/?",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "migrator/Migrate.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "migrator/Migrate.exe",
+  "args": "--provider=nope --target=lib/lib.dll --conn=x",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "ef6/ef6.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "ef6/ef6.exe",
+  "args": "--version",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "ef6/ef6.exe",
+  "args": "migrations --help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "gendarme/gendarme.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "pickles/pickles.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "pickles/pickles.exe",
+  "args": "-f=features -o=pk -df=json",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "strongname/StrongNameSigner.Console.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "strongname/StrongNameSigner.Console.exe",
+  "args": "-AssemblyFile lib/lib.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "roslyn/csc.exe",
+  "args": "-help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "roslyn/csc.exe",
+  "args": "-nologo -out:h.exe hello.cs",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "roslyn/csc.exe",
+  "args": "-nologo bad.cs",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "roslyn/csc.exe",
+  "args": "-nologo -target:library -deterministic -out:l.dll lib.cs",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "roslyn/vbc.exe",
+  "args": "-nologo -help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "fixie/Fixie.Console.exe",
+  "args": "--help",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "fixie/Fixie.Console.exe",
+  "args": "lib/lib.dll",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "cmark/cmark.exe",
+  "args": "",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "cmark/cmark.exe",
+  "args": "--help",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "cmark/cmark.exe",
+  "args": "a.md",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "cmark/cmark.exe",
+  "args": "--ast a.md",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "cmark/cmark.exe",
+  "args": "--out a.html a.md",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "linqtoxsd/LinqToXsd.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "nupkgmerge/NupkgMerge.exe",
+  "args": "--help",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "mono/ikdasm.exe",
+  "args": "lib/lib.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/mcs.exe",
+  "args": "--help",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "mono/mcs.exe",
+  "args": "-out:h.exe hello.cs",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "mono/mcs.exe",
+  "args": "bad.cs",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/monop.exe",
+  "args": "-r:lib/lib.dll Shapes.Circle",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/monop.exe",
+  "args": "-r:lib/lib.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/xsd.exe",
+  "args": "a.xsd /c /n:Books",
+  "ok": false,
+  "bad": [
+   "code",
+   "out",
+   "files"
+  ]
+ },
+ {
+  "app": "mono/resgen.exe",
+  "args": "/?",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "mono/sn.exe",
+  "args": "-v lib/lib.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/sn.exe",
+  "args": "-h",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/mono-xmltool.exe",
+  "args": "--prettyprint a.xml",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/mono-xmltool.exe",
+  "args": "--validate-xsd a.xsd a.xml",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/mono-api-info.exe",
+  "args": "lib/lib.dll",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/ilasm.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ },
+ {
+  "app": "mono/cert2spc.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "out"
+  ]
+ },
+ {
+  "app": "mono/genxs.exe",
+  "args": "",
+  "ok": true,
+  "bad": []
+ },
+ {
+  "app": "mono/mono-symbolicate.exe",
+  "args": "",
+  "ok": false,
+  "bad": [
+   "code",
+   "out"
+  ]
+ }
+]

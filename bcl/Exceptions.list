@@ -60,4 +60,3 @@ System.Reflection.AmbiguousMatchException|SystemException|8000211D|Ambiguous mat
 System.Reflection.CustomAttributeFormatException|FormatException|80131605|Binary format of the specified custom attribute was invalid.
 System.Resources.MissingManifestResourceException|SystemException|80131532|Unable to find manifest resource.
 System.Net.ProtocolViolationException|InvalidOperationException|80131509|Operation is not valid due to the current state of the object.
-System.Text.RegularExpressions.RegexMatchTimeoutException|TimeoutException|80131505|The operation has timed out.

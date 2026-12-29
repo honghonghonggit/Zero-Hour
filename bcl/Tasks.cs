@@ -355,6 +355,10 @@ namespace System.Threading.Tasks {
     public class ParallelLoopState { internal bool _stop, _break; internal long _low = long.MaxValue; public bool IsStopped { get { return _stop; } } public bool ShouldExitCurrentIteration { get { return _stop || _break; } } public bool IsExceptional { get { return false; } } public long? LowestBreakIteration { get { return _break ? _low : (long?)null; } } public void Stop() { _stop = true; } public void Break() { _break = true; } }
     public struct ParallelLoopResult { internal bool _ok; internal long? _low; public bool IsCompleted { get { return _ok; } } public long? LowestBreakIteration { get { return _low; } } }
     public static class Parallel {
+        public static ParallelLoopResult ForEach<TSource>(System.Collections.Concurrent.Partitioner<TSource> source, Action<TSource> body) { if (source == null) throw new ArgumentNullException("source"); return ForEach(source.GetDynamicPartitions(), null, (x, s) => body(x)); }
+        public static ParallelLoopResult ForEach<TSource>(System.Collections.Concurrent.Partitioner<TSource> source, ParallelOptions parallelOptions, Action<TSource> body) { if (source == null) throw new ArgumentNullException("source"); return ForEach(source.GetDynamicPartitions(), parallelOptions, (x, s) => body(x)); }
+        public static ParallelLoopResult ForEach<TSource>(System.Collections.Concurrent.Partitioner<TSource> source, Action<TSource, ParallelLoopState> body) { if (source == null) throw new ArgumentNullException("source"); return ForEach(source.GetDynamicPartitions(), null, body); }
+
         /// next가 거짓을 낼 때까지 여러 일꾼이 하나씩 가져가 한다
         static ParallelLoopResult Loop<T>(Func<StrongBox<T>, bool> next, Action<T, ParallelLoopState> body, ParallelOptions o, Func<T, long> at) {
             ParallelLoopState s = new ParallelLoopState();
