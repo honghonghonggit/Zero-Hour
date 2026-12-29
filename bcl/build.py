@@ -31,10 +31,13 @@ def exceptions():
             continue
         full, base, hr, msg = line.split('|')
         ns, name = full.rsplit('.', 1)
+        # IOException만 (글, HRESULT) 생성자가 하나 더 있다
+        more = f'public {name}(string message, int hresult) : base(message) {{ HResult = hresult; }}' if name == 'IOException' else ''
         out.append(f'''namespace {ns} {{ [Serializable] public class {name} : {base} {{
     public {name}() : base("{msg}") {{ HResult = unchecked((int)0x{hr}); }}
     public {name}(string message) : base(message ?? "{msg}") {{ HResult = unchecked((int)0x{hr}); }}
     public {name}(string message, System.Exception innerException) : base(message ?? "{msg}", innerException) {{ HResult = unchecked((int)0x{hr}); }}
+    {more}
     protected {name}(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) : base(info, context) {{ }}
 }} }}
 ''')
