@@ -65,6 +65,12 @@
   "exit": true,
   "pass": true
  },
+ "t_draw": {
+  "lines": 58,
+  "same": 58,
+  "exit": true,
+  "pass": true
+ },
  "t_dynamic": {
   "lines": 144,
   "same": 144,
@@ -230,6 +236,18 @@
  "w_input64": {
   "lines": 52,
   "same": 52,
+  "exit": true,
+  "pass": true
+ },
+ "w_draw86": {
+  "lines": 12,
+  "same": 12,
+  "exit": true,
+  "pass": true
+ },
+ "w_draw64": {
+  "lines": 12,
+  "same": 12,
   "exit": true,
   "pass": true
  }

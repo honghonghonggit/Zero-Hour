@@ -43,12 +43,12 @@ G GdipVectorTransformMatrixPointsI(const M *m, Pt *v, int n) { if (!m) return BA
 G GdipShearMatrix(M *m, float x, float y, int k) { if (!m) return BAD_PARAM; mix(m, (M){{1, y, x, 1, 0, 0}}, k); return OK; }
 // 붓, 펜, 그리는 곳이 저마다 자리 바꿈을 하나씩 갖는다. 고치는 함수의 모양은 모두 같다.
 #define MOVES(name, T, fld) \
-  G GdipTranslate##name(T *p, float x, float y, int k) { mix(fld, (M){{1, 0, 0, 1, x, y}}, k); return OK; } \
-  G GdipScale##name(T *p, float x, float y, int k) { mix(fld, (M){{x, 0, 0, y, 0, 0}}, k); return OK; } \
-  G GdipRotate##name(T *p, float a, int k) { mix(fld, turn(a), k); return OK; }
+  G GdipTranslate##name(T *p, float x, float y, int k) { if (!p) return BAD_PARAM; mix(fld, (M){{1, 0, 0, 1, x, y}}, k); return OK; } \
+  G GdipScale##name(T *p, float x, float y, int k) { if (!p) return BAD_PARAM; mix(fld, (M){{x, 0, 0, y, 0, 0}}, k); return OK; } \
+  G GdipRotate##name(T *p, float a, int k) { if (!p) return BAD_PARAM; mix(fld, turn(a), k); return OK; }
 #define HOLDS(name, T) \
-  G GdipMultiply##name(T *p, const M *b, int k) { mix(&p->m, *b, k); return OK; } G GdipReset##name(T *p) { p->m = SAME; return OK; } \
-  G GdipSet##name(T *p, const M *b) { p->m = *b; return OK; } G GdipGet##name(T *p, M *o) { *o = p->m; return OK; } MOVES(name, T, &p->m)
+  G GdipMultiply##name(T *p, const M *b, int k) { if (!p) return BAD_PARAM; mix(&p->m, *b, k); return OK; } G GdipReset##name(T *p) { if (!p) return BAD_PARAM; p->m = SAME; return OK; } \
+  G GdipSet##name(T *p, const M *b) { if (!p || !b) return BAD_PARAM; p->m = *b; return OK; } G GdipGet##name(T *p, M *o) { if (!p) return BAD_PARAM; *o = p->m; return OK; } MOVES(name, T, &p->m)
 MOVES(Matrix, M, p)
 
 // ---- 길 ----
@@ -117,13 +117,30 @@ G GdipAddPathClosedCurve2I(Path *p, const Pt *v, int n, float k) FROM_INTS(GdipA
 
 enum { SOLID, HATCH, TEXTURE, RADIAL, LINEAR };
 typedef struct { int type; u32 c, d; M m; int wrap, style; P a, b; float *pos; u32 *mix; int nmix; Path path; P mid; u32 *rim; int nrim; Img *img; R rc; float *bp, *bf; int nb; } Brush;
-typedef struct { Brush *b; Line l; int unit, dash; M m; float miter; int align; } Pen;
+typedef struct { int type, fill, base, join, ends[2]; float w, h, mid, inset, scale; Path shape; } Cap; // 직접 만든 선 끝 모양. type이 1이면 화살촉
+typedef struct { Brush *b; Line l; int unit, dash; M m; float miter; int align, ends[2], dcap; Cap *own[2]; } Pen;
 static Brush *brush(int type) { Brush *b = alloc(sizeof *b); b->type = type; b->m = SAME; return b; }
 static void *twin(const void *p, u32 n) { if (!p) return NULL; void *d = alloc(n); memcpy(d, p, n); return d; }
 G GdipCreateSolidFill(u32 c, Brush **o) { (*o = brush(SOLID))->c = c; return OK; }
 G GdipSetSolidFillColor(Brush *b, u32 c) { if (!b) return BAD_PARAM; b->c = c; return OK; }
 G GdipGetSolidFillColor(Brush *b, u32 *c) { if (!b) return BAD_PARAM; *c = b->c; return OK; }
 G GdipGetBrushType(Brush *b, int *t) { if (!b) return BAD_PARAM; *t = b->type; return OK; }
+static const u8 HATCHES[53][8] = { // 여덟 칸짜리 무늬. 한 줄이 한 바이트이고 앞쪽 비트가 왼쪽이다
+  {0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80}, {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01}, {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80},
+  {0xff, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80}, {0x81, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x81}, {0x08, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00}, {0x08, 0x00, 0x80, 0x00, 0x08, 0x00, 0x80, 0x00},
+  {0x22, 0x00, 0x88, 0x00, 0x22, 0x00, 0x88, 0x00}, {0x22, 0x88, 0x22, 0x88, 0x22, 0x88, 0x22, 0x88}, {0x88, 0x77, 0x22, 0x77, 0x88, 0x77, 0x22, 0x77}, {0xa2, 0x55, 0xaa, 0x54, 0x2a, 0x55, 0xaa, 0x45},
+  {0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55}, {0x77, 0x88, 0xdd, 0x88, 0x77, 0x88, 0xdd, 0x88}, {0xdd, 0x77, 0xdd, 0x77, 0xdd, 0x77, 0xdd, 0x77}, {0xdd, 0xff, 0x77, 0xff, 0xdd, 0xff, 0x77, 0xff},
+  {0xf7, 0xff, 0x7f, 0xff, 0xf7, 0xff, 0x7f, 0xff}, {0xf7, 0xff, 0xff, 0xff, 0x7f, 0xff, 0xff, 0xff}, {0x22, 0x11, 0x88, 0x44, 0x22, 0x11, 0x88, 0x44}, {0x22, 0x44, 0x88, 0x11, 0x22, 0x44, 0x88, 0x11},
+  {0xcc, 0x66, 0x33, 0x99, 0xcc, 0x66, 0x33, 0x99}, {0xcc, 0x99, 0x33, 0x66, 0xcc, 0x99, 0x33, 0x66}, {0x1c, 0x0e, 0x07, 0x83, 0xc1, 0xe0, 0x70, 0x38}, {0x1c, 0x38, 0x70, 0xe0, 0xc1, 0x83, 0x07, 0x0e},
+  {0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22}, {0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0xff, 0x00}, {0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55}, {0x00, 0xff, 0x00, 0xff, 0x00, 0xff, 0x00, 0xff},
+  {0x33, 0x33, 0x33, 0x33, 0x33, 0x33, 0x33, 0x33}, {0x00, 0xff, 0xff, 0x00, 0x00, 0xff, 0xff, 0x00}, {0x88, 0x44, 0x22, 0x11, 0x00, 0x00, 0x00, 0x00}, {0x11, 0x22, 0x44, 0x88, 0x00, 0x00, 0x00, 0x00},
+  {0x00, 0x00, 0xf0, 0x00, 0x00, 0x00, 0x0f, 0x00}, {0x20, 0x20, 0x20, 0x20, 0x02, 0x02, 0x02, 0x02}, {0x80, 0x08, 0x40, 0x02, 0x10, 0x01, 0x20, 0x04}, {0xb1, 0x30, 0x03, 0x1b, 0xd8, 0xc0, 0x0c, 0x8d},
+  {0x81, 0x42, 0x24, 0x18, 0x81, 0x42, 0x24, 0x18}, {0x00, 0x18, 0x25, 0xc0, 0x00, 0x18, 0x25, 0xc0}, {0x01, 0x02, 0x04, 0x08, 0x18, 0x24, 0x42, 0x81}, {0xff, 0x80, 0x80, 0x80, 0xff, 0x08, 0x08, 0x08},
+  {0x88, 0x54, 0x22, 0x45, 0x88, 0x14, 0x22, 0x51}, {0xaa, 0x55, 0xaa, 0x55, 0xf0, 0xf0, 0xf0, 0xf0}, {0x00, 0x10, 0x08, 0x10, 0x00, 0x01, 0x80, 0x01}, {0xaa, 0x00, 0x80, 0x00, 0x80, 0x00, 0x80, 0x00},
+  {0x80, 0x00, 0x22, 0x00, 0x08, 0x00, 0x22, 0x00}, {0x03, 0x84, 0x48, 0x30, 0x0c, 0x02, 0x01, 0x01}, {0xff, 0x33, 0xff, 0xcc, 0xff, 0x33, 0xff, 0xcc}, {0x77, 0x98, 0xf8, 0xf8, 0x77, 0x89, 0x8f, 0x8f},
+  {0xff, 0x88, 0x88, 0x88, 0xff, 0x88, 0x88, 0x88}, {0xcc, 0xcc, 0x33, 0x33, 0xcc, 0xcc, 0x33, 0x33}, {0xf0, 0xf0, 0xf0, 0xf0, 0x0f, 0x0f, 0x0f, 0x0f}, {0x82, 0x44, 0x28, 0x10, 0x28, 0x44, 0x82, 0x01},
+  {0x10, 0x38, 0x7c, 0xfe, 0x7c, 0x38, 0x10, 0x00},
+};
 G GdipCreateHatchBrush(int s, u32 c, u32 d, Brush **o) { Brush *b = *o = brush(HATCH); b->style = s; b->c = c; b->d = d; return OK; }
 G GdipGetHatchStyle(Brush *b, int *o) { if (!b) return BAD_PARAM; *o = b->style; return OK; }
 G GdipGetHatchForegroundColor(Brush *b, u32 *o) { if (!b) return BAD_PARAM; *o = b->c; return OK; }
@@ -204,8 +221,10 @@ G GdipDeleteBrush(Brush *b) { if (!b) return BAD_PARAM; if (!b) return BAD_PARAM
 
 G GdipCreatePen2(const Brush *b, float w, int unit, Pen **o) { if (!b) return BAD_PARAM; Pen *p = *o = alloc(sizeof *p); GdipCloneBrush(b, &p->b); p->l.w = w; p->unit = unit; p->m = SAME; p->miter = 10; return OK; }
 G GdipCreatePen1(u32 c, float w, int unit, Pen **o) { Brush b = {SOLID, c}; b.m = SAME; return GdipCreatePen2(&b, w, unit, o); }
-G GdipClonePen(const Pen *s, Pen **o) { if (!s) return BAD_PARAM; Pen *p = *o = twin(s, sizeof *s); return GdipCloneBrush(s->b, &p->b); }
-G GdipDeletePen(Pen *p) { if (!p) return BAD_PARAM; if (!p) return BAD_PARAM; GdipDeleteBrush(p->b); release(p); return OK; }
+static Cap *cap_twin(const Cap *c) { if (!c) return NULL; Cap *d = twin(c, sizeof *c); Path *p; GdipClonePath(&c->shape, &p); d->shape = *p; release(p); return d; }
+static void cap_free(Cap *c) { if (c) { path_free(&c->shape); release(c); } }
+G GdipClonePen(const Pen *s, Pen **o) { if (!s) return BAD_PARAM; Pen *p = *o = twin(s, sizeof *s); p->own[0] = cap_twin(s->own[0]); p->own[1] = cap_twin(s->own[1]); return GdipCloneBrush(s->b, &p->b); }
+G GdipDeletePen(Pen *p) { if (!p) return BAD_PARAM; if (!p) return BAD_PARAM; GdipDeleteBrush(p->b); cap_free(p->own[0]); cap_free(p->own[1]); release(p); return OK; }
 G GdipSetPenWidth(Pen *p, float w) { if (!p) return BAD_PARAM; p->l.w = w; return OK; }
 G GdipGetPenWidth(Pen *p, float *w) { if (!p) return BAD_PARAM; *w = p->l.w; return OK; }
 G GdipSetPenUnit(Pen *p, int u) { if (!p) return BAD_PARAM; p->unit = u; return OK; }
@@ -214,11 +233,11 @@ G GdipGetPenColor(Pen *p, u32 *c) { if (!p) return BAD_PARAM; *c = p->b->c; retu
 G GdipSetPenBrushFill(Pen *p, const Brush *b) { if (!p) return BAD_PARAM; Brush *c; GdipCloneBrush(b, &c); GdipDeleteBrush(p->b); p->b = c; return OK; }
 G GdipGetPenBrushFill(Pen *p, Brush **o) { if (!p) return BAD_PARAM; return GdipCloneBrush(p->b, o); }
 G GdipGetPenFillType(Pen *p, int *o) { if (!p) return BAD_PARAM; *o = p->b->type; return OK; }
-static int cap(int c) { c &= 15; return c > 2 ? 0 : c; } // 화살촉 같은 끝 모양은 평평하게 그린다
-G GdipSetPenStartCap(Pen *p, int c) { if (!p) return BAD_PARAM; p->l.from = cap(c); return OK; }
-G GdipSetPenEndCap(Pen *p, int c) { if (!p) return BAD_PARAM; p->l.to = cap(c); return OK; }
-G GdipSetPenLineCap197819(Pen *p, int a, int b, int c) { if (!p) return BAD_PARAM; p->l.from = cap(a); p->l.to = cap(b); return OK; }
-G GdipSetPenDashCap197819(Pen *p, int c) { if (!p) return BAD_PARAM; return OK; }
+static int cap_(int c) { c &= 15; return c > 2 ? 0 : c; } // 화살촉 같은 끝 모양은 anchor가 따로 그린다
+G GdipSetPenStartCap(Pen *p, int c) { if (!p) return BAD_PARAM; p->l.from = cap_(c); p->ends[0] = c; return OK; }
+G GdipSetPenEndCap(Pen *p, int c) { if (!p) return BAD_PARAM; p->l.to = cap_(c); p->ends[1] = c; return OK; }
+G GdipSetPenLineCap197819(Pen *p, int a, int b, int c) { if (!p) return BAD_PARAM; p->l.from = cap_(a); p->l.to = cap_(b); p->ends[0] = a; p->ends[1] = b; p->dcap = c; return OK; }
+G GdipSetPenDashCap197819(Pen *p, int c) { if (!p) return BAD_PARAM; p->dcap = c; return OK; }
 G GdipSetPenLineJoin(Pen *p, int j) { if (!p) return BAD_PARAM; p->l.join = j; return OK; }
 G GdipGetPenLineJoin(Pen *p, int *j) { if (!p) return BAD_PARAM; *j = p->l.join; return OK; }
 G GdipSetPenMiterLimit(Pen *p, float m) { if (!p) return BAD_PARAM; p->miter = m; return OK; }
@@ -226,7 +245,7 @@ G GdipSetPenMode(Pen *p, int a) { if (!p) return BAD_PARAM; p->align = a; return
 G GdipGetPenMode(Pen *p, int *a) { if (!p) return BAD_PARAM; *a = p->align; return OK; }
 G GdipSetPenDashStyle(Pen *p, int s) { if (!p) return BAD_PARAM; static const float D[5][6] = {{0}, {3, 1}, {1, 1}, {3, 1, 1, 1}, {3, 1, 1, 1, 1, 1}}; static const u8 N[] = {0, 2, 2, 4, 6}; p->dash = s; if (s < 5) { memcpy(p->l.dashes, D[s], 24); p->l.ndash = N[s]; } return OK; }
 G GdipGetPenDashStyle(Pen *p, int *s) { if (!p) return BAD_PARAM; *s = p->dash; return OK; }
-G GdipSetPenDashArray(Pen *p, const float *d, int n) { if (!p) return BAD_PARAM; if (n < 1) return BAD_PARAM; n = MIN(n, 16); memcpy(p->l.dashes, d, 4 * n); if (n & 1 && n < 9) { memcpy(p->l.dashes + n, d, 4 * n); n *= 2; } p->l.ndash = n; p->dash = 5; return OK; }
+G GdipSetPenDashArray(Pen *p, const float *d, int n) { if (!p) return BAD_PARAM; if (n < 1) return BAD_PARAM; n = MIN(n, 16); memcpy(p->l.dashes, d, 4 * n); p->l.ndash = n; p->dash = 5; return OK; }
 G GdipSetPenDashOffset(Pen *p, float o) { if (!p) return BAD_PARAM; p->l.off = o; return OK; }
 HOLDS(PenTransform, Pen)
 
@@ -276,7 +295,7 @@ G GdipIsVisibleRegionPoint(Reg *r, float x, float y, void *g, int *o) { if (!r) 
 
 typedef struct Gr { int type; u32 dc, wnd; Img *img; M m; Reg clip; int smooth, offset, interp, copy, quality, hint, unit; float scale; u32 mem, bmp, old; u32 *bits; struct Gr *saved; u32 mark; int ox, oy; } Gr;
 typedef struct { Img *img; u32 *px; Rect box; u32 dc, bmp, old; int ok; } Work; // px가 있으면 창에서 떠 온 점들
-static Gr *gr_new(u32 dc, Img *p) { Gr *g = alloc(sizeof *g); g->dc = dc; g->img = p; g->m = SAME; g->scale = 1; g->unit = 1; g->interp = 3; return g; }
+static Gr *gr_new(u32 dc, Img *p) { Gr *g = alloc(sizeof *g); g->dc = dc; g->img = p; g->m = SAME; g->scale = 1; g->unit = 1; g->interp = 3; g->smooth = 3; return g; }
 G GdipCreateFromHDC(u32 dc, Gr **o) { if (!dc) return NO_MEM; *o = gr_new(dc, NULL); return OK; }
 G GdipCreateFromHDC2(u32 dc, u32 dev, Gr **o) { return GdipCreateFromHDC(dc, o); }
 G GdipCreateFromHWND(u32 h, Gr **o) { *o = gr_new(GetDC(h), NULL); (*o)->wnd = h; (*o)->type = 1; return OK; }
@@ -336,7 +355,7 @@ typedef struct { const Gr *g; Work *w; const Brush *b; M inv; u32 plain; } Ink;
 static int fold(int v, int n, int flip) { int k = v / n; if (v % n < 0) k--; v -= k * n; return flip && k & 1 ? n - 1 - v : v; }
 static u32 ink_at(const Ink *k, int x, int y) {
   const Brush *b = k->b;
-  if (b->type == HATCH) { int s = b->style, u = x & 7, v = y & 7; int on = s == 0 ? !v : s == 1 ? !u : s == 2 ? u == v : s == 3 ? u == 7 - v : s == 4 ? !u || !v : s == 5 ? u == v || u == 7 - v : s < 18 ? (x * 5 + y * 3 & 15) < s - 5 : !(x + y & 3); return on ? b->c : b->d; }
+  if (b->type == HATCH) { int on = HATCHES[(u32)b->style < 53 ? b->style : 0][y & 7] >> (7 - (x & 7)) & 1; return on ? b->c : b->d; }
   P p = at(&k->inv, x + 0.0f, y + 0.0f);
   if (b->type == LINEAR) {
     float dx = b->b.x - b->a.x, dy = b->b.y - b->a.y, l = dx * dx + dy * dy, t = l ? ((p.x - b->a.x) * dx + (p.y - b->a.y) * dy) / l : 0;
@@ -363,6 +382,18 @@ static void ink_span(void *arg, int y, int l, int r, const u16 *c) {
   for (int i = 0; i < (g ? g->n : 1); i++) {
     Rect q = all;
     if (g && !cross(&q, &all, &g->r[i])) continue;
+    // 창 배경처럼 넓은 칠이 느리지 않게, 한 줄이 한 색이거나 그림을 그대로 옮기는 흔한 때는 점마다 자리를 계산하지 않는다
+    const Brush *b = k->b; int same = b->type == SOLID, keep = 0, u = 0, v = 0; u32 one = b->c;
+    if (b->type == LINEAR && (b->b.x - b->a.x) * k->inv.m[0] + (b->b.y - b->a.y) * k->inv.m[1] == 0) same = 1, one = ink_at(k, q.l, y);
+    if (b->type == TEXTURE && b->wrap == 0 && k->inv.m[0] == 1 && k->inv.m[1] == 0) { P p = at(&k->inv, q.l, y); keep = 1; u = fold(floor_(p.x + 0.5f), b->img->w, 0); v = fold(floor_(p.y + 0.5f), b->img->h, 0); }
+    if (same || keep) {
+      u32 *to = k->w->px ? k->w->px + (y - k->w->box.t) * (k->w->box.r - k->w->box.l) - k->w->box.l : NULL;
+      for (int x = q.l; x < q.r; x++) {
+        if (keep) { one = c[x - l] ? img_get(b->img, u, v) : 0; if (++u == b->img->w) u = 0; }
+        if (to && c[x - l] >= 256 && one >> 24 == 255) to[x] = one; else if (c[x - l]) dab(k->g, k->w, x, y, one, MIN(c[x - l], 256));
+      }
+      continue;
+    }
     for (int x = q.l; x < q.r; x++) if (c[x - l]) dab(k->g, k->w, x, y, k->b->type == SOLID ? k->b->c : ink_at(k, x, y), MIN(c[x - l], 256));
   }
 }
@@ -398,13 +429,50 @@ static u32 fill_path(Gr *g, const Brush *b, const Path *p, int fill) {
   path_free(&f);
   return e;
 }
+/** 선 끝 하나의 모양을 out에 넣고, 선을 얼마나 줄여야 하는지 돌려준다. (x, y)는 끝점, (ux, uy)는 바깥쪽 */
+static float anchor(int kind, const Cap *c, float w, P e, float ux, float uy, Path *out) {
+  P q[4]; int n = 0; float cut = 0;
+#define TIP(back, side) (P){e.x - ux * (back) - uy * (side), e.y - uy * (back) + ux * (side)}
+  if (kind == 0x14) { q[0] = TIP(0, 0); q[1] = TIP(2 * w, 1.1547f * w); q[2] = TIP(2 * w, -1.1547f * w); n = 3; cut = 1.8f * w; }
+  else if (kind == 0x11) { float r = w * 0.7071f; q[0] = TIP(-r, r); q[1] = TIP(r, r); q[2] = TIP(r, -r); q[3] = TIP(-r, -r); n = 4; }
+  else if (kind == 0x13) { q[0] = TIP(-w, 0); q[1] = TIP(0, w); q[2] = TIP(w, 0); q[3] = TIP(0, -w); n = 4; }
+  else if (kind == 0x12) dot(out, e, w);
+  else if (kind == 0xff && c && c->type) {
+    float k = w * c->scale, h = c->h * k, r = c->w * k / 2, in = c->mid * k;
+    if (c->fill) { q[0] = TIP(0, 0); q[1] = TIP(h, r); q[2] = TIP(h - in, 0); q[3] = TIP(h, -r); n = 4; cut = h - in - 0.5f; piece(out, (P[]){q[0], q[1], q[2]}, 3); q[1] = q[2]; q[2] = q[3]; n = 3; }
+    else { bar(out, TIP(0, 0), TIP(h, r), w / 2, 0, 0); bar(out, TIP(0, 0), TIP(h, -r), w / 2, 0, 0); }
+  } else if (kind == 0xff && c) { // 모양은 끝점이 원점이고 +y가 바깥쪽이라고 보고 그려 둔 것
+    float k = w * c->scale; M m = {{-uy * k, ux * k, ux * k, uy * k, e.x, e.y}}; Path f = flatten(&c->shape, &m); Line l = {w, 0, 0, c->join};
+    if (c->fill) { for (int i = 0; i < f.n;) { int j = i + 1; while (j < f.n && f.t[j] & 7) j++; piece(out, f.v + i, j - i); i = j; } } else { Path o = widen(&f, &l, 1); for (int i = 0; i < o.n; i++) path_add(out, o.v[i].x, o.v[i].y, o.t[i]); path_free(&o); }
+    path_free(&f); cut = c->inset * k;
+  }
+  if (n) piece(out, q, n);
+  return cut;
+}
+/** 열린 도형마다 두 끝에 모양을 붙이고, 뾰족한 끝이 뭉개지지 않게 선을 줄인다 */
+static void anchors(const Pen *p, const Line *l, Path *f, Path *out) {
+  for (int i = 0; i < f->n;) {
+    int k = i; while (k + 1 < f->n && f->t[k + 1] & 7) k++;
+    if (k > i && !(f->t[k] & 0x80)) for (int s = 0; s < 2; s++) if (p->ends[s] > 15) {
+      int a = s ? k : i, step = s ? -1 : 1, b = a + step; P e = f->v[a]; float dx, dy, d;
+      for (;; b += step) { dx = e.x - f->v[b].x; dy = e.y - f->v[b].y; d = sqrt_(dx * dx + dy * dy); if (d >= 2 * l->w || b == (s ? i : k)) break; }
+      if (d <= 0) continue;
+      float cut = anchor(p->ends[s], p->own[s], l->w, e, dx / d, dy / d, out); if (cut > d) cut = d;
+      if (cut > 0) for (; a != b; a += step) f->v[a] = (P){e.x - dx / d * cut, e.y - dy / d * cut};
+    }
+    i = k + 1;
+  }
+}
 static u32 draw_path(Gr *g, const Pen *p, const Path *s) {
   if (!g || !p || !s) return BAD_PARAM;
   if (g->mem) return BUSY;
   M m = place(g), d = device(g, 0); Line l = p->l; Path f = flatten(s, &d);
   if (p->unit != 2) { float k = sqrt_(abs_(m.m[0] * m.m[3] - m.m[1] * m.m[2])); l.w *= k; } // 펜 굵기도 함께 커진다
   if (l.w < 1) l.w = 1;
+  Path tip = {0}; if (p->ends[0] > 15 || p->ends[1] > 15) anchors(p, &l, &f, &tip);
   Path w = widen(&f, &l, is_smooth(g));
+  for (int i = 0; i < tip.n; i++) path_add(&w, tip.v[i].x, tip.v[i].y, tip.t[i]);
+  path_free(&tip);
   u32 e = paint(g, &w, 1, p->b, &m, is_smooth(g));
   path_free(&f); path_free(&w);
   return e;
@@ -457,7 +525,7 @@ G GdipGraphicsClear(Gr *g, u32 c) { if (!g) return BAD_PARAM;
 
 // ---- 그리는 곳의 설정 ----
 
-#define KNOB(name, fld, T) G GdipSet##name(Gr *g, T v) { g->fld = v; return OK; } G GdipGet##name(Gr *g, T *v) { *v = g->fld; return OK; }
+#define KNOB(name, fld, T) G GdipSet##name(Gr *g, T v) { if (!g) return BAD_PARAM; g->fld = v; return OK; } G GdipGet##name(Gr *g, T *v) { if (!g) return BAD_PARAM; *v = g->fld; return OK; }
 KNOB(SmoothingMode, smooth, int) KNOB(PixelOffsetMode, offset, int) KNOB(InterpolationMode, interp, int) KNOB(CompositingMode, copy, int) KNOB(CompositingQuality, quality, int) KNOB(TextRenderingHint, hint, int) KNOB(PageUnit, unit, int) KNOB(PageScale, scale, float)
 G GdipSetTextContrast(Gr *g, u32 v) { if (!g) return BAD_PARAM; return OK; }
 G GdipSetRenderingOrigin(Gr *g, int x, int y) { if (!g) return BAD_PARAM; g->ox = x; g->oy = y; return OK; }
@@ -682,19 +750,21 @@ G GdipImageRotateFlip(Img *p, int k) { if (!p) return BAD_PARAM;
 
 // ---- 그림을 그리는 법(색 바꾸기 포함) ----
 
-typedef struct { float m[25]; int matrix, key; u32 lo, hi; int wrap; } Attr;
+typedef struct { float m[25]; int matrix, key; u32 lo, hi; int wrap, nswap; u32 *swap; float cut; } Attr;
 G GdipCreateImageAttributes(Attr **o) { *o = alloc(sizeof(Attr)); (*o)->wrap = 4; return OK; }
-G GdipCloneImageAttributes(const Attr *a, Attr **o) { if (!a) return BAD_PARAM; *o = twin(a, sizeof *a); return OK; }
-G GdipDisposeImageAttributes(Attr *a) { if (!a) return BAD_PARAM; release(a); return OK; }
+G GdipCloneImageAttributes(const Attr *a, Attr **o) { if (!a) return BAD_PARAM; *o = twin(a, sizeof *a); (*o)->swap = twin(a->swap, 8 * a->nswap); return OK; }
+G GdipDisposeImageAttributes(Attr *a) { if (!a) return BAD_PARAM; release(a->swap); release(a); return OK; }
 G GdipSetImageAttributesColorMatrix(Attr *a, int type, int on, const float *m, const float *gray, int f) { if (!a) return BAD_PARAM; a->matrix = on && m; if (a->matrix) memcpy(a->m, m, 100); return OK; }
 G GdipSetImageAttributesColorKeys(Attr *a, int type, int on, u32 lo, u32 hi) { if (!a) return BAD_PARAM; a->key = on; a->lo = lo; a->hi = hi; return OK; }
 G GdipSetImageAttributesWrapMode(Attr *a, int w, u32 c, int clamp) { if (!a) return BAD_PARAM; a->wrap = w; return OK; }
 G GdipSetImageAttributesGamma(Attr *a, int type, int on, float g) { if (!a) return BAD_PARAM; return OK; }
 G GdipSetImageAttributesNoOp(Attr *a, int type, int on) { if (!a) return BAD_PARAM; return OK; }
-G GdipResetImageAttributes(Attr *a, int type) { if (!a) return BAD_PARAM; a->matrix = a->key = 0; return OK; }
+G GdipResetImageAttributes(Attr *a, int type) { if (!a) return BAD_PARAM; a->matrix = a->key = a->nswap = 0; a->cut = 0; return OK; }
 G GdipSetImageAttributesToIdentity(Attr *a, int type) { if (!a) return BAD_PARAM; return GdipResetImageAttributes(a, type); }
 static u32 tint(const Attr *a, u32 c) {
   if (a->key) { int in = 1; for (int i = 0; i < 24; i += 8) in &= (c >> i & 255) >= (a->lo >> i & 255) && (c >> i & 255) <= (a->hi >> i & 255); if (in) return 0; }
+  for (int i = 0; i < a->nswap; i++) if (a->swap[2 * i] == c) { c = a->swap[2 * i + 1]; break; }
+  if (a->cut > 0) { u32 o = c & 0xff000000; for (int i = 0; i < 24; i += 8) if ((c >> i & 255) >= a->cut * 255) o |= 255 << i; c = o; }
   if (!a->matrix) return c;
   float v[5] = {c >> 16 & 255, c >> 8 & 255, c & 255, c >> 24, 255}; u32 o = 0; static const u8 S[] = {16, 8, 0, 24};
   for (int j = 0; j < 4; j++) { float s = 0; for (int i = 0; i < 5; i++) s += v[i] * a->m[5 * i + j]; int k = near(s); o |= (k < 0 ? 0 : k > 255 ? 255 : k) << S[j]; }
@@ -766,7 +836,7 @@ G GdipDrawImagePointsI(Gr *g, Img *p, const Pt *v, int n) { if (!g) return BAD_P
 
 typedef struct { wch name[32]; int fixed; } Fam;
 typedef struct { Fam f; float size; int style, unit; } Font;
-typedef struct { u32 flags; int align, line, trim, key; } Fmt;
+typedef struct { u32 flags; int align, line, trim, key, nspan, span[32][2]; } Fmt;
 static int STD found(const int *lf, const int *tm, u32 type, u32 arg) { put_text((wch *)arg, (const wch *)(lf + 7), 32); return 0; }
 G GdipCreateFontFamilyFromName(const wch *n, void *col, Fam **o) {
   wch lf[46] = {0}, got[32] = {0}; u32 dc = GetDC(0);
@@ -847,7 +917,7 @@ G GdipStringFormatGetGenericDefault(Fmt **o) { return GdipCreateStringFormat(0, 
 G GdipStringFormatGetGenericTypographic(Fmt **o) { return GdipCreateStringFormat(0x6004, 0, o); }
 G GdipCloneStringFormat(const Fmt *f, Fmt **o) { if (!f) return BAD_PARAM; *o = twin(f, sizeof *f); return OK; }
 G GdipDeleteStringFormat(Fmt *f) { if (!f) return BAD_PARAM; release(f); return OK; }
-#define KEEP(name, fld) G GdipSetStringFormat##name(Fmt *f, int v) { f->fld = v; return OK; } G GdipGetStringFormat##name(Fmt *f, int *v) { *v = f->fld; return OK; }
+#define KEEP(name, fld) G GdipSetStringFormat##name(Fmt *f, int v) { if (!f) return BAD_PARAM; f->fld = v; return OK; } G GdipGetStringFormat##name(Fmt *f, int *v) { if (!f) return BAD_PARAM; *v = f->fld; return OK; }
 KEEP(Align, align) KEEP(LineAlign, line) KEEP(Trimming, trim) KEEP(HotkeyPrefix, key) KEEP(Flags, flags)
 G GdipSetStringFormatTabStops(Fmt *f, float first, int n, const float *v) { if (!f) return BAD_PARAM; return OK; }
 G GdipSetStringFormatDigitSubstitution(Fmt *f, u16 lang, int k) { if (!f) return BAD_PARAM; return OK; }
@@ -868,6 +938,7 @@ G GdipMeasureString(Gr *g, const wch *s, int n, const Font *f, const R *r, const
   if (lines) *lines = tm[0] ? near(t / tm[0]) : 0;
   return OK;
 }
+G GdipAddPathString(Path *, const wch *, int, const Fam *, int, float, const R *, const Fmt *);
 G GdipDrawString(Gr *g, const wch *s, int n, const Font *f, const R *r, const Fmt *m, const Brush *b) { if (!g) return BAD_PARAM;
   if (!g || !s || !f || !b || !r) return BAD_PARAM;
   if (g->mem) return BUSY;
@@ -875,6 +946,10 @@ G GdipDrawString(Gr *g, const wch *s, int n, const Font *f, const R *r, const Fm
   R z; M mt = place(g); Work w; float k = abs_(mt.m[3]) + abs_(mt.m[2]);
   GdipMeasureString(g, s, n, f, r, m, &z, NULL, NULL);
   if (!n || z.w <= 0) return OK;
+  if (mt.m[1] || mt.m[2]) { // 돌리거나 기울인 글자는 테두리를 길로 만들어 칠한다
+    Path t = {0}; u32 e = GdipAddPathString(&t, s, n, &f->f, f->style, pixels(f), r, m); int was = g->smooth; g->smooth = 4;
+    if (!e) e = fill_path(g, b, &t, 1); g->smooth = was; path_free(&t); return e;
+  }
   int pad = m && m->flags & 4 && m->flags & 0x2000 ? 0 : near(pixels(f) * k / 6);
   P a = at(&mt, r->w > 0 ? r->x : z.x, z.y); float wide_ = (r->w > 0 ? r->w : z.w) * k;
   if (r->w <= 0 && m && m->align) a.x -= (m->align == 1 ? z.w / 2 : z.w) * k; // 너비가 없으면 준 점을 기준으로 맞춘다
@@ -914,28 +989,30 @@ G GdipIsOutlineVisiblePathPoint(const Path *p, float x, float y, const Pen *q, G
 G GdipIsOutlineVisiblePathPointI(const Path *p, int x, int y, const Pen *q, Gr *g, int *o) { if (!p) return BAD_PARAM; return GdipIsOutlineVisiblePathPoint(p, x, y, q, g, o); }
 G GdipWidenPath(Path *p, const Pen *q, const M *m, float f) { if (!p) return BAD_PARAM; Path t = flatten(p, m ? m : &SAME), w = widen(&t, &q->l, 1); path_free(&t); path_free(p); w.fill = 1; *p = w; return OK; }
 
-// ---- 그림 저장: PNG와 BMP ----
+// ---- 그림 저장 ----
+#include "gdipsave.h"
 
 typedef struct { Guid codec, format; const wch *name, *dll, *desc, *ext, *mime; u32 flags, version, nsig, sig; const u8 *pat, *mask; } Codec;
 #define CODEC(n) {0x557cf400 + n, 0x1a04, 0x11d3, {0x9a, 0x73, 0, 0, 0xf8, 0x1e, 0xf3, 0x2e}}
 #define FORMAT(n) {0xb96b3ca0 + n, 0x0728, 0x11d3, {0x9d, 0x7b, 0, 0, 0xf8, 0x1e, 0xf3, 0x2e}}
-static const Codec CODECS[] = { // 앞의 둘은 저장도 할 수 있다
+static const Codec CODECS[] = { // 앞의 넷은 저장도 할 수 있다
   {CODEC(0), FORMAT(0xb), L"Built-in BMP Codec", NULL, L"BMP", L"*.BMP;*.DIB;*.RLE", L"image/bmp", 0x10003, 1, 1, 2, "BM", "\xff\xff"},
+  {CODEC(1), FORMAT(0xe), L"Built-in JPEG Codec", NULL, L"JPEG", L"*.JPG;*.JPEG;*.JPE;*.JFIF", L"image/jpeg", 0x10003, 1, 1, 2, "\xff\xd8", "\xff\xff"},
+  {CODEC(2), FORMAT(0x10), L"Built-in GIF Codec", NULL, L"GIF", L"*.GIF", L"image/gif", 0x10003, 1, 1, 4, "GIF8", "\xff\xff\xff\xff"},
   {CODEC(6), FORMAT(0xf), L"Built-in PNG Codec", NULL, L"PNG", L"*.PNG", L"image/png", 0x10003, 1, 1, 4, "\x89PNG", "\xff\xff\xff\xff"},
-  {CODEC(1), FORMAT(0xe), L"Built-in JPEG Codec", NULL, L"JPEG", L"*.JPG;*.JPEG;*.JPE;*.JFIF", L"image/jpeg", 0x10002, 1, 1, 2, "\xff\xd8", "\xff\xff"},
-  {CODEC(2), FORMAT(0x10), L"Built-in GIF Codec", NULL, L"GIF", L"*.GIF", L"image/gif", 0x10002, 1, 1, 4, "GIF8", "\xff\xff\xff\xff"},
   {CODEC(7), FORMAT(0x15), L"Built-in ICO Codec", NULL, L"ICO", L"*.ICO", L"image/x-icon", 0x10002, 1, 1, 4, "\0\0\1\0", "\xff\xff\xff\xff"},
 };
 static u32 list(int have, u32 n, u32 size, Codec *o) { if (n != have || size != have * sizeof(Codec)) return GENERIC; memcpy(o, CODECS, size); return OK; }
-G GdipGetImageEncodersSize(u32 *n, u32 *size) { *n = 2; *size = 2 * sizeof(Codec); return OK; }
-G GdipGetImageEncoders(u32 n, u32 size, Codec *o) { return list(2, n, size, o); }
+G GdipGetImageEncodersSize(u32 *n, u32 *size) { *n = 4; *size = 4 * sizeof(Codec); return OK; }
+G GdipGetImageEncoders(u32 n, u32 size, Codec *o) { return list(4, n, size, o); }
 G GdipGetImageDecodersSize(u32 *n, u32 *size) { *n = countof(CODECS); *size = sizeof CODECS; return OK; }
 G GdipGetImageDecoders(u32 n, u32 size, Codec *o) { return list(countof(CODECS), n, size, o); }
 static u32 crc(const u8 *b, u32 n) { u32 c = ~0u; while (n--) { c ^= *b++; for (int i = 0; i < 8; i++) c = c >> 1 ^ (c & 1 ? 0xedb88320 : 0); } return ~c; }
 static u8 *big(u8 *p, u32 v) { for (int i = 24; i >= 0; i -= 8) *p++ = v >> i; return p; }
 static u8 *chunk(u8 *p, const char *name, u32 n) { u8 *at = p + 4; big(p, n); memcpy(at, name, 4); return big(at + 4 + n, crc(at, n + 4)); } // 내용은 이미 자리에 있다
 /** 저장할 바이트를 만든다. PNG는 줄이지 않고 그대로 담는다(PNG가 허락하는 방식이다). */
-static u8 *encode(Img *p, const Guid *codec, u32 *size) {
+typedef struct { u32 n; struct { Guid id; u32 n, type; const u32 *v; } p[1]; } Params;
+static u8 *encode(Img *p, const Guid *codec, const Params *set, u32 *size) {
   int w = p->w, h = p->h, clear = p->fmt & 0x40000;
   if (codec->a == 0x557cf400) {
     int row = (w * (clear ? 32 : 24) + 31) / 32 * 4; u8 *b = alloc(54 + row * h);
@@ -944,6 +1021,8 @@ static u8 *encode(Img *p, const Guid *codec, u32 *size) {
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) px_write(b + 54 + (h - 1 - y) * row, x, clear ? FARGB : F24, img_get(p, x, y), NULL, 0);
     return b;
   }
+  if (codec->a == 0x557cf401) { int q = 75; for (u32 i = 0; set && i < set->n; i++) if (set->p[i].id.a == 0x1d5be4b5 && set->p[i].v) q = set->p[i].type == 1 ? *(const u8 *)set->p[i].v : set->p[i].type == 3 ? *(const u16 *)set->p[i].v : *set->p[i].v; return save_jpeg(p, q, size); }
+  if (codec->a == 0x557cf402) return save_gif(p, size);
   if (codec->a != 0x557cf406) return NULL;
   int k = clear ? 4 : 3; u32 row = 1 + w * k, raw = row * h, nb = (raw + 65534) / 65535, z = 2 + raw + 5 * nb + 4; u8 *b = alloc(8 + 25 + 12 + z + 12), *o = b, *d; u8 *t = alloc(raw);
   for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { u32 c = img_get(p, x, y); d = t + y * row + 1 + x * k; d[0] = c >> 16; d[1] = c >> 8; d[2] = c; if (clear) d[3] = c >> 24; }
@@ -956,15 +1035,19 @@ static u8 *encode(Img *p, const Guid *codec, u32 *size) {
   release(t); *size = o - b;
   return b;
 }
-G GdipSaveImageToStream(Img *p, void *s, const Guid *codec, const void *q) { if (!p) return BAD_PARAM; u32 n; if (!p || !s || !codec) return BAD_PARAM; u8 *b = encode(p, codec, &n); if (!b) return UNKNOWN_IMAGE; CALL_(s, 4, b, n, NULL); release(b); return OK; }
+G GdipSaveImageToStream(Img *p, void *s, const Guid *codec, const void *q) { if (!p) return BAD_PARAM; u32 n; if (!p || !s || !codec) return BAD_PARAM; u8 *b = encode(p, codec, q, &n); if (!b) return UNKNOWN_IMAGE; CALL_(s, 4, b, n, NULL); release(b); return OK; }
 G GdipSaveImageToFile(Img *p, const wch *f, const Guid *codec, const void *q) { if (!p) return BAD_PARAM;
   u32 n, h, put; if (!p || !f || !codec) return BAD_PARAM;
-  u8 *b = encode(p, codec, &n); if (!b) return UNKNOWN_IMAGE;
+  u8 *b = encode(p, codec, q, &n); if (!b) return UNKNOWN_IMAGE;
   h = CreateFileW(f, 0x40000000, 0, NULL, 2, 0x80, 0);
   if (h != ~0u) { WriteFile(h, b, n, &put, NULL); CloseHandle(h); }
   release(b);
   return h == ~0u ? GENERIC : OK;
 }
+// .NET의 Stream은 COM 스트림이 아니라서, 바이트로 주고받는 문을 따로 둔다
+G ZhLoadImage(const u8 *b, u32 n, Img **o) { return load(b, n, o); }
+G ZhSaveImage(Img *p, const Guid *codec, const void *q, u8 **o, u32 *n) { if (!p) return BAD_PARAM; *o = encode(p, codec, q, n); return *o ? OK : UNKNOWN_IMAGE; }
 G GdipGetEncoderParameterListSize(Img *p, const Guid *c, u32 *n) { if (!p) return BAD_PARAM; *n = 0; return NOT_DONE; }
+#include "gdipmore.h"
 u32 API GdipCreateHalftonePalette(void) { return GetStockObject(15); }
 int API DllMain(void *h, u32 why, void *r) { return 1; }

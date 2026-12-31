@@ -441,7 +441,9 @@ impl<T: Trace> Run<'_, T> {
                     }
                     w => return Err(format!("윈도우 함수에 넘기는 모양 {w:?}").into()),
                 }
-                v.push((at, p, false));
+                // 관리 쪽에서 ref는 아래 4바이트만 뜻이 있다. 64비트에서 윗부분에 남은 찌꺼기를 넘기지 않는다
+                self.m.store(keep, q as u64, 8)?;
+                v.push((keep, p, false));
                 continue;
             }
             let w = self.wire(*t, &how, wide, false)?;

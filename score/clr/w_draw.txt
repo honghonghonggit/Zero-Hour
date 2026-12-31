@@ -1,0 +1,12 @@
+wait 2500
+drag 90 110 230 180
+wait 800
+click 379 98
+wait 800
+click 334 138
+wait 6000
+click 429 214
+wait 800
+tree
+click 467 58
+wait 500

@@ -223,7 +223,7 @@ static Path widen(const Path *p, const Line *s, int smooth) {
       int j = 0; float left = s->dashes[0] * s->w - s->off;
       for (int e = 0; e < m; e++) {
         P a = v[e], b = v[(e + 1) % n]; float dx = b.x - a.x, dy = b.y - a.y, l = sqrt_(dx * dx + dy * dy), t = 0;
-        while (t < l) { float z = MIN(left, l - t); if (!(j & 1)) bar(&o, (P){a.x + dx * t / l, a.y + dy * t / l}, (P){a.x + dx * (t + z) / l, a.y + dy * (t + z) / l}, r, 0, 0); t += z; left -= z; if (left <= 0.001f) { j = (j + 1) % s->ndash; left = MAX(s->dashes[j] * s->w, 0.5f); } }
+        while (t < l) { float z = MIN(left, l - t); if (!(j & 1)) bar(&o, (P){a.x + dx * t / l, a.y + dy * t / l}, (P){a.x + dx * (t + z) / l, a.y + dy * (t + z) / l}, r, 0, 0); t += z; left -= z; if (left <= 0.001f) { j = (j + 1) % (s->ndash << (s->ndash & 1)); left = MAX(s->dashes[j % s->ndash] * s->w, 0.5f); } }
       }
     } else for (int e = 0; e < m; e++) {
       bar(&o, v[e], v[(e + 1) % n], r, !closed && !e ? head : 0, !closed && e == m - 1 ? tail : 0);

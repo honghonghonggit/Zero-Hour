@@ -1,0 +1,12 @@
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	그림판	1	1	0	428	296
+1	WindowsForms10.Window.8.app.0.141b42a_r6_ad1		1	1	0	200	120
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	확인	1	1	0	170	32
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	평평	1	1	0	80	32
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	색	1	1	0	80	32
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	X	1	1	0	80	32
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1		1	0	0	80	32
+1	WindowsForms10.STATIC.app.0.141b42a_r6_ad1	비치는 글자	1	1	0	200	24
+1	WindowsForms10.STATIC.app.0.141b42a_r6_ad1		1	1	0	60	24
+1	WindowsForms10.Window.8.app.0.141b42a_r6_ad1		1	1	0	80	60
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	누름	1	1	0	90	24
+1	WindowsForms10.STATIC.app.0.141b42a_r6_ad1	여러 번 True;판 FF000000 FFFFA500 FFBDCEE4 FFBDCEE4;창 FF98FB98 FFF0FFF0 FF0000FF FFFFD700 FF008080 FFF0FFF0;누름 True;	1	1	0	400	50

@@ -3,6 +3,7 @@
 
 쓰는 법: python3 score/clr/run.py [이름의 일부...]   결과는 results/clr.json(이름을 고르지 않았을 때만 적는다)
 같은 exe 하나를 양쪽이 돌린다. 컴파일은 Roslyn, 참조하는 표는 .NET Framework 4.7.2의 것이다."""
+import base64
 import concurrent.futures as cf
 import json
 import os
@@ -85,17 +86,33 @@ def one(src):
     return src.stem, {'lines': len(w), 'same': same, 'exit': want[0] == got[0], 'pass': w == g and want[0] == got[0]}, want, got
 
 
-def click(bits):
-    """창에 진짜 마우스와 글쇠를 넣는다. mono 쪽 화면에는 똑같이 넣을 길이 없어, .NET 문서의 사건 차례대로 손으로 확인해 둔 w_input.want와 견준다"""
-    exe = OUT / f'w_input{bits}.exe'
-    src = HERE / 'w_input.cs'
+def click(job):
+    """창에 진짜 마우스와 글쇠를 넣는다. mono 쪽 화면에는 똑같이 넣을 길이 없어, .NET 문서의 사건 차례대로 손으로 확인해 둔 .want와 견준다"""
+    name, bits = job
+    exe = OUT / f'{name}{bits}.exe'
+    src = HERE / f'{name}.cs'
     build(src, plat=bits)
-    r = go([ZH, 'gui', exe, HERE / 'w_input.txt', OUT / f'w_input{bits}_'])
+    r = go([ZH, 'gui', exe, HERE / f'{name}.txt', OUT / f'{name}{bits}_'])
     said = r[1] + r[2]
     g = [x for x in said.splitlines() if x[:1].isdigit() or x.startswith('[알림창]')]
-    w = (HERE / 'w_input.want').read_text().splitlines()
+    w = (HERE / f'{name}.want').read_text().splitlines()
     end = 'Exit(0)' in said
-    return f'w_input{bits}', {'lines': len(w), 'same': sum(a == b for a, b in zip(w, g)), 'exit': end, 'pass': w == g and end}, (0, '\n'.join(w), ''), (0 if end else 1, '\n'.join(g), said)
+    return f'{name}{bits}', {'lines': len(w), 'same': sum(a == b for a, b in zip(w, g)), 'exit': end, 'pass': w == g and end}, (0, '\n'.join(w), ''), (0 if end else 1, '\n'.join(g), said)
+
+
+def pictures():
+    """장면마다 그린 그림을 mono의 것과 점마다 견준다. 글꼴과 다듬는 법이 달라 똑같을 수는 없으므로, 색이 거의 같은(차이 8 이하) 점의 비율을 잰다"""
+    exe = build(HERE / 'p_draw.cs')
+    a, b = ({x.split()[0][1:]: base64.b64decode(x.split()[1]) for x in go(c)[1].splitlines() if x.startswith('=')} for c in (['mono', exe], [ZH, 'run', exe]))
+    res = {}
+    for n, p in a.items():
+        q = b.get(n, b'')
+        at = int.from_bytes(p[10:14], 'little')
+        step = p[28] // 8
+        ok = len(p) == len(q) and p[18:30] == q[18:30]  # 크기와 색 깊이
+        near = sum(all(abs(p[i + k] - q[i + k]) <= 8 for k in range(3)) for i in range(at, len(p) - 3, step)) if ok else 0
+        res[n] = round(near * 100 / ((len(p) - at) // step), 1)
+    return res
 
 
 def main():
@@ -109,7 +126,7 @@ def main():
     if x:
         time.sleep(1)
     with cf.ThreadPoolExecutor(4) as ex:
-        for name, r, want, got in [*ex.map(one, srcs), *(ex.map(click, ('86', '64')) if not pick or 'w_input' in pick else [])]:
+        for name, r, want, got in [*ex.map(one, srcs), *ex.map(click, [(n, b) for n in ('w_input', 'w_draw') if not pick or n in pick for b in ('86', '64')])]:
             res[name] = r
             print(f"{'같음' if r['pass'] else '다름'} {name} {r['same']}/{r['lines']}" + ('' if r['exit'] else f' 종료 코드 {want[0]} {got[0]}'))
             (OUT / f'{name}.want').write_text(want[1])
@@ -118,6 +135,10 @@ def main():
         x.terminate()
     ok = sum(r['pass'] for r in res.values())
     print(f'{ok}/{len(res)}, 줄 {sum(r["same"] for r in res.values())}/{sum(r["lines"] for r in res.values())}')
+    if not pick or 'p_draw' in pick:
+        pic = pictures()
+        print('그림', pic)
+        (ROOT / 'results/clr-draw.json').write_text(json.dumps(pic, indent=1) + '\n')
     if not pick:
         (ROOT / 'results/clr.json').write_text(json.dumps(res, ensure_ascii=False, indent=1) + '\n')
 
