@@ -11,12 +11,14 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OUT = pathlib.Path(os.environ.get('CLR_OUT', '/tmp/clr'))
 ZH = os.environ.get('ZH', str(ROOT / 'core/target/release/zh'))
 REFS = pathlib.Path('/usr/lib/mono/4.7.2-api')
+SCREEN = ':96'  # 창 시험에서 mono가 그릴 화면
 CSC = next(pathlib.Path('/usr/lib/dotnet/sdk').glob('*/Roslyn/bincore/csc.dll'))
 
 
@@ -32,13 +34,13 @@ def head(src):
     return d
 
 
-def build(src, lib=False):
+def build(src, lib=False, plat=''):
     d = head(src)
     dll = [build(HERE / x, True) for x in d.get('lib', '').split()]
-    exe = OUT / (src.stem + ('.dll' if lib else '.exe'))
+    exe = OUT / (src.stem + plat + ('.dll' if lib else '.exe'))
     if not exe.exists() or exe.stat().st_mtime < max(x.stat().st_mtime for x in [src, *dll]):
-        refs = [f'-r:{x}' for x in [REFS / n for n in ('mscorlib.dll', 'System.dll', 'System.Core.dll', 'System.Numerics.dll', 'System.Security.dll', 'System.Xml.dll', 'System.Xml.Linq.dll', 'System.Configuration.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'System.Runtime.Serialization.dll', 'System.Net.Http.dll', 'Microsoft.CSharp.dll', 'Facades/System.Runtime.dll')] + dll]
-        kind = ['-target:library'] if lib else []
+        refs = [f'-r:{x}' for x in [REFS / n for n in ('mscorlib.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.dll', 'System.Core.dll', 'System.Numerics.dll', 'System.Security.dll', 'System.Xml.dll', 'System.Xml.Linq.dll', 'System.Configuration.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'System.Runtime.Serialization.dll', 'System.Net.Http.dll', 'Microsoft.CSharp.dll', 'Facades/System.Runtime.dll')] + dll]
+        kind = ['-target:library'] if lib else ['-target:winexe', f'-platform:x{plat}'] if plat else []
         r = subprocess.run(['dotnet', CSC, '-nologo', '-noconfig', '-nostdlib+', '-unsafe+', '-o+', '-debug-', '-langversion:latest', '-warn:0', *refs, *kind, *d.get('csc', '').split(), f'-out:{exe}', src], capture_output=True, text=True)
         if r.returncode:
             raise SystemExit(r.stdout)
@@ -46,7 +48,7 @@ def build(src, lib=False):
 
 
 def go(cmd, limit=60, given=b''):
-    env = {'PATH': os.environ['PATH'], 'LANG': 'en_US.UTF-8', 'HOME': '/tmp', 'TZ': 'UTC'}
+    env = {'PATH': os.environ['PATH'], 'LANG': 'en_US.UTF-8', 'HOME': '/tmp', 'TZ': 'UTC', 'DISPLAY': SCREEN}
     try:
         r = subprocess.run(cmd, capture_output=True, timeout=limit, env=env, input=given, cwd=OUT)
     except subprocess.TimeoutExpired as e:
@@ -83,6 +85,19 @@ def one(src):
     return src.stem, {'lines': len(w), 'same': same, 'exit': want[0] == got[0], 'pass': w == g and want[0] == got[0]}, want, got
 
 
+def click(bits):
+    """창에 진짜 마우스와 글쇠를 넣는다. mono 쪽 화면에는 똑같이 넣을 길이 없어, .NET 문서의 사건 차례대로 손으로 확인해 둔 w_input.want와 견준다"""
+    exe = OUT / f'w_input{bits}.exe'
+    src = HERE / 'w_input.cs'
+    build(src, plat=bits)
+    r = go([ZH, 'gui', exe, HERE / 'w_input.txt', OUT / f'w_input{bits}_'])
+    said = r[1] + r[2]
+    g = [x for x in said.splitlines() if x[:1].isdigit() or x.startswith('[알림창]')]
+    w = (HERE / 'w_input.want').read_text().splitlines()
+    end = 'Exit(0)' in said
+    return f'w_input{bits}', {'lines': len(w), 'same': sum(a == b for a, b in zip(w, g)), 'exit': end, 'pass': w == g and end}, (0, '\n'.join(w), ''), (0 if end else 1, '\n'.join(g), said)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     if sys.argv[1:2] == ['--build']:  # 돌리지 않고 컴파일만. 화면 시험(score/web.cjs)이 쓴다
@@ -90,12 +105,17 @@ def main():
     pick = sys.argv[1:]
     srcs = [s for s in sorted(HERE.glob('t_*.cs')) if not pick or any(p in s.stem for p in pick)]
     res = {}
+    x = subprocess.Popen(['Xvfb', SCREEN, '-screen', '0', '1024x768x24'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if any('System.Windows.Forms' in s.read_text() for s in srcs) else None
+    if x:
+        time.sleep(1)
     with cf.ThreadPoolExecutor(4) as ex:
-        for name, r, want, got in ex.map(one, srcs):
+        for name, r, want, got in [*ex.map(one, srcs), *(ex.map(click, ('86', '64')) if not pick or 'w_input' in pick else [])]:
             res[name] = r
             print(f"{'같음' if r['pass'] else '다름'} {name} {r['same']}/{r['lines']}" + ('' if r['exit'] else f' 종료 코드 {want[0]} {got[0]}'))
             (OUT / f'{name}.want').write_text(want[1])
             (OUT / f'{name}.got').write_text(got[1] + ('' if r['pass'] else '\n' + got[2][-2000:]))
+    if x:
+        x.terminate()
     ok = sum(r['pass'] for r in res.values())
     print(f'{ok}/{len(res)}, 줄 {sum(r["same"] for r in res.values())}/{sum(r["lines"] for r in res.values())}')
     if not pick:

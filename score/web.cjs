@@ -203,7 +203,27 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     await p.focus('#track'); await p.keyboard.press('Home');
     ok('.NET: 처음으로 가면 모두 멀쩡함', (await pixels(p)) === clean);
   };
-  await Promise.all([net(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
+  // C#으로 만든 창: 글자를 치고 단추를 누르고 닫는다
+  const netwin = async () => {
+    let exe;
+    try { exe = execFileSync('python3', [path.join(__dirname, 'clr/run.py'), '--build', 'w_hello.cs'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return; }
+    const p = await open(1440, 900), canvas = p.locator('#guest canvas');
+    await p.setInputFiles('input[type=file]', exe);
+    await canvas.waitFor({ timeout: 60000 });
+    await still(p);
+    const c = await canvas.boundingBox(), live = () => p.evaluate(() => document.querySelector('#guest canvas').toDataURL()), before = await live();
+    ok('.NET 창: 뜸', await p.waitForFunction(() => /창이 떴어요/.test(document.querySelector('.sum h2')?.textContent ?? ''), null, { timeout: 30000 }).then(() => true, () => false));
+    await p.mouse.click(c.x + 120, c.y + 56);
+    await p.keyboard.press('Shift+K'); await p.keyboard.type('im');
+    await still(p);
+    const typed = await live();
+    ok('.NET 창: 글자가 들어감', typed !== before);
+    await p.mouse.click(c.x + 240, c.y + 56);
+    await still(p);
+    ok('.NET 창: 단추를 누르면 인사함', (await live()) !== typed);
+    await shot(p, '21-netwin');
+  };
+  await Promise.all([net(), netwin(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
   await b.close();
   process.exit(bad ? 1 : 0);
 })();

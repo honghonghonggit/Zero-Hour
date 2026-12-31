@@ -1,0 +1,52 @@
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	입력	1	1	0	308	316
+1	WindowsForms10.EDIT.app.0.141b42a_r6_ad1		1	1	0	100	20
+1	WindowsForms10.EDIT.app.0.141b42a_r6_ad1		1	1	0	100	50
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Ok	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Bang	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Dialog	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Check	1	1	0	80	20
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	고르기	1	1	0	90	75
+2	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	하나	1	1	0	70	20
+2	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	둘	1	1	0	70	20
+1	WindowsForms10.STATIC.app.0.141b42a_r6_ad1	a=a;up A;a=ab;숫자 막음;X 막음;a=aba;up A;F5;ok EventArgs;ok EventArgs;	1	1	0	280	150
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	둘째 창	1	1	0	200	100
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	입력	1	1	0	308	316
+1	WindowsForms10.EDIT.app.0.141b42a_r6_ad1		1	1	0	100	20
+1	WindowsForms10.EDIT.app.0.141b42a_r6_ad1		1	1	0	100	50
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Ok	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Bang	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Dialog	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Check	1	1	0	80	20
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	고르기	1	1	0	90	75
+2	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	하나	1	1	0	70	20
+2	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	둘	1	1	0	70	20
+1	WindowsForms10.STATIC.app.0.141b42a_r6_ad1	a=a;up A;a=ab;숫자 막음;X 막음;a=aba;up A;F5;ok EventArgs;ok EventArgs;들어옴;down Left36,11;ok MouseEventArgs;mclick;up;나감;r2 True;r2 False;폼 Left1;폼 Left2;두번;	1	1	0	280	150
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	잡음 일부러 낸 오류	1	1	0	200	100
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	물음	1	1	0	168	96
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	예	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	아니오	1	1	0	75	23
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	입력	1	0	0	308	316
+1	WindowsForms10.EDIT.app.0.141b42a_r6_ad1		1	1	0	100	20
+1	WindowsForms10.EDIT.app.0.141b42a_r6_ad1		1	1	0	100	50
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Ok	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Bang	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Dialog	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Check	1	1	0	80	20
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	고르기	1	1	0	90	75
+2	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	하나	1	1	0	70	20
+2	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	둘	1	1	0	70	20
+1	WindowsForms10.STATIC.app.0.141b42a_r6_ad1	a=a;up A;a=ab;숫자 막음;X 막음;a=aba;up A;F5;ok EventArgs;ok EventArgs;들어옴;down Left36,11;ok MouseEventArgs;mclick;up;나감;r2 True;r2 False;폼 Left1;폼 Left2;두번;	1	1	0	280	150
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	잡음 일부러 낸 오류	1	0	0	200	100
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	입력	1	1	0	308	316
+1	WindowsForms10.EDIT.app.0.141b42a_r6_ad1		1	1	0	100	20
+1	WindowsForms10.EDIT.app.0.141b42a_r6_ad1		1	1	0	100	50
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Ok	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Bang	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Dialog	1	1	0	75	23
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	&Check	1	1	0	80	20
+1	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	고르기	1	1	0	90	75
+2	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	하나	1	1	0	70	20
+2	WindowsForms10.BUTTON.app.0.141b42a_r6_ad1	둘	1	1	0	70	20
+1	WindowsForms10.STATIC.app.0.141b42a_r6_ad1	a=a;up A;a=ab;숫자 막음;X 막음;a=aba;up A;F5;ok EventArgs;ok EventArgs;들어옴;down Left36,11;ok MouseEventArgs;mclick;up;나감;r2 True;r2 False;폼 Left1;폼 Left2;두번;답 Cancel;답 Yes;	1	1	0	280	150
+0	WindowsForms10.Window.8.app.0.141b42a_r6_ad1	잡음 일부러 낸 오류	1	1	0	200	100
+[알림창] 확인 | 끝낼까요?

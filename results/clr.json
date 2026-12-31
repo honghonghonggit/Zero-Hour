@@ -173,6 +173,18 @@
   "exit": true,
   "pass": true
  },
+ "t_wincontrol": {
+  "lines": 47,
+  "same": 47,
+  "exit": true,
+  "pass": true
+ },
+ "t_winform": {
+  "lines": 197,
+  "same": 197,
+  "exit": true,
+  "pass": true
+ },
  "t_x64": {
   "lines": 8,
   "same": 8,
@@ -206,6 +218,18 @@
  "t_zip": {
   "lines": 25,
   "same": 25,
+  "exit": true,
+  "pass": true
+ },
+ "w_input86": {
+  "lines": 52,
+  "same": 52,
+  "exit": true,
+  "pass": true
+ },
+ "w_input64": {
+  "lines": 52,
+  "same": 52,
   "exit": true,
   "pass": true
  }
