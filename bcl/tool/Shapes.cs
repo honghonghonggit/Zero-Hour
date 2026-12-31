@@ -13,7 +13,9 @@ using System.Text.RegularExpressions;
 class P {
     static HashSet<string> have = new HashSet<string>(), pick = new HashSet<string>();
     static string Key(Type t) => t.IsGenericType ? (t.IsGenericTypeDefinition ? t : t.GetGenericTypeDefinition()).FullName : t.FullName ?? t.Name;
-    static bool Known(Type t) { if (t.HasElementType) return Known(t.GetElementType()); if (t.IsGenericParameter) return true; if (t.IsGenericType && !t.IsGenericTypeDefinition && !t.GetGenericArguments().All(Known)) return false; string k = Key(t); return have.Contains(k) || pick.Contains(k); }
+    // 곧 손으로 쓸 형의 이름을 파일로 주면(ZH_PLAN) 있는 셈 친다. 서로 물린 형을 한 번에 넣을 때 쓴다
+    static readonly HashSet<string> plan = new HashSet<string>(Environment.GetEnvironmentVariable("ZH_PLAN") is string f && File.Exists(f) ? File.ReadAllLines(f) : new string[0]);
+    static bool Known(Type t) { if (t.HasElementType) return Known(t.GetElementType()); if (t.IsGenericParameter) return true; if (t.IsGenericType && !t.IsGenericTypeDefinition && !t.GetGenericArguments().All(Known)) return false; string k = Key(t); return have.Contains(k) || pick.Contains(k) || plan.Contains(k); }
     static string N(Type t) {
         if (t.IsByRef) return N(t.GetElementType()); if (t.IsPointer) return N(t.GetElementType()) + "*"; if (t.IsArray) return N(t.GetElementType()) + "[" + new string(',', t.GetArrayRank() - 1) + "]"; if (t.IsGenericParameter) return t.Name;
         if (t.FullName == "System.Void") return "void";

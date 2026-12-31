@@ -326,10 +326,8 @@
  {
   "app": "nant/NAnt.exe",
   "args": "-help",
-  "ok": false,
-  "bad": [
-   "out"
-  ]
+  "ok": true,
+  "bad": []
  },
  {
   "app": "pdbgit/PdbGit.exe",

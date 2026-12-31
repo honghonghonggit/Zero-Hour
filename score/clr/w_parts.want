@@ -1,0 +1,51 @@
+1 wrap True
+2 run True
+3 first
+4 cell 1,0
+5 edit 1,0
+6 done 45
+7 edit 2,0
+8 cell 2,0
+9 done True
+10 cell 1,1
+11 edit 1,1
+12 wrong FormatException
+13 done 7
+14 cell 0,-1
+15 head 0
+16 copy
+17 tab Lists
+18 check Registry Checked
+19 check Network Checked
+20 combo Normal
+21 num 6
+22 num 7
+23 num 6
+24 track 5
+25 node C: ByMouse
+26 expand C:
+27 node C:\Windows ByMouse
+28 row b.dll True
+29 row b.dll False
+30 row a.dll True
+31 column 0
+32 row a.dll False
+33 row b.dll True
+34 tab Text
+35 date 2024-03-04
+36 link
+37 mask 5  -
+38 mask 55 -
+39 mask 555-
+40 mask 555-1
+41 mask 555-12
+42 mask 555-123
+43 mask 555-1234
+44 day 2024-03-12
+45 menu open
+46 menu closed
+47 open
+48 menu open
+49 menu closed
+50 exit
+51 end setup.exe

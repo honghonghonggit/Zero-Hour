@@ -20,7 +20,7 @@ namespace System.Drawing {
     }
 
     public sealed unsafe partial class Graphics : MarshalByRefObject, IDeviceContext, IDisposable {
-        internal IntPtr P; IntPtr _dc; Image _img; int _contrast = 4; Graphics(IntPtr p, Image i) { P = p; _img = i; }
+        internal IntPtr P; IntPtr _dc; internal bool Carry; Image _img; int _contrast = 4; Graphics(IntPtr p, Image i) { P = p; _img = i; }
         [return: MarshalAs(UnmanagedType.Bool)] public delegate bool DrawImageAbort(IntPtr callbackdata); public delegate bool EnumerateMetafileProc(EmfPlusRecordType recordType, int flags, int dataSize, IntPtr data, PlayRecordCallback callbackData);
         public static Graphics FromHdc(IntPtr hdc) { if (hdc == IntPtr.Zero) throw new ArgumentNullException("hdc"); return FromHdcInternal(hdc); } public static Graphics FromHdcInternal(IntPtr hdc) { Gp.On(); IntPtr g; Gp.Do(Gp.GdipCreateFromHDC(hdc, out g)); return new Graphics(g, null); } public static Graphics FromHdc(IntPtr hdc, IntPtr hdevice) { return FromHdc(hdc); } public static Graphics FromHwnd(IntPtr hwnd) { return FromHwndInternal(hwnd); } public static Graphics FromHwndInternal(IntPtr hwnd) { Gp.On(); IntPtr g; Gp.Do(Gp.GdipCreateFromHWND(hwnd, out g)); return new Graphics(g, null); }
         public static Graphics FromImage(Image image) { if (image == null) throw new ArgumentNullException("image"); if ((image.PixelFormat & PixelFormat.Indexed) != 0) throw new Exception("A Graphics object cannot be created from an image that has an indexed pixel format."); IntPtr g; Gp.Do(Gp.GdipGetImageGraphicsContext(image.P, out g)); return new Graphics(g, image); }

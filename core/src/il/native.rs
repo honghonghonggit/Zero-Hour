@@ -124,6 +124,10 @@ impl<T: Trace> Run<'_, T> {
                 let one = self.clr.types().room(e)?;
                 (n, x) = (c * one.0, one.1);
             }
+            // 구조체 안의 구조체는 크기가 아니라 제 필드 가운데 가장 큰 것에 맞춘다 (RECT 16바이트는 4)
+            if matches!(w, Wire::Same(_)) && self.clr.w.t(f.ty).rep == Rep::Vt {
+                x = self.clr.types().room(f.ty)?.1;
+            }
             let x = x.min(pack);
             let to = if ty.flags & 0x18 == 0x10 { a.m.find(FIELDLAYOUT, 1, f.row).next().map_or(0, |r| a.m.get(FIELDLAYOUT, r, 0)) } else { at.next_multiple_of(x) };
             v.push((f.off, to, w, f.ty));

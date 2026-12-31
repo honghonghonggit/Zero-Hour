@@ -147,6 +147,7 @@ namespace System {
         static string Part(string s, int i, int n) { return s == null ? null : s.Substring(i, Math.Min(n, s.Length - i)); }
         public static int Compare(string a, int i, string b, int j, int length) { return Compare(Part(a, i, length), Part(b, j, length)); }
         public static int Compare(string a, int i, string b, int j, int length, bool ignoreCase) { return Compare(Part(a, i, length), Part(b, j, length), ignoreCase); }
+        public static int Compare(string a, int i, string b, int j, int length, bool ignoreCase, CultureInfo culture) { return Compare(Part(a, i, length), Part(b, j, length), ignoreCase, culture); } public static int Compare(string a, int i, string b, int j, int length, CultureInfo culture, CompareOptions options) { return Compare(Part(a, i, length), Part(b, j, length), culture, options); }
         public static int Compare(string a, int i, string b, int j, int length, StringComparison comparisonType) { return Compare(Part(a, i, length), Part(b, j, length), comparisonType); }
         public int CompareTo(object value) {
             if (value == null) return 1;

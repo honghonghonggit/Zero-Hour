@@ -44,12 +44,25 @@ def exceptions():
     return 'using System;\n' + ''.join(out)
 
 
+def events(m):
+    """EVENTS(XEventHandler: A, B); 사건과 그것을 알리는 OnA, OnB는 모양이 모두 같아 여기서 풀어 쓴다"""
+    h, names = m.group(1), re.split(r'\s*,\s*', m.group(2))
+    a = h[:-7] + 'Args'
+    return f'public event {h} ' + ', '.join(names) + '; ' + ' '.join(f'protected virtual void On{n}({a} e) {{ if ({n} != null) {n}(this, e); }}' for n in names)
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else f'{HERE}/../core/assets/bcl.dll'
     with tempfile.TemporaryDirectory() as d:
         for n, s in [('Ints.cs', ints()), ('Exceptions.cs', exceptions())]:
             open(f'{d}/{n}', 'w').write(s)
-        src = sorted(glob.glob(f'{HERE}/*.cs')) + [f'{d}/Ints.cs', f'{d}/Exceptions.cs']
+        src = [f'{d}/Ints.cs', f'{d}/Exceptions.cs']
+        for p in sorted(glob.glob(f'{HERE}/*.cs')):
+            t = open(p).read()
+            if 'EVENTS(' in t:
+                p = f'{d}/{os.path.basename(p)}'
+                open(p, 'w').write(re.sub(r'\bEVENTS\((\w+): ([\w, ]+)\);', events, t))
+            src.append(p)
         # 0626: 몸이 없는 extern, 0649 0169 0414: 본체가 채우는 칸, 0660 0661 0659: Equals와 ==를 다른 곳에서 정의
         args = ['dotnet', CSC[-1], '-nologo', '-nostdlib', '-noconfig', '-unsafe', '-optimize+', '-debug-', '-deterministic', '-target:library', '-langversion:latest', '-runtimemetadataversion:v4.0.30319',
                 '-pathmap:' + d + '=/gen,' + HERE + '=/bcl', '-nowarn:0109,1718,0626,0649,0169,0414,0660,0661,0659,0108,0114,0067,0618,1591,3021,0436,0824,8632,8981', '-out:' + out] + src

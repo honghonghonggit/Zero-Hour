@@ -54,6 +54,7 @@ int K SetCurrentDirectoryW(const wch *);
 void K Sleep(u32);
 u32 K GetTickCount(void);
 void K GetLocalTime(u16 *);
+int K GetDateFormatW(u32, u32, const void *, const wch *, wch *, int); int K GetTimeFormatW(u32, u32, const void *, const wch *, wch *, int);
 
 static void *alloc(u32 n) { return HeapAlloc(NULL, 8, n); }
 static void release(void *p) { if (p) HeapFree(NULL, 0, p); }

@@ -1,0 +1,168 @@
+wait 900
+wait 900
+wait 900
+wait 900
+wait 900
+wait 900
+wait 900
+click 65 87
+wait 900
+wait 900
+wait 900
+click 85 62
+wait 900
+wait 900
+wait 900
+click 95 87
+wait 900
+wait 900
+wait 900
+click 45 87
+wait 900
+wait 900
+click 80 87
+wait 900
+wait 900
+wait 900
+click 80 112
+wait 900
+wait 900
+wait 900
+click 200 163
+wait 900
+wait 900
+type 45
+wait 900
+wait 900
+key 0x0D
+wait 900
+wait 900
+click 319 163
+wait 900
+wait 900
+click 200 185
+wait 900
+type x
+wait 900
+key 0x0D
+wait 900
+wait 900
+key 0x1B
+wait 900
+wait 900
+click 110 140
+wait 900
+wait 900
+right 90 163
+wait 900
+wait 900
+wait 900
+click 110 175
+wait 900
+wait 900
+wait 900
+shot 1
+click 85 115
+wait 900
+wait 900
+wait 900
+wait 900
+wait 900
+wait 900
+click 45 158
+wait 900
+wait 900
+click 60 172
+wait 900
+wait 900
+click 220 148
+wait 900
+wait 900
+click 220 182
+wait 900
+wait 900
+wait 900
+click 248 178
+wait 900
+wait 900
+click 248 178
+wait 900
+wait 900
+click 248 188
+wait 900
+wait 900
+click 280 222
+wait 900
+wait 900
+click 51 268
+wait 900
+wait 900
+click 90 287
+wait 900
+wait 900
+click 300 311
+wait 900
+wait 900
+click 300 291
+wait 900
+wait 900
+click 300 271
+wait 900
+wait 900
+key 0x28
+wait 900
+wait 900
+shot 2
+click 121 115
+wait 900
+wait 900
+wait 900
+wait 900
+wait 900
+wait 900
+wait 900
+click 225 308
+wait 900
+wait 900
+wait 900
+click 74 388
+wait 900
+wait 900
+wait 900
+click 45 145
+wait 900
+wait 900
+click 100 273
+wait 900
+wait 900
+key 0x24
+wait 900
+type 5551234
+wait 900
+wait 900
+wait 900
+click 419 225
+wait 900
+wait 900
+wait 900
+shot 3
+click 45 62
+wait 900
+wait 900
+wait 900
+wait 900
+key 0x28
+wait 900
+key 0x0D
+wait 900
+wait 900
+wait 900
+click 45 62
+wait 900
+wait 900
+wait 900
+wait 900
+key 0x58
+wait 900
+wait 900
+wait 900

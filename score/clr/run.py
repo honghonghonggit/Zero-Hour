@@ -126,7 +126,7 @@ def main():
     if x:
         time.sleep(1)
     with cf.ThreadPoolExecutor(4) as ex:
-        for name, r, want, got in [*ex.map(one, srcs), *ex.map(click, [(n, b) for n in ('w_input', 'w_draw') if not pick or n in pick for b in ('86', '64')])]:
+        for name, r, want, got in [*ex.map(one, srcs), *ex.map(click, [(n, b) for n in ('w_input', 'w_draw', 'w_parts') if not pick or n in pick for b in ('86', '64')])]:
             res[name] = r
             print(f"{'같음' if r['pass'] else '다름'} {name} {r['same']}/{r['lines']}" + ('' if r['exit'] else f' 종료 코드 {want[0]} {got[0]}'))
             (OUT / f'{name}.want').write_text(want[1])
