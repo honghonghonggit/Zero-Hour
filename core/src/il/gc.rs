@@ -195,6 +195,17 @@ impl<T: Trace> Run<'_, T> {
         }
         let s = self.clr.w.asms[asm as usize].m.text(i);
         let o = self.intern(&s)?;
+        // 코드에 적힌 글자도 실행 파일에 박혀 있던 값이다. "비밀번호"를 열쇠로 쓰는 프로그램이 많다
+        let a = &self.clr.w.asms[asm as usize];
+        if let (true, Some(at)) = (T::ON, a.m.text_at(i)) {
+            let (from, n) = (a.base + at, 2 * s.len() as u32);
+            for i in (0..n).step_by(128) {
+                self.t.insn(self.eip(), Kind::Move);
+                self.t.mem(false, from + i, (n - i).min(128));
+                self.t.mem(true, o + CHARS + i, (n - i).min(128));
+            }
+            self.t.insn(self.eip(), Kind::Mix);
+        }
         Rc::make_mut(&mut self.clr.strs).insert((asm, i), o);
         Ok(o)
     }

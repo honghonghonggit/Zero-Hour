@@ -346,6 +346,12 @@ impl Meta {
     pub fn text(&self, i: u32) -> Vec<u16> {
         self.lump(self.user, i).chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect()
     }
+    /// 그 글자 상수가 놓인 메모리 자리(상대 주소)
+    pub fn text_at(&self, i: u32) -> Option<u32> {
+        let p = self.lump(self.user, i);
+        let o = (p.as_ptr() as usize).checked_sub(self.b.as_ptr() as usize).filter(|o| *o < self.b.len())? as u32;
+        self.sections.iter().find(|s| o.wrapping_sub(s.2) < s.1).map(|s| o - s.2 + s.0)
+    }
     pub fn guid(&self, t: usize, row: u32, c: usize) -> [u8; 16] {
         let i = self.get(t, row, c).max(1) as usize - 1;
         self.b.get(self.guids.0 + 16 * i..self.guids.0 + 16 * i + 16).map_or([0; 16], |b| b.try_into().unwrap())

@@ -70,7 +70,7 @@ fn main() {
             let key: String = c.key.iter().map(|b| format!("{b:02x}")).collect();
             format!("{{\"n\":{},\"name\":\"{}\",\"open\":{},\"rsa\":{},\"api\":\"{}\",\"key\":\"{key}\",\"from\":[{}]}}", c.n, c.name, c.open, c.rsa, c.api, list(&c.from))
         });
-        let mix = r.mix.map_or("null".into(), |x| format!("{{\"proc\":{},\"eip\":{},\"func\":{},\"text\":\"{}\",\"count\":{}}}", x.proc, x.eip, x.func, x.text, x.count));
+        let mix = r.mix.map_or("null".into(), |x| format!("{{\"proc\":{},\"eip\":{},\"func\":{},\"text\":{},\"name\":{},\"count\":{}}}", x.proc, x.eip, x.func, q(&x.text), q(x.name.as_deref().unwrap_or("")), x.count));
         out.push(format!(
             "{{\"kind\":\"{}\",\"sum\":\"{sum:x}\",\"path\":\"{}\",\"len\":{},\"verdict\":\"{:?}\",\"mixed\":{:.3},\"indirect\":{},\"walked\":{},\"skipped\":{},\"mix\":{mix},\"cipher\":{cipher},\"sources\":[{src}]}}",
             if e.kind == "쓰기" { "write" } else { "send" }, e.path.replace('\\', "/"), e.len, r.verdict, r.mixed, r.indirect, r.walked, r.skipped

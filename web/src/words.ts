@@ -20,13 +20,6 @@ export function verdict(r: Report): { tag: string; bad: boolean; title: string; 
       return { tag: '바뀜', bad: false, title: `${f}의 내용이 바뀌었어요`, text: '원래 내용에서 계산한 값이 쓰였어요. 열쇠로 섞은 흔적은 찾지 못해서, 잠갔다고 단정하지 않아요.' };
     case 'Copied':
       return { tag: '그대로 옮김', bad: false, title: '망치지 않았어요', text: '읽은 내용을 한 글자도 바꾸지 않고 그대로 옮겨 적었어요.' };
-    case 'Unknown': {
-      // .NET이 쓴 것. 어느 파일에서 왔는지까지만 안다
-      const from = [...new Set(r.sources.filter((s) => s.kind === 'file').map((s) => nice(s.path)))];
-      const yet = '.NET으로 만든 프로그램이라, 일부러 잠근 것인지 고쳐 쓴 것인지는 아직 밝히지 못해요.';
-      if (!from.length) return { tag: '바뀜', bad: false, title: `${f}에 무언가를 썼어요`, text: `이 내용의 재료가 된 파일은 찾지 못했어요. ${yet}` };
-      return { tag: '바뀜', bad: false, title: '원본이 된 파일을 찾았어요', text: `${from.length === 1 && from[0] === f ? `원래 있던 ${f}의 내용을 읽어서 만든 값을 그 위에 썼어요.` : `${f}에 쓴 내용은 ${from.join(', ')}의 내용으로 만든 값이에요.`} ${yet}` };
-    }
     default:
       return { tag: '새 내용', bad: false, title: '새로 써넣은 내용이에요', text: '다른 파일에서 온 내용이 아니라 프로그램이 스스로 만든 내용이에요.' };
   }
@@ -48,6 +41,8 @@ const OPS: [RegExp, string][] = [
   [/^(sub|sbb)/, '한 값에서 다른 값을 빼 섞는 명령'],
   [/^i?mul/, '두 값을 곱해 섞는 명령'],
 ];
+/** 윈도우의 암호 함수를 부르는 자리. .NET은 클래스 라이브러리가 대신 부른다 */
+export const ask = (api: string, net: boolean) => (net ? `.NET에 들어 있는 암호 기능(속에서 윈도우의 ${api}를 불러요)에 맡긴 곳이에요` : `윈도우의 ${api} 함수에 잠가 달라고 부탁하는 명령이에요`);
 export const op = (t: string) => OPS.find(([r]) => r.test(t))?.[1] ?? '두 값이 처음 만나는 명령';
 
 export const KINDS: Record<string, string> = {

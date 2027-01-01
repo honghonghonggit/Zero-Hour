@@ -186,7 +186,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     }
     fs.rmSync(dir, { recursive: true });
   };
-  // .NET exe: 바뀐 파일을 바뀌었다고 말하고, 아직 모르는 것은 모른다고 말한다
+  // .NET exe: 바뀐 파일은 바뀌었다고만 하고, 열쇠로 잠근 파일은 범인을 함수 이름으로 말한다
   const net = async () => {
     let exe;
     try { exe = execFileSync('python3', [path.join(__dirname, 'clr/run.py'), '--build', 'w_photo.cs'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return console.log('건너뜀 .NET(dotnet SDK 없음)'); }
@@ -199,11 +199,25 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     await shot(p, '20-net');
     await p.click('.sum .main');
     await still(p);
-    ok('.NET: 모르는 것은 모른다고 함', /아직 밝히지 못해요/.test(await p.textContent('#panel')));
-    ok('.NET: 원본이 된 파일을 짚음', /원본이 된 파일을 찾았어요/.test(await p.textContent('#panel')) && /에서 읽음/.test(await p.textContent('#panel')));
+    ok('.NET: 열쇠 없이 바꾼 것은 잠갔다고 하지 않음', /단정하지 않아요/.test(await p.textContent('#panel')) && !/범인 함수/.test(await p.textContent('#panel')));
+    ok('.NET: 원본이 된 파일을 짚음', /에서 읽음/.test(await p.textContent('#panel')));
     await shot(p, '20-net-from');
     await p.focus('#track'); await p.keyboard.press('Home');
     ok('.NET: 처음으로 가면 모두 멀쩡함', (await pixels(p)) === clean);
+  };
+  const netlock = async () => {
+    let exe;
+    try { exe = execFileSync('python3', [path.join(__dirname, 'clr/run.py'), '--build', 'w_lock.cs'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return; }
+    const p = await open(1440, 900);
+    await p.setInputFiles('input[type=file]', exe);
+    if (await p.locator('#fast').isVisible()) await p.click('#fast');
+    await p.waitForSelector('.sum .main', { timeout: 60000 });
+    ok('.NET 잠금: 사진이 망가졌다고 함', /사진 \d+장이 망가졌어요/.test(await p.textContent('.sum h2')));
+    await p.click('.sum .main');
+    await still(p);
+    ok('.NET 잠금: 범인을 C# 함수 이름으로 말함', (await p.textContent('.name b')) === 'PhotoBox.LockPicture');
+    ok('.NET 잠금: 난수로 만든 열쇠를 찾음', /난수로 만든 열쇠/.test(await p.textContent('#panel')));
+    await shot(p, '20-net-lock');
   };
   // C#으로 만든 창: 글자를 치고 단추를 누르고 닫는다
   const netwin = async () => {
@@ -225,7 +239,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('.NET 창: 단추를 누르면 인사함', (await live()) !== typed);
     await shot(p, '21-netwin');
   };
-  await Promise.all([net(), netwin(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
+  await Promise.all([net(), netlock(), netwin(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
   await b.close();
   process.exit(bad ? 1 : 0);
 })();

@@ -301,7 +301,7 @@ pub extern "C" fn investigate(i: usize) -> *const u8 {
         let mix = r.mix.as_ref().map_or("null".into(), |x| {
             m.seek(x.n);
             let a: Vec<String> = x.around.iter().map(|(p, t)| format!("[{p},{}]", q(t))).collect();
-            format!("{{\"n\":{},\"ms\":{},\"eip\":{},\"func\":{},\"text\":{},\"count\":{},\"proc\":{},\"around\":[{}]}}", x.n, m.k.ms(x.n), x.eip, x.func, q(&x.text), x.count, x.proc, a.join(","))
+            format!("{{\"n\":{},\"ms\":{},\"eip\":{},\"func\":{},\"text\":{},\"name\":{},\"count\":{},\"proc\":{},\"around\":[{}]}}", x.n, m.k.ms(x.n), x.eip, x.func, q(&x.text), x.name.as_ref().map_or("null".into(), |s| q(s)), x.count, x.proc, a.join(","))
         });
         m.seek(here);
         format!(

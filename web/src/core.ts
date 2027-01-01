@@ -19,9 +19,9 @@ export type Windows = { cursor: number; list: Win[] };
 export type Source = { kind: 'file' | 'random' | 'clock' | 'baked' | 'net' | 'other'; n: number; ms: number; proc: number; api: string; bytes: number; value: string; path: string; off: number };
 export type Report = {
   event: number; n: number; ms: number; path: string; off: number; len: number;
-  verdict: 'Locked' | 'Scrambled' | 'Changed' | 'Copied' | 'New' | 'Unknown';
+  verdict: 'Locked' | 'Scrambled' | 'Changed' | 'Copied' | 'New';
   mixed: number; indirect: boolean; entropy: number; before: string; after: string; walked: number; skipped: number;
-  mix: { n: number; ms: number; eip: number; func: number; text: string; count: number; proc: number; around: [number, string][] } | null;
+  mix: { n: number; ms: number; eip: number; func: number; text: string; /** .NET이면 C#에서 부르던 함수 이름 */ name: string | null; count: number; proc: number; around: [number, string][] } | null;
   sources: Source[];
   /** 윈도우의 암호 함수를 거쳤다면 그 이야기 */
   cipher: { n: number; name: string; open: boolean; rsa: boolean; api: string; key: string; from: Source[] } | null;

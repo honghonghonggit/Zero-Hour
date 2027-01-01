@@ -22,7 +22,7 @@ export function load(r: Report): Load {
   const keys = new Set(r.cipher?.from.map((s) => s.n));
   const files = [...new Set(r.sources.filter((s) => s.kind === 'file' && !keys.has(s.n)).map((s) => s.path))];
   const facts = [...new Set(r.sources.flatMap((s) => FACTS.filter(([f]) => s.kind === 'other' && f.test(s.api)).map(([, t]) => t)))];
-  const how = !files.length ? '' : r.verdict === 'Copied' ? '그대로 보냈어요' : r.verdict === 'Locked' ? '열쇠로 잠가서 보냈어요' : r.verdict === 'Scrambled' ? '박아 둔 값과 섞어서 보냈어요' : r.verdict === 'Unknown' ? '담아서 보냈어요' : '못 알아보게 바꿔서 보냈어요';
+  const how = !files.length ? '' : r.verdict === 'Copied' ? '그대로 보냈어요' : r.verdict === 'Locked' ? '열쇠로 잠가서 보냈어요' : r.verdict === 'Scrambled' ? '박아 둔 값과 섞어서 보냈어요' : '못 알아보게 바꿔서 보냈어요';
   return { files, facts, how };
 }
 export type Drop = { to: string; list: { e: Ev; r: Report | undefined; load: Load | null }[]; bytes: number; files: string[] };

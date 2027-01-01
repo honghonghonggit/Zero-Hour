@@ -5,7 +5,7 @@ import './style.css';
 import { Core, get, type End, type Ev, type Proc, type Report, type State } from './core';
 import { Clock, hhmmss, sec } from './clock';
 import { base, belongings, drawBmp, H, HOME, type Item, MARK, nice, W } from './files';
-import { BUTTONS, josa, key, KINDS, op, verdict, weight } from './words';
+import { ask, BUTTONS, josa, key, KINDS, op, verdict, weight } from './words';
 import { Windows } from './windows';
 import { button, el, type Kid } from './dom';
 import { explain, procName, tree } from './procs';
@@ -395,8 +395,8 @@ function head(again = false) {
   } else if (lost.length) {
     kids.push(el('h2', 'bad', `원래 있던 파일 ${lost.length}개가 지워졌어요`), el('p', 'lead', '내용을 바꾸지는 않고 통째로 없앴어요. 시간 막대를 앞으로 끌면 지워지기 전으로 돌아가요.'));
   } else if (all.length && altered()) {
-    const n = altered(), net = all.some(({ e }) => here.reports.get(e.i)?.verdict === 'Unknown');
-    kids.push(el('h2', 'bad', `원래 있던 파일 ${n}개의 내용이 바뀌었어요`), el('p', 'lead', net ? '.NET으로 만든 프로그램이라 일부러 잠근 것인지 고쳐 쓴 것인지는 아직 밝히지 못해요. 시간을 되감아 바뀌기 전과 뒤를 비교하고, 어느 파일에서 온 내용인지 볼 수 있어요.' : '열쇠로 잠근 흔적은 찾지 못했어요. 일부러 망가뜨린 것인지 고쳐 쓴 것인지는 단정하지 않아요. 파일을 누르면 무엇이 쓰였는지 보여 드려요.'),
+    const n = altered();
+    kids.push(el('h2', 'bad', `원래 있던 파일 ${n}개의 내용이 바뀌었어요`), el('p', 'lead', '열쇠로 잠근 흔적은 찾지 못했어요. 일부러 망가뜨린 것인지 고쳐 쓴 것인지는 단정하지 않아요. 파일을 누르면 무엇이 쓰였는지 보여 드려요.'),
       button('처음 바뀐 순간 보기', 'main', () => inspect(all.reduce((a, b) => (a.e.n < b.e.n ? a : b)).t.id)));
   } else if (end.kind === 'idle' && !here.events.some((e) => e.kind === '쓰기')) {
     kids.push(el('h2', '', '창이 떴어요'), el('p', 'lead', '가짜 PC 속의 창을 직접 눌러 보고 글자도 쳐 보세요. 그동안 무슨 일을 하는지 모두 적어 둘게요.'));
@@ -517,8 +517,9 @@ function story(e: Ev, r: Report, t: Tile | undefined, at: number, mid: number) {
     kids.push(el('ol', 'chain',
       k && el('li', 'key', el('header', '', el('time', '', sec(here.clock.toMs(k.n))), el('b', '', words!.title)), strip(c?.key || k.value, 'k'), el('p', '', words!.text), k.proc !== m.proc && all[k.proc] && all[m.proc] && el('p', '', `이 열쇠는 ‘${procName(all, k.proc)}’에서 태어나 ‘${procName(all, m.proc)}’에게 건네졌어요. 잠근 쪽은 ‘${procName(all, m.proc)}’이에요.`), jump('열쇠가 태어난 순간으로', here.clock.toMs(k.n))),
       el('li', 'mix', el('header', '', el('time', '', sec(here.clock.toMs(m.n))), el('b', '', c ? `${c.name} 방식으로 잠근 곳` : '열쇠와 내용을 섞은 곳')),
+        m.name && el('div', 'name', el('span', '', '범인 함수'), el('b', '', m.name)),
         el('div', 'code', ...m.around.slice(...around(m)).map(([a, x]) => el('code', a === m.eip ? 'hit' : '', el('span', '', a.toString(16).padStart(8, '0')), x))),
-        el('p', '', `${c ? `윈도우의 ${c.api} 함수에 잠가 달라고 부탁하는 명령이에요` : josa(op(m.text), '이에요', '예요')}. 프로그램 속 ${m.func.toString(16).padStart(8, '0')} 번지에서 시작하는 함수 안에 있어요.`), jump('섞는 순간으로', here.clock.toMs(m.n))),
+        el('p', '', `${c ? ask(c.api, !!m.name) : josa(op(m.text), '이에요', '예요')}. ${m.name ? '함수 이름은 실행 파일에 적혀 있던 것이에요.' : `프로그램 속 ${m.func.toString(16).padStart(8, '0')} 번지에서 시작하는 함수 안에 있어요.`}`), jump('섞는 순간으로', here.clock.toMs(m.n))),
       el('li', 'hurt', el('header', '', el('time', '', sec(at)), el('b', '', '원본 위에 덮어쓰기')),
         el('div', 'pair', el('span', '', '원래'), strip(r.before, 'o'), el('span', '', '바뀐 뒤'), strip(r.after, 'x')),
         el('p', '', readable(r.before) ? `“${readable(r.before)}…”로 시작하던 글이 알아볼 수 없는 값이 됐어요.` : '칸 하나가 1바이트예요. 열쇠와 섞여서 원래 값을 알아볼 수 없어요.'),

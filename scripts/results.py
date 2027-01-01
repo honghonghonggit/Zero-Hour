@@ -150,7 +150,13 @@ o += [f"화면 구성은 창 안의 부품마다 종류, 글, 보임, 켜짐을 
 cn = load("culprit-net.json")
 S, F = cn["sources"], cn["flips"]
 n = lambda v, k: sum(x[k] for x in v)
-o += ["### .NET이 쓴 내용의 원본 파일 찾기", "", f"사진과 문서를 {len(F)}가지 방법으로 바꿔 쓰거나 보내는 직접 만든 견본(samples/Net.cs)을 mcs 두 방식과 csc로, 32비트와 64비트로 컴파일해 {len(S)}개를 돌렸다. 원본이 있는 결과 {n(S, 'outs')}개 가운데 {n(S, 'found')}개에서 재료가 된 파일을 빠짐없이 찾았고, 쓰기와 보내기 {n(S, 'writes')}번 가운데 엉뚱한 파일을 댄 것은 {n(S, 'wrong')}번이다. 잠갔는지와 누가 했는지는 아직 답하지 않는다.", "",
+o += ["### .NET 프로그램의 범인 찾기", "", f"사진과 문서를 {len(F)}가지 방법으로 바꿔 쓰거나 보내는 직접 만든 견본(samples/Net.cs)을 mcs 두 방식과 csc로, 32비트와 64비트로 컴파일해 {len(S)}개를 돌렸다. 원본이 있는 결과 {n(S, 'outs')}개 가운데 {n(S, 'found')}개에서 재료가 된 파일을 빠짐없이 찾았고, 쓰기와 보내기 {n(S, 'writes')}번 가운데 엉뚱한 파일을 댄 것은 {n(S, 'wrong')}번이다.", "",
+      f"이 가운데 {len({x['way'] for x in S if x['lock']})}가지는 잠그는 것이다. 잠근 쓰기마다 세 가지를 물었다. 견본을 만든 사람이 아는 답과 맞은 수다.", ""]
+bad = [x for x in S if x["lock"]]
+by = lambda f: [str(n([x for x in bad if f(x)], k)) + " / " + str(n([x for x in bad if f(x)], "mixed")) for k in ("verdict", "name", "key")]
+FILE = "다른 파일을 열쇠로"
+table(["잠그는 방법", "잠갔다고 함", "범인 함수 이름", "열쇠가 난 곳"], [["난수, 시계, 서버, 박아 둔 값이 열쇠", *by(lambda x: x["way"] != FILE)], ["다른 파일의 내용이 열쇠", *by(lambda x: x["way"] == FILE)]])
+o += [f"멀쩡한 견본이 쓰거나 보낸 {n([x for x in S if not x['lock']], 'writes')}번 가운데 잠갔다고 잘못 말한 것은 {n([x for x in S if not x['lock']], 'accused')}번이다. 다른 파일을 열쇠로 쓴 것은 두 파일이 모두 재료라는 데까지만 말하고 잠갔다고 하지 않는다. 두 파일을 합치거나 견주는 멀쩡한 프로그램과 가릴 수 없기 때문이다.", "",
       "짚은 자리가 맞는지는 원본의 한 바이트를 뒤집고 처음부터 다시 돌려 확인했다. 짚은 바이트를 뒤집으면 결과가 달라져야 하고, 짚지 않은 바이트를 뒤집으면 그대로여야 한다.", ""]
 def flips(rows): return [f"{n(rows, 'real')} / {n(rows, 'claimed')}", f"{n(rows, 'moved')} / {n(rows, 'other')}"]
 lock = {x["way"] for x in S if x["lock"]}

@@ -1,6 +1,6 @@
 // 채점용 .NET 명령줄 견본. 사진과 문서를 읽어 여러 방법으로 바꿔 쓴다. 어느 파일에서 온 것인지 정답을 아는 상태로 범인 찾기를 잰다.
 // 가짜 PC 밖에서는 아무 일도 하지 않고(guard.h와 같은 세 가지 확인), 섞는 방법은 일부러 약한 장난감이다. 퍼지거나 숨는 기능은 없다.
-//   -d:W0 … W29  바꾸는 방법 하나를 고른다. 0~9는 잠그는 것, 10부터는 멀쩡한 것, 28과 29는 보내는 것
+//   -d:W0 … W49  바꾸는 방법 하나를 고른다. 0~9와 30~41은 잠그는 것, 10~29와 42부터는 멀쩡한 것, 28과 29는 보내는 것
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -94,6 +94,54 @@ static class Net {
   static unsafe void MixBytes(byte[] p, uint v) {
     fixed (byte* q = p)
       for (int i = 0; i + 4 <= p.Length; i += 4) { v = (*(uint*)(q + i) ^ v) * 0x01000193 + 0x9E3779B9; *(uint*)(q + i) = v; }
+  }
+#endif
+#if W31
+  // 프로그램에 박아 둔 바이트 열쇠
+  static readonly byte[] Baked = { 0x3A, 0x91, 0x5C, 0xE7, 0x08, 0xB2, 0x6D, 0xF4, 0x11, 0xC9, 0x7E, 0x25, 0xD8, 0x43, 0xAF, 0x60 };
+#endif
+#if W33
+  // 서버가 준 열쇠로 잠근다. 가짜 인터넷의 .example 주소로만 간다
+  static byte[] Ask() {
+    using (var c = new System.Net.Sockets.TcpClient("drop.zero-hour.example", 80))
+    using (var s = c.GetStream()) {
+      var h = Encoding.ASCII.GetBytes("GET /key HTTP/1.1\r\nHost: drop.zero-hour.example\r\nConnection: close\r\n\r\n");
+      s.Write(h, 0, h.Length);
+      var k = new byte[16];
+      for (int i = 0, n; i < 16 && (n = s.Read(k, i, 16 - i)) > 0; i += n) { }
+      return k;
+    }
+  }
+#endif
+#if W34
+  static async System.Threading.Tasks.Task SealLater(string path, byte[] k) {
+    byte[] b;
+    using (var r = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, true)) {
+      b = new byte[r.Length];
+      for (int i = 0, n; i < b.Length && (n = await r.ReadAsync(b, i, b.Length - i)) > 0; i += n) { }
+    }
+    for (int i = 0; i < b.Length; i++) b[i] ^= k[i % k.Length];
+    using (var w = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, true)) await w.WriteAsync(b, 0, b.Length);
+  }
+#endif
+#if W35
+  // 형 속의 형, 제네릭, 차례로 내놓는 함수(yield)
+  class Safe<T> {
+    public class Lid {
+      readonly byte[] key = Dice(16);
+      public IEnumerable<byte> Turn(byte[] b) { for (int i = 0; i < b.Length; i++) yield return (byte)(b[i] + key[i & 15]); }
+    }
+  }
+#endif
+#if W39
+  // 저마다 다른 클래스가 같은 이름의 함수를 물려받는다
+  abstract class Box { public abstract void Shut(byte[] b); }
+  class Plain : Box { public override void Shut(byte[] b) { } }
+  class Steel : Box {
+    readonly ulong[] k = { BitConverter.ToUInt64(Dice(8), 0) };
+    public override void Shut(byte[] b) {
+      for (int i = 0; i + 8 <= b.Length; i += 8) Buffer.BlockCopy(BitConverter.GetBytes(BitConverter.ToUInt64(b, i) ^ k[0]), 0, b, i, 8);
+    }
   }
 #endif
 #if W21
@@ -248,6 +296,128 @@ static class Net {
     var s = File.ReadAllText(path, Encoding.GetEncoding(28591));
     var v = s.Split(' ', '\n').Where(x => x.Length > 0).Take(50).Select((x, i) => string.Format("[{0:D3}] {1}", i, x.Trim().PadLeft(12, '.')));
     File.WriteAllText(to, string.Join(Environment.NewLine, v));
+#elif W30
+    // 비밀번호를 글자로 적어 두고 거기서 열쇠를 만든다
+    var d = new Rfc2898DeriveBytes("zero-hour practice", Encoding.ASCII.GetBytes("practice salt"), 20);
+    using (var a = new AesManaged { Key = d.GetBytes(32), IV = d.GetBytes(16) })
+    using (var t = a.CreateEncryptor()) {
+      var b = File.ReadAllBytes(path);
+      File.WriteAllBytes(path, t.TransformFinalBlock(b, 0, b.Length));
+    }
+#elif W31
+    var b = File.ReadAllBytes(path);
+    for (int i = 0; i < b.Length; i++) b[i] = (byte)(b[i] ^ Baked[i & 15]);
+    File.WriteAllBytes(path, b);
+#elif W32
+    // 지금 시각이 열쇠
+    var k = BitConverter.GetBytes(DateTime.Now.Ticks);
+    var b = File.ReadAllBytes(path);
+    for (int i = 0; i < b.Length; i++) b[i] ^= k[i % 6];
+    File.WriteAllBytes(path, b);
+#elif W33
+    var k = Ask();
+    var b = File.ReadAllBytes(path);
+    for (int i = 0; i < b.Length; i++) b[i] ^= k[i & 15];
+    File.WriteAllBytes(path, b);
+#elif W34
+    SealLater(path, Dice(32)).Wait();
+#elif W35
+    File.WriteAllBytes(path, new Safe<string>.Lid().Turn(File.ReadAllBytes(path)).ToArray());
+#elif W36
+    // 파일마다 새 AES 열쇠를 만들고 그것을 공개 열쇠로 잠가 앞에 붙인다
+    using (var q = new RSACryptoServiceProvider(1024))
+    using (var a = Aes.Create()) {
+      var b = File.ReadAllBytes(path);
+      using (var w = new FileStream(path, FileMode.Create)) {
+        var h = q.Encrypt(a.Key, false);
+        w.Write(h, 0, h.Length);
+        w.Write(a.IV, 0, 16);
+        using (var c = new CryptoStream(w, a.CreateEncryptor(), CryptoStreamMode.Write)) c.Write(b, 0, b.Length);
+      }
+    }
+#elif W37
+    // 새 번호(Guid)가 열쇠
+    var k = Encoding.ASCII.GetBytes(Guid.NewGuid().ToString("N"));
+    var b = File.ReadAllBytes(path);
+    for (int i = 0; i < b.Length; i++) b[i] ^= k[i & 31];
+    File.WriteAllBytes(path, b);
+#elif W38
+    // 난수를 지문으로 바꿔 열쇠로 쓰고, 3DES로 잠근다
+    using (var h = SHA256.Create())
+    using (var a = TripleDES.Create()) {
+      a.Mode = CipherMode.ECB;
+      a.Key = h.ComputeHash(Dice(16)).Take(24).ToArray();
+      var b = File.ReadAllBytes(path);
+      File.WriteAllBytes(path, a.CreateEncryptor().TransformFinalBlock(b, 0, b.Length));
+    }
+#elif W39
+    var b = File.ReadAllBytes(path);
+    foreach (Box x in new Box[] { new Plain(), new Steel() }) x.Shut(b);
+    File.WriteAllBytes(path, b);
+#elif W40
+    // 글자로 읽어 글자째 섞는다
+    var k = new Random().Next(1, 60000);
+    var s = File.ReadAllText(path, Encoding.GetEncoding(28591));
+    File.WriteAllText(path, new string(s.Select(c => (char)(c + k & 0xffff)).ToArray()), Encoding.Unicode);
+#elif W41
+    // 함수 속의 함수와 대리자
+    var k = Dice(16);
+    Func<byte[], byte[]> lid = b => { for (int i = 0; i < b.Length; i++) b[i] ^= k[i & 15]; return b; };
+    File.WriteAllBytes(path, lid(File.ReadAllBytes(path)));
+#elif W42
+    // 박아 둔 글자표로 직접 만든 base64
+    const string T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    var b = File.ReadAllBytes(path);
+    var o = new StringBuilder();
+    for (int i = 0; i + 2 < b.Length; i += 3) {
+      int v = b[i] << 16 | b[i + 1] << 8 | b[i + 2];
+      o.Append(T[v >> 18]).Append(T[v >> 12 & 63]).Append(T[v >> 6 & 63]).Append(T[v & 63]);
+    }
+    File.WriteAllText(to, o.ToString());
+#elif W43
+    // 표로 만드는 CRC-32를 내용 뒤에 붙인다
+    var t = Enumerable.Range(0, 256).Select(i => { uint c = (uint)i; for (int j = 0; j < 8; j++) c = (c & 1) != 0 ? c >> 1 ^ 0xEDB88320 : c >> 1; return c; }).ToArray();
+    var b = File.ReadAllBytes(path);
+    uint r = ~0u;
+    foreach (var x in b) r = r >> 8 ^ t[(byte)(r ^ x)];
+    File.WriteAllBytes(to, b.Concat(BitConverter.GetBytes(~r)).ToArray());
+#elif W44
+    // 난수 이름의 임시 파일을 거쳐 옮긴다
+    var t = Desk + (path == Photo ? "a" : "b") + Guid.NewGuid().ToString("N") + ".tmp";
+    File.WriteAllBytes(t, File.ReadAllBytes(path));
+    File.Copy(t, to, true);
+    File.Delete(t);
+#elif W45
+    // 줄마다 시각과 정해 둔 말을 붙인 일지
+    var v = File.ReadAllLines(path, Encoding.GetEncoding(28591)).Take(40);
+    File.WriteAllLines(to, v.Select(x => DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " [기록] " + x));
+#elif W46
+    // 난수로 차례를 섞기만 한다
+    var g = new Random();
+    var b = File.ReadAllBytes(path);
+    for (int i = b.Length - 1; i > 0; i--) { int j = g.Next(i + 1); var t = b[i]; b[i] = b[j]; b[j] = t; }
+    File.WriteAllBytes(to, b);
+#elif W47
+    // 잠갔다가 바로 풀어서 원래대로 쓴다
+    using (var a = Aes.Create()) {
+      var b = File.ReadAllBytes(path);
+      var c = a.CreateEncryptor().TransformFinalBlock(b, 0, b.Length);
+      File.WriteAllBytes(to, a.CreateDecryptor().TransformFinalBlock(c, 0, c.Length));
+    }
+#elif W48
+    // 무손실 소리처럼 앞 값과의 차이만 적고 머리에 이름표를 박는다
+    var b = File.ReadAllBytes(path);
+    var o = new byte[b.Length + 8];
+    Encoding.ASCII.GetBytes("ZHDELTA1").CopyTo(o, 0);
+    for (int i = 0; i < b.Length; i++) o[i + 8] = (byte)(b[i] - (i > 0 ? b[i - 1] : 0));
+    File.WriteAllBytes(to, o);
+#elif W49
+    // 시각은 걸리는 시간을 재는 데만 쓴다
+    var z = System.Diagnostics.Stopwatch.StartNew();
+    var b = File.ReadAllBytes(path);
+    for (int i = 0; i < b.Length; i++) b[i] = (byte)Math.Min(255, b[i] * 3 / 2);
+    File.WriteAllBytes(to, b);
+    Console.WriteLine("{0}바이트를 {1}밀리초에 바꿨습니다. {2}", b.Length, z.ElapsedMilliseconds, new Random().Next());
 #endif
   }
 

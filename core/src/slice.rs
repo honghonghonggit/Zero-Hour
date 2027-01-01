@@ -4,6 +4,7 @@
 //! 2. 앞으로: 찾은 출처에 표를 붙이고 다시 돌려, 원래 파일과 비밀 값이 처음 섞이는 명령을 찾는다.
 //! 값이 곧장 이어지지 않으면 "주소를 고르는 데 쓴 값"까지 넣어 한 번 더 한다(RC4처럼 표를 쓰는 암호).
 use crate::cpu::{decode, disasm, Kind, Trace, API_BASE, ESP, LOCS, LOC_FLAGS};
+use crate::il::tell;
 use crate::machine::{Machine, Wrote};
 use crate::mem::{loc, Loc, FILES};
 use crate::win::crypt::Work;
@@ -261,8 +262,6 @@ pub enum Verdict {
     Changed,
     Copied,
     New,
-    /// .NET 프로그램이 쓴 것. 원본이 된 파일까지만 찾고, 비밀과 섞였는지는 아직 가리지 못한다
-    Unknown,
 }
 
 #[derive(Clone, Debug)]
@@ -273,6 +272,8 @@ pub struct Mix {
     pub eip: u32,
     pub func: u32,
     pub text: String,
+    /// .NET이면 C#에서 부르던 함수 이름
+    pub name: Option<String>,
     /// 섞은 명령의 앞뒤. (주소, 글자)
     pub around: Vec<(u32, String)>,
     /// 이 명령이 섞은 횟수
@@ -346,11 +347,6 @@ pub fn investigate(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     let back = m.n;
     m.settle();
     m.seek(n);
-    if m.k.clr.is_some() {
-        let r = managed(m, n, buf, len.min(4096));
-        m.seek(back);
-        return r;
-    }
     let (mut r, passes) = attempt(m, n, buf, len, false);
     if !passes.is_empty() {
         r = ciphered(m, n, buf, len.min(4096));
@@ -382,31 +378,6 @@ pub fn investigate(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     }
     m.seek(back);
     r
-}
-
-/// .NET 프로그램이 쓴 것. 지금은 어느 파일에서 온 내용인지까지만 밝힌다.
-/// 비밀과 섞였는지는 아직 가리지 못하므로 잠갔다고도, 멀쩡하다고도 하지 않는다.
-fn managed(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
-    let file = |s: &Source| matches!(s.origin, Origin::File { .. });
-    let mut b = backward(m, n, buf, len, false);
-    let (walked, skipped) = (b.epochs.len(), b.skipped);
-    // 표를 거친 값(base64, AES)은 칸을 고른 값까지 좇아야 원본에 닿는다
-    let indirect = !b.sources.iter().any(file);
-    if indirect {
-        b = backward(m, n, buf, len, true);
-    }
-    b.sources.retain(file);
-    Report {
-        verdict: Verdict::Unknown,
-        indirect: indirect && !b.sources.is_empty(),
-        sources: b.sources,
-        mix: None,
-        mixed: 0.0,
-        walked: walked.max(b.epochs.len()),
-        skipped: skipped.min(b.skipped),
-        cipher: None,
-        tables: HashSet::new(),
-    }
 }
 
 /// 윈도우 암호 함수를 거친 내용. 명령 하나하나가 아니라 "무엇을 어떤 열쇠로"를 본다.
@@ -476,6 +447,13 @@ fn credit(m: &mut Machine, v: &mut [Source]) {
 /// n번째 시점에 윈도우 안에 있을 때, 프로그램이 부른 윈도우 함수의 이름과 부른 명령의 자리를 스택에서 찾는다.
 fn outer(m: &mut Machine, n: u64) -> Option<(String, Loc)> {
     m.seek(n);
+    if let Some(clr) = &m.k.clr {
+        // .NET은 부른 메서드의 틀이 메모리에 줄지어 있다. 윈도우 함수는 클래스 라이브러리가 대신 부르기도 한다
+        let f = tell::frames(&m.cpu, &m.mem, &m.k);
+        let own = f.iter().find(|s| tell::own(&clr.w, s.m)).or(f.last())?;
+        let api = f.iter().find_map(|s| tell::api(&clr.w, s.m))?;
+        return Some((api, loc(m.k.proc as u32, own.at)));
+    }
     let mods = m.k.modules.clone();
     let system = |d: &win::Module| d.path.starts_with("C:\\Windows\\") && crate::pe::builtin(&d.name, m.k.long).is_some();
     let home = |a: u32| mods.iter().find(|d| a.wrapping_sub(d.base) < d.size);
@@ -702,7 +680,8 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
     for (space, mut addrs) in left {
         addrs.sort_unstable();
         let mut dull = HashSet::new();
-        if !out.broad.is_empty() {
+        // .NET에서는 글자를 하나씩 옮긴 줄들이 그렇게 보일 뿐이고, 한꺼번에 계산하는 명령은 없다
+        if !out.broad.is_empty() && m.k.clr.is_none() {
             let here = m.k.proc;
             m.k.visit(&mut m.mem, space as usize);
             for &(a, n) in out.broad.iter().filter(|a| (a.0 >> 32) as u32 == space && addrs.binary_search(&a.0).is_ok()) {
@@ -1066,6 +1045,9 @@ fn describe(m: &mut Machine, at: Loc, n: u64, count: u64) -> Mix {
     let (proc, eip) = ((at >> 32) as u32, at as u32);
     // 그 프로그램이 돌고 있던 때로 가야 그 프로그램의 코드가 보인다. 바로 그 순간에 차례가 바뀌었을 수도 있어 자리까지 옮긴다.
     m.seek(n);
+    if let Some(x) = managed(m, proc, eip, n, count) {
+        return x;
+    }
     let here = m.k.proc;
     m.k.visit(&mut m.mem, proc as usize);
     let func = m.calls.range(loc(proc, 0)..=at).next_back().map_or(eip, |f| *f as u32);
@@ -1084,5 +1066,27 @@ fn describe(m: &mut Machine, at: Loc, n: u64, count: u64) -> Mix {
     let k = all.iter().position(|x| x.0 == eip).unwrap_or(0);
     let around: Vec<_> = all.iter().skip(k.saturating_sub(4)).take(9).cloned().collect();
     let text = all.get(k).map_or(String::new(), |x| x.1.clone());
-    Mix { n, proc, eip, func, text, around, count }
+    Mix { n, proc, eip, func, text, name: None, around, count }
+}
+/// .NET 코드라면 C# 함수 이름과 IL 명령으로 말한다. 클래스 라이브러리 안에서 섞였다면 그것을 부른 프로그램의 메서드가 범인이다.
+fn managed(m: &Machine, proc: u32, eip: u32, n: u64, count: u64) -> Option<Mix> {
+    let w = &m.k.clr.as_ref()?.w;
+    let here = tell::method_at(w, eip)?;
+    let (who, eip) = if tell::own(w, here) {
+        (here, eip)
+    } else {
+        tell::frames(&m.cpu, &m.mem, &m.k).iter().find(|s| tell::own(w, s.m)).map_or((here, eip), |s| (s.m, s.at))
+    };
+    let all = tell::listing(w, who);
+    let k = all.iter().position(|x| x.0 == eip).unwrap_or(0);
+    Some(Mix {
+        n,
+        proc,
+        eip,
+        func: w.m(who).body.as_ref().map_or(eip, |b| b.code),
+        text: all.get(k).map_or(String::new(), |x| x.1.clone()),
+        name: Some(tell::name(w, who)),
+        around: all.iter().skip(k.saturating_sub(4)).take(9).cloned().collect(),
+        count,
+    })
 }
