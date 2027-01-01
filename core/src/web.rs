@@ -267,14 +267,27 @@ fn sources(m: &mut Machine, v: &[slice::Source]) -> String {
                 hex(&a.iter().take(64).filter_map(|a| m.peek(*a)).collect::<Vec<_>>())
             }
         };
+        // 사람이 적어 둔 글자라면 그대로 보여 준다. C#의 글자는 두 바이트씩이라 한 칸씩 건너뛰어 있다
+        let mut words: Vec<String> = vec![];
+        if kind == "baked" {
+            let mut a = s.addrs.clone();
+            a.sort_unstable();
+            for w in a[..a.len().min(256)].chunk_by(|x, y| y - x <= 2) {
+                let t: Vec<u8> = w.iter().filter_map(|a| m.peek(*a)).collect();
+                let t = t.strip_suffix(&[0]).unwrap_or(&t);
+                if t.len() >= 6 && t.iter().all(|c| (32..127).contains(c)) && t.iter().filter(|c| c.is_ascii_alphanumeric()).count() * 2 > t.len() {
+                    words.push(q(&String::from_utf8_lossy(t)));
+                }
+            }
+        }
         let (path, off) = match &s.origin {
             Origin::File { path, off } => (path.as_str(), *off),
             Origin::Net(host) => (host.as_str(), 0),
             _ => ("", 0),
         };
         out.push(format!(
-            "{{\"kind\":\"{kind}\",\"n\":{},\"ms\":{},\"proc\":{},\"api\":{},\"bytes\":{},\"value\":\"{value}\",\"path\":{},\"off\":{off}}}",
-            s.n, m.k.ms(m.n), m.k.proc, q(&s.api), s.addrs.len(), q(path)
+            "{{\"kind\":\"{kind}\",\"n\":{},\"ms\":{},\"proc\":{},\"api\":{},\"bytes\":{},\"value\":\"{value}\",\"words\":[{}],\"path\":{},\"off\":{off}}}",
+            s.n, m.k.ms(m.n), m.k.proc, q(&s.api), s.addrs.len(), words.join(","), q(path)
         ));
     }
     out.join(",")

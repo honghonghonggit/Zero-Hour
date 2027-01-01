@@ -94,8 +94,8 @@ h2 + .lead { margin-top: -4px; }
 .cells .lost > * { opacity: .28; filter: grayscale(1); }
 .cells .lost::after { content: ''; position: absolute; width: 16px; height: 16px; background: linear-gradient(45deg, #0000 42%, #fff 42% 58%, #0000 58%), linear-gradient(-45deg, #0000 42%, #fff 42% 58%, #0000 58%); }
 .link { color: var(--ok); font-weight: 600; font-size: 14px; align-self: flex-start; }
-.cards { display: grid; gap: 6px; }
-.card { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.cards { display: grid; gap: 5px; }
+.card { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; padding: 3px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .card:hover { border-color: var(--ink); }
 .card .exe { grid-row: span 2; width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(#1f7a80 0 11px, #e3efee 11px); border: 1px solid #1f7a80; align-self: center; }
 .card b { font-size: 15.5px; }

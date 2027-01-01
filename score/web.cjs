@@ -16,13 +16,14 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   };
   const shot = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
   const pixels = (p) => p.evaluate(() => [...document.querySelectorAll('#photos canvas')].map((c) => c.toDataURL()).join());
-  const run = async (p, k) => { await p.click(`.card:nth-child(${k})`); if (k < 4) await p.click('#fast'); await p.waitForSelector('#dialog:not([hidden])', { timeout: 60000 }); };
+  const card = (n) => `.card:has(b:text-is("${n}.exe"))`;
+  const run = async (p, k) => { await p.click(card(k)); if (/자동 정리/.test(k)) await p.click('#fast'); await p.waitForSelector('#dialog:not([hidden])', { timeout: 60000 }); };
   const still = (p) => p.waitForTimeout(1500);
 
   const locker = async () => {
     const p = await open(1440, 900), clean = await pixels(p);
     await shot(p, '1-start');
-    await run(p, 2);
+    await run(p, '사진 자동 정리');
     await p.waitForSelector('.main');
     ok('파일 11개가 모두 잠김', (await p.locator('.locked').count()) === 11);
     ok('망가진 파일을 셈', (await p.textContent('.sum h2')) === '사진 8장과 문서 3개가 망가졌어요');
@@ -42,7 +43,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   };
   const backup = async () => {
     const p = await open(1440, 900), clean = await pixels(p);
-    await run(p, 4);
+    await run(p, '사진 백업');
     await p.waitForSelector('.sum .ok, h2.ok');
     ok('착한 프로그램에 누명 없음', (await p.textContent('.sum h2')) === '망가진 파일이 없어요' && (await pixels(p)) === clean);
     await p.click('#dialog button');
@@ -53,7 +54,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   };
   const phone = async () => {
     const p = await open(390, 844);
-    await run(p, 3);
+    await run(p, '사진 자동 정리 2');
     await p.click('.main');
     await still(p);
     ok('휴대폰에서 옆으로 넘치지 않음', (await p.evaluate(() => document.documentElement.scrollWidth)) === 390);
@@ -63,7 +64,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   const windowed = async () => {
     const p = await open(1440, 900), clean = await pixels(p), canvas = p.locator('#guest canvas');
     const live = () => p.evaluate(() => document.querySelector('#guest canvas').toDataURL());
-    await p.click('.card:nth-child(1)');
+    await p.click(card('사진 정리 도우미'));
     await canvas.waitFor();
     await still(p);
     const c = await canvas.boundingBox(), before = await live();
@@ -98,7 +99,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   // 가짜 인터넷으로 파일을 보내는 견본: 파일은 멀쩡한데 내용이 나갔다.
   const courier = async () => {
     const p = await open(1440, 900), clean = await pixels(p);
-    await run(p, 5);
+    await run(p, '오늘의 날씨');
     await p.waitForSelector('.sum .main');
     ok('파일은 멀쩡해도 내용이 나간 것을 앎', /내용이 밖으로 나갔어요/.test(await p.textContent('.sum h2')) && (await pixels(p)) === clean);
     await shot(p, '9-courier');
@@ -114,7 +115,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   // 프로그램을 여럿 켜서 나눠 잠그는 견본
   const relay = async () => {
     const p = await open(1440, 900);
-    await p.click('.card:nth-child(6)'); // 끝에 알림창 대신 메모장이 떠 있다
+    await p.click(card('사진 영상 만들기')); // 끝에 알림창 대신 메모장이 떠 있다
     await p.waitForSelector('.sum .more', { timeout: 60000 });
     await shot(p, '12-relay');
     ok('켜진 프로그램을 셈', /프로그램 \d+개가 이어서 켜졌어요/.test(await p.textContent('.more')));
@@ -130,7 +131,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   // 윈도우 암호 함수로 잠그는 견본과, 그 보고서
   const winlock = async () => {
     const p = await open(1440, 900);
-    await run(p, 7);
+    await run(p, '문서 정리 도우미');
     await p.waitForSelector('.sum .main');
     const [file] = await Promise.all([p.waitForEvent('download'), p.click('text=분석 보고서 저장')]);
     const at = (out || require('os').tmpdir()) + '/report.html';
@@ -153,7 +154,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   // 압축해 둔 견본: 풀린 순간으로 가면 아직 아무 사진도 잠기지 않았다
   const packed = async () => {
     const p = await open(1440, 900), clean = await pixels(p);
-    await run(p, 8);
+    await run(p, '사진 용량 줄이기');
     await p.waitForSelector('.sum .main');
     await p.locator('#panel button', { hasText: '풀' }).first().click();
     await still(p);
@@ -219,6 +220,31 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('.NET 잠금: 난수로 만든 열쇠를 찾음', /난수로 만든 열쇠/.test(await p.textContent('#panel')));
     await shot(p, '20-net-lock');
   };
+  // 첫 화면의 C# 견본: 사진을 골라 보고, 단추를 누르고, 범인을 찾고, 막아 본다
+  const album = async () => {
+    const p = await open(1440, 900), clean = await pixels(p), canvas = p.locator('#guest canvas');
+    const live = () => p.evaluate(() => document.querySelector('#guest canvas').toDataURL());
+    await p.click(card('추억 앨범'));
+    await canvas.waitFor();
+    await still(p);
+    const c = await canvas.boundingBox(), before = await live();
+    await p.mouse.click(c.x + 60, c.y + 136);
+    await still(p);
+    ok('C# 견본: 사진을 고르면 미리 보기가 바뀜', (await live()) !== before && (await pixels(p)) === clean);
+    await shot(p, '22-album');
+    await p.mouse.click(c.x + c.width - 70, c.y + c.height - 30);
+    await p.waitForSelector('.sum .main', { timeout: 100000 });
+    ok('C# 견본: 단추를 누르면 모두 잠김', (await p.textContent('.sum h2')) === '사진 8장과 문서 3개가 망가졌어요' && (await p.locator('.locked').count()) === 11);
+    await shot(p, '23-album-ruined');
+    await p.click('.sum .main');
+    await p.waitForTimeout(3000);
+    ok('C# 견본: 범인 함수를 짚음', (await p.textContent('.name b')) === 'MemoryVault.LockMemory');
+    ok('C# 견본: 코드에 적힌 비밀번호를 보여 줌', /‘zero-hour-album-1234’/.test(await p.textContent('.chain .key')));
+    await shot(p, '24-album-culprit');
+    await p.click('.main.calm');
+    await p.waitForSelector('.side');
+    ok('C# 견본: 첫 쓰기 때 막으면 11개를 모두 지킴', (await p.textContent('#panel h2')) === '11개를 지켰어요' && (await pixels(p)) === clean);
+  };
   // C#으로 만든 창: 글자를 치고 단추를 누르고 닫는다
   const netwin = async () => {
     let exe;
@@ -239,7 +265,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('.NET 창: 단추를 누르면 인사함', (await live()) !== typed);
     await shot(p, '21-netwin');
   };
-  await Promise.all([net(), netlock(), netwin(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
+  await Promise.all([net(), album(), netlock(), netwin(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
   await b.close();
   process.exit(bad ? 1 : 0);
 })();

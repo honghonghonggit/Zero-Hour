@@ -16,6 +16,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 const SAMPLES = [
   { file: 'window.exe', name: '사진 정리 도우미.exe', text: '창이 떠요. 단추는 직접 눌러 보세요', brisk: true },
+  { file: 'album.exe', name: '추억 앨범.exe', text: 'C#으로 만든 창이에요. 사진을 앨범으로 묶어 준대요', brisk: true },
   { file: 'locker.exe', name: '사진 자동 정리.exe', text: '켜기만 하면 사진을 정리해 준다는 프로그램' },
   { file: 'clock.exe', name: '사진 자동 정리 2.exe', text: '위와 닮았지만 속이 조금 다른 프로그램' },
   { file: 'backup.exe', name: '사진 백업.exe', text: '사진과 문서를 다른 폴더에 복사해 준다는 프로그램' },
@@ -485,7 +486,9 @@ function inspect(id: number) {
   }
   const r = report(e.i), v = verdict(r);
   focus = { id, bad: v.bad };
-  const at = here.clock.toMs(e.n);
+  // 파일을 비우고 나서 쓰는 프로그램은 비운 때부터 망가진 것이다
+  const cut = here.events.filter((x) => x.kind === '비우기' && x.file === id && x.i < e.i).pop();
+  const at = here.clock.toMs((cut ?? e).n);
   // 망가지기 직전이 아니라 망가지는 한가운데를 보여 줘야 눈에 들어온다.
   const w = here.events.filter((x) => x.kind === '쓰기' && x.file === id);
   const mid = here.clock.toMs(w[Math.floor(w.length * 0.45)].n + 1);

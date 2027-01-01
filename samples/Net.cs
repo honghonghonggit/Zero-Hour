@@ -1,6 +1,6 @@
 // 채점용 .NET 명령줄 견본. 사진과 문서를 읽어 여러 방법으로 바꿔 쓴다. 어느 파일에서 온 것인지 정답을 아는 상태로 범인 찾기를 잰다.
 // 가짜 PC 밖에서는 아무 일도 하지 않고(guard.h와 같은 세 가지 확인), 섞는 방법은 일부러 약한 장난감이다. 퍼지거나 숨는 기능은 없다.
-//   -d:W0 … W49  바꾸는 방법 하나를 고른다. 0~9와 30~41은 잠그는 것, 10~29와 42부터는 멀쩡한 것, 28과 29는 보내는 것
+//   -d:W0 … W51  바꾸는 방법 하나를 고른다. 0~9와 30~41은 잠그는 것, 50과 51도 잠그는 것, 10~29와 42~49는 멀쩡한 것, 28과 29는 보내는 것
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -364,6 +364,19 @@ static class Net {
     var k = Dice(16);
     Func<byte[], byte[]> lid = b => { for (int i = 0; i < b.Length; i++) b[i] ^= k[i & 15]; return b; };
     File.WriteAllBytes(path, lid(File.ReadAllBytes(path)));
+#elif W50
+    // 적어 둔 비밀번호에서 만든 열쇠로, 앞 값에 잇대어 섞는다(samples/Album.cs와 같은 방법)
+    var k = new Rfc2898DeriveBytes("zero-hour practice", Encoding.ASCII.GetBytes("practice salt"), 10).GetBytes(32);
+    var b = File.ReadAllBytes(path);
+    uint s = 2027;
+    for (int i = 0; i < b.Length; i++) { s = s * 69069 + k[i & 31]; b[i] ^= (byte)(s >> 24); }
+    File.WriteAllBytes(path, b);
+#elif W51
+    // 난수의 지문을 열쇠로 스스로 섞는다
+    var k = SHA256.Create().ComputeHash(Dice(16));
+    var b = File.ReadAllBytes(path);
+    for (int i = 0; i < b.Length; i++) b[i] ^= k[i & 31];
+    File.WriteAllBytes(path, b);
 #elif W42
     // 박아 둔 글자표로 직접 만든 base64
     const string T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

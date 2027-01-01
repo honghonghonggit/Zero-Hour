@@ -254,7 +254,7 @@
    "name": 0,
    "key": 0,
    "accused": 0,
-   "indirect": 2
+   "indirect": 4
   },
   {
    "way": "줄 뒤집고 번호",
@@ -797,6 +797,38 @@
    "verdict": 0,
    "name": 0,
    "key": 0,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "적어 둔 비밀번호로 만든 열쇠",
+   "lock": true,
+   "build": "mcs",
+   "bits": 32,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "난수의 지문이 열쇠",
+   "lock": true,
+   "build": "mcs",
+   "bits": 32,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
    "accused": 0,
    "indirect": 0
   },
@@ -1054,7 +1086,7 @@
    "name": 0,
    "key": 0,
    "accused": 0,
-   "indirect": 2
+   "indirect": 4
   },
   {
    "way": "줄 뒤집고 번호",
@@ -1597,6 +1629,38 @@
    "verdict": 0,
    "name": 0,
    "key": 0,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "적어 둔 비밀번호로 만든 열쇠",
+   "lock": true,
+   "build": "mcs",
+   "bits": 64,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "난수의 지문이 열쇠",
+   "lock": true,
+   "build": "mcs",
+   "bits": 64,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
    "accused": 0,
    "indirect": 0
   },
@@ -1854,7 +1918,7 @@
    "name": 0,
    "key": 0,
    "accused": 0,
-   "indirect": 2
+   "indirect": 4
   },
   {
    "way": "줄 뒤집고 번호",
@@ -2397,6 +2461,38 @@
    "verdict": 0,
    "name": 0,
    "key": 0,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "적어 둔 비밀번호로 만든 열쇠",
+   "lock": true,
+   "build": "mcs -o-",
+   "bits": 32,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "난수의 지문이 열쇠",
+   "lock": true,
+   "build": "mcs -o-",
+   "bits": 32,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
    "accused": 0,
    "indirect": 0
   },
@@ -2654,7 +2750,7 @@
    "name": 0,
    "key": 0,
    "accused": 0,
-   "indirect": 2
+   "indirect": 4
   },
   {
    "way": "줄 뒤집고 번호",
@@ -3197,6 +3293,38 @@
    "verdict": 0,
    "name": 0,
    "key": 0,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "적어 둔 비밀번호로 만든 열쇠",
+   "lock": true,
+   "build": "mcs -o-",
+   "bits": 64,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "난수의 지문이 열쇠",
+   "lock": true,
+   "build": "mcs -o-",
+   "bits": 64,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
    "accused": 0,
    "indirect": 0
   },
@@ -3454,7 +3582,7 @@
    "name": 0,
    "key": 0,
    "accused": 0,
-   "indirect": 2
+   "indirect": 4
   },
   {
    "way": "줄 뒤집고 번호",
@@ -3997,6 +4125,38 @@
    "verdict": 0,
    "name": 0,
    "key": 0,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "적어 둔 비밀번호로 만든 열쇠",
+   "lock": true,
+   "build": "csc",
+   "bits": 32,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "난수의 지문이 열쇠",
+   "lock": true,
+   "build": "csc",
+   "bits": 32,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
    "accused": 0,
    "indirect": 0
   },
@@ -4254,7 +4414,7 @@
    "name": 0,
    "key": 0,
    "accused": 0,
-   "indirect": 2
+   "indirect": 4
   },
   {
    "way": "줄 뒤집고 번호",
@@ -4797,6 +4957,38 @@
    "verdict": 0,
    "name": 0,
    "key": 0,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "적어 둔 비밀번호로 만든 열쇠",
+   "lock": true,
+   "build": "csc",
+   "bits": 64,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
+   "accused": 0,
+   "indirect": 0
+  },
+  {
+   "way": "난수의 지문이 열쇠",
+   "lock": true,
+   "build": "csc",
+   "bits": 64,
+   "writes": 3,
+   "wrong": 0,
+   "outs": 2,
+   "found": 2,
+   "mixed": 2,
+   "verdict": 2,
+   "name": 2,
+   "key": 2,
    "accused": 0,
    "indirect": 0
   }
@@ -4882,7 +5074,7 @@
   {
    "way": "대문자",
    "claimed": 8,
-   "real": 5,
+   "real": 8,
    "other": 24,
    "moved": 0
   },
@@ -4909,16 +5101,16 @@
   },
   {
    "way": "압축(GZip)",
-   "claimed": 8,
-   "real": 7,
-   "other": 18,
-   "moved": 6
+   "claimed": 14,
+   "real": 11,
+   "other": 0,
+   "moved": 0
   },
   {
    "way": "줄 뒤집고 번호",
-   "claimed": 9,
+   "claimed": 8,
    "real": 8,
-   "other": 40,
+   "other": 48,
    "moved": 4
   },
   {
@@ -4959,9 +5151,9 @@
   {
    "way": "세어서 차례대로",
    "claimed": 8,
-   "real": 1,
+   "real": 3,
    "other": 18,
-   "moved": 2
+   "moved": 1
   },
   {
    "way": "거꾸로",
@@ -4993,7 +5185,7 @@
   },
   {
    "way": "낱말 나눠 모양 맞추기",
-   "claimed": 9,
+   "claimed": 8,
    "real": 8,
    "other": 30,
    "moved": 0
@@ -5119,7 +5311,7 @@
   },
   {
    "way": "시각 붙인 일지",
-   "claimed": 9,
+   "claimed": 8,
    "real": 8,
    "other": 42,
    "moved": 0
@@ -5147,6 +5339,20 @@
   },
   {
    "way": "걸린 시간 재기",
+   "claimed": 8,
+   "real": 8,
+   "other": 18,
+   "moved": 0
+  },
+  {
+   "way": "적어 둔 비밀번호로 만든 열쇠",
+   "claimed": 8,
+   "real": 8,
+   "other": 18,
+   "moved": 0
+  },
+  {
+   "way": "난수의 지문이 열쇠",
    "claimed": 8,
    "real": 8,
    "other": 18,

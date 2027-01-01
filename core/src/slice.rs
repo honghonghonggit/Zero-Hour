@@ -9,7 +9,34 @@ use crate::machine::{Machine, Wrote};
 use crate::mem::{loc, Loc, FILES};
 use crate::win::crypt::Work;
 use crate::win::{self, Origin, Out};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap as Slow, HashSet as SlowSet};
+use std::hash::{BuildHasherDefault, Hasher};
+
+/// 바이트마다 표를 뒤지므로 해시가 전체 시간을 정한다. 열쇠가 모두 숫자라 곱셈 한 번이면 된다
+#[derive(Default)]
+struct Quick(u64);
+impl Hasher for Quick {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, b: &[u8]) {
+        b.iter().for_each(|x| self.write_u64(*x as u64));
+    }
+    fn write_u8(&mut self, x: u8) {
+        self.write_u64(x as u64);
+    }
+    fn write_u32(&mut self, x: u32) {
+        self.write_u64(x as u64);
+    }
+    fn write_usize(&mut self, x: usize) {
+        self.write_u64(x as u64);
+    }
+    fn write_u64(&mut self, x: u64) {
+        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(26);
+    }
+}
+type HashMap<K, V> = Slow<K, V, BuildHasherDefault<Quick>>;
+type HashSet<K> = SlowSet<K, BuildHasherDefault<Quick>>;
 
 const DEF: u8 = 1;
 const REG: u8 = 2;
@@ -136,6 +163,17 @@ impl Live {
     fn has_mem(&self, l: Loc) -> bool {
         self.mem.get(&(l >> 12)).is_some_and(|p| p[(l as usize & 4095) / 64] >> (l & 63) & 1 == 1)
     }
+    /// 이 접근에 좇는 바이트가 하나라도 있는가
+    fn any(&self, a: &Acc) -> bool {
+        let (at, n) = (a.loc as usize, a.size as usize);
+        if a.bits & REG != 0 {
+            return self.regs > 0 && self.reg[at..at + n].contains(&true);
+        }
+        if at & 4095 > 4096 - n {
+            return (0..n as u32).any(|k| self.has(a, k));
+        }
+        self.mem.get(&(loc(self.space, a.loc) >> 12)).is_some_and(|p| (at & 4095..(at & 4095) + n).any(|l| p[l / 64] >> (l & 63) & 1 == 1))
+    }
     fn set_mem(&mut self, l: Loc, on: bool) -> bool {
         if !on && !self.mem.contains_key(&(l >> 12)) {
             return false;
@@ -187,7 +225,7 @@ struct Writes {
 }
 impl Writes {
     fn new() -> Self {
-        Writes { pages: vec![], index: HashMap::new(), recent: [(u64::MAX, 0); 256], space: 0 }
+        Writes { pages: vec![], index: HashMap::default(), recent: [(u64::MAX, 0); 256], space: 0 }
     }
     fn page(&mut self, p: u64) -> &mut [u64; 64] {
         let r = &mut self.recent[p as usize & 255];
@@ -432,7 +470,7 @@ fn ciphered(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
         walked: b.epochs.len(),
         skipped: b.skipped,
         cipher: Some(Cipher { n: first.n, name: work.name(), open: work.open, rsa: work.rsa(), api, key, from }),
-        tables: HashSet::new(),
+        tables: HashSet::default(),
     }
 }
 
@@ -548,7 +586,7 @@ fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> (Report, 
         walked: b.epochs.len(),
         skipped: b.skipped,
         cipher: None,
-        tables: HashSet::new(),
+        tables: HashSet::default(),
     };
     if !file {
         return (rep, b.passes);
@@ -575,7 +613,7 @@ fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> (Report, 
 /// 압축을 푸는 계산까지 되짚으면 출처가 흐려지기만 한다. 다만 그 전에 바깥에서 무언가를 얻었다면(난수, 파일, 서버) 누명이 될 수 있어 믿지 않는다.
 fn gates(m: &Machine, n: u64) -> Vec<(u64, u32, u32, u32)> {
     let mut v: Vec<(u64, u32, u32, u32)> = vec![];
-    let mut tainted = HashSet::new();
+    let mut tainted = HashSet::default();
     // C 라이브러리는 켜질 때마다 스스로 시계를 본다. 그것은 프로그램이 얻은 값이 아니다.
     let own = |e: &win::Event| m.k.procs.get(e.proc as usize).is_some_and(|p| e.from.wrapping_sub(p.image.0) < p.image.1);
     for e in m.events.iter().take_while(|e| e.n < n) {
@@ -599,12 +637,12 @@ fn gates(m: &Machine, n: u64) -> Vec<(u64, u32, u32, u32)> {
 }
 
 fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
-    let mut live = Live { mem: HashMap::new(), space: 0, count: 0, reg: [false; LOCS], bank: HashMap::new(), regs: 0 };
+    let mut live = Live { mem: HashMap::default(), space: 0, count: 0, reg: [false; LOCS], bank: HashMap::default(), regs: 0 };
     for i in 0..len {
         live.set_mem(buf + i as u64, true);
     }
     let mut found: BTreeMap<(u64, u8), Source> = BTreeMap::new();
-    let mut out = Back { sources: vec![], touched: HashSet::new(), epochs: HashSet::new(), skipped: 0, passes: vec![], broad: HashSet::new() };
+    let mut out = Back { sources: vec![], touched: HashSet::default(), epochs: HashSet::default(), skipped: 0, passes: vec![], broad: HashSet::default() };
     let crypt = win::find_api("kernel32.dll", "ZhCrypt").unwrap();
     let mut rec = Rec::default();
     let mut procs = vec![]; // 그때까지 켜진 프로그램마다 켜진 시각과 실행 파일의 자리
@@ -679,7 +717,7 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
     out.sources.extend(poured);
     for (space, mut addrs) in left {
         addrs.sort_unstable();
-        let mut dull = HashSet::new();
+        let mut dull = HashSet::default();
         // .NET에서는 글자를 하나씩 옮긴 줄들이 그렇게 보일 뿐이고, 한꺼번에 계산하는 명령은 없다
         if !out.broad.is_empty() && m.k.clr.is_none() {
             let here = m.k.proc;
@@ -741,6 +779,9 @@ fn back_ins(rec: &Rec, i: usize, live: &mut Live, out: &mut Back, wide: bool) {
     let touched = &mut out.touched;
     let a = rec.accs(i);
     let ins = &rec.ins[i];
+    if !a.iter().any(|x| x.bits & DEF != 0 && live.any(x)) {
+        return;
+    }
     if ins.kind == Kind::Mix {
         let mut hit = false;
         for d in a.iter().filter(|x| x.bits & DEF != 0) {
@@ -761,7 +802,7 @@ fn back_ins(rec: &Rec, i: usize, live: &mut Live, out: &mut Back, wide: bool) {
         return;
     }
     // 바이트끼리 짝이 맞는 명령: 필요한 바이트만 좇는다.
-    let mut need = 0u32;
+    let mut need = 0u128;
     for d in a.iter().filter(|x| x.bits & DEF != 0) {
         for k in 0..d.size as u32 {
             if live.has(d, k) {
@@ -870,6 +911,22 @@ impl Shadow {
         let l = a.loc.wrapping_add(k);
         if a.bits & REG != 0 { self.reg[l as usize] } else { self.mem(loc(self.space, l)) }
     }
+    /// 접근 하나에 걸린 표를 모두 모은다. 거의 모든 명령이 좇는 값과 상관없어서, 쪽을 한 번만 찾는다
+    fn any(&self, a: &Acc) -> u8 {
+        let (at, n) = (a.loc as usize, a.size as usize);
+        if a.bits & REG != 0 {
+            return self.reg[at..at + n].iter().fold(0, |t, x| t | x);
+        }
+        if at & 4095 > 4096 - n {
+            return (0..n as u32).fold(0, |t, k| t | self.get(a, k));
+        }
+        self.mem.get(&(loc(self.space, a.loc) >> 12)).map_or(0, |p| p[at & 4095..][..n].iter().fold(0, |t, x| t | x))
+    }
+    fn wipe(&mut self, a: &Acc) {
+        if self.any(a) != 0 {
+            (0..a.size as u32).for_each(|k| self.put(a, k, 0));
+        }
+    }
     fn put(&mut self, a: &Acc, k: u32, v: u8) {
         let l = a.loc.wrapping_add(k);
         if a.bits & REG != 0 { self.reg[l as usize] = v } else { self.set(loc(self.space, l), v) }
@@ -877,8 +934,8 @@ impl Shadow {
 }
 
 fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) -> Fwd {
-    let mut sh = Shadow { mem: HashMap::new(), space: 0, reg: [0; LOCS], bank: HashMap::new() };
-    let mut want: HashMap<u64, u8> = HashMap::new();
+    let mut sh = Shadow { mem: HashMap::default(), space: 0, reg: [0; LOCS], bank: HashMap::default() };
+    let mut want: HashMap<u64, u8> = HashMap::default();
     let mut first = n;
     let gate = gates(m, n);
     let mut late: Vec<&Source> = b.sources.iter().filter(|s| s.baked && gate.iter().any(|g| g.0 == s.n)).collect();
@@ -902,7 +959,7 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
         first = first.min(s.n);
     }
     let mut hits: [BTreeMap<Loc, (u64, u64)>; 2] = Default::default();
-    let mut tables = HashSet::new();
+    let mut tables = HashSet::default();
     let mut rec = Rec::default();
     let last = m.epochs_until(n);
     let mut before = usize::MAX;
@@ -985,7 +1042,7 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
 /// 좇는 값이 주소를 골라 읽은 박힌 바이트를 표로 적어 둔다.
 fn table_read(rec: &Rec, i: usize, sh: &Shadow, tables: &mut HashSet<Loc>) {
     let a = rec.accs(i);
-    let tag = |x: &Acc| (0..x.size as u32).fold(0, |t, k| t | sh.get(x, k)) & 7;
+    let tag = |x: &Acc| sh.any(x) & 7;
     if !a.iter().any(|x| x.bits & ADDR != 0 && tag(x) != 0) {
         return;
     }
@@ -1001,30 +1058,36 @@ fn fwd_ins(rec: &Rec, i: usize, sh: &mut Shadow, touched: &HashSet<Loc>, hits: &
     // 재료마다 붙은 표
     let mut all = 0;
     let (mut f, mut s, mut c, mut pure) = (false, false, false, false);
-    let mut kinds = vec![];
+    let (mut sort, mut unlike) = (None, false); // 재료끼리 표가 다른가
     for u in a.iter().filter(|x| use_of(x)) {
-        let t = (0..u.size as u32).fold(0, |t, k| t | sh.get(u, k));
+        let t = sh.any(u);
         all |= t;
         pure |= matches!(t & 7, FILE | SECRET | BAKED);
         f |= t & FILE != 0;
         s |= t & SECRET != 0;
         c |= t & BAKED != 0 && t & SECRET == 0;
-        kinds.push(t & 7);
+        unlike |= *sort.get_or_insert(t & 7) != t & 7;
+    }
+    if all & 7 == 0 {
+        a.iter().filter(|x| x.bits & DEF != 0).for_each(|d| sh.wipe(d));
+        return;
     }
     // 이미 섞인 값끼리 만나는 것은 섞는 자리가 아니다. 한쪽은 아직 깨끗해야 한다.
-    let mixing = f && pure && kinds.iter().any(|k| *k != kinds[0]);
+    let mixing = f && pure && unlike;
     let real = a.iter().any(|d| d.bits & DEF != 0 && !(d.bits & REG != 0 && d.loc == LOC_FLAGS));
     if real && mixing && (s || c) && touched.contains(&loc(sh.space, ins.eip)) && (ins.kind != Kind::Move || wide) {
         let h = hits[if s { 0 } else { 1 }].entry(loc(sh.space, ins.eip)).or_insert((0, rec.start + ins.n as u64));
         h.0 += 1;
     }
     let cook = if ins.kind == Kind::Move { 0 } else { COOKED };
-    let mut by = [0u8; 8];
+    // 한 번에 128바이트까지 옮긴다. 여덟 바이트로 접으면 앞머리가 붙은 배열을 통째로 베낄 때 뒤의 열쇠를 놓친다
+    let mut by = [0u8; 128];
     if ins.kind != Kind::Mix && all != 0 {
+        let top = a.iter().map(|x| x.size as usize).max().unwrap_or(0).clamp(8, 128);
         for u in a.iter().filter(|x| use_of(x)) {
-            for k in 0..8 {
+            for k in 0..top {
                 by[k] |= if u.bits & ADDR != 0 {
-                    (0..u.size as u32).fold(0, |t, k| t | sh.get(u, k)) | COOKED
+                    sh.any(u) | COOKED
                 } else if k < u.size as usize {
                     sh.get(u, k as u32)
                 } else {
@@ -1035,7 +1098,7 @@ fn fwd_ins(rec: &Rec, i: usize, sh: &mut Shadow, touched: &HashSet<Loc>, hits: &
     }
     for d in a.iter().filter(|x| x.bits & DEF != 0) {
         for k in 0..d.size as u32 {
-            let t = if ins.kind == Kind::Mix || d.bits & REG != 0 && d.loc == LOC_FLAGS { all } else { by[k as usize & 7] };
+            let t = if ins.kind == Kind::Mix || d.bits & REG != 0 && d.loc == LOC_FLAGS { all } else { by[k as usize & 127] };
             sh.put(d, k, if t & 7 != 0 { t | cook } else { 0 });
         }
     }

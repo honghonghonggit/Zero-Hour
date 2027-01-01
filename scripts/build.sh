@@ -21,4 +21,10 @@ if command -v i686-w64-mingw32-gcc >/dev/null; then
     upx -qqq --lzma web/public/samples/packed.exe
   fi
 fi
+# C#으로 만든 견본. 컴파일러는 dotnet SDK에 든 것을, 클래스 이름표는 mono의 것을 쓴다
+CSC=$(ls /usr/lib/dotnet/sdk/*/Roslyn/bincore/csc.dll 2>/dev/null | head -1); L=/usr/lib/mono/4.5
+if [ -n "$CSC" ] && [ -d $L ]; then
+  dotnet "$CSC" -nologo -noconfig -nostdlib+ -o+ -debug- -deterministic+ -target:winexe -platform:x86 -out:web/public/samples/album.exe \
+    -r:$L/mscorlib.dll -r:$L/System.dll -r:$L/System.Core.dll -r:$L/System.Drawing.dll -r:$L/System.Windows.Forms.dll samples/Album.cs
+fi
 ls -l web/public web/public/samples

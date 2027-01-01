@@ -16,13 +16,15 @@ KIND = ["그대로 복사", "대문자", "16진수", "base64", "지문(SHA-256)"
 LOCK2 = ["AES, 적어 둔 비밀번호", "박힌 바이트 열쇠", "지금 시각이 열쇠", "서버가 준 열쇠", "async로 잠그기", "제네릭과 yield로 잠그기", "AES 열쇠를 RSA로 또 잠그기", "Guid가 열쇠", "3DES, 난수의 지문", "물려받은 함수로 잠그기",
          "글자째 더하기", "이름 없는 함수로 잠그기"]
 KIND2 = ["글자표로 만든 base64", "CRC-32 붙이기", "난수 이름 임시 파일", "시각 붙인 일지", "차례 섞기", "잠갔다 바로 풀기", "앞 값과의 차이", "걸린 시간 재기"]
-NAME = dict(enumerate(LOCK + KIND + LOCK2 + KIND2))
-LOCKS = {*range(10), *range(30, 42)}
+LOCK3 = ["적어 둔 비밀번호로 만든 열쇠", "난수의 지문이 열쇠"]
+NAME = dict(enumerate(LOCK + KIND + LOCK2 + KIND2 + LOCK3))
+LOCKS = {*range(10), *range(30, 42), 50, 51}
 # 잠그는 방법마다 범인의 이름과 열쇠가 난 곳. 박힌 열쇠는 실행 파일의 그 자리에 정말 그 값이 있는지까지 본다
 ONE, MIX, ANON = "Net.One", "Net.MixBytes", "Net.One 안의 이름 없는 함수"
 KEY = {0: (MIX, "random"), 1: (MIX, "random"), 2: (MIX, "random"), 3: (ONE, "random"), 4: (ONE, "clock"), 5: (ANON, b"zero-hour practice key"), 6: (MIX, "random"), 7: (MIX, "random"), 8: (ONE, "random"), 9: (ONE, "file"),
        30: (ONE, b"zero-hour practicepractice salt"), 31: (ONE, bytes.fromhex("3A915CE708B26DF411C97E25D843AF60")), 32: (ONE, "clock"), 33: (ONE, "net"), 34: ("Net.SealLater", "random"), 35: ("Net.Safe.Lid.Turn", "random"),
-       36: (ONE, "random"), 37: (ONE, "random"), 38: (ONE, "random"), 39: ("Net.Steel.Shut", "random"), 40: (ANON, "clock"), 41: (ANON, "random")}
+       36: (ONE, "random"), 37: (ONE, "random"), 38: (ONE, "random"), 39: ("Net.Steel.Shut", "random"), 40: (ANON, "clock"), 41: (ANON, "random"),
+       50: (ONE, b"zero-hour practicepractice salt"), 51: (ONE, "random")}
 PAPER = 60 * len("사진 목록과 여행 계획을 적어 둔 문서입니다. Zero-Hour test document. aaaaaaaabbbbbbbb\r\n".encode())  # bin/judge.rs가 만드는 문서의 크기
 NONE = {19, 20, 29}  # 내용이 들어가지 않는 것
 

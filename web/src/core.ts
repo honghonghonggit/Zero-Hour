@@ -16,7 +16,7 @@ export type State = {
 };
 export type Win = { id: number; x: number; y: number; w: number; h: number; front: boolean; title: string; print: number };
 export type Windows = { cursor: number; list: Win[] };
-export type Source = { kind: 'file' | 'random' | 'clock' | 'baked' | 'net' | 'other'; n: number; ms: number; proc: number; api: string; bytes: number; value: string; path: string; off: number };
+export type Source = { kind: 'file' | 'random' | 'clock' | 'baked' | 'net' | 'other'; n: number; ms: number; proc: number; api: string; bytes: number; value: string; /** 박힌 값 가운데 사람이 적은 글자 */ words: string[]; path: string; off: number };
 export type Report = {
   event: number; n: number; ms: number; path: string; off: number; len: number;
   verdict: 'Locked' | 'Scrambled' | 'Changed' | 'Copied' | 'New';

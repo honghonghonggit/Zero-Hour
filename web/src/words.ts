@@ -32,6 +32,8 @@ export function key(s: Source): { title: string; text: string } {
     return { title: '시계로 만든 열쇠', text: '켜진 뒤 흐른 시간을 읽어 열쇠를 만들었어요. 시각을 알면 똑같이 만들 수 있는 약한 열쇠예요.' };
   if (s.kind === 'net')
     return { title: '서버에서 받은 열쇠', text: `${s.path}에서 받아 온 값으로 잠갔어요. 가짜 인터넷이라 답은 가짜 서버가 했어요.` };
+  if (s.words.length)
+    return { title: '코드에 적어 둔 글자로 만든 열쇠', text: `프로그램 파일 안에 ${s.words.slice(0, 3).map((w) => `‘${w.slice(0, 60)}’`).join(', ')}라는 글자가 그대로 적혀 있었어요. 이것을 알면 누구나 열쇠를 똑같이 만들 수 있어요.` };
   return { title: '미리 박아 둔 값', text: '프로그램 파일 안에 처음부터 들어 있던 값이에요. 어느 PC에서 켜도 똑같아요.' };
 }
 
