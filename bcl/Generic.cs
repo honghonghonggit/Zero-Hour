@@ -921,7 +921,7 @@ namespace System.Collections.ObjectModel {
         public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator() { return _d.GetEnumerator(); }
         IEnumerator IEnumerable.GetEnumerator() { return _d.GetEnumerator(); }
     }
-    public abstract class KeyedCollection<TKey, TItem> : Collection<TItem> {
+    [Serializable] public abstract class KeyedCollection<TKey, TItem> : Collection<TItem> {
         Dictionary<TKey, TItem> _d;
         protected KeyedCollection() : this(null) { }
         protected KeyedCollection(IEqualityComparer<TKey> comparer) { _d = new Dictionary<TKey, TItem>(comparer); }

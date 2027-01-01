@@ -163,6 +163,12 @@ pub fn factory() -> BTreeMap<String, (String, u32, Vec<u8>)> {
     put(NT, "CurrentBuildNumber", "7601");
     put(NT, "CSDVersion", "Service Pack 1");
     put(NT, "SystemRoot", "C:\\Windows");
+    // 깔려 있는 .NET. 프로그램이 켜지자마자 "있는가"를 여기서 확인하고, 없으면 받으라는 안내만 띄우고 끝난다
+    const NDP: &str = "HKLM\\SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\";
+    for (v, n) in [("v2.0.50727", "2.0.50727.4927"), ("v3.0", "3.0.30729.4926"), ("v3.5", "3.5.30729.4926"), ("v4\\Full", "4.8.03761"), ("v4\\Client", "4.8.03761")] {
+        put(&format!("{NDP}{v}\\"), "Version", n);
+    }
+    put("HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Authentication\\LogonUI\\Background\\", "", "");
     // 시간대. 이름표(TZI)는 분 단위 차이 셋과 여름 시간의 시작과 끝이다. 한국은 여름 시간이 없다.
     const ZONES: [(&str, &str, i32); 2] = [("Korea Standard Time", "(UTC+09:00) Seoul", -540), ("UTC", "(UTC) Coordinated Universal Time", 0)];
     for (n, show, _) in ZONES {
@@ -195,6 +201,10 @@ pub fn factory() -> BTreeMap<String, (String, u32, Vec<u8>)> {
     for d in ["Run\\", "RunOnce\\", "Uninstall\\"] {
         put(&format!("{WIN}{d}"), "", "");
         put(&format!("{USER}{d}"), "", "");
+    }
+    for (n, x) in [("v2.0.50727\\Install", 1u32), ("v2.0.50727\\SP", 2), ("v3.0\\Install", 1), ("v3.0\\SP", 2), ("v3.5\\Install", 1), ("v3.5\\SP", 1), ("v4\\Full\\Install", 1), ("v4\\Full\\Release", 528_049), ("v4\\Client\\Install", 1), ("v4\\Client\\Release", 528_049)] {
+        let p = format!("{NDP}{n}");
+        out.insert(p.to_lowercase(), (p, 4, x.to_le_bytes().to_vec()));
     }
     if let Some(v) = out.get_mut("hkcu\\control panel\\international\\user profile\\languages") {
         v.1 = 7;

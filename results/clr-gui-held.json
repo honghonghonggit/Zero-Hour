@@ -1,0 +1,92 @@
+{
+ "KeePass": {
+  "떴다": false,
+  "mono 줄": 274,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "[알림창] KeePass - Fatal Error | A fatal error has occurred!\r"
+  ]
+ },
+ "gMKVExtractGUI": {
+  "떴다": true,
+  "mono 줄": 2,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "[알림창] Error! | An error has occured!\r"
+  ]
+ },
+ "ZedGraph.Demo": {
+  "떴다": false,
+  "mono 줄": 84,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "HashCalculator": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 13,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "BlueNote": {
+  "떴다": true,
+  "mono 줄": 138,
+  "가짜 PC 줄": 138,
+  "같은 줄": 51,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "CheckSumTool": {
+  "떴다": true,
+  "mono 줄": 66,
+  "가짜 PC 줄": 66,
+  "같은 줄": 64,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "RegExTester": {
+  "떴다": true,
+  "mono 줄": 45,
+  "가짜 PC 줄": 45,
+  "같은 줄": 26,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "Termie": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died TypeInitializationException The type initializer for 'Termie.CommPort' threw an exception.\r"
+  ]
+ },
+ "QueryCommander": {
+  "떴다": false,
+  "mono 줄": 2,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'System.Runtime.Remoting.Lifetime.LifetimeServices'.\r"
+  ]
+ },
+ "nunit": {
+  "떴다": false,
+  "mono 줄": 124,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'NUnit.Gui.AppEntry'.\r"
+  ]
+ }
+}

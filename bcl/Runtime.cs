@@ -49,7 +49,7 @@ namespace Zh {
             AllDead();
             Bury();
             // 돌려주는 것이 없는 Main이면 Environment.ExitCode가 답이다
-            return Look.MNum(Look.Entry(), 5) == typeof(void)._id ? System.Environment.ExitCode : r;
+            return Look.MNum(Look.Entry(1), 5) == typeof(void)._id ? System.Environment.ExitCode : r;
         }
         internal static void Unhandled(object e) {
             System.Environment.Failed = true;
@@ -353,7 +353,7 @@ namespace System.Runtime.Serialization {
     public interface IDeserializationCallback { void OnDeserialization(object sender); }
     public interface IObjectReference { object GetRealObject(StreamingContext context); }
     [Flags] public enum StreamingContextStates { CrossProcess = 1, CrossMachine = 2, File = 4, Persistence = 8, Remoting = 16, Other = 32, Clone = 64, CrossAppDomain = 128, All = 255 }
-    public struct StreamingContext { StreamingContextStates _s; object _c; public StreamingContext(StreamingContextStates state) { _s = state; _c = null; } public StreamingContext(StreamingContextStates state, object additional) { _s = state; _c = additional; } public StreamingContextStates State { get { return _s; } } public object Context { get { return _c; } } }
+    [Serializable] public struct StreamingContext { StreamingContextStates _s; object _c; public StreamingContext(StreamingContextStates state) { _s = state; _c = null; } public StreamingContext(StreamingContextStates state, object additional) { _s = state; _c = additional; } public StreamingContextStates State { get { return _s; } } public object Context { get { return _c; } } }
     public sealed class OnSerializingAttribute : Attribute { }
     public sealed class OnSerializedAttribute : Attribute { }
     public sealed class OnDeserializingAttribute : Attribute { }

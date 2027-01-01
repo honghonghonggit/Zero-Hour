@@ -22,18 +22,14 @@
  {
   "app": "xunit/xunit.console.exe",
   "args": "xu/xu.dll -noappdomain -nologo -parallel none",
-  "ok": false,
-  "bad": [
-   "code",
-   "out"
-  ]
+  "ok": true,
+  "bad": []
  },
  {
   "app": "xunit/xunit.console.exe",
   "args": "xu/xu.dll -noappdomain -trait a=b -xml r.xml",
   "ok": false,
   "bad": [
-   "code",
    "out"
   ]
  },

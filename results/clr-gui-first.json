@@ -1,0 +1,178 @@
+{
+ "LANMessenger": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'Microsoft.VisualBasic.ApplicationServices.WindowsFormsApplica\r"
+  ]
+ },
+ "ZScreen": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 25,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "ImageResizer": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'IWshRuntimeLibrary.WshShellClass'.\r"
+  ]
+ },
+ "WallpaperChanger": {
+  "떴다": false,
+  "mono 줄": 3,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "[알림창] Warning | You Need Microsoft .NET Framework 3.5 in order to run this program. Want to download .Net Framework 3.5?"
+  ]
+ },
+ "iCodeGeneratorGui": {
+  "떴다": false,
+  "mono 줄": 33,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'WeifenLuo.WinFormsUI.Docking.DockPanelSkin'.\r"
+  ]
+ },
+ "fileSyncUI": {
+  "떴다": true,
+  "mono 줄": 17,
+  "가짜 PC 줄": 17,
+  "같은 줄": 17,
+  "완전히 같음": true,
+  "오류": []
+ },
+ "BlockGame_Player": {
+  "떴다": true,
+  "mono 줄": 8,
+  "가짜 PC 줄": 8,
+  "같은 줄": 8,
+  "완전히 같음": true,
+  "오류": []
+ },
+ "BlockGame_Creator": {
+  "떴다": true,
+  "mono 줄": 10,
+  "가짜 PC 줄": 10,
+  "같은 줄": 10,
+  "완전히 같음": true,
+  "오류": []
+ },
+ "Eraser": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'ComLib.Arguments.Args'.\r"
+  ]
+ },
+ "NetronLightUI": {
+  "떴다": false,
+  "mono 줄": 16,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'System.Windows.Forms.PropertyGrid'.\r"
+  ]
+ },
+ "PNotes.NET": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "Grabbie": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'NasuTek.Addins.LoggingService'.\r"
+  ]
+ },
+ "FileRenamer": {
+  "떴다": true,
+  "mono 줄": 110,
+  "가짜 PC 줄": 110,
+  "같은 줄": 92,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "EggTimer": {
+  "떴다": true,
+  "mono 줄": 33,
+  "가짜 PC 줄": 33,
+  "같은 줄": 25,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "MeGUI": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "[알림창] Warning | MeGUI cannot find Avisynth on your system. Without this, it won't run properly. May I ask you to install it first ?"
+  ]
+ },
+ "SharpEdit": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'Crownwood.Magic.Common.ResourceHelper'.\r"
+  ]
+ },
+ "LyricsFinder": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'Microsoft.VisualBasic.ApplicationServices.WindowsFormsApplica\r"
+  ]
+ },
+ "Regulator": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'Syncfusion.Windows.Forms.Tools.TabbedMDIManager'.\r"
+  ]
+ },
+ "IdSharpHarness": {
+  "떴다": false,
+  "mono 줄": 395,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'System.Windows.Forms.BindingNavigator'.\r"
+  ]
+ }
+}

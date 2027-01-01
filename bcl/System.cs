@@ -87,7 +87,7 @@ namespace System {
     }
     public enum EnvironmentVariableTarget { Process, User, Machine }
 
-    public sealed class AppDomainSetup { public string PrivateBinPath { get; set; } public string PrivateBinPathProbe { get; set; } public string CachePath { get; set; } public string ShadowCopyDirectories { get; set; } public string ShadowCopyFiles { get; set; } public string DynamicBase { get; set; } public string LicenseFile { get; set; } public bool DisallowApplicationBaseProbing { get; set; } public bool DisallowBindingRedirects { get; set; } public bool DisallowCodeDownload { get; set; } public bool DisallowPublisherPolicy { get; set; } public LoaderOptimization LoaderOptimization { get; set; } public string[] AppDomainInitializerArguments { get; set; } public byte[] GetConfigurationBytes() { return null; } public void SetConfigurationBytes(byte[] value) { } public string ApplicationBase { get; set; } public string ConfigurationFile { get; set; } public string ApplicationName { get; set; } string _fx; public string TargetFrameworkName { set { _fx = value; } get { return _fx ?? ".NETFramework,Version=v4.7.2"; } } }
+    [Serializable] public sealed class AppDomainSetup { public string PrivateBinPath { get; set; } public string PrivateBinPathProbe { get; set; } public string CachePath { get; set; } public string ShadowCopyDirectories { get; set; } public string ShadowCopyFiles { get; set; } public string DynamicBase { get; set; } public string LicenseFile { get; set; } public bool DisallowApplicationBaseProbing { get; set; } public bool DisallowBindingRedirects { get; set; } public bool DisallowCodeDownload { get; set; } public bool DisallowPublisherPolicy { get; set; } public LoaderOptimization LoaderOptimization { get; set; } public string[] AppDomainInitializerArguments { get; set; } public byte[] GetConfigurationBytes() { return null; } public void SetConfigurationBytes(byte[] value) { } public string ApplicationBase { get; set; } public string ConfigurationFile { get; set; } public string ApplicationName { get; set; } string _fx; public string TargetFrameworkName { set { _fx = value; } get { return _fx ?? ".NETFramework,Version=v4.7.2"; } } }
     public sealed class AppDomain : MarshalByRefObject, _AppDomain {
         static readonly AppDomain _one = new AppDomain();
         Hashtable _data = new Hashtable();
@@ -137,7 +137,7 @@ namespace System {
         public override string ToString() { return "Name:" + FriendlyName + "\r\nThere are no context policies.\r\n"; }
     }
     [Serializable] public class CannotUnloadAppDomainException : SystemException { public CannotUnloadAppDomainException() { } public CannotUnloadAppDomainException(string message) : base(message) { } }
-    public delegate void AssemblyLoadEventHandler(object sender, AssemblyLoadEventArgs args);
+    [Serializable] public delegate void AssemblyLoadEventHandler(object sender, AssemblyLoadEventArgs args);
     public class AssemblyLoadEventArgs : EventArgs { public AssemblyLoadEventArgs(Assembly a) { LoadedAssembly = a; } public Assembly LoadedAssembly { get; private set; } }
     public static class AppContext { public static string BaseDirectory { get { return AppDomain.CurrentDomain.BaseDirectory; } } public static string TargetFrameworkName { get { return ".NETFramework,Version=v4.7.2"; } } static Dictionary<string, bool> _s = new Dictionary<string, bool>(); public static bool TryGetSwitch(string name, out bool on) { return _s.TryGetValue(name, out on); } public static void SetSwitch(string name, bool on) { _s[name] = on; } public static object GetData(string name) { return AppDomain.CurrentDomain.GetData(name); } }
 
@@ -243,7 +243,7 @@ namespace System {
         public override int GetHashCode() { return _c | (int)_m; }
     }
     public delegate void ConsoleCancelEventHandler(object sender, ConsoleCancelEventArgs e);
-    public sealed class ConsoleCancelEventArgs : EventArgs { public bool Cancel { get; set; } public ConsoleSpecialKey SpecialKey { get { return ConsoleSpecialKey.ControlC; } } }
+    [Serializable] public sealed class ConsoleCancelEventArgs : EventArgs { public bool Cancel { get; set; } public ConsoleSpecialKey SpecialKey { get { return ConsoleSpecialKey.ControlC; } } }
     public static unsafe class Console {
         [DllImport("kernel32")] static extern IntPtr GetStdHandle(int n);
         [DllImport("kernel32")] static extern bool GetConsoleMode(IntPtr h, out uint mode);

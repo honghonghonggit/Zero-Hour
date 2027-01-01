@@ -1,0 +1,166 @@
+{
+ "LANMessenger": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 45,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "ZScreen": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 25,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "ImageResizer": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'IWshRuntimeLibrary.WshShellClass'.\r"
+  ]
+ },
+ "WallpaperChanger": {
+  "떴다": false,
+  "mono 줄": 3,
+  "가짜 PC 줄": 197,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@thrown TargetInvocationException Property accessor 'OEMBackgroundEnabled' on object 'WallpaperChanger.LogonBackgr\r"
+  ]
+ },
+ "iCodeGeneratorGui": {
+  "떴다": false,
+  "mono 줄": 33,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'System.Data.DataSet'.\r"
+  ]
+ },
+ "fileSyncUI": {
+  "떴다": true,
+  "mono 줄": 17,
+  "가짜 PC 줄": 17,
+  "같은 줄": 17,
+  "완전히 같음": true,
+  "오류": []
+ },
+ "BlockGame_Player": {
+  "떴다": true,
+  "mono 줄": 8,
+  "가짜 PC 줄": 8,
+  "같은 줄": 8,
+  "완전히 같음": true,
+  "오류": []
+ },
+ "BlockGame_Creator": {
+  "떴다": true,
+  "mono 줄": 10,
+  "가짜 PC 줄": 10,
+  "같은 줄": 10,
+  "완전히 같음": true,
+  "오류": []
+ },
+ "Eraser": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died TypeInitializationException The type initializer for 'Microsoft.Runtime.Hosting.ClrMetaHost' threw an except\r"
+  ]
+ },
+ "NetronLightUI": {
+  "떴다": true,
+  "mono 줄": 16,
+  "가짜 PC 줄": 13,
+  "같은 줄": 10,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "PNotes.NET": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "Grabbie": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "FileRenamer": {
+  "떴다": true,
+  "mono 줄": 110,
+  "가짜 PC 줄": 110,
+  "같은 줄": 110,
+  "완전히 같음": true,
+  "오류": []
+ },
+ "EggTimer": {
+  "떴다": true,
+  "mono 줄": 33,
+  "가짜 PC 줄": 33,
+  "같은 줄": 33,
+  "완전히 같음": true,
+  "오류": []
+ },
+ "MeGUI": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "[알림창] Warning | MeGUI cannot find Avisynth on your system. Without this, it won't run properly. May I ask you to install it first ?"
+  ]
+ },
+ "SharpEdit": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Method not found: 'Crownwood.Magic.Common.ResourceHelper'.\r"
+  ]
+ },
+ "LyricsFinder": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 15,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "Regulator": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 57,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": []
+ },
+ "IdSharpHarness": {
+  "떴다": true,
+  "mono 줄": 395,
+  "가짜 PC 줄": 395,
+  "같은 줄": 395,
+  "완전히 같음": true,
+  "오류": []
+ }
+}

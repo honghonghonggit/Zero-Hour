@@ -40,7 +40,7 @@ def build(src, lib=False, plat=''):
     dll = [build(HERE / x, True) for x in d.get('lib', '').split()]
     exe = OUT / (src.stem + plat + ('.dll' if lib else '.exe'))
     if not exe.exists() or exe.stat().st_mtime < max(x.stat().st_mtime for x in [src, *dll]):
-        refs = [f'-r:{x}' for x in [REFS / n for n in ('mscorlib.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.dll', 'System.Core.dll', 'System.Numerics.dll', 'System.Security.dll', 'System.Xml.dll', 'System.Xml.Linq.dll', 'System.Configuration.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'System.Runtime.Serialization.dll', 'System.Net.Http.dll', 'Microsoft.CSharp.dll', 'Facades/System.Runtime.dll')] + dll]
+        refs = [f'-r:{x}' for x in [REFS / n for n in ('mscorlib.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.dll', 'System.Core.dll', 'System.Numerics.dll', 'System.Security.dll', 'System.Xml.dll', 'System.Xml.Linq.dll', 'Microsoft.VisualBasic.dll', 'System.Configuration.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'System.Runtime.Serialization.dll', 'System.Net.Http.dll', 'Microsoft.CSharp.dll', 'Facades/System.Runtime.dll')] + dll]
         kind = ['-target:library'] if lib else ['-target:winexe', f'-platform:x{plat}'] if plat else []
         r = subprocess.run(['dotnet', CSC, '-nologo', '-noconfig', '-nostdlib+', '-unsafe+', '-o+', '-debug-', '-langversion:latest', '-warn:0', *refs, *kind, *d.get('csc', '').split(), f'-out:{exe}', src], capture_output=True, text=True)
         if r.returncode:
@@ -61,7 +61,8 @@ def one(src):
     exe = build(src)
     d = head(src)
     given, args = d.get('in', '').replace('\\n', '\n').encode(), d.get('args', '')
-    want = go(['mono', exe, *shlex.split(args)], given=given)
+    ans = src.with_suffix('.want')  # mono에 몸통이 없는 비주얼 베이직 라이브러리는 마이크로소프트 .NET 8에서 얻어 둔 답과 견준다
+    want = (0, ans.read_text(), '') if ans.exists() else go(['mono', exe, *shlex.split(args)], given=given)
     if d.keys() & {'in', 'args', 'lib'}:
         # 입력, 인자, 곁의 dll이 있으면 진짜 프로그램을 채점할 때와 같은 길로 돌린다
         t = OUT / 'app' / src.stem
@@ -126,7 +127,7 @@ def main():
     if x:
         time.sleep(1)
     with cf.ThreadPoolExecutor(4) as ex:
-        for name, r, want, got in [*ex.map(one, srcs), *ex.map(click, [(n, b) for n in ('w_input', 'w_draw', 'w_parts') if not pick or n in pick for b in ('86', '64')])]:
+        for name, r, want, got in [*ex.map(one, srcs), *ex.map(click, [(n, b) for n in ('w_input', 'w_draw', 'w_parts', 'w_mdi') if not pick or n in pick for b in ('86', '64')])]:
             res[name] = r
             print(f"{'같음' if r['pass'] else '다름'} {name} {r['same']}/{r['lines']}" + ('' if r['exit'] else f' 종료 코드 {want[0]} {got[0]}'))
             (OUT / f'{name}.want').write_text(want[1])

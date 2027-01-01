@@ -46,7 +46,7 @@ namespace System.Reflection {
         [MethodImpl(MethodImplOptions.InternalCall)] internal static extern object Invoke(int method, object o, object[] args);
         [MethodImpl(MethodImplOptions.InternalCall)] internal static extern int Loaded();
         [MethodImpl(MethodImplOptions.InternalCall)] internal static extern string AsmPath(int a);
-        [MethodImpl(MethodImplOptions.InternalCall)] internal static extern int Entry();
+        [MethodImpl(MethodImplOptions.InternalCall)] internal static extern int Entry(int asm);
         /// 부른 메서드. 0이면 이 함수를 부른 메서드
         [MethodImpl(MethodImplOptions.InternalCall)] internal static extern int Caller(int skip);
         /// 바이트를 어셈블리로 싣는다. 못 읽으면 -1
@@ -497,7 +497,7 @@ namespace System.Reflection {
         public override string ToString() { return ReturnType.Short() + " " + Name + Sig(); }
     }
     sealed class RuntimeMethodInfo : MethodInfo { }
-    public class ParameterInfo : ICustomAttributeProvider {
+    [Serializable] public class ParameterInfo : ICustomAttributeProvider {
         public IEnumerable<CustomAttributeData> CustomAttributes { get { return GetCustomAttributesData(); } }
         public virtual IList<CustomAttributeData> GetCustomAttributesData() { return _row == 0 ? new List<CustomAttributeData>() : Values.Data(_m.At, Look.Param << 24 | _row); }
         public virtual int MetadataToken { get { return Look.Param << 24 | _row; } }
@@ -603,7 +603,7 @@ namespace System.Reflection {
         public override string ToString() { ParameterInfo[] p = GetIndexParameters(); string s = PropertyType.Short() + " " + Name; if (p.Length > 0) { s += " ["; for (int i = 0; i < p.Length; i++) s += (i > 0 ? ", " : "") + p[i].ParameterType.Short(); s += "]"; } return s; }
     }
     sealed class RuntimePropertyInfo : PropertyInfo { internal RuntimePropertyInfo(int t, int row) { _t = t; _row = row; } }
-    public abstract class EventInfo : MemberInfo {
+    [Serializable] public abstract class EventInfo : MemberInfo {
         public bool IsMulticast { get { return true; } }
         public bool IsSpecialName { get { return (Attributes & EventAttributes.SpecialName) != 0; } }
         public virtual MethodInfo RaiseMethod { get { return _raise; } }
@@ -668,7 +668,7 @@ namespace System.Reflection {
         public object Clone() { return MemberwiseClone(); }
         public override string ToString() { return FullName; }
     }
-    public class Module : ICustomAttributeProvider {
+    [Serializable] public class Module : ICustomAttributeProvider {
         public IEnumerable<CustomAttributeData> CustomAttributes { get { return GetCustomAttributesData(); } }
         public virtual IList<CustomAttributeData> GetCustomAttributesData() { return Values.Data(_a._id, 1); } public virtual byte[] ResolveSignature(int metadataToken) { throw new NotSupportedException(); }
         public virtual int MetadataToken { get { return 1; } }
@@ -726,7 +726,7 @@ namespace System.Reflection {
         /// 숨은 조각 id를 만들어진 어셈블리 a의 것으로 보이게 한다
         internal static void Stand(int id, Assembly a) { lock (_all) { Of(id); _all[id] = a; } }
         internal static Assembly[] All() { List<Assembly> r = new List<Assembly>(); int n = Look.Loaded(); for (int i = 0; i < n; i++) { Assembly a = Of(i); if (!(a is Emit.AssemblyBuilder)) r.Add(a); } r.AddRange(Emit.AssemblyBuilder.Alive); return r.ToArray(); }
-        public static Assembly GetEntryAssembly() { int m = Look.Entry(); return m == 0 ? null : Of(Look.MNum(m, 2)); }
+        public static Assembly GetEntryAssembly() { int m = Look.Entry(1); return m == 0 ? null : Of(Look.MNum(m, 2)); }
         [MethodImpl(MethodImplOptions.NoInlining)] public static Assembly GetExecutingAssembly() { return Of(Look.MNum(Look.Caller(1), 2)); }
         [MethodImpl(MethodImplOptions.NoInlining)] public static Assembly GetCallingAssembly() { int m = Look.Caller(2); return m == 0 ? GetEntryAssembly() : Of(Look.MNum(m, 2)); }
         public static Assembly GetAssembly(Type type) { if (type == null) throw new ArgumentNullException("type"); return type.Assembly; }
@@ -769,11 +769,14 @@ namespace System.Reflection {
             n.Version = _id == 0 ? new Version(4, 0, 0, 0) : new Version(C(1), C(2), C(3), C(4));
             n.CultureName = Look.Str(_id, Look.Asm, 1, 8);
             n.CodeBase = CodeBase;
+            // 서명한 것은 열쇠와 그 꼬리표(SHA-1의 끝 8바이트를 거꾸로)를, 안 한 것은 빈 열쇠를 준다
+            byte[] k = _id == 0 ? new byte[0] : Look.Blob(_id, Look.Asm, 1, 6) ?? new byte[0]; n.SetPublicKey(k);
+            if (k.Length > 0) { byte[] h = new System.Security.Cryptography.SHA1Managed().ComputeHash(k), t = new byte[8]; for (int i = 0; i < 8; i++) t[i] = h[19 - i]; n.SetPublicKeyToken(t); }
             return n;
         }
         public virtual AssemblyName GetName(bool copiedName) { return GetName(); }
         public virtual string FullName { get { return GetName().FullName; } }
-        public virtual MethodInfo EntryPoint { get { int m = Look.Entry(); return m != 0 && Look.MNum(m, 2) == _id ? (MethodInfo)MethodBase.Of(m) : null; } }
+        public virtual MethodInfo EntryPoint { get { int m = Look.Entry(_id); return m != 0 && Look.MNum(m, 2) == _id ? (MethodInfo)MethodBase.Of(m) : null; } }
         public virtual Module ManifestModule { get { return _m ?? (_m = new Module(this)); } }
         public virtual Module[] GetModules() { return new Module[] { ManifestModule }; }
         public Module[] GetLoadedModules() { return GetModules(); }
@@ -993,7 +996,10 @@ namespace System {
         public bool IsContextful { get { return false; } }
         public bool IsMarshalByRef { get { return typeof(MarshalByRefObject).IsAssignableFrom(this); } }
         public bool IsPrimitive { get { if (Shape != Struct || At != 0) return false; TypeCode c = GetTypeCode(this); return c >= TypeCode.Boolean && c <= TypeCode.Double || this == typeof(IntPtr) || this == typeof(UIntPtr); } }
-        public virtual Guid GUID { get { object[] a = GetCustomAttributes(typeof(GuidAttribute), false); return a.Length == 0 ? Guid.Empty : new Guid(((GuidAttribute)a[0]).Value); } }
+        public virtual Guid GUID { get { object[] a = GetCustomAttributes(typeof(GuidAttribute), false); if (a.Length != 0) return new Guid(((GuidAttribute)a[0]).Value);
+            // 번호를 안 적은 형은 이름으로 지은 번호를 가진다. 진짜와 값은 다르지만, 형마다 다르고 늘 같아야 하는 것은 지킨다
+            ulong x = 14695981039346656037, y = 1099511628211; foreach (char c in AssemblyQualifiedName ?? Name) { x = (x ^ c) * 1099511628211; y = (y ^ x) * 6364136223846793005; }
+            byte[] b = new byte[16]; for (int i = 0; i < 8; i++) { b[i] = (byte)(x >> i * 8); b[i + 8] = (byte)(y >> i * 8); } b[7] = (byte)(b[7] & 15 | 48); b[8] = (byte)(b[8] & 63 | 128); return new Guid(b); } }
         public virtual StructLayoutAttribute StructLayoutAttribute { get { return new StructLayoutAttribute(IsExplicitLayout ? LayoutKind.Explicit : IsLayoutSequential ? LayoutKind.Sequential : LayoutKind.Auto); } }
         static Type[] _codes;
         public static TypeCode GetTypeCode(Type type) {

@@ -1,0 +1,104 @@
+{
+ "KeePass": {
+  "떴다": false,
+  "mono 줄": 274,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "[알림창] KeePass - Fatal Error | A fatal error has occurred!\r",
+   "@died MissingMethodException Entry point not found in assembly 'KeePass, Version=2.62.0.0, Culture=neutral, P\r"
+  ]
+ },
+ "gMKVExtractGUI": {
+  "떴다": true,
+  "mono 줄": 2,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "[알림창] Error! | An error has occured!\r",
+   "@died MissingMethodException Entry point not found in assembly 'gMKVExtractGUI, Version=2.12.0.0, Culture=neu\r"
+  ]
+ },
+ "ZedGraph.Demo": {
+  "떴다": false,
+  "mono 줄": 84,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'ZedGraph.Demo, Version=5.1.2.1993, Culture=ne\r"
+  ]
+ },
+ "HashCalculator": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'HashCalculator, Version=1.2.2.0, Culture=neut\r"
+  ]
+ },
+ "BlueNote": {
+  "떴다": true,
+  "mono 줄": 138,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'BlueNote, Version=1.0.6155.42142, Culture=neu\r"
+  ]
+ },
+ "CheckSumTool": {
+  "떴다": true,
+  "mono 줄": 66,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'CheckSumTool, Version=0.7.0.39601, Culture=ne\r"
+  ]
+ },
+ "RegExTester": {
+  "떴다": true,
+  "mono 줄": 45,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'RegExTester, Version=3.2.0.0, Culture=neutral\r"
+  ]
+ },
+ "Termie": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'Termie, Version=1.0.0.0, Culture=neutral, Pub\r"
+  ]
+ },
+ "QueryCommander": {
+  "떴다": false,
+  "mono 줄": 2,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'QueryCommander, Version=4.0.0.0, Culture=neut\r"
+  ]
+ },
+ "nunit": {
+  "떴다": false,
+  "mono 줄": 124,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'nunit, Version=2.6.1.12217, Culture=neutral, \r"
+  ]
+ }
+}

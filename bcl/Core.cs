@@ -354,7 +354,7 @@ namespace System {
         }
         public static object ToObject(Type enumType, int value) { return ToObject(enumType, (ulong)value); }
         public static object ToObject(Type enumType, long value) { return ToObject(enumType, (ulong)value); }
-        public static object ToObject(Type enumType, byte value) { return ToObject(enumType, (ulong)value); }
+        public static object ToObject(Type enumType, short value) { return ToObject(enumType, (long)value); } public static object ToObject(Type enumType, sbyte value) { return ToObject(enumType, (long)value); } public static object ToObject(Type enumType, ushort value) { return ToObject(enumType, (ulong)value); } public static object ToObject(Type enumType, uint value) { return ToObject(enumType, (ulong)value); } public static object ToObject(Type enumType, byte value) { return ToObject(enumType, (ulong)value); }
         public static object ToObject(Type enumType, ulong value) {
             if (enumType == null) throw new ArgumentNullException("enumType");
             if (!enumType.IsEnum) throw new ArgumentException("Type provided must be an Enum.", "enumType");
@@ -487,7 +487,7 @@ namespace System {
         object ToType(Type conversionType, IFormatProvider provider);
     }
 
-    public delegate void AsyncCallback(IAsyncResult ar);
+    [Serializable] public delegate void AsyncCallback(IAsyncResult ar);
     public delegate void EventHandler(object sender, EventArgs e);
     [Serializable] public delegate void EventHandler<TEventArgs>(object sender, TEventArgs e);
     public delegate bool Predicate<in T>(T obj);
@@ -577,7 +577,7 @@ namespace System {
         public static bool operator ==(RuntimeFieldHandle left, RuntimeFieldHandle right) { return left._v == right._v; }
         public static bool operator !=(RuntimeFieldHandle left, RuntimeFieldHandle right) { return left._v != right._v; }
  internal IntPtr _v; public IntPtr Value { get { return _v; } } }
-    public class MarshalByRefObject {
+    [Serializable] public class MarshalByRefObject {
         public virtual object InitializeLifetimeService() { return null; }
         public object GetLifetimeService() { return null; }
     }

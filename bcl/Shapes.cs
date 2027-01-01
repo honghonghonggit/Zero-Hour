@@ -36,7 +36,7 @@ namespace Microsoft.Win32 { public class UserPreferenceChangedEventArgs : global
 namespace Microsoft.Win32 { public delegate void UserPreferenceChangedEventHandler(global::System.Object sender, global::Microsoft.Win32.UserPreferenceChangedEventArgs e); }
 namespace Microsoft.Win32 { public class UserPreferenceChangingEventArgs : global::System.EventArgs { public global::Microsoft.Win32.UserPreferenceCategory Category { get; internal set; } public UserPreferenceChangingEventArgs(global::Microsoft.Win32.UserPreferenceCategory category) { this.Category = category; } } }
 namespace Microsoft.Win32 { public delegate void UserPreferenceChangingEventHandler(global::System.Object sender, global::Microsoft.Win32.UserPreferenceChangingEventArgs e); }
-namespace System { public delegate void AppDomainInitializer(global::System.String[] args); }
+namespace System { [Serializable] public delegate void AppDomainInitializer(global::System.String[] args); }
 namespace System { [global::System.Flags] public enum AppDomainManagerInitializationOptions { None = 0, RegisterWithHost = 1 } }
 namespace System.CodeDom { public enum CodeBinaryOperatorType { Add = 0, Assign = 5, BitwiseAnd = 10, BitwiseOr = 9, BooleanAnd = 12, BooleanOr = 11, Divide = 3, GreaterThan = 15, GreaterThanOrEqual = 16, IdentityEquality = 7, IdentityInequality = 6, LessThan = 13, LessThanOrEqual = 14, Modulus = 4, Multiply = 2, Subtract = 1, ValueEquality = 8 } }
 namespace System.CodeDom { public enum CodeRegionMode { End = 2, None = 0, Start = 1 } }

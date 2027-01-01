@@ -1,0 +1,90 @@
+abc|ef|cdef|bcd||
+5 8 2 8
+ABCabcx|x |  x|   |zzz|cba
+a--b--c a-bXc
+a/b//c p+q
+65 44032 B 각 4 -1 1
+1,234.57 012
+ab  |  ab|
+Val 12
+Val 350
+Val 255
+Val -7
+Val 0
+Val 0
+FF 10 -3 -2  5|-5|
+12 True False False False
+1.5 True False False True
+abc False False False False
+null False True False False
+5 True False False False
+ False False True False
+ False False False False
+&H1F True False False False
+3 0 197121 Integer String Nothing Double
+2024-02-29T13:05:09 2023-10-31T13:05:09
+29 12 31 4 20241311359
+2025-02-01T00:00:00 Mar Monday
+1 b 2
+3 zero two True
+zero
+two
+없는 열쇠 ! ArgumentException
+범위 밖 ! IndexOutOfRangeException
+Int 12 12
+Dbl 12 12
+Bool 12 True
+Int  7  7
+Dbl  7  7
+Bool  7  True
+Int 3.6 4
+Dbl 3.6 3.6
+Bool 3.6 True
+Int 1e3 1000
+Dbl 1e3 1000
+Bool 1e3 True
+Int x ! InvalidCastException
+Dbl x ! InvalidCastException
+Bool x ! InvalidCastException
+Int &H10 16
+Dbl &H10 16
+Bool &H10 True
+Int True ! InvalidCastException
+Dbl True ! InvalidCastException
+Bool True True
+반올림 2 4 True 1.5 99 z
++ 8
+- 2.5
+* 15
+/ 2.5
+\ 2
+mod 2
+^ 25
+& 52.5
+s+s ab
+s+n ! InvalidCastException
+넘침 2147483648
+null 1
+neg -5
+not -6
+and 4
+형 System.Int16
+형/ System.Double
+= True
+< False
+>= True
+글 0 1 0
+Like a* True
+Like ?bc True
+Like [a-c]bc True
+Like [!a]bc False
+Like #bc False
+Like A* False
+늦은 호출 5
+겹친 이름 i:7 s:q
+필드 3
+새
+없는 것 ! MissingMemberException
+배열 5
+5 bad
+0

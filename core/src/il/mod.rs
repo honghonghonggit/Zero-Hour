@@ -119,17 +119,10 @@ fn attach(m: &mut Mem, k: &mut Kernel, b: Rc<Vec<u8>>, path: &str, base: Option<
     };
     Ok(Asm { m: meta, base, path: path.into() })
 }
-/// 프로그램이 시작할 때 한 번: 우리 라이브러리와 프로그램, 프로그램 곁에 있는 어셈블리를 올린다.
-fn boot(m: &mut Mem, k: &mut Kernel) -> Result<Clr, String> {
-    let mut w = Types::default();
-    w.ptr = k.cell();
-    w.asms.push(Rc::new(attach(m, k, Rc::new(BCL.to_vec()), "C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\mscorlib.dll", None)?));
-    let exe = k.exe.clone();
-    let b = k.file(&exe).map(|f| f.data.clone()).ok_or("실행 파일이 사라졌어요")?;
-    let base = k.modules[0].base;
-    w.asms.push(Rc::new(attach(m, k, b, &exe, Some(base))?));
-    // 곁에 있는 DLL은 미리 다 올린다. 진짜는 처음 쓸 때 올리지만 보이는 차이는 없다
-    let mut i = 1;
+/// from번부터의 어셈블리가 가리키는 DLL을 프로그램 곁에서 찾아 미리 다 올린다. 진짜는 처음 쓸 때 올리지만 보이는 차이는 없다.
+/// 실행 중에 Assembly.Load로 올린 것(플러그인 등)도 제 곁의 DLL을 찾아야 해서 거기서도 부른다
+fn beside(m: &mut Mem, k: &mut Kernel, w: &mut Types, from: usize) {
+    let mut i = from;
     while i < w.asms.len() {
         let a = w.asms[i].clone();
         for r in 1..=a.m.rows(ASSEMBLYREF) {
@@ -137,8 +130,7 @@ fn boot(m: &mut Mem, k: &mut Kernel) -> Result<Clr, String> {
             if n == "mscorlib" || w.asms.iter().any(|x| x.m.name == n) {
                 continue;
             }
-            for e in ["dll", "exe"] {
-                let p = format!("{}\\{n}.{e}", crate::win::parent(&exe));
+            for p in [crate::win::parent(&k.exe), crate::win::parent(&a.path)].iter().flat_map(|d| [format!("{d}\\{n}.dll"), format!("{d}\\{n}.exe")]) {
                 let Some(b) = k.file(&p).map(|f| f.data.clone()) else { continue };
                 if let Ok(x) = attach(m, k, b, &p, None) {
                     w.asms.push(Rc::new(x));
@@ -148,6 +140,17 @@ fn boot(m: &mut Mem, k: &mut Kernel) -> Result<Clr, String> {
         }
         i += 1;
     }
+}
+/// 프로그램이 시작할 때 한 번: 우리 라이브러리와 프로그램, 프로그램 곁에 있는 어셈블리를 올린다.
+fn boot(m: &mut Mem, k: &mut Kernel) -> Result<Clr, String> {
+    let mut w = Types::default();
+    w.ptr = k.cell();
+    w.asms.push(Rc::new(attach(m, k, Rc::new(BCL.to_vec()), "C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\mscorlib.dll", None)?));
+    let exe = k.exe.clone();
+    let b = k.file(&exe).map(|f| f.data.clone()).ok_or("실행 파일이 사라졌어요")?;
+    let base = k.modules[0].base;
+    w.asms.push(Rc::new(attach(m, k, b, &exe, Some(base))?));
+    beside(m, k, &mut w, 1);
     w.arena = m.find_free(0x0900_0000, ARENA).ok_or("메모리가 모자라요")?;
     w.arena_end = w.arena + ARENA;
     m.map(w.arena, ARENA, mem::R | mem::W);

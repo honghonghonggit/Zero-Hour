@@ -1,0 +1,33 @@
+# 공개된 .NET 창 프로그램. SourceForge portableapps의 꾸러미 가운데 12MB가 안 되는 243개와, 이름을 짐작해 찾은 프로젝트 꾸러미 67개를 모두 열어 .NET 창 프로그램이 든 것을 전부 넣었다.
+# 돌려 보고 고른 것이 아니다. 차례는 이름의 해시로 섞었고 앞의 셋 중 둘이 보면서 고치는 것, 나머지가 안 본 문제다.
+# 이름 <탭> 폴더 <탭> exe <탭> SourceForge 프로젝트 <탭> 파일 <탭> 크기 <탭> exe의 SHA-256
+LANMessenger	sf_lanmessenger	LANMessenger.exe	lanmessenger	/lanmessenger/lanmessenger-1.5.2.4/LANMessenger-1.5.2.4.zip	44235	8a575fcb9704765e452b6c13a6db04049e3687c542297b8317a9a3fc7b9e3c06
+ZScreen	sf_zscreen	ZScreen.exe	zscreen	/Archive/ZScreen 2.25.1.1/ZScreen-2.25.1.1-bin.zip	1623340	238e93f5f0f32d64bb967653d85f014e0f0b3cb23fb4f2e283f4cc08c17a70fd
+ImageResizer	sf_imageresizer	ImageResizer.exe	imageresizer	/imageresizer/Image Resizer v3.0/ImageResizer_v3.0.zip	26135	f8c8f0d0d4721417606845f916454ced060816df1af7fc8b007be32da81afc2b
+WallpaperChanger	sf_wallpaperchanger	WallpaperChanger.exe	wallpaperchanger	/Beta/Release.7z	204143	f8b581939d810a28a38855914c37f3a36eab3ce5313a58947c77fdf78b231251
+iCodeGeneratorGui	sf_codegenerator/iCodegenerator21	iCodeGeneratorGui.exe	codegenerator	/iCodegenerator2/iCodegenerator21.zip	1235593	639001e0ab2ceda7a3495f492321ed7c54a07a88ea92b0ae4804b99aa0c6485c
+fileSyncUI	sf_filesync/fileSyncUI/bin/Debug	fileSyncUI.exe	filesync	/OldFiles/fileSync_PreAlpha_v0.9.0.0.zip	144910	9b4669769ea5657f184e15699605cf1030eafd2c39c5e20e1011823bfd20080f
+BlockGame_Player	sf_blockgame/Installer/Game	BlockGame_Player.exe	blockgame	/BlockGame v0.1 Bug Patch.zip	101318	088760954bce80fa8bf101d6ae9d178b21ac82bebec6e49b4313c5bac8427c10
+BlockGame_Creator	sf_blockgame/Installer/Game	BlockGame_Creator.exe	blockgame	/BlockGame v0.1 Bug Patch.zip	101318	b302eaece7cb6810ca6549964e5ad59dafdd6d7e8e2855246bffee75642c7197
+Eraser	Eraser_Dot_Net_Portable/App/EraserDotNet	Eraser.exe	portableapps	/Eraser Dot Net Portable/EraserDotNetPortable_6.2.0.2996.paf.exe	11116752	ea872ef831236bf57e4b80163119b7fd4075d403b5ec79445965f1d3ea8d52ac
+NetronLightUI	sf_netron/LightUI/bin/Debug	NetronLightUI.exe	netron	/Graph Control and applications/Netron Light/NetronLight.zip	243626	90bb73827917de527aa49ef0e518bc745ca88c41ec95c474d509cf279027c62e
+PNotes.NET	PNotes.NET_Portable/App/PNotes.Net	PNotes.NET.exe	portableapps	/PNotes.NET Portable/PNotesDotNetPortable_3.8.2.paf.exe	6249032	daed7c993927e27d37259eb038b3b8f174a51083a309e983aceac6bfdded6edc
+Grabbie	sf_screengrab	Grabbie.exe	screengrab	/Grabbie 2.0/Grabbie.Portable-2.0-GA-AmyPond.zip	499313	b82d7c405a99a43fdd7648134207a2cc552f96d9ebceae96b9eb7ec937239bff
+FileRenamer	sf_filerenamer	FileRenamer.exe	filerenamer	/filerenamer/File renamer v0.9/FileRenamer_v0.9.zip	16519	720548aa4ca7fb29ba69e0b9eff6b1af20497b8f68dafa0e066b3a061dbfef1e
+EggTimer	sf_eggtimer/bin/Release	EggTimer.exe	eggtimer	/eggtimer/1.1/EggTimer-1.1.zip	47723	e4663af4282d325fd9a68348f3b4f62bdc92c5947bf08ee3fd0e5985494e4e1b
+MeGUI	sf_megui	MeGUI.exe	megui	/megui-stable/0.3.5/MeGUI_0.3.5_x86_WithoutInstaller_OnlinePackage.zip	687056	f2f1592cdf1fa4312e27fce5b6ef0eae749387a056393ad6a3c5f8a07b46cb33
+SharpEdit	sf_sharpedit	SharpEdit.exe	sharpedit	/SharpEdit/SharpEdit 0.0.4.8/SharpEdit_0.0.4.8.zip	213288	ccd6d91f799f70275aafb1158060fd5452571ada52218c057d5aa63ff3fdd26c
+LyricsFinder	sf_lyricsfinder/Programming/Lyrics Finder/LyricsFinderProgram	LyricsFinder.exe	lyricsfinder	/lyricsfinder/Lyrics Finder v.3/LyricsFinderProgramv3.zip	127506	41e50a10bdc219b13252be73c869cb899cb71c2aded08a349614b629bf09d70d
+Regulator	sf_regulator/The Regulator 2.0	Regulator.exe	regulator	/The Regulator/Regulator2.0 Binaries Only/Regulator20Bin.zip	3359555	ded4c827682dafbe339e574de000b02cc3d67309bcd5cfb6f0f22c6fc5422ecd
+IdSharpHarness	sf_idsharp/harness/bin/csharp	IdSharpHarness.exe	idsharp	/IdSharp/IdSharp 0.0.0.2/idsharp.0.0.0.2.zip	1204498	dee91d6afa6e4a8bf023991ea457888d76fec872969537702f22a10b90409d20
+# 안 본 문제
+KeePass	KeePass_Pro_Portable/App/KeePassPro	KeePass.exe	portableapps	/KeePass Pro Portable/KeePassProPortable_2.62.paf.exe	5255768	afb89b74ae1b8519f483d600095f4df8d86628178af6acdc5f2b23888c89c3f3
+gMKVExtractGUI	gMKVExtractGUI_Portable/App/gMKVExtractGUI	gMKVExtractGUI.exe	portableapps	/gMKVExtractGUI Portable/gMKVExtractGUIPortable_2.12.0_English.paf.exe	832456	5cdf0185deff7d0480ecd750982a8df3e2af56221ef0b35621f16a2288399b9f
+ZedGraph.Demo	sf_zedgraph/zedGraph_demo_5.1.2	ZedGraph.Demo.exe	zedgraph	/zedgraph interactive demo/5.1.2 + 4.6.2/zedGraph_demo_5.1.2.zip	439397	e47331e4a6522a391a6627d2be3ceacc522f22ff11edccd755e90f77bd37a13d
+HashCalculator	sf_hashcalculator	HashCalculator.exe	hashcalculator	/Hash Calculator/1.2.2/HashCalculator_1.2.2.zip	30033	b91a0d7c43a51150d10599c759b69e4dbe76995343543de42ec1ca4439a3f110
+BlueNote	sf_bluenote/BlueNote_1_1_5/BlueNote	BlueNote.exe	bluenote	/BlueNote 1.1.5/BlueNote_1_1_5.zip	2472506	80b0321737ca36a3bd62c1ff86f110a1919ea1f885a0dae899e3d5d54a4be124
+CheckSumTool	sf_checksumtool/CheckSumTool-0.7.0	CheckSumTool.exe	checksumtool	/Alpha-Releases/0.7.0/CheckSumTool-0.7.0.zip	353401	a3c99a99aaddc2288da4a8a0b818c5aa483dfa5b7d3523e3898a7f25b51faea5
+RegExTester	sf_regextester	RegExTester.exe	regextester	/RegExTester Binaries/3.2.0.0/RegExTester_3.2.0.0_bin.zip	27603	f9a02dd78af892de11dadfd39cd569f50983ba8fe2905f6cdba4a4760c3338d3
+Termie	sf_termie	Termie.exe	termie	/termie/1.0/Termie-1.0-Binary.zip	54056	5c4a461fe296107616c179e32fd73c96334e9c220575352700a6e438a951b050
+QueryCommander	sf_querycommander/QueryCommander_4_0_0_0/bin/Debug	QueryCommander.exe	querycommander	/OldFiles/QueryCommander_4_0_0_0.zip	6021120	9ee4bc9a32282918d61cc72e9cb4037b0b6eccae9f59e4b23f914aa9a1966fc9
+nunit	sf_nunit/NUnit-2.6.1/bin	nunit.exe	nunit	/NUnit Version 2/V2.6.1/NUnit-2.6.1.zip	3478603	5a5a6765340456d396f73e8be783dab6e8a9e6f544a8da4987c4a4ea44562cb6

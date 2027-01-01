@@ -202,7 +202,7 @@ icalls! { r, a, m, o;
         Ok(0)
     },
     Rt_Main => {
-        let Some(e) = r.entry_point()? else { return Err("프로그램의 시작 메서드".to_string().into()) };
+        let Some(e) = r.entry_point(1)? else { return Err("프로그램의 시작 메서드".to_string().into()) };
         let me = r.clr.w.methods[e as usize].clone();
         r.ready(me.ty)?;
         r.st(r.fp + o.a, 0, 4)?;
@@ -629,7 +629,7 @@ icalls! { r, a, m, o;
         let s = r.asm(a[0])?.path.clone();
         r.text(&s).map(|v| v as u64)
     },
-    Look_Entry => Ok(r.entry_point()?.unwrap_or(0) as u64),
+    Look_Entry => Ok(r.entry_point(a[0])?.unwrap_or(0) as u64),
     Look_Caller => Ok(r.walk()?.get(a[0] as usize).copied().unwrap_or(0) as u64),
     Look_Load => {
         let path = r.read_text(a[1] as u32)?;
@@ -638,8 +638,11 @@ icalls! { r, a, m, o;
         let b = Rc::new(r.m.read_bytes(a[0] as u32 + ITEMS, n)?);
         match attach(r.m, r.k, b, &path, None) {
             Ok(x) => {
-                r.clr.types().asms.push(Rc::new(x));
-                Ok(r.clr.w.asms.len() as u64 - 1)
+                let w = r.clr.types();
+                w.asms.push(Rc::new(x));
+                let i = w.asms.len() - 1;
+                super::beside(r.m, r.k, w, i);
+                Ok(i as u64)
             }
             Err(_) => Ok(u32::MAX as u64),
         }
@@ -934,14 +937,14 @@ impl<T: Trace> Run<'_, T> {
     fn asm(&self, i: u64) -> Go<Rc<Asm>> {
         self.clr.w.asms.get(i as u32 as usize).cloned().ok_or_else(|| "없는 어셈블리".to_string().into())
     }
-    fn entry_point(&mut self) -> Go<Option<Mid>> {
-        let x = self.asm(1)?;
+    fn entry_point(&mut self, asm: u64) -> Go<Option<Mid>> {
+        let x = self.asm(asm)?;
         if x.m.entry >> 24 != METHOD as u32 {
             return Ok(None);
         }
         let row = x.m.entry & 0xff_ffff;
         let w = self.clr.types();
-        let t = w.def(1, x.m.owner(5, row), &[])?;
+        let t = w.def(asm as u32 as _, x.m.owner(5, row), &[])?;
         Ok(Some(w.method(t, row, &[])?))
     }
     /// 형을 쓸 수 있게 한다: 모양을 정하고 정적 생성자를 부른다.

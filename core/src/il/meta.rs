@@ -421,7 +421,8 @@ impl Meta {
             let fat = k & 0x40 != 0;
             let size = if fat { rd(&self.b, p, 4).ok()? as usize >> 8 } else { rd(&self.b, p + 1, 1).ok()? as usize };
             if k & 1 != 0 {
-                for i in 0..(size - 4) / if fat { 24 } else { 12 } {
+                // 옛 비주얼 베이직 컴파일러는 크기에 머리 4바이트를 빼고 적는다. 진짜 .NET처럼 나눈 몫만 본다
+                for i in 0..size / if fat { 24 } else { 12 } {
                     let q = p + 4 + i * if fat { 24 } else { 12 };
                     let w: Vec<u32> = if fat { (0..6).map(|j| rd(&self.b, q + 4 * j, 4).unwrap_or(0)).collect() } else { [(0, 2), (2, 2), (4, 1), (5, 2), (7, 1), (8, 4)].map(|(o, n)| rd(&self.b, q + o, n).unwrap_or(0)).to_vec() };
                     clauses.push(Clause { kind: w[0], from: w[1], to: w[1] + w[2], at: w[3], end: w[3] + w[4], token: w[5] });

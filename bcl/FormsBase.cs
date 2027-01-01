@@ -57,13 +57,20 @@ namespace System.Windows.Forms {
         public virtual void CreateHandle(CreateParams cp) {
             if (_h != IntPtr.Zero) throw new InvalidOperationException("Window handle already exists."); KeyValuePair<string, IntPtr> k = Class(cp.ClassName, cp.ClassStyle); NativeWindow was = _making; _making = this; _old = k.Value; Thread = Win.GetCurrentThreadId(); IntPtr h; int err; try { h = Win.CreateWindowExW(cp.ExStyle, k.Key, cp.Caption, cp.Style, cp.X, cp.Y, cp.Width, cp.Height, cp.Parent, IntPtr.Zero, Win.GetModuleHandleW(null), IntPtr.Zero); err = Marshal.GetLastWin32Error(); } finally { _making = was; } if (h == IntPtr.Zero) throw new Win32Exception(err, "Error creating window handle.");
         }
-        void Bind(IntPtr h) { _h = h; lock (All) All[h] = this; OnHandleChange(); } void Unbind() { lock (All) All.Remove(_h); _h = IntPtr.Zero; OnHandleChange(); }
-        public void AssignHandle(IntPtr handle) { if (_h != IntPtr.Zero) throw new InvalidOperationException("Window handle already exists."); _old = Win.GetLong(handle, -4); Win.SetLong(handle, -4, HookPtr); Bind(handle); } public virtual void ReleaseHandle() { if (_h == IntPtr.Zero) return; if (_old != IntPtr.Zero && Win.IsWindow(_h)) Win.SetLong(_h, -4, _old); Unbind(); } public virtual void DestroyHandle() { if (_h != IntPtr.Zero) Win.DestroyWindow(_h); if (_h != IntPtr.Zero) Unbind(); }
-        protected virtual void OnHandleChange() { } protected virtual void OnThreadException(Exception e) { } protected virtual void WndProc(ref Message m) { DefWndProc(ref m); } public void DefWndProc(ref Message m) { m.Result = _old != IntPtr.Zero ? Win.CallWindowProcW(_old, m.HWnd, m.Msg, m.WParam, m.LParam) : Win.DefWindowProcW(m.HWnd, m.Msg, m.WParam, m.LParam); } ~NativeWindow() { }
+        // 한 창에 여럿이 겹쳐 붙을 수 있다(MDI 바탕에 남의 NativeWindow를 붙이는 도킹 부품). 나중에 붙은 것이 먼저 받고, 처리하지 않은 것은 _below로 내려간다
+        NativeWindow _below; internal NativeWindow Below { get { return _below; } }
+        void Bind(IntPtr h) { _h = h; lock (All) { NativeWindow b; _below = All.TryGetValue(h, out b) && b != this ? b : null; All[h] = this; } OnHandleChange(); }
+        void Unbind() { lock (All) { NativeWindow t; if (All.TryGetValue(_h, out t)) { if (t == this) { if (_below != null) All[_h] = _below; else All.Remove(_h); } else { while (t != null && t._below != this) t = t._below; if (t != null) { t._below = _below; t._old = _old; } } } _below = null; } _h = IntPtr.Zero; OnHandleChange(); }
+        public void AssignHandle(IntPtr handle) { if (_h != IntPtr.Zero) throw new InvalidOperationException("Window handle already exists."); _old = Win.GetLong(handle, -4); Win.SetLong(handle, -4, HookPtr); Bind(handle); } public virtual void ReleaseHandle() { if (_h == IntPtr.Zero) return; if (_old != IntPtr.Zero && _old != HookPtr && _below == null && FromHandle(_h) == this && Win.IsWindow(_h)) Win.SetLong(_h, -4, _old); Unbind(); } public virtual void DestroyHandle() { if (_h != IntPtr.Zero) Win.DestroyWindow(_h); if (_h != IntPtr.Zero) Unbind(); }
+        protected virtual void OnHandleChange() { } protected virtual void OnThreadException(Exception e) { } protected virtual void WndProc(ref Message m) { DefWndProc(ref m); } public void DefWndProc(ref Message m) { if (_below != null) { _below.Take(ref m); return; } m.Result = _old != IntPtr.Zero ? Win.CallWindowProcW(_old, m.HWnd, m.Msg, m.WParam, m.LParam) : Win.DefWindowProcW(m.HWnd, m.Msg, m.WParam, m.LParam); } ~NativeWindow() { }
+        void Take(ref Message m) {
+            IntPtr h = m.HWnd;
+            // 예외가 윈도우의 창 함수를 거슬러 올라가지 못하게 여기서 받는다. 잡지 않기로 한 프로그램이면 그대로 둔다
+            try { WndProc(ref m); } catch (Exception e) when (Application.Catches && !(e is ThreadAbortException)) { OnThreadException(e); } finally { if (m.Msg == 0x82 && _h == h) Unbind(); }
+        }
         static IntPtr Proc(IntPtr h, int msg, IntPtr w, IntPtr l) {
             NativeWindow n = FromHandle(h); if (n == null) { n = _making; if (n == null) return Win.DefWindowProcW(h, msg, w, l); _making = null; n.Bind(h); } Message m = Message.Create(h, msg, w, l);
-            // 예외가 윈도우의 창 함수를 거슬러 올라가지 못하게 여기서 받는다. 잡지 않기로 한 프로그램이면 그대로 둔다
-            try { n.WndProc(ref m); } catch (Exception e) when (Application.Catches && !(e is ThreadAbortException)) { n.OnThreadException(e); } finally { if (msg == 0x82 && n._h == h) n.Unbind(); } return m.Result;
+            n.Take(ref m); return m.Result;
         }
     }
 

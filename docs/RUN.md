@@ -42,6 +42,8 @@ score/clr.sh            # .NET만 채점. all.sh에도 들어 있다
 python3 -I score/clr/apps/fetch.py /tmp/net2          # 공개 .NET 프로그램 받기
 python3 -I score/clr/apps/run.py /tmp/net2            # 공개 프로그램 채점. --save clr-apps로 결과를 적는다
 python3 -I score/clr/apps/run.py /tmp/net2 --held     # 보지 않는 묶음. 합계만 나온다
+python3 -I score/clr/gui/fetch.py /tmp/netgui/x       # 공개 .NET 창 프로그램 받기
+NETGUI_OUT=/tmp/netgui/o python3 -I score/clr/gui/run.py /tmp/netgui/x   # 창 프로그램 채점. --held와 --save는 위와 같다
 python3 score/clr/run.py text file   # 이름을 골라 돌리기
 python3 scripts/unicode.py           # 글자 표(core/assets/unicode.bin, normal.bin) 다시 만들기
 ```

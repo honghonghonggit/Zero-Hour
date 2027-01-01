@@ -134,10 +134,14 @@ static u32 STD static_proc(u32 h, u32 m, u32 a, u32 b) {
 // ---- 스크롤 막대: extra 0 Scroll ----
 
 static u32 STD scroll_proc(u32 h, u32 m, u32 a, u32 b);
-Scroll *ctl_scroll(Wnd *w) { if (w->cls->proc != (u32)scroll_proc && !same(w->cls->name, L"ScrollBar")) return NULL; if (!DWL(w, 0)) { Scroll *s = alloc(sizeof *s); s->max = 100; DWL(w, 0) = (u32)s; } return (Scroll *)DWL(w, 0); }
+// 스크롤 막대를 본떠 제 이름과 제 창 함수로 등록한 것(.NET의 WindowsForms10.SCROLLBAR…)은 이름으로는 모른다. 우리 창 함수까지 온 적이 있는 분류를 기억한다
+static void *sb_kin[32]; static int sb_nkin;
+static int sb_like(Wnd *w) { for (int i = 0; i < sb_nkin; i++) if (sb_kin[i] == (void *)w->cls) return 1; return 0; }
+Scroll *ctl_scroll(Wnd *w) { if (w->cls->proc != (u32)scroll_proc && !same(w->cls->name, L"ScrollBar") && !sb_like(w)) return NULL; if (!DWL(w, 0)) { Scroll *s = alloc(sizeof *s); s->max = 100; DWL(w, 0) = (u32)s; } return (Scroll *)DWL(w, 0); }
 static u32 STD scroll_proc(u32 h, u32 m, u32 a, u32 b) {
   Wnd *w = W(h); if (!w) return 0;
-  Scroll *s = ctl_scroll(w); int vert = w->style & 1;
+  if (!ctl_scroll(w) && sb_nkin < 32) sb_kin[sb_nkin++] = (void *)w->cls;
+  Scroll *s = ctl_scroll(w); if (!s) return DefWindowProcW(h, m, a, b); int vert = w->style & 1;
   switch (m) {
     case 0x82: release(s); DWL(w, 0) = 0; break;
     case 0x87: return 1;

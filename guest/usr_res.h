@@ -180,7 +180,17 @@ static u32 load_dib(const u32 *d, const void *bits, u32 f, int cx, int cy) {
   if (r && (cx && cx != w || cy && cy != (int)ah)) r = CopyImage(r, 0, cx, cy, 8);
   return r;
 }
+// 윈도우가 갖고 있는 그림(OBM_*): 메뉴의 체크와 화살표는 흑백, 나머지는 단추 모양
+static u32 stock_bitmap(u32 id) {
+  int dir = id == 32753 ? 0 : id == 32752 || id == 32738 ? 1 : id == 32750 ? 2 : id == 32751 || id == 32739 ? 3 : -1, mono = id == 32760 || id == 32739 || id == 32738;
+  int cap = id == 32754 ? 0 : id == 32749 ? 1 : id == 32748 ? 2 : id == 32747 ? 3 : -1; if (dir < 0 && cap < 0 && !mono) return 0;
+  int z = mono ? 15 : 17; u32 scr = GetDC(0), bm = mono ? CreateBitmap(z, z, 1, 1, NULL) : CreateCompatibleBitmap(scr, z, z), dc = CreateCompatibleDC(scr), o = SelectObject(dc, bm); ReleaseDC(0, scr);
+  Rect r = {0, 0, z, z}; u32 w = CreateSolidBrush(0xffffff); FillRect(dc, &r, w); DeleteObject(w);
+  if (id == 32760) check_mark(dc, r, 0); else if (mono) arrow(dc, r, dir, 0, 4); else DrawFrameControl(dc, &r, dir >= 0 ? 3 : 1, dir >= 0 ? dir : cap);
+  SelectObject(dc, o); DeleteDC(dc); return bm;
+}
 u32 API LoadImageW(u32 inst, const wch *n, u32 type, int cx, int cy, u32 f) {
+  if (!inst && !type && (uptr)n >= 32734 && (uptr)n < 32768 && !(f & 0x10)) return stock_bitmap((u32)(uptr)n);
   if (f & 0x40) { if (!cx && type) cx = 32; if (!cy && type) cy = 32; }
   if (f & 0x10) {
     u32 k, r = 0; u8 *p = read_file(n, &k); if (!p) return 0;

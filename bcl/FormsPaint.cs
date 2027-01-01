@@ -49,12 +49,12 @@ namespace System.Windows.Forms {
 
     public abstract partial class ButtonBase {
         // 그림도 색도 없는 보통 단추는 가짜 PC의 단추가 그린다. 그 밖에는 여기서 그린다
-        bool Own { get { return Kind == 0 || (Kind & 0x1000) != 0 ? _img != null || _f == FlatStyle.Flat || _f == FlatStyle.Popup || BackgroundImage != null || !RawBack.IsEmpty || !RawFore.IsEmpty : false; } } bool Down { get { return ((int)Win.SendMessageW(Handle, 0xF2, IntPtr.Zero, IntPtr.Zero) & 4) != 0; } } internal virtual bool Lit { get { return false; } }
+        bool Own { get { return Kind == 0 || (Kind & 0x1000) != 0 ? Mine != null || _f == FlatStyle.Flat || _f == FlatStyle.Popup || BackgroundImage != null || !RawBack.IsEmpty || !RawFore.IsEmpty : false; } } bool Down { get { return ((int)Win.SendMessageW(Handle, 0xF2, IntPtr.Zero, IntPtr.Zero) & 4) != 0; } } internal virtual bool Lit { get { return false; } }
         protected override void OnPaint(PaintEventArgs pevent) {
-            Graphics g = pevent.Graphics; if (Own) Face(g); else { IntPtr dc = g.GetHdc(); try { Message m = Message.Create(Handle, 0x318, dc, (IntPtr)4); DefWndProc(ref m); } finally { g.ReleaseHdc(); } if (_img != null) { Rectangle r = ClientRectangle; Pic(g, Draws.Place(new Rectangle(r.X + 17, r.Y, r.Width - 17, r.Height), _img.Size, _ia)); } }
+            Graphics g = pevent.Graphics; if (Own) Face(g); else { IntPtr dc = g.GetHdc(); try { Message m = Message.Create(Handle, 0x318, dc, (IntPtr)4); DefWndProc(ref m); } finally { g.ReleaseHdc(); } if (Mine != null) { Rectangle r = ClientRectangle; Pic(g, Draws.Place(new Rectangle(r.X + 17, r.Y, r.Width - 17, r.Height), Mine.Size, _ia)); } }
             base.OnPaint(pevent);
         }
-        void Pic(Graphics g, Rectangle r) { if (Enabled) g.DrawImage(_img, r); else Draws.Gray(g, _img, r); }
+        void Pic(Graphics g, Rectangle r) { if (Enabled) g.DrawImage(Mine, r); else Draws.Gray(g, Mine, r); }
         void Face(Graphics g) {
             Rectangle r = ClientRectangle; bool down = Down, hot = Enabled && (down || r.Contains(PointToClient(MousePosition))), flat = _f == FlatStyle.Flat || _f == FlatStyle.Popup && !hot; Color b = !flat && RawBack.IsEmpty ? Color.White : BackColor; SmoothingMode sm = g.SmoothingMode; if (Parent != null) Through(g, r); FlatButtonAppearance fa = FlatAppearance;
             if (flat) {
@@ -63,7 +63,7 @@ namespace System.Windows.Forms {
             if (BackgroundImage != null) Draws.Back(g, BackgroundImage, BackgroundImageLayout, r);
             int e = flat ? _f == FlatStyle.Flat ? fa.BorderSize : 1 : 1; if (flat) { Color c = fa.BorderColor.IsEmpty ? _f == FlatStyle.Flat ? ForeColor : SystemColors.ControlDark : fa.BorderColor; using (Pen p = new Pen(c)) for (int i = 0; i < e && r.Width - 2 * i > 1 && r.Height - 2 * i > 1; i++) g.DrawRectangle(p, i, i, r.Width - 1 - 2 * i, r.Height - 1 - 2 * i); } else { g.SmoothingMode = SmoothingMode.AntiAlias; using (GraphicsPath p = Draws.Round(r, 8)) using (Pen k = new Pen(_def ? SystemColors.Highlight : Shade(b, 0.7f))) g.DrawPath(k, p); g.SmoothingMode = sm; }
             Rectangle q = Rectangle.Inflate(r, -e - 2, -e - 2); q = new Rectangle(q.X + Padding.Left, q.Y + Padding.Top, q.Width - Padding.Horizontal, q.Height - Padding.Vertical); if (down && !flat) q.Offset(1, 1); Rectangle t = q;
-            if (_img != null) { Size s = _img.Size, w = Text.Length == 0 ? Size.Empty : TextRenderer.MeasureText(_mn ? Strip(Text) : Text, Font); Rectangle at = Draws.Place(q, s, _ia); if (_tir != TextImageRelation.Overlay && Text.Length != 0) Beside(q, s, w, ref at, ref t); Pic(g, at); }
+            if (Mine != null) { Size s = Mine.Size, w = Text.Length == 0 ? Size.Empty : TextRenderer.MeasureText(_mn ? Strip(Text) : Text, Font); Rectangle at = Draws.Place(q, s, _ia); if (_tir != TextImageRelation.Overlay && Text.Length != 0) Beside(q, s, w, ref at, ref t); Pic(g, at); }
             TextFormatFlags f = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl; int v = (int)_ta; if ((v & 0x222) != 0) f |= TextFormatFlags.HorizontalCenter; else if ((v & 0x444) != 0) f |= TextFormatFlags.Right; if (!_mn) f |= TextFormatFlags.NoPrefix; else if (!ShowKeyboardCues) f |= TextFormatFlags.HidePrefix; if (_ell) f |= TextFormatFlags.EndEllipsis;
             if (Text.Length != 0) { int h = TextRenderer.MeasureText(Text, Font, t.Size, f).Height; if ((v & 0x70) != 0) t.Y += Math.Max(0, (t.Height - h) / 2); else if ((v & 0x700) != 0) t.Y += Math.Max(0, t.Height - h); t.Height = Math.Max(h, 1); TextRenderer.DrawText(g, Text, Font, t, Enabled ? ForeColor : SystemColors.GrayText, f); }
             if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(r, -e - 2, -e - 2));

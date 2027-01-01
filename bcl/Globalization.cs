@@ -310,7 +310,7 @@ namespace System.Globalization {
         public override int GetHashCode() { int h = 0; foreach (byte b in _k) h = h * 31 + b; return h; }
         public override string ToString() { return "SortKey - 1033, None, " + _s; }
     }
-    public class StringInfo {
+    [Serializable] public class StringInfo {
         string _s;
         public StringInfo(string value) { _s = value; }
         public string String { get { return _s; } set { _s = value; } }
@@ -332,7 +332,7 @@ namespace System.Globalization {
         public string SubstringByTextElements(int i) { return _s.Substring(ParseCombiningCharacters(_s)[i]); }
         public static TextElementEnumerator GetTextElementEnumerator(string s) { return new TextElementEnumerator(s, ParseCombiningCharacters(s)); }
     }
-    public class TextElementEnumerator : IEnumerator { string _s; int[] _at; int _i = -1; internal TextElementEnumerator(string s, int[] at) { _s = s; _at = at; } public bool MoveNext() { return ++_i < _at.Length; } public object Current { get { return GetTextElement(); } } public int ElementIndex { get { return _at[_i]; } } public string GetTextElement() { return _s.Substring(_at[_i], (_i + 1 < _at.Length ? _at[_i + 1] : _s.Length) - _at[_i]); } public void Reset() { _i = -1; } }
+    [Serializable] public class TextElementEnumerator : IEnumerator { string _s; int[] _at; int _i = -1; internal TextElementEnumerator(string s, int[] at) { _s = s; _at = at; } public bool MoveNext() { return ++_i < _at.Length; } public object Current { get { return GetTextElement(); } } public int ElementIndex { get { return _at[_i]; } } public string GetTextElement() { return _s.Substring(_at[_i], (_i + 1 < _at.Length ? _at[_i + 1] : _s.Length) - _at[_i]); } public void Reset() { _i = -1; } }
     [Serializable] public abstract class Calendar : ICloneable {
         public const int CurrentEra = 0;
         public virtual DateTime MinSupportedDateTime { get { return DateTime.MinValue; } }

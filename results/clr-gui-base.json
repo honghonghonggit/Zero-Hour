@@ -1,0 +1,194 @@
+{
+ "LANMessenger": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'LANMessenger, Version=1.5.2.4, Culture=neutra\r"
+  ]
+ },
+ "ZScreen": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'ZScreen, Version=2.25.0.943, Culture=neutral,\r"
+  ]
+ },
+ "ImageResizer": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'ImageResizer, Version=3.0.0.0, Culture=neutra\r"
+  ]
+ },
+ "WallpaperChanger": {
+  "떴다": false,
+  "mono 줄": 3,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "[알림창] Warning | You Need Microsoft .NET Framework 3.5 in order to run this program. Want to download .Net Framework 3.5?",
+   "@died MissingMethodException Entry point not found in assembly 'WallpaperChanger, Version=1.1.6265.36627, Cul\r"
+  ]
+ },
+ "iCodeGeneratorGui": {
+  "떴다": false,
+  "mono 줄": 33,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'iCodeGeneratorGui, Version=1.0.5138.25315, Cu\r"
+  ]
+ },
+ "fileSyncUI": {
+  "떴다": true,
+  "mono 줄": 17,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'fileSyncUI, Version=0.9.0.0, Culture=neutral,\r"
+  ]
+ },
+ "BlockGame_Player": {
+  "떴다": true,
+  "mono 줄": 8,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'BlockGame_Player, Version=1.0.0.0, Culture=ne\r"
+  ]
+ },
+ "BlockGame_Creator": {
+  "떴다": true,
+  "mono 줄": 10,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'BlockGame_Creator, Version=1.0.0.0, Culture=n\r"
+  ]
+ },
+ "Eraser": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'Eraser, Version=6.2.0.2996, Culture=neutral, \r"
+  ]
+ },
+ "NetronLightUI": {
+  "떴다": false,
+  "mono 줄": 16,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'NetronLightUI, Version=1.0.2203.13447, Cultur\r"
+  ]
+ },
+ "PNotes.NET": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'PNotes.NET, Version=3.8.2.32903, Culture=neut\r"
+  ]
+ },
+ "Grabbie": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'Grabbie, Version=2.0.0.0, Culture=neutral, Pu\r"
+  ]
+ },
+ "FileRenamer": {
+  "떴다": true,
+  "mono 줄": 110,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'FileRenamer, Version=0.9.0.0, Culture=neutral\r"
+  ]
+ },
+ "EggTimer": {
+  "떴다": true,
+  "mono 줄": 33,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'EggTimer, Version=1.0.0.0, Culture=neutral, P\r"
+  ]
+ },
+ "MeGUI": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "[알림창] Warning | MeGUI cannot find Avisynth on your system. Without this, it won't run properly. May I ask you to install it first ?",
+   "@died MissingMethodException Entry point not found in assembly 'MeGUI, Version=0.3.5.0, Culture=neutral, Publ\r"
+  ]
+ },
+ "SharpEdit": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'SharpEdit, Version=0.0.4.8, Culture=neutral, \r"
+  ]
+ },
+ "LyricsFinder": {
+  "떴다": false,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'LyricsFinder, Version=1.0.0.0, Culture=neutra\r"
+  ]
+ },
+ "Regulator": {
+  "떴다": true,
+  "mono 줄": 0,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'Regulator, Version=2.0.3.0, Culture=neutral, \r"
+  ]
+ },
+ "IdSharpHarness": {
+  "떴다": false,
+  "mono 줄": 395,
+  "가짜 PC 줄": 0,
+  "같은 줄": 0,
+  "완전히 같음": false,
+  "오류": [
+   "@died MissingMethodException Entry point not found in assembly 'IdSharpHarness, Version=0.0.0.2, Culture=neut\r"
+  ]
+ }
+}

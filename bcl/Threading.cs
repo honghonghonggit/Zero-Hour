@@ -304,7 +304,7 @@ namespace System.Threading {
         public override string ToString() { return Value.ToString(); }
     }
     public sealed class AsyncLocal<T> { public T Value { get { object v; ExecutionContext c = ExecutionContext.Now; return c != null && c._v.TryGetValue(this, out v) ? (T)v : default(T); } set { Dictionary<object, object> d = ExecutionContext.Now == null ? new Dictionary<object, object>() : new Dictionary<object, object>(ExecutionContext.Now._v); d[this] = value; ExecutionContext.Now = new ExecutionContext(d); } } }
-    public sealed class ExecutionContext : IDisposable {
+    [Serializable] public sealed class ExecutionContext : IDisposable {
         [ThreadStatic] internal static ExecutionContext Now;
         internal Dictionary<object, object> _v;
         internal ExecutionContext(Dictionary<object, object> v) { _v = v; }

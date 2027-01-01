@@ -495,6 +495,7 @@ namespace System.Diagnostics {
         [Conditional("TRACE")] public static void WriteLineIf(bool condition, string message) { if (condition) WriteLine(message); }
         [Conditional("TRACE")] public static void WriteLineIf(bool condition, object value) { if (condition) WriteLine(value); }
         [Conditional("TRACE")] public static void WriteLineIf(bool condition, string message, string category) { if (condition) WriteLine(message, category); }
+        [Conditional("TRACE")] public static void WriteLineIf(bool condition, object value, string category) { if (condition) WriteLine(value, category); }
         static void Event(TraceEventType t, string m, object[] a) { TraceEventCache c = new TraceEventCache(); string app = Path.GetFileName(Environment.GetCommandLineArgs()[0]); Each(l => { if (a == null) l.TraceEvent(c, app, t, 0, m); else l.TraceEvent(c, app, t, 0, m, a); }); }
         [Conditional("TRACE")] public static void TraceError(string message) { Event(TraceEventType.Error, message, null); }
         [Conditional("TRACE")] public static void TraceError(string format, params object[] args) { Event(TraceEventType.Error, format, args); }

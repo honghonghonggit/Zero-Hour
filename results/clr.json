@@ -179,6 +179,12 @@
   "exit": true,
   "pass": true
  },
+ "t_vb": {
+  "lines": 90,
+  "same": 90,
+  "exit": true,
+  "pass": true
+ },
  "t_wbar": {
   "lines": 36,
   "same": 36,
@@ -296,6 +302,18 @@
  "w_parts64": {
   "lines": 51,
   "same": 51,
+  "exit": true,
+  "pass": true
+ },
+ "w_mdi86": {
+  "lines": 30,
+  "same": 30,
+  "exit": true,
+  "pass": true
+ },
+ "w_mdi64": {
+  "lines": 30,
+  "same": 30,
   "exit": true,
   "pass": true
  }
