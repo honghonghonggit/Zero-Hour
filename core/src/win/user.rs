@@ -16,6 +16,8 @@ pub const USER32: &[Api] = apis! { "user32.dll";
         Ok(0)
     };
     ZhMs 0 |x| Ok(x.ms() as u32);
+    // 분석 중인지 확인한 것을 알리는 길(probe.rs): 번호, 물은 자리, 이름
+    ZhAsked 3 |_| Ok(0);
     ZhDesk 1 |x| { x.k.desk = x.a(0)?; Ok(0) };
     ZhFront 1 |x| { let (i, on) = (x.k.proc, x.a(0)? != 0); if on { x.k.raise(i, false) } else { x.k.lower(i) } Ok(0) };
     ZhShown 1 |x| { let a = x.a(0)?; let t = if a == 0 { String::new() } else { x.s::<true>(a)? }; x.event("창", &t, String::new()); Ok(0) };

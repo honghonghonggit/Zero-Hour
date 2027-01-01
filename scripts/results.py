@@ -162,5 +162,12 @@ def flips(rows): return [f"{n(rows, 'real')} / {n(rows, 'claimed')}", f"{n(rows,
 lock = {x["way"] for x in S if x["lock"]}
 table(["견본", "짚은 바이트를 뒤집자 달라진 쓰기", "짚지 않은 바이트를 뒤집자 달라진 쓰기"], [["잠그는 것", *flips([x for x in F if x["way"] in lock])], ["멀쩡한 것과 보내는 것", *flips([x for x in F if x["way"] not in lock])]])
 o += ["멀쩡한 것에서 어긋난 까닭은 둘이다. 뒤집어도 결과가 같은 값으로 뭉개지는 바이트(글자로 읽을 수 없는 값, 표에서 같은 밝기가 되는 점, 반올림)가 있고, 압축, 줄 나누기, 개수 세기는 값이 갈림길만 정하고 내용으로 옮겨지지 않는 바이트가 있다. 뒤의 것은 재료로 치지 않는다(DESIGN.md 4.18절). 견본은 만들면서 고치는 데에도 썼으므로 처음 보는 프로그램에서의 점수는 아니다.", ""]
+pb, real = load("probe.json"), load("probe-real.json")
+ok = lambda v: f"{sum(r['ok'] for r in v)} / {len(v)}"
+o += ["## 9. 분석 중인지 확인한 것 알아채기", "", "확인하는 방법 하나씩을 담은 작은 시험 프로그램(score/probe/)을 C는 32비트와 64비트, 최적화 두 가지로, C#은 32비트와 64비트로 만들어 돌렸다. 그 방법 하나만 정확히 적혀야 맞은 것이다. 보통 일(CPU의 재주 묻기, 짧게 여러 번 잠들기, 걸린 시간 재기)에서는 아무것도 적히지 않아야 한다. 시험은 만들면서 맞춘 것이라 처음 보는 방법의 점수가 아니다.", ""]
+table(["갈래", "확인하는 방법", "알아챈 것"], [[g, len({(r["lang"], r["way"]) for r in v}), ok(v)] for g in dict.fromkeys(r["want"][1] for r in pb if r["want"]) for v in [[r for r in pb if r["want"] and r["want"][1] == g]]] + [["보통 일(적히지 않아야 함)", len({(r["lang"], r["way"]) for r in pb if not r["want"]}), ok([r for r in pb if not r["want"]])]])
+o += ["공개된 멀쩡한 프로그램에도 돌려, 엉뚱하게 의심하는지 봤다. \"확인\"은 보통 프로그램이 좀처럼 하지 않는 것이고, \"흔한 확인\"은 메모리 크기나 사용자 이름처럼 누구나 묻는 것이라 화면에서 접어 둔다.", ""]
+table(["묶음", "프로그램", "확인이 적힌 것", "흔한 확인이 적힌 것"], [[r["set"], r["programs"], len({h[0] for h in r["hits"]}), r["usual"]] for r in real])
+o += ["확인이 적힌 것은 " + ", ".join(f"{a}({w})" for r in real for a, _, w in r["hits"]) + "이다. 짐작이 아니라 그 명령이나 함수가 프로그램 안에서 실제로 실행된 순간에 적은 것이다. 다만 숨으려는 것이 아니라 제 할 일(성능 재기, 쉬는 시간 알리기)이다. 그래서 화면은 확인했다는 것만으로 나쁜 프로그램이라고 말하지 않는다. 실제 악성코드로는 재지 않았다.", ""]
 o.pop()
 (R / "docs/RESULTS.md").write_text("\n".join(o) + "\n")

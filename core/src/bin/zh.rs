@@ -373,6 +373,12 @@ fn main() {
             break;
         }
     }
+    // ZH_PROBE에 파일 자리를 주면 분석 중인지 확인한 것을 그 뒤에 덧붙인다. 멀쩡한 프로그램 여럿을 한꺼번에 잴 때 쓴다(score/probe.py)
+    if let Ok(p) = std::env::var("ZH_PROBE") {
+        let l: String = m.events.iter().filter(|e| e.kind.ends_with("확인")).map(|e| format!("{}\t{}\t{}\t{}\n", a[2], e.kind, e.path, e.detail)).collect();
+        let l = format!("{}\t켬\t\t\n{l}", a[2]);
+        std::fs::OpenOptions::new().append(true).create(true).open(p).and_then(|mut f| std::io::Write::write_all(&mut f, l.as_bytes())).unwrap();
+    }
     let sec = t.elapsed().as_secs_f64();
     use std::io::Write;
     std::io::stdout().write_all(&m.k.out).unwrap();

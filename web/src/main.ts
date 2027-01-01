@@ -6,6 +6,7 @@ import { Core, get, type End, type Ev, type Proc, type Report, type State } from
 import { Clock, hhmmss, sec } from './clock';
 import { base, belongings, drawBmp, H, HOME, type Item, MARK, nice, W } from './files';
 import { ask, BUTTONS, josa, key, KINDS, op, verdict, weight } from './words';
+import { asks, type Ask, because, GROUPS } from './asked';
 import { Windows } from './windows';
 import { button, el, type Kid } from './dom';
 import { explain, procName, tree } from './procs';
@@ -61,7 +62,7 @@ let playing = false, speed = SPEED, last = 0, gliding = 0;
 let brisk = false; // 창을 쓰는 프로그램처럼 할 일이 있을 때는 힘껏, 없을 때는 제 속도로 돌린다
 let rested = 0; // 멈춰 선 진짜 시각
 let exeName = '', exeData = new Uint8Array();
-let view: 'pick' | 'log' | 'case' | 'what' | 'net' | 'tree' = 'pick';
+let view: 'pick' | 'log' | 'case' | 'what' | 'net' | 'tree' | 'ask' = 'pick';
 const guest = new Windows($('guest'), touch);
 let focus: { id: number; bad: boolean } | null = null;
 
@@ -317,6 +318,7 @@ function note(e: Ev) {
     if (view === 'log' && r.box) paint(r);
     return;
   }
+  if (e.kind === '흔한 확인') return; // 목록에는 있지만(wary) 한 일의 기록에 늘어놓으면 멀쩡한 프로그램이 수상해 보인다
   const n: Row = { proc: e.proc, ms: here.clock.toMs(e.n), last: e.ms, file: e.file, kind: e.kind, path: e.path, detail: e.detail, count: +io, wrote: +(e.kind === '쓰기'), first: e.i, box: null };
   here.rows.push(n);
   if (view === 'log') append(n);
@@ -324,7 +326,7 @@ function note(e: Ev) {
 function paint(r: Row) {
   const times = r.wrote || r.count, many = times > 1 ? `${times}번` : '';
   const what = r.kind === '암호' ? `윈도우의 암호 기능으로 ${r.detail === '풀기' ? '풀었어요' : '잠갔어요'}` : r.kind === '보냄' ? `${r.detail}${/바이트/.test(r.detail) ? '를' : ''} 보냈어요`.replace(')를', ')') : r.kind === '인터넷' ? r.detail : r.kind === '고쳐 쓰기' ? '읽고 그 위에 덮어썼어요' : r.kind === '막음' ? r.detail.replace(/막음$/, '막았어요') : KINDS[r.kind] ?? r.kind;
-  const who = r.kind === '풀림' ? (r.path ? base(r.path) : '메모리에 만든 코드') : r.kind === '알림창' || r.kind === '창' ? r.path || '제목 없는 창' : NET.includes(r.kind) || r.kind === '암호' || r.kind === '열쇠' ? r.path : r.kind === '예외' ? '프로그램 안의 오류' : r.kind === '시계' ? '컴퓨터 시계' : r.kind === '뒤지기' ? base(r.path.replace(/\\[^\\]*$/, '')) + ' 폴더' : r.path ? nice(r.path) : r.kind === '난수' ? '난수 ' + r.detail : r.detail;
+  const who = r.kind === '확인' ? r.detail.split('|')[0] : r.kind === '풀림' ? (r.path ? base(r.path) : '메모리에 만든 코드') : r.kind === '알림창' || r.kind === '창' ? r.path || '제목 없는 창' : NET.includes(r.kind) || r.kind === '암호' || r.kind === '열쇠' ? r.path : r.kind === '예외' ? '프로그램 안의 오류' : r.kind === '시계' ? '컴퓨터 시계' : r.kind === '뒤지기' ? base(r.path.replace(/\\[^\\]*$/, '')) + ' 폴더' : r.path ? nice(r.path) : r.kind === '난수' ? '난수 ' + r.detail : r.detail;
   r.box!.className = 'row ' + (r.kind === '고쳐 쓰기' ? 'hot' : ['난수', '시계', '열쇠', '암호'].includes(r.kind) ? 'born' : r.kind === '보냄' ? 'out' : r.kind === '풀림' ? 'open' : ['켜기', '끼어들기', '끄기'].includes(r.kind) ? 'run' : ['레지스트리', '배경화면', '지우기', '이름 바꾸기'].includes(r.kind) ? 'warm' : r.kind === '막음' ? 'safe' : '');
   r.box!.replaceChildren(el('time', '', sec(r.ms)), el('b', '', who, here.crew.length > 1 && el('i', '', procName(here.crew, r.proc))), el('span', '', what, many && el('em', '', many)));
 }
@@ -405,7 +407,9 @@ function head(again = false) {
     const made = here.events.some((e) => e.kind === '쓰기');
     kids.push(el('h2', 'ok', '망가진 파일이 없어요'), el('p', 'lead', made ? '파일을 쓰기는 했지만 원래 있던 사진과 문서는 그대로예요. 새로 생긴 파일을 누르면 어디서 온 내용인지 알려 드려요.' : here.events.length ? '원래 있던 사진과 문서는 그대로예요.' : '파일이나 설정을 건드린 적이 한 번도 없어요.'));
   }
+  const sly = asks(here.events).filter((a) => !a.common);
   if (!left) {
+    if (sly.length && !hurt.length && !gone.length && !lost.length && !altered()) kids.push(el('p', 'note', '다만 이 프로그램은 누가 들여다보고 있는지 확인했어요. 그 답을 보고 얌전한 척했을 수도 있어요.'));
     const more = el('div', 'more');
     if (net.length && !(gone.length && !hurt.length)) more.append(button('', '', outside));
     if (more.lastElementChild) more.lastElementChild.append(el('b', gone.length ? 'bad' : '', gone.length ? `${tally(gone)}의 내용도 밖으로 나갔어요` : '인터넷에 말을 걸었어요'), el('span', '', gone.length ? '어디로 무엇을 보냈는지 보기' : '파일 내용을 보낸 적은 없어요. 무슨 말을 했는지 보기'));
@@ -419,6 +423,11 @@ function head(again = false) {
       const b = button('', '', () => unwrap(open));
       b.append(el('b', '', open.path ? '압축해 둔 코드를 풀고 시작했어요' : '메모리에 코드를 만들어 실행했어요'), el('span', '', open.path ? '풀리는 순간에 무엇이 드러났는지 보기' : '무슨 코드인지 보기'));
       more.prepend(b);
+    }
+    if (sly.length) {
+      const b = button('', '', wary);
+      b.append(el('b', 'bad', `분석 중인지 ${sly.length}가지로 확인했어요`), el('span', '', `${[...new Set(sly.map((a) => a.group))].join(', ')}. 무엇을 물었는지 보기`));
+      more.append(b);
     }
     if (more.childElementCount) kids.push(more);
     const lack = lacks(here.events);
@@ -652,6 +661,28 @@ function family() {
       return b;
     })),
     el('p', 'note', '하나를 누르면 그 프로그램이 켜진 순간으로 가요.'),
+  );
+  $('panel').scrollTop = 0;
+  show();
+}
+
+// ---- 분석 중인지 확인한 것 ----
+
+function wary() {
+  view = 'ask'; focus = null;
+  const all = asks(here.events), sure = all.filter((a) => !a.common), usual = all.filter((a) => a.common);
+  const line = (a: Ask) => {
+    const b = button('', 'said', () => glide(here.clock.toMs(a.e.n) + 0.01));
+    b.append(el('time', '', sec(here.clock.toMs(a.e.n))), el('span', '', el('b', '', a.what), because(a) && el('small', '', because(a))));
+    return b;
+  };
+  $('panel').replaceChildren(
+    button('← 전체 기록', 'link', () => { log(); show(); }),
+    el('h2', 'bad', `분석 중인지 ${sure.length}가지로 확인했어요`),
+    el('p', 'lead', '숨는 프로그램은 누가 들여다보는 것 같으면 얌전한 척해요. 확인했다는 것만으로 나쁜 프로그램이라고 할 수는 없지만, 아무 일도 안 했다면 숨은 것일 수 있어요.'),
+    ...GROUPS.filter(([g]) => sure.some((a) => a.group === g)).map(([g, why]) => el('div', 'drop-to ask', el('header', '', el('i', 'eye'), el('b', '', g), el('span', '', why)), ...sure.filter((a) => a.group === g).map(line))),
+    usual.length ? el('details', 'usual', el('summary', '', `멀쩡한 프로그램도 흔히 하는 확인 ${usual.length}가지`), ...usual.map(line)) : '',
+    el('p', 'note', '한 줄을 누르면 그 순간으로 가요. 프로그램에 든 코드가 스스로 물은 것만 적었어요. 이 가짜 PC가 모르는 방법으로 확인했다면 빠졌을 수 있어요.'),
   );
   $('panel').scrollTop = 0;
   show();

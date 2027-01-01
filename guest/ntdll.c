@@ -215,7 +215,8 @@ u32 API NtWaitForSingleObject(u32 h, u8 alert, const i64 *t) { u32 r = WaitForSi
 u32 API NtDelayExecution(u8 alert, const i64 *t) { Sleep(span(t)); return 0; }
 u32 API NtQueryPerformanceCounter(u64 *c, u64 *f) { QueryPerformanceCounter(c); if (f) *f = 10000000; return 0; }
 u32 API LdrGetProcedureAddress(u32 m, const Str *n, u32 ord, void **o) { *o = (void *)GetProcAddress(m, n ? n->p : (char *)ord); return *o ? 0 : NO_POINT; }
-u32 API NtSetInformationThread(u32 h, u32 k, void *p, u32 n) { return 0; }
+u32 K ZhAsked(u32 what, void *from, const wch *name);
+u32 API NtSetInformationThread(u32 h, u32 k, void *p, u32 n) { if (k == 0x11) ZhAsked(4, __builtin_return_address(0), 0); return 0; }
 void API RtlRaiseStatus(u32 s) { Rec r = {s, 1}; r.addr = __builtin_return_address(0); ZhRaise(&r); }
 
 // ---- 보안 번호(SID) ----

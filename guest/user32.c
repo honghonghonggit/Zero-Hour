@@ -12,6 +12,8 @@
 int K ZhInput(void *, u32, int);
 void K ZhPoke(u32);
 u32 K ZhMs(void);
+// 분석 중인지 확인한 것을 본체에 알린다(win/probe.rs)
+u32 K ZhAsked(u32 what, void *from, const wch *name);
 void K ZhDesk(void *);
 void K ZhFront(int); // 이 프로그램이 맨 앞으로 나온다(1), 물러난다(0)
 void K ZhShown(const wch *);

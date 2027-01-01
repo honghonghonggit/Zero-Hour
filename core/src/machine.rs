@@ -224,7 +224,12 @@ impl Machine {
                 process::clock(&mut self.mem, self.k.ms(self.n));
             }
             self.k.resched = false;
-            if let Some(s) = self.stretch(to.min(self.k.turn).min(next), t) {
+            let mut lim = to.min(self.k.turn).min(next);
+            if self.k.probe.near.0 > 0 && self.cpu.il == 0 {
+                self.probe(win::probe::glance);
+                lim = self.n + 1;
+            }
+            if let Some(s) = self.stretch(lim, t) {
                 // 여럿 가운데 하나가 오류로 죽은 것은 가짜 PC가 멈출 일이 아니다.
                 if matches!(s, Stop::Crash(_)) && self.k.company() {
                     self.bury();
@@ -322,14 +327,35 @@ impl Machine {
                         return None;
                     }
                 }
+                Op::Cpuid | Op::Peb | Op::Table => {
+                    let i = *i;
+                    self.probe(|x| match i.op {
+                        Op::Cpuid => win::probe::cpuid(x),
+                        Op::Peb => win::probe::peb(x, &i),
+                        _ => win::probe::table(x, ["sldt", "str", "", "", "", "", "", "", "sgdt", "sidt", "", "", "smsw"].get(i.ext as usize).copied().unwrap_or("")),
+                    });
+                    let i = if i.op == Op::Peb { cpu::decode::Insn { op: Op::Mov, ..i } } else { i };
+                    if let Err(e) = cpu::step(&mut self.cpu, &mut self.mem, t, &i) {
+                        if let Some(s) = self.trap(e) {
+                            return Some(s);
+                        }
+                    }
+                    if self.k.probe.near.0 > 0 {
+                        self.n += 1;
+                        self.fresh();
+                        return None;
+                    }
+                }
                 Op::Rdtsc => {
+                    let len = i.len as u32;
+                    self.probe(win::probe::rdtsc);
                     let v = (self.n + self.k.slept * win::state::PER_MS) * 200 + 0x1000_0000;
                     if T::ON {
                         t.api(u32::MAX, vec![], Origin::Clock);
                     }
                     self.cpu.r[EAX] = v as u32 as u64;
                     self.cpu.r[EDX] = v >> 32;
-                    self.cpu.eip = self.cpu.eip.wrapping_add(i.len as u32);
+                    self.cpu.eip = self.cpu.eip.wrapping_add(len);
                 }
                 op => {
                     if let Err(e) = cpu::step(&mut self.cpu, &mut self.mem, t, i) {
@@ -355,6 +381,14 @@ impl Machine {
             }
         }
         None
+    }
+    /// CPU 명령으로 분석 중인지 확인하는지 본다.
+    #[cold]
+    fn probe(&mut self, f: impl FnOnce(&mut Ctx)) {
+        let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n: self.n, outs: vec![], ret_from: Origin::Other, events: vec![], wide: None };
+        f(&mut x);
+        let events = x.events;
+        self.log_events(events);
     }
     /// 프로그램이 쓴 적이 있는 쪽의 코드를 처음 실행하려 한다. 파일에 없던 코드라면 포장이 풀린 순간이다.
     /// 되감았다 다시 지나가면 같은 자리를 몇 번이고 다시 묻게 되는데, 답은 메모리와 loose에만 달려 있어서 언제나 같다.
@@ -413,6 +447,10 @@ impl Machine {
     /// CPU 오류. 프로그램에 예외로 알릴 수 있으면 알리고, 아니면 멈출 이유를 돌려준다.
     fn trap(&mut self, t: Trap) -> Option<Stop> {
         let e = self.cpu.eip;
+        if matches!(t, Trap::Break | Trap::Int(3 | 0x2d) | Trap::Unknown) {
+            let b = self.mem.read_bytes(e, 2).unwrap_or_default();
+            self.probe(|x| win::probe::trap(x, &b));
+        }
         let bytes = || self.mem.read_bytes(e, 6).or_else(|_| self.mem.read_bytes(e, 2)).unwrap_or_default();
         let (code, info) = match t {
             Trap::Mem(f) if f.addr == e && !f.write => (0xc000_0005, vec![8, e]),
@@ -424,8 +462,11 @@ impl Machine {
                 let code = if p & 1 != 0 && self.cpu.fpu.stack_fault() { 0xc000_0092 } else { [0xc000_0090u32, 0xc000_008d, 0xc000_008e, 0xc000_0091, 0xc000_0093, 0xc000_008f][p.trailing_zeros().min(5) as usize] };
                 (code, vec![0])
             }
-            Trap::Break => (0x8000_0003, vec![0]),
+            Trap::Break | Trap::Int(3 | 0x2d) => (0x8000_0003, vec![0]),
             Trap::Halt | Trap::Api(_) | Trap::Look => (0xc000_0096, vec![]),
+            // 장치와 직접 말하는 명령(in, out). 보통 프로그램에는 허락되지 않는다
+            Trap::Unknown if matches!(bytes()[..], [0xe4..=0xe7 | 0xec..=0xef, ..]) => (0xc000_0096, vec![]),
+            Trap::Unknown if bytes().starts_with(&[0x0f, 0x3f]) => (0xc000_001d, vec![]),
             Trap::Unknown if bytes().starts_with(&[0x0f, 0x0b]) => (0xc000_001d, vec![]),
             // SHA 명령. CPUID가 없다고 답한 것이라 진짜 CPU처럼 "잘못된 명령" 예외를 낸다. 일부러 한 번 해 보고 예외가 나면 접는 프로그램이 있다.
             Trap::Unknown if { let b = bytes(); let b = &b[(b[0] & 0xf0 == 0x40) as usize..]; matches!(b[..3], [0x0f, 0x38, 0xc8..=0xcd] | [0x0f, 0x3a, 0xcc]) } => (0xc000_001d, vec![]),
@@ -464,9 +505,19 @@ impl Machine {
             eprintln!("{n} [{}] {}({}) ← {:x}", self.k.cur, api.name, a.join(","), self.cpu.ret(&self.mem).unwrap_or(0));
         }
         let mut x = Ctx { c: &mut self.cpu, m: &mut self.mem, k: &mut self.k, n, outs: vec![], ret_from: Origin::Other, events: vec![], wide: None };
+        let asked = win::probe::before(&mut x, id);
         let v = match (api.f)(&mut x) {
-            Ok(v) => v,
+            Ok(v) => {
+                if let Some(f) = asked {
+                    win::probe::after(&mut x, f, api.name, v);
+                }
+                v
+            }
             Err(s) => {
+                // 잠드는 함수는 답이 나오기 전에 돌아온다
+                if let (Some(f), Stop::Block) = (asked, &s) {
+                    win::probe::after(&mut x, f, api.name, 0);
+                }
                 let events = x.events;
                 self.log_events(events);
                 return Err(s);

@@ -1,0 +1,2110 @@
+[
+ {
+  "lang": "c",
+  "way": 1,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "흔한 확인",
+   "디버거",
+   "윈도우에 물음"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 1,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "흔한 확인",
+   "디버거",
+   "윈도우에 물음"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 1,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "흔한 확인",
+   "디버거",
+   "윈도우에 물음"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 1,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "흔한 확인",
+   "디버거",
+   "윈도우에 물음"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 2,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "다른 프로그램이"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 2,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "다른 프로그램이"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 2,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "다른 프로그램이"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 2,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "다른 프로그램이"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 3,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "깊은 곳"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 3,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "깊은 곳"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 3,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "깊은 곳"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 3,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "깊은 곳"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 4,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "BeingDebugged"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 4,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "BeingDebugged"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 4,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "BeingDebugged"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 4,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "BeingDebugged"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 5,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "NtGlobalFlag"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 5,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "NtGlobalFlag"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 5,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "NtGlobalFlag"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 5,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "NtGlobalFlag"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 6,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "숨겨"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 6,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "숨겨"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 6,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "숨겨"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 6,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "숨겨"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 7,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "멈춤 자리"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 7,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "멈춤 자리"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 7,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "멈춤 자리"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 7,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "멈춤 자리"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 8,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "int3"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 8,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "int3"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 8,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "int3"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 8,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "int3"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 9,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "윈도우 전체"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 9,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "윈도우 전체"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 9,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "윈도우 전체"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 9,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "윈도우 전체"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 10,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "OLLYDBG"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 10,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "OLLYDBG"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 10,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "OLLYDBG"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 10,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "OLLYDBG"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 11,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "vmtoolsd.exe, x64dbg.exe, wireshark.exe"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 11,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "vmtoolsd.exe, x64dbg.exe, wireshark.exe"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 11,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "vmtoolsd.exe, x64dbg.exe, wireshark.exe"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 11,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "vmtoolsd.exe, x64dbg.exe, wireshark.exe"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 12,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "31번 비트"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 12,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "31번 비트"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 12,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "31번 비트"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 12,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "31번 비트"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 13,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "0x40000000"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 13,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "0x40000000"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 13,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "0x40000000"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 13,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "0x40000000"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 14,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VMware Tools"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 14,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VMware Tools"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 14,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VMware Tools"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 14,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VMware Tools"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 15,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VBoxGuest"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 15,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VBoxGuest"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 15,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VBoxGuest"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 15,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VBoxGuest"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 16,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "SbieDll"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 16,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "SbieDll"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 16,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "SbieDll"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 16,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "SbieDll"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 17,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "흔한 확인",
+   "가상 PC",
+   "SystemBiosVersion"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 17,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "흔한 확인",
+   "가상 PC",
+   "SystemBiosVersion"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 17,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "흔한 확인",
+   "가상 PC",
+   "SystemBiosVersion"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 17,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "흔한 확인",
+   "가상 PC",
+   "SystemBiosVersion"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 18,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VMXh"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 18,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VMXh"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 18,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VMXh"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 18,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VMXh"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 19,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "sidt"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 19,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "sidt"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 19,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "sidt"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 19,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "sidt"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 20,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "흔한 확인",
+   "가상 PC",
+   "메모리"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 20,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "흔한 확인",
+   "가상 PC",
+   "메모리"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 20,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "흔한 확인",
+   "가상 PC",
+   "메모리"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 20,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "흔한 확인",
+   "가상 PC",
+   "메모리"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 21,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "2초 잔"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 21,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "2초 잔"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 21,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "2초 잔"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 21,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "2초 잔"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 22,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "cpuid"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 22,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "cpuid"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 22,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "cpuid"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 22,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "cpuid"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 23,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마우스"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 23,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마우스"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 23,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마우스"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 23,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마우스"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 24,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마지막으로"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 24,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마지막으로"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 24,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마지막으로"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 24,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마지막으로"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 25,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "sandbox, maltest"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 25,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "sandbox, maltest"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 25,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "sandbox, maltest"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 25,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "sandbox, maltest"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 26,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "최근에 연 문서"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 26,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "최근에 연 문서"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 26,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "최근에 연 문서"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 26,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "최근에 연 문서"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 40,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 40,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 40,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 40,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 41,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 41,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 41,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 41,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 42,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 42,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 42,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 42,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 43,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 43,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 43,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 43,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 44,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 44,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 44,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 44,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 45,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 45,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 45,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 45,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 46,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 46,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 46,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 46,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 47,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 47,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 47,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "c",
+  "way": 47,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 1,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "흔한 확인",
+   "디버거",
+   "윈도우에 물음"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 1,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "흔한 확인",
+   "디버거",
+   "윈도우에 물음"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 2,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "다른 프로그램이"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 2,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "다른 프로그램이"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 3,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "x64dbg.exe"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 3,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "확인",
+   "디버거",
+   "x64dbg.exe"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 4,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VirtualBox"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 4,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "VirtualBox"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 5,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "vmmouse"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 5,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "vmmouse"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 6,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "2초 잔"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 6,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "2초 잔"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 7,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마우스"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 7,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "마우스"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 8,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "sandbox"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 8,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "확인",
+   "사용 흔적",
+   "sandbox"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 9,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "SbieDll"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 9,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "확인",
+   "가상 PC",
+   "SbieDll"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 10,
+  "how": [
+   "x86"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "3초 잔"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 10,
+  "how": [
+   "x64"
+  ],
+  "want": [
+   "확인",
+   "시간",
+   "3초 잔"
+  ],
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 40,
+  "how": [
+   "x86"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 40,
+  "how": [
+   "x64"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 41,
+  "how": [
+   "x86"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 41,
+  "how": [
+   "x64"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 42,
+  "how": [
+   "x86"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 42,
+  "how": [
+   "x64"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 43,
+  "how": [
+   "x86"
+  ],
+  "want": null,
+  "ok": true
+ },
+ {
+  "lang": "cs",
+  "way": 43,
+  "how": [
+   "x64"
+  ],
+  "want": null,
+  "ok": true
+ }
+]

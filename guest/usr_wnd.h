@@ -534,6 +534,8 @@ int API DestroyWindow(u32 h) {
 // ---- 창 찾기 ----
 
 u32 API FindWindowExW(u32 p, u32 after, const wch *c, const wch *n) {
+  if (c && !IS_ID(c)) ZhAsked(3, 0, c);
+  if (n && *n) ZhAsked(3, 0, n);
   Wnd *w = p ? W(p) : desk;
   if (!w) return 0;
   w = after ? W(after) ? W(after)->next : NULL : w->child;

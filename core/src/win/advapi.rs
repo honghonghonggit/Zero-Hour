@@ -157,6 +157,8 @@ pub fn factory() -> BTreeMap<String, (String, u32, Vec<u8>)> {
     };
     put(WIN, "ProgramFilesDir", "C:\\Program Files");
     put(WIN, "CommonFilesDir", "C:\\Program Files\\Common Files");
+    put("HKLM\\HARDWARE\\DESCRIPTION\\System\\", "SystemBiosVersion", "ZERO   - 1");
+    put("HKLM\\HARDWARE\\DESCRIPTION\\System\\", "VideoBiosVersion", "Version 1.0");
     put(NT, "ProductName", "Windows 7 Professional");
     put(NT, "CurrentVersion", "6.1");
     put(NT, "CurrentBuild", "7601");

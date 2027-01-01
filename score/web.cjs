@@ -17,7 +17,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
   const shot = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
   const pixels = (p) => p.evaluate(() => [...document.querySelectorAll('#photos canvas')].map((c) => c.toDataURL()).join());
   const card = (n) => `.card:has(b:text-is("${n}.exe"))`;
-  const run = async (p, k) => { await p.click(card(k)); if (/자동 정리/.test(k)) await p.click('#fast'); await p.waitForSelector('#dialog:not([hidden])', { timeout: 60000 }); };
+  const run = async (p, k) => { await p.click(card(k)); if (/자동 정리/.test(k)) await p.click('#fast'); await p.waitForSelector('#dialog:not([hidden])', { timeout: 120000 }); }; // 문서 정리 도우미는 혼자 돌아도 50초가 넘는다
   const still = (p) => p.waitForTimeout(1500);
 
   const locker = async () => {
@@ -245,6 +245,27 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     await p.waitForSelector('.side');
     ok('C# 견본: 첫 쓰기 때 막으면 11개를 모두 지킴', (await p.textContent('#panel h2')) === '11개를 지켰어요' && (await pixels(p)) === clean);
   };
+  // 분석 중인지 확인하는 프로그램: 확인한 것의 목록이 나온다
+  const wary = async () => {
+    const exe = path.join(require('os').tmpdir(), `zh-ask-${process.pid}.exe`);
+    try { execFileSync('i686-w64-mingw32-gcc', ['-O2', '-w', '-DW=50', path.join(__dirname, 'probe/ask.c'), '-o', exe]); } catch { return; }
+    const p = await open(1440, 900);
+    await p.setInputFiles('input[type=file]', exe);
+    const b = p.locator('.more button', { hasText: '분석 중인지' });
+    await b.waitFor({ timeout: 60000 });
+    ok('확인한 것을 셈', /분석 중인지 5가지로 확인했어요/.test(await b.textContent()));
+    ok('얌전한 척일 수 있다고 알림', /얌전한 척했을 수도/.test(await p.textContent('.sum')));
+    await shot(p, '25-wary-end');
+    await b.click();
+    const t = await p.textContent('#panel');
+    ok('확인한 것의 목록', ['디버거가 붙었다는 표시를 메모리에서 직접 읽음', 'VMware Tools', '회사의 이름을 물음', '잠든 시간이 정말로 흘렀는지 잼', '마지막으로 마우스나 글쇠를'].every((w) => t.includes(w)) && (await p.locator('.ask').count()) === 4);
+    ok('흔한 확인은 따로 접어 둠', /흔히 하는 확인 2가지/.test(t) && !(await p.locator('.usual .said').first().isVisible()));
+    await shot(p, '26-wary');
+    await p.locator('.ask .said').first().click();
+    await still(p);
+    ok('한 줄을 누르면 그 순간으로', (await p.locator('.ask').count()) === 4);
+    require('fs').rmSync(exe);
+  };
   // C#으로 만든 창: 글자를 치고 단추를 누르고 닫는다
   const netwin = async () => {
     let exe;
@@ -265,7 +286,7 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('.NET 창: 단추를 누르면 인사함', (await live()) !== typed);
     await shot(p, '21-netwin');
   };
-  await Promise.all([net(), album(), netlock(), netwin(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
+  await Promise.all([net(), album(), wary(), netlock(), netwin(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
   await b.close();
   process.exit(bad ? 1 : 0);
 })();

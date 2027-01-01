@@ -168,6 +168,8 @@ pub struct Kernel {
     pub missing: Rc<Vec<super::known::Lost>>,
     /// 그 가운데 불려서 "실패"라고 답한 것들의 번호
     pub refused: Rc<std::collections::BTreeSet<u32>>,
+    /// 분석 중인지 확인한 것들(probe.rs)
+    pub probe: super::probe::Probe,
     /// 압축된 실행 파일(UPX 등)이 스스로 풀리는 중인가. 함수를 DLL마다 하나씩만 가져오는 것을 보고 짐작한다.
     /// 푸는 코드는 원래 프로그램이 쓰던 함수를 하나라도 못 찾으면 말없이 꺼지므로, 이때는 없는 함수도 "부르면 멈추는 자리"로 준다.
     pub packed: bool,
@@ -293,6 +295,7 @@ own! {
     modules: Rc<Vec<Module>>,
     missing: Rc<Vec<super::known::Lost>>,
     refused: Rc<std::collections::BTreeSet<u32>>,
+    probe: super::probe::Probe,
     packed: bool,
     loose: Rc<Vec<u32>>,
     greeted: Rc<Vec<(u32, u32)>>,
@@ -347,6 +350,7 @@ impl Kernel {
             modules: Rc::default(),
             missing: Rc::default(),
             refused: Rc::default(),
+            probe: Default::default(),
             packed: false,
             loose: Rc::default(),
             greeted: Rc::default(),

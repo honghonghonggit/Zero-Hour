@@ -39,6 +39,7 @@ sudo locale-gen en_US.UTF-8   # mono가 한글을 화면에 찍게 한다
 python3 bcl/build.py    # C#으로 쓴 기본 기능을 core/assets/bcl.dll로 묶는다(bcl/를 고쳤을 때만)
 python3 bcl/missing.py  # 진짜 .NET의 표와 견주어 빠진 것 찾기
 python3 score/culprit-net.py   # .NET의 원본 파일, 판정, 열쇠, 함수 이름을 맞히는지 채점(6분쯤)
+python3 score/probe.py  # 분석 중인지 확인한 것을 알아채는지 채점(30초쯤)
 score/clr.sh            # .NET만 채점. all.sh에도 들어 있다
 python3 -I score/clr/apps/fetch.py /tmp/net2          # 공개 .NET 프로그램 받기
 python3 -I score/clr/apps/run.py /tmp/net2            # 공개 프로그램 채점. --save clr-apps로 결과를 적는다

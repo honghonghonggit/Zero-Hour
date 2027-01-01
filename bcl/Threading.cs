@@ -766,5 +766,5 @@ namespace System.Diagnostics {
         public TimeSpan Elapsed { get { return new TimeSpan((long)(ElapsedTicks * (10000000.0 / Frequency))); } }
         public long ElapsedMilliseconds { get { return Elapsed.Ticks / 10000; } }
     }
-    public static class Debugger { public static bool IsAttached { get { return false; } } public static void Break() { } public static bool Launch() { return false; } public static void Log(int level, string category, string message) { } }
+    public static class Debugger { [DllImport("kernel32")] static extern int IsDebuggerPresent(); public static bool IsAttached { get { return IsDebuggerPresent() != 0; } } public static void Break() { } public static bool Launch() { return false; } public static void Log(int level, string category, string message) { } }
 }

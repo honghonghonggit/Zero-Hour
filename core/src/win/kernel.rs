@@ -79,6 +79,7 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     GetCurrentProcess 0 |_| Ok(INVALID);
     GetCurrentThread 0 |_| Ok(INVALID - 1);
     GetCurrentProcessId 0 |x| Ok(x.k.pid());
+    ZhAsked 3 |_| Ok(0);
     IsDebuggerPresent 0 |_| Ok(0);
     GetEnvironmentStringsA 0 os::env_block::<false>;
     GetEnvironmentStrings 0 os::env_block::<false>;

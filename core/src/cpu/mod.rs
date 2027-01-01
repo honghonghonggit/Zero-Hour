@@ -171,9 +171,13 @@ impl Cache {
     pub fn get(&mut self, eip: u32, mem: &mut Mem, long: bool) -> Result<&Insn, Trap> {
         let k = eip as usize & (CN - 1);
         if self.v[k].eip != eip || self.v[k].op == Op::Empty {
-            let i = decode::decode(mem, eip, long)?;
+            let mut i = decode::decode(mem, eip, long)?;
             mem.mark_code(eip);
             mem.mark_code(eip.wrapping_add(i.len as u32 - 1));
+            // 프로그램 정보(PEB)를 찾아가는 첫걸음은 이런 명령뿐이다. 분석 중인지 확인하러 가는지 살피게(win/probe.rs) 표시해 둔다
+            if i.op == decode::Op::Mov && i.fs && i.a == decode::Arg::Reg && (i.base != decode::NOREG || i.index != decode::NOREG || matches!((long, i.disp), (false, 0x18 | 0x30) | (true, 0x30 | 0x60))) {
+                i.op = decode::Op::Peb;
+            }
             self.v[k] = i;
             if mem.wrote(eip) {
                 return Err(Trap::Look);

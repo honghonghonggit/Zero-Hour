@@ -19,6 +19,7 @@ pub mod seh;
 pub mod shape;
 pub mod state;
 pub mod user;
+pub mod probe;
 pub mod watch;
 
 use crate::cpu::*;

@@ -1,0 +1,36 @@
+[
+ {
+  "set": "공개 창 프로그램",
+  "programs": 113,
+  "usual": 21,
+  "hits": [
+   [
+    "CrystalMarkRetro32.exe",
+    "가상 PC",
+    "CPU에 가상 PC를 만든 회사의 이름을 물음"
+   ],
+   [
+    "CrystalMarkRetro64.exe",
+    "가상 PC",
+    "CPU에 가상 PC를 만든 회사의 이름을 물음"
+   ],
+   [
+    "Workrave.exe",
+    "사용 흔적",
+    "사람이 마지막으로 마우스나 글쇠를 만진 때를 물음"
+   ]
+  ]
+ },
+ {
+  "set": "공개 명령줄 프로그램",
+  "programs": 101,
+  "usual": 3,
+  "hits": []
+ },
+ {
+  "set": "공개 .NET 명령줄 프로그램",
+  "programs": 48,
+  "usual": 4,
+  "hits": []
+ }
+]

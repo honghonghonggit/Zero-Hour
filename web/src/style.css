@@ -171,6 +171,12 @@ time { font: 12.5px var(--mono); color: var(--soft); }
 .drop-to p { font-size: 14px; color: var(--soft); }
 .server { grid-row: span 2; width: 30px; height: 34px; border-radius: 5px; background: radial-gradient(circle at 23px 8px, #ff6a4d 2px, #0000 2.5px), radial-gradient(circle at 23px 26px, #ff6a4d 2px, #0000 2.5px), linear-gradient(var(--bezel) 0 15px, #fff 15px 19px, var(--bezel) 19px); }
 .said { display: grid; grid-template-columns: 54px 1fr; gap: 8px; font-size: 14px; line-height: 1.45; padding: 7px 0 0; border-top: 1px solid #ece5d8; }
+.ask .said span b { display: block; color: var(--ink); font-size: 14.5px; }
+.ask .said small, .usual small { display: block; font-size: 12.5px; overflow-wrap: anywhere; }
+.eye { grid-row: span 2; width: 30px; height: 30px; align-self: center; border-radius: 50%; background: radial-gradient(circle, var(--ink) 4px, #fff 4.5px 8px, #0000 8.5px), var(--bezel); }
+.usual { font-size: 14px; }
+.usual summary { cursor: pointer; padding: 6px 0; color: var(--soft); }
+.usual .said { width: 100%; text-align: left; }
 .said time { padding-top: 2px; }
 .said span { color: var(--soft); }
 .said.hot span { color: var(--bad); font-weight: 650; }

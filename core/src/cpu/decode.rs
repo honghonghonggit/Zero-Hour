@@ -16,7 +16,7 @@ pub enum Op {
     Movs, Cmps, Stos, Lods, Scas, MovAbs,
     Cbw, Cwd, Clc, Stc, Cmc, Cld, Std, Lahf, Sahf, Salc, Xlat,
     Daa, Das, Aaa, Aas, Aam, Aad,
-    Nop, Int3, Int, Cpuid, Rdtsc, Hlt, Fpu, Fwait, Sse, Sse4, SseState,
+    Nop, Int3, Int, Cpuid, Rdtsc, Peb, Table, Hlt, Fpu, Fwait, Sse, Sse4, SseState,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -576,6 +576,16 @@ fn two(d: &mut D, big: u8, half: bool) -> Result<(), Trap> {
         0x18..=0x1f | 0x0d => {
             d.modrm()?;
             d.i.op = Op::Nop;
+        }
+        // 윈도우 속 표의 자리를 묻는 명령: sldt, str, sgdt, sidt, smsw. 나머지는 윈도우만 쓴다
+        0x00 | 0x01 => {
+            let x = d.modrm()?;
+            let k = o << 3 | d.sub as u32;
+            if !(matches!(k, 0 | 1 | 12) || matches!(k, 8 | 9) && x.0 == Arg::Mem) {
+                return Err(Trap::Unknown);
+            }
+            (d.i.op, d.i.ext, d.i.size) = (Op::Table, k, if x.0 == Arg::Mem { 2 } else { big });
+            d.a(x);
         }
         0x31 => d.i.op = Op::Rdtsc,
         0x40..=0x4f => {

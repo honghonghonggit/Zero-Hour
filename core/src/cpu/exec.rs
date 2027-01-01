@@ -652,6 +652,18 @@ impl<T: Trace, const L: bool> Run<'_, T, L> {
                     self.fl(ARITH & !AF, cf | of << 11 | Self::szp(v, s));
                 }
             }
+            Op::Table => {
+                self.kind(i, Kind::Mix);
+                if i.ext < 8 || i.ext == 12 {
+                    self.wa(i, [0, 0x28, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x31][i.ext as usize], i.size as u32)?;
+                } else {
+                    // 크기 2바이트와 주소. 가상 PC가 아닌 윈도우에서 나올 법한 자리다
+                    let (at, idt) = (self.ea(i), i.ext == 9);
+                    self.wm(at, if idt { 0x7ff } else { 0x3ff }, 2)?;
+                    let v = if L { 0xffff_f800_0000_0000 } else { 0 } | if idt { 0x8003_f400 } else { 0x8003_f000 };
+                    self.wm(at.wrapping_add(2), v, if L { 8 } else { 4 })?;
+                }
+            }
             Op::Setcc => {
                 self.kind(i, Kind::Mix);
                 self.use_fl();

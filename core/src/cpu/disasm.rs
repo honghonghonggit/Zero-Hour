@@ -93,6 +93,7 @@ pub fn text(i: &Insn, long: bool) -> String {
         Op::CallInd => format!("call {}", arg(i.a, i.ra, word)),
         Op::Ret if i.imm != 0 => format!("ret {}", hex(i.imm)),
         Op::Ret | Op::Leave | Op::Pusha | Op::Popa | Op::Pushf | Op::Popf => name,
+        Op::Table => format!("{} {a}", ["sldt", "str", "", "", "", "", "", "", "sgdt", "sidt", "", "", "smsw"][i.ext as usize % 13]),
         Op::Setcc => format!("set{} {}", CC[i.ext as usize & 15], arg(i.a, i.ra, 1)),
         Op::Cmov => format!("cmov{} {a}, {b}", CC[i.ext as usize & 15]),
         Op::Movsx if i.ssize == 4 => format!("movsxd {a}, {}", arg(i.b, i.rb, 4)),
