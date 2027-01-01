@@ -83,6 +83,8 @@ impl From<Fault> for Stop {
 pub enum Origin {
     /// 다른 메모리에서 그대로 옮겨 옴
     Copy(Loc),
+    /// 바이트마다 다른 자리에서 옮겨 옴(글자 부호 바꾸기). i번째 바이트는 앞의 자리에서 v[i]만큼 떨어진 곳에서 왔다
+    Each(Loc, std::rc::Rc<Vec<u32>>),
     File { path: String, off: u32 },
     Random,
     Clock,

@@ -1204,7 +1204,26 @@ fn to_wide(x: &mut Ctx) -> R {
         return Ok(t.len() as u32);
     }
     let fits = t.len().min(cap as usize);
-    x.put(d, &t[..fits].iter().flat_map(|c| c.to_le_bytes()).collect::<Vec<_>>(), Origin::Other)?;
+    // 글자마다 몇 바이트에서 왔는지 세어 내력을 잇는다. 아래 바이트는 글자의 끝, 위 바이트는 글자의 처음에서 왔다고 본다
+    let src = x.m.read_bytes(s, n)?;
+    let mut at = Vec::with_capacity(2 * fits);
+    let mut i = 0;
+    while i < src.len() && at.len() < 2 * fits {
+        let size = match (cp, src[i]) {
+            (text::UTF8, 0xc2..=0xdf) => 2,
+            (text::UTF8, 0xe0..=0xef) => 3,
+            (text::UTF8, 0xf0..=0xf4) => 4,
+            (_, b) => 1 + (cp != text::UTF8 && text::lead(cp, b)) as usize,
+        }
+        .min(src.len() - i);
+        for _ in 0..1 + (size == 4) as usize {
+            at.extend([(i + size - 1) as u32, i as u32]);
+        }
+        i += size;
+    }
+    at.resize(2 * fits, n - 1); // 깨진 글자가 섞여 수가 안 맞으면 마지막 글자로 친다
+    let from = Origin::Each(x.m.at(s), at.into());
+    x.put(d, &t[..fits].iter().flat_map(|c| c.to_le_bytes()).collect::<Vec<_>>(), from)?;
     Ok(if fits < t.len() { x.err(122) } else { t.len() as u32 })
 }
 fn to_bytes(x: &mut Ctx) -> R {
@@ -1232,7 +1251,22 @@ fn to_bytes(x: &mut Ctx) -> R {
     if cap == 0 {
         return Ok(b.len() as u32);
     }
-    x.put(d, &b[..fits], Origin::Other)?;
+    let mut at = Vec::with_capacity(fits);
+    for (i, c) in v.iter().enumerate() {
+        let size = match (cp, *c) {
+            (_, 0..=0x7f) => 1,
+            (text::UTF8, 0x80..=0x7ff | 0xd800..=0xdfff) => 2,
+            (text::UTF8, _) => 3,
+            _ => text::encode(cp, &[*c], &or, false, 2).0.len(),
+        };
+        at.extend((0..size).map(|k| 2 * i as u32 + (size > 1 && k == 0) as u32));
+        if at.len() >= fits {
+            break;
+        }
+    }
+    at.resize(fits, 2 * n - 1);
+    let from = Origin::Each(x.m.at(s), at.into());
+    x.put(d, &b[..fits], from)?;
     Ok(if fits < b.len() { x.err(122) } else { b.len() as u32 })
 }
 /// CPINFO: 한 글자가 차지하는 가장 큰 바이트 수, 모르는 글자 대신 쓸 글자, 두 바이트 글자의 첫 바이트 범위

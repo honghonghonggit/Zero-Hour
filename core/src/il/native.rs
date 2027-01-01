@@ -159,7 +159,9 @@ impl<T: Trace> Run<'_, T> {
             }
             v.push(if wide || c < 128 { c } else { text::from_ansi(&[c as u8])[0] });
         }
-        self.text16(&v)
+        let (s, n) = (self.text16(&v)?, v.len() as u32);
+        self.carry(p, 1 << wide as u32, n, s + CHARS, 2, n);
+        Ok(s)
     }
     /// 스택 아래쪽에 잠깐 쓸 자리를 잡는다.
     fn temp(&mut self, n: u32) -> Go<u32> {
@@ -180,7 +182,7 @@ impl<T: Trace> Run<'_, T> {
                 self.st(to, (v != 0) as u64, n)
             }
             Wire::AnsiChar => {
-                let v = self.m.load(a, 2)? as u16;
+                let v = self.ld(a, 2)? as u16;
                 self.st(to, text::to_ansi(&String::from_utf16_lossy(&[v])).first().copied().unwrap_or(63) as u64, 1)
             }
             Wire::Text(wide) => {
@@ -191,9 +193,10 @@ impl<T: Trace> Run<'_, T> {
             Wire::Inline(n, wide) => {
                 let s = self.m.load(a, 4)? as u32;
                 let mut b = self.chars(s, wide)?;
+                let k = (b.len() as u32 >> wide as u32).min(n);
                 b.resize((n << wide as u32) as usize, 0);
                 self.m.write_bytes(to, &b)?;
-                Ok(())
+                self.lent(s, to, wide, k)
             }
             Wire::Row(n) => {
                 let s = self.m.load(a, 4)? as u32;
@@ -237,7 +240,7 @@ impl<T: Trace> Run<'_, T> {
                     self.st(q, (v != 0) as u64, 1)?;
                 }
                 Wire::AnsiChar => {
-                    let v = self.m.load(p, 1)? as u8;
+                    let v = self.ld(p, 1)? as u8;
                     self.st(q, text::from_ansi(&[v])[0] as u64, 2)?;
                 }
                 Wire::Text(wide) => {
@@ -273,7 +276,18 @@ impl<T: Trace> Run<'_, T> {
         let b = self.chars(s, false)?;
         let to = self.temp(b.len() as u32)?;
         self.m.write_bytes(to, &b)?;
+        self.lent(s, to, false, b.len() as u32)?;
         Ok(to)
+    }
+    /// 글자 s를 네이티브의 k글자로 옮겨 적었다(끝의 0까지).
+    fn lent(&mut self, s: u32, to: u32, wide: bool, k: u32) -> Go<()> {
+        if T::ON && s != 0 {
+            let n = self.m.load(s + LEN, 4)? as u32;
+            // 글자 수가 같으면 하나씩 짝이 맞는다. 잘렸다면 앞에서부터다
+            let n = if k <= n { k } else { n };
+            self.carry(s + CHARS, 2, n, to, 1 << wide as u32, if k == n + 1 { n } else { k });
+        }
+        Ok(())
     }
     /// SafeHandle 속의 손잡이
     fn handle_of(&mut self, a: u32) -> Go<u64> {
@@ -503,6 +517,8 @@ impl<T: Trace> Run<'_, T> {
                         let mut b: Vec<u8> = if wide { s.iter().flat_map(|c| c.to_le_bytes()).collect() } else { text::to_ansi(&String::from_utf16_lossy(&s)) };
                         b.truncate(n as usize - 1);
                         self.m.write_bytes(c, &b)?;
+                        let (a, u) = (self.m.load(o + self.clr.sb.0, 4)? as u32, 1 << wide as u32);
+                        self.carry(a + ITEMS, 2, s.len() as u32, c, u, b.len() as u32 / u);
                         self.m.store(keep, c as u64, 4)?;
                     }
                 }

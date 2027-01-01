@@ -396,7 +396,7 @@ function head(again = false) {
     kids.push(el('h2', 'bad', `원래 있던 파일 ${lost.length}개가 지워졌어요`), el('p', 'lead', '내용을 바꾸지는 않고 통째로 없앴어요. 시간 막대를 앞으로 끌면 지워지기 전으로 돌아가요.'));
   } else if (all.length && altered()) {
     const n = altered(), net = all.some(({ e }) => here.reports.get(e.i)?.verdict === 'Unknown');
-    kids.push(el('h2', 'bad', `원래 있던 파일 ${n}개의 내용이 바뀌었어요`), el('p', 'lead', net ? '.NET으로 만든 프로그램이라 무엇으로 어떻게 바꿨는지는 아직 밝히지 못해요. 시간을 되감아 바뀌기 전과 뒤를 비교해 볼 수 있어요.' : '열쇠로 잠근 흔적은 찾지 못했어요. 일부러 망가뜨린 것인지 고쳐 쓴 것인지는 단정하지 않아요. 파일을 누르면 무엇이 쓰였는지 보여 드려요.'),
+    kids.push(el('h2', 'bad', `원래 있던 파일 ${n}개의 내용이 바뀌었어요`), el('p', 'lead', net ? '.NET으로 만든 프로그램이라 일부러 잠근 것인지 고쳐 쓴 것인지는 아직 밝히지 못해요. 시간을 되감아 바뀌기 전과 뒤를 비교하고, 어느 파일에서 온 내용인지 볼 수 있어요.' : '열쇠로 잠근 흔적은 찾지 못했어요. 일부러 망가뜨린 것인지 고쳐 쓴 것인지는 단정하지 않아요. 파일을 누르면 무엇이 쓰였는지 보여 드려요.'),
       button('처음 바뀐 순간 보기', 'main', () => inspect(all.reduce((a, b) => (a.e.n < b.e.n ? a : b)).t.id)));
   } else if (end.kind === 'idle' && !here.events.some((e) => e.kind === '쓰기')) {
     kids.push(el('h2', '', '창이 떴어요'), el('p', 'lead', '가짜 PC 속의 창을 직접 눌러 보고 글자도 쳐 보세요. 그동안 무슨 일을 하는지 모두 적어 둘게요.'));
@@ -512,7 +512,6 @@ function story(e: Ev, r: Report, t: Tile | undefined, at: number, mid: number) {
   view = 'case';
   const v = verdict(r), kids: Kid[] = [back(), el('h2', v.bad ? 'bad' : 'ok', v.title), el('p', 'lead', v.text)];
   const keys = r.sources.filter((s) => ['random', 'clock', 'baked', 'net'].includes(s.kind));
-  const from = r.sources.find((s) => s.kind === 'file');
   if (r.mix && v.bad) {
     const c = r.cipher, k = (c?.from.filter((s) => s.kind !== 'other' && s.kind !== 'file') ?? keys)[0] ?? keys[0], words = k && key(k), m = r.mix, all = here.crew, wrap = c && wrapped(e);
     kids.push(el('ol', 'chain',
@@ -527,10 +526,12 @@ function story(e: Ev, r: Report, t: Tile | undefined, at: number, mid: number) {
       wrap && el('li', 'key', el('header', '', el('time', '', sec(here.clock.toMs(wrap.n))), el('b', '', '열쇠까지 한 번 더 잠금')), el('p', '', `쓴 열쇠를 ${wrap.name} 공개 열쇠로 다시 잠가서 파일 뒤에 붙였어요. 원래는 짝이 되는 개인 열쇠를 가진 사람만 열쇠를 되찾을 수 있어요. 여기서는 되감아서 잠그기 전의 열쇠를 꺼냈어요.`))));
     if (here.fork === null) kids.push(button('바로 이 순간에 막았다면?', 'main calm', () => block(at)));
   } else {
-    if (from) kids.push(el('div', 'plain', el('header', '', el('time', '', sec(here.clock.toMs(from.n))), el('b', '', `${nice(from.path)}에서 읽음`)), strip(from.value || r.after, 'o')));
+    // 재료가 된 파일이 여럿이면 파일마다 한 줄씩
+    const all = r.sources.filter((s, i, v) => s.kind === 'file' && v.findIndex((x) => x.kind === 'file' && x.path === s.path) === i);
+    for (const from of all.slice(0, 4)) kids.push(el('div', 'plain', el('header', '', el('time', '', sec(here.clock.toMs(from.n))), el('b', '', `${nice(from.path)}에서 읽음`)), strip(from.value || r.after, 'o')));
     kids.push(el('div', 'plain', el('header', '', el('time', '', sec(at)), el('b', '', `${nice(e.path)}에 씀`)), strip(r.after, r.verdict === 'Changed' ? 'x' : 'o'), readable(r.after) && el('p', '', `“${readable(r.after)}…”`)));
   }
-  if (r.verdict !== 'Unknown') kids.push(el('p', 'note', `쓰인 ${r.len.toLocaleString()}바이트가 어디서 왔는지 실행을 거꾸로 따라갔어요. ${r.skipped ? `시간을 ${r.walked + r.skipped}토막으로 나눠 ${r.walked}토막을 다시 살펴봤고, 이 내용과 상관없는 ${r.skipped}토막은 건너뛰었어요.` : ''}`));
+  kids.push(el('p', 'note', `쓰인 ${r.len.toLocaleString()}바이트가 어디서 왔는지 실행을 거꾸로 따라갔어요. ${r.skipped ? `시간을 ${r.walked + r.skipped}토막으로 나눠 ${r.walked}토막을 다시 살펴봤고, 이 내용과 상관없는 ${r.skipped}토막은 건너뛰었어요.` : ''}`));
   const rest = touched().filter((x) => x.t !== t), more = rest.filter((x) => here.reports.has(x.e.i) && verdict(here.reports.get(x.e.i)!).bad);
   if (v.bad && more.length && rest.every((x) => here.reports.has(x.e.i))) {
     const same = more.filter((x) => here.reports.get(x.e.i)!.mix?.func === r.mix?.func).length;

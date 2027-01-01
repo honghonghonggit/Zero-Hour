@@ -96,6 +96,9 @@ impl Trace for Rec {
     fn addr(&mut self, loc: u32, size: u32) {
         self.acc.push(Acc { loc, size: size as u8, bits: REG | ADDR });
     }
+    fn place(&mut self, addr: u32, size: u32) {
+        self.acc.push(Acc { loc: addr, size: size as u8, bits: ADDR });
+    }
     fn api(&mut self, id: u32, outs: Vec<Out>, ret: Origin) {
         self.apis.push(ApiRec { at: self.ins.len(), n: self.now, id, outs, ret });
     }
@@ -258,7 +261,7 @@ pub enum Verdict {
     Changed,
     Copied,
     New,
-    /// .NET 프로그램이 쓴 것. 값의 내력을 아직 거꾸로 따라가지 못한다
+    /// .NET 프로그램이 쓴 것. 원본이 된 파일까지만 찾고, 비밀과 섞였는지는 아직 가리지 못한다
     Unknown,
 }
 
@@ -344,8 +347,9 @@ pub fn investigate(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     m.settle();
     m.seek(n);
     if m.k.clr.is_some() {
+        let r = managed(m, n, buf, len.min(4096));
         m.seek(back);
-        return Report { verdict: Verdict::Unknown, sources: vec![], mix: None, mixed: 0.0, indirect: false, walked: 0, skipped: 0, cipher: None, tables: HashSet::new() };
+        return r;
     }
     let (mut r, passes) = attempt(m, n, buf, len, false);
     if !passes.is_empty() {
@@ -378,6 +382,31 @@ pub fn investigate(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
     }
     m.seek(back);
     r
+}
+
+/// .NET 프로그램이 쓴 것. 지금은 어느 파일에서 온 내용인지까지만 밝힌다.
+/// 비밀과 섞였는지는 아직 가리지 못하므로 잠갔다고도, 멀쩡하다고도 하지 않는다.
+fn managed(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
+    let file = |s: &Source| matches!(s.origin, Origin::File { .. });
+    let mut b = backward(m, n, buf, len, false);
+    let (walked, skipped) = (b.epochs.len(), b.skipped);
+    // 표를 거친 값(base64, AES)은 칸을 고른 값까지 좇아야 원본에 닿는다
+    let indirect = !b.sources.iter().any(file);
+    if indirect {
+        b = backward(m, n, buf, len, true);
+    }
+    b.sources.retain(file);
+    Report {
+        verdict: Verdict::Unknown,
+        indirect: indirect && !b.sources.is_empty(),
+        sources: b.sources,
+        mix: None,
+        mixed: 0.0,
+        walked: walked.max(b.epochs.len()),
+        skipped: skipped.min(b.skipped),
+        cipher: None,
+        tables: HashSet::new(),
+    }
 }
 
 /// 윈도우 암호 함수를 거친 내용. 명령 하나하나가 아니라 "무엇을 어떤 열쇠로"를 본다.
@@ -816,6 +845,9 @@ fn back_api(r: &ApiRec, live: &mut Live, found: &mut BTreeMap<(u64, u8), Source>
                     Origin::Copy(s) => {
                         live.set_mem(s + i as u64, true);
                     }
+                    Origin::Each(s, ref v) => {
+                        live.set_mem(s + v[i as usize] as u64, true);
+                    }
                     _ => born(&o.from, Some(o.addr + i as u64)),
                 }
             }
@@ -936,7 +968,11 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
                 }
                 for o in &r.outs {
                     for k in 0..o.len {
-                        let t = if let Origin::Copy(s) = o.from { sh.mem(s + k as u64) } else { v(&o.from) };
+                        let t = match &o.from {
+                            Origin::Copy(s) => sh.mem(s + k as u64),
+                            Origin::Each(s, at) => sh.mem(s + at[k as usize] as u64),
+                            o => v(o),
+                        };
                         sh.set(o.addr + k as u64, t);
                     }
                 }

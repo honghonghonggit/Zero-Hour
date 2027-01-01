@@ -344,7 +344,11 @@ icalls! { r, a, m, o;
         let s = r.read16(a[0] as u32)?;
         match super::normal::normalize(&s, a[1] as u32) {
             Ok(n) if n == s => Ok(a[0]),
-            Ok(n) => r.text16(&n).map(|v| v as u64),
+            Ok(n) => {
+                let v = r.text16(&n)?;
+                r.carry(a[0] as u32 + CHARS, 2, s.len() as u32, v + CHARS, 2, n.len() as u32);
+                Ok(v as u64)
+            }
             Err(_) => Ok(0),
         }
     },
@@ -882,6 +886,11 @@ impl<T: Trace> Run<'_, T> {
         self.clr.types().lay(t)?;
         let a = self.new_array(t, b.len() as u32)?;
         self.m.write_bytes(a + ITEMS, b)?;
+        if T::ON {
+            for i in (0..b.len() as u32).step_by(128) {
+                self.t.mem(true, a + ITEMS + i, (b.len() as u32 - i).min(128));
+            }
+        }
         Ok(a as u64)
     }
     fn int_list(&mut self, a: u32) -> Go<Vec<u32>> {

@@ -112,8 +112,13 @@ impl<T: Trace> Run<'_, T> {
     /// 주소가 든 칸
     #[inline(always)]
     fn at(&mut self, off: u32) -> Go<u32> {
-        // 64비트에서도 가짜 PC의 메모리는 4GB라 아래 절반이면 된다
-        self.g4(off)
+        // 64비트에서도 가짜 PC의 메모리는 4GB라 아래 절반이면 된다.
+        // 어디를 읽을지 고른 값은 내용이 아니므로 따로 적는다. 섞어 적으면 반복문의 번호까지 재료가 된다
+        let a = self.fp.wrapping_add(off);
+        if T::ON {
+            self.t.place(a, 4);
+        }
+        Ok(self.m.load(a, 4)? as u32)
     }
     /// 둘째 재료: 칸이거나 명령에 적힌 수
     #[inline(always)]
@@ -141,6 +146,8 @@ impl<T: Trace> Run<'_, T> {
                 self.t.mem(false, from + i, l);
                 self.t.mem(true, to + i, l);
             }
+            // 같은 명령이 뒤이어 적는 다른 값에 방금 옮긴 것이 딸려 가지 않게 줄을 바꾼다
+            self.t.insn(self.eip(), Kind::Mix);
         }
         let b = self.m.read_bytes(from, n)?;
         self.m.write_bytes(to, &b)?;
@@ -201,8 +208,8 @@ impl<T: Trace> Run<'_, T> {
     /// 배열의 i번째 칸의 주소
     #[inline(always)]
     fn item(&mut self, o: &Op) -> Go<u32> {
-        let a = self.g4(o.b)?;
-        let i = if o.x & IMM != 0 { (o.v >> 32) as u32 } else { self.g4(o.c)? };
+        let a = self.at(o.b)?;
+        let i = if o.x & IMM != 0 { (o.v >> 32) as u32 } else { self.at(o.c)? };
         if a == 0 {
             return Err(Halt::Raise("Null", vec![]));
         }
@@ -317,7 +324,10 @@ impl<T: Trace> Run<'_, T> {
         if T::ON {
             let kind = match o.k {
                 K::And4 | K::Or4 | K::Xor4 | K::And8 | K::Or8 | K::Xor8 => Kind::Bits,
-                K::Mov4 | K::Mov8 | K::Ld4 | K::Ld8 | K::LdU1 | K::LdU2 | K::LdI1 | K::LdI2 | K::St1 | K::St2 | K::St4 | K::St8 | K::Get | K::Put | K::LdElem | K::StElem | K::StrCh | K::Conv | K::Ret => Kind::Move,
+                // 부호를 늘리거나 소수로 바꾸면 한 바이트가 여러 바이트에 번진다
+                K::Get | K::LdElem if matches!(rep(o.x & 0xff), Rep::I1 | Rep::I2) => Kind::Mix,
+                K::Conv if !plain(o.x) => Kind::Mix,
+                K::Mov4 | K::Mov8 | K::Ld4 | K::Ld8 | K::LdU1 | K::LdU2 | K::St1 | K::St2 | K::St4 | K::St8 | K::Get | K::Put | K::LdElem | K::StElem | K::StrCh | K::Conv | K::Ret => Kind::Move,
                 _ => Kind::Mix,
             };
             self.t.insn(self.body.code + o.il, kind);
@@ -494,6 +504,13 @@ impl<T: Trace> Run<'_, T> {
             }
             K::Conv | K::ConvOvf => {
                 let (from, to) = reps(o.x);
+                if T::ON && matches!(to, Rep::I1 | Rep::U1 | Rep::I2 | Rep::U2) && !matches!(from, Rep::R4 | Rep::R8) {
+                    // 잘라 내고 남는 바이트만 재료다
+                    self.t.mem(false, self.fp + o.b, self.clr.w.rep_size(to));
+                    let v = if matches!(from, Rep::I8 | Rep::U8) { self.m.load(self.fp + o.b, 8)? } else { self.m.load(self.fp + o.b, 4)? };
+                    let v = if o.k == K::Conv { convert(from, to, v) } else { checked(from, to, v).ok_or(Halt::Raise("Overflow", vec![]))? };
+                    return self.s4(o.a, v as u32);
+                }
                 let v = if matches!(from, Rep::I8 | Rep::U8 | Rep::R8) { self.g8(o.b)? } else { self.g4(o.b)? as u64 };
                 let v = if o.k == K::Conv { convert(from, to, v) } else { checked(from, to, v).ok_or(Halt::Raise("Overflow", vec![]))? };
                 if matches!(to, Rep::I8 | Rep::U8 | Rep::R8) { self.s8(o.a, v) } else { self.s4(o.a, v as u32) }
@@ -608,7 +625,7 @@ impl<T: Trace> Run<'_, T> {
                 }
             }
             K::LdLen => {
-                let a = self.g4(o.b)?;
+                let a = self.at(o.b)?;
                 if a == 0 {
                     return Err(Halt::Raise("Null", vec![]));
                 }
@@ -616,7 +633,7 @@ impl<T: Trace> Run<'_, T> {
                 self.s4(o.a, v as u32)
             }
             K::StrCh => {
-                let (a, i) = (self.g4(o.b)?, self.g4(o.c)?);
+                let (a, i) = (self.at(o.b)?, self.at(o.c)?);
                 if a == 0 {
                     return Err(Halt::Raise("Null", vec![]));
                 }
@@ -686,7 +703,7 @@ impl<T: Trace> Run<'_, T> {
             }
             K::UnboxAny => {
                 let t = o.v as Tid;
-                let b = self.g4(o.b)?;
+                let b = self.at(o.b)?;
                 let ty = self.clr.w.types[t as usize].clone();
                 let to = self.fp + o.a;
                 if self.clr.w.nullable(t) {
@@ -839,6 +856,11 @@ impl<T: Trace> Run<'_, T> {
 fn rep(x: u16) -> Rep {
     const ALL: [Rep; 16] = [Rep::Void, Rep::I1, Rep::U1, Rep::I2, Rep::U2, Rep::I4, Rep::U4, Rep::I8, Rep::U8, Rep::R4, Rep::R8, Rep::Obj, Rep::Nat, Rep::UNat, Rep::Ptr, Rep::Vt];
     ALL[x as usize & 15]
+}
+/// 바이트가 제자리에 그대로 남는 바꾸기인가
+fn plain(x: u16) -> bool {
+    let (a, b) = reps(x);
+    !matches!(a, Rep::R4 | Rep::R8) && (matches!(b, Rep::U1 | Rep::U2 | Rep::I4 | Rep::U4) || matches!(b, Rep::I8 | Rep::U8) && matches!(a, Rep::I8 | Rep::U8 | Rep::U4))
 }
 fn reps(x: u16) -> (Rep, Rep) {
     (rep(x >> 8), rep(x & 0xff))

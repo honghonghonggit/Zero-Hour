@@ -5,7 +5,7 @@
 use super::compile::{CHARS, ITEMS, LEN};
 use super::run::*;
 use super::types::*;
-use crate::cpu::{Trace, ESP};
+use crate::cpu::{Kind, Trace, ESP};
 use crate::mem::{self, Mem};
 use crate::win::sched::TState;
 use crate::win::Kernel;
@@ -154,6 +154,29 @@ impl<T: Trace> Run<'_, T> {
     pub fn text(&mut self, s: &str) -> Go<u32> {
         let v: Vec<u16> = s.encode_utf16().collect();
         self.text16(&v)
+    }
+    /// 본체가 직접 바꿔 적은 글자의 내력. from에 있던 a바이트짜리 n개가 to의 b바이트짜리 k개가 됐다.
+    pub fn carry(&mut self, from: u32, a: u32, n: u32, to: u32, b: u32, k: u32) {
+        if !T::ON || n == 0 || k == 0 {
+            return;
+        }
+        if n == k {
+            for i in 0..n {
+                self.t.insn(self.eip(), Kind::Mix);
+                self.t.mem(false, from + a * i, a);
+                self.t.mem(true, to + b * i, b);
+            }
+            self.t.insn(self.eip(), Kind::Mix);
+            return;
+        }
+        // 글자 수가 달라졌다면 어느 글자가 어디로 갔는지 모르므로 모두가 모두의 재료라고 적는다
+        self.t.insn(self.eip(), Kind::Mix);
+        for (def, at, all) in [(false, from, a * n), (true, to, b * k)] {
+            for i in (0..all).step_by(128) {
+                self.t.mem(def, at + i, (all - i).min(128));
+            }
+        }
+        self.t.insn(self.eip(), Kind::Mix);
     }
     pub fn read16(&self, o: u32) -> Go<Vec<u16>> {
         if o == 0 {

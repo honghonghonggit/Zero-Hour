@@ -191,6 +191,9 @@ pub trait Trace {
     fn mem(&mut self, def: bool, addr: u32, size: u32);
     /// 메모리 주소를 고르는 데 쓴 레지스터
     fn addr(&mut self, _loc: u32, _size: u32) {}
+    /// 메모리에 둔 주소나 칸 번호를 읽었다(.NET은 지역 변수까지 모두 메모리에 산다)
+    #[inline(always)]
+    fn place(&mut self, _addr: u32, _size: u32) {}
     fn tick(&mut self, _n: u64) {}
     /// 지금부터 기록한다. 어느 프로그램의 메모리에서 시작하는가
     fn begin(&mut self, _space: u32) {}

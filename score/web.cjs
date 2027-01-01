@@ -200,6 +200,8 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     await p.click('.sum .main');
     await still(p);
     ok('.NET: 모르는 것은 모른다고 함', /아직 밝히지 못해요/.test(await p.textContent('#panel')));
+    ok('.NET: 원본이 된 파일을 짚음', /원본이 된 파일을 찾았어요/.test(await p.textContent('#panel')) && /에서 읽음/.test(await p.textContent('#panel')));
+    await shot(p, '20-net-from');
     await p.focus('#track'); await p.keyboard.press('Home');
     ok('.NET: 처음으로 가면 모두 멀쩡함', (await pixels(p)) === clean);
   };
