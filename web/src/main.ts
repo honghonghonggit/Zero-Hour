@@ -2,11 +2,11 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/700.css';
 import './style.css';
-import { Core, get, type End, type Ev, type Proc, type Report, type State } from './core';
+import { Core, get, type End, type Ev, type Proc, type Report, type State, type Twin } from './core';
 import { Clock, hhmmss, sec } from './clock';
 import { base, belongings, drawBmp, H, HOME, type Item, MARK, nice, W } from './files';
 import { ask, BUTTONS, josa, key, KINDS, op, verdict, weight } from './words';
-import { asks, type Ask, because, GROUPS } from './asked';
+import { asks, type Ask, because, FACES, GROUPS, HUMAN, LAB, TWIN } from './asked';
 import { Windows } from './windows';
 import { button, el, type Kid } from './dom';
 import { explain, procName, tree } from './procs';
@@ -21,6 +21,7 @@ const SAMPLES = [
   { file: 'locker.exe', name: '사진 자동 정리.exe', text: '켜기만 하면 사진을 정리해 준다는 프로그램' },
   { file: 'clock.exe', name: '사진 자동 정리 2.exe', text: '위와 닮았지만 속이 조금 다른 프로그램' },
   { file: 'backup.exe', name: '사진 백업.exe', text: '사진과 문서를 다른 폴더에 복사해 준다는 프로그램' },
+  { file: 'fortune.exe', name: '오늘의 운세.exe', text: '운세를 보여 주고 끝난다는 프로그램. 정말 그게 다일까요?' },
   { file: 'courier.exe', name: '오늘의 날씨.exe', text: '날씨를 알려 준다는 프로그램' },
   { file: 'relay.exe', name: '사진 영상 만들기.exe', text: '다른 프로그램을 여럿 켜서 일을 시켜요' },
   { file: 'winlock.exe', name: '문서 정리 도우미.exe', text: '윈도우에 든 암호 기능을 쓰는 프로그램' },
@@ -52,9 +53,12 @@ type World = {
   ran: number; // 그중 본체가 아는 시각. 기다리는 동안은 front만 앞서간다
   seen: number; // 마지막으로 일지에 무언가 적힌 때
   fork: number | null; // 갈라져 나온 시각
+  face: number; // 다르게 답한 것들(asked.ts의 FACES). 0이면 평소대로
+  given: Set<number>; // 답을 바꾸느라 우리가 놓아둔 파일. 프로그램이 만든 것으로 보이면 안 된다
   safe: Set<number> | null; // 끝까지 멀쩡했던 파일
 };
-const world = (): World => ({ clock: new Clock(), crew: [], events: [], count: 0, rows: [], reports: new Map(), ending: null, idle: null, front: 0, ran: 0, seen: 0, fork: null, safe: null });
+const world = (): World => ({ clock: new Clock(), crew: [], events: [], count: 0, rows: [], reports: new Map(), ending: null, idle: null, front: 0, ran: 0, seen: 0, fork: null, face: 0, given: new Set(), safe: null });
+let twin: { t: Twin; count: number } | null = null; // 답을 바꿔 다시 돌려 본 결과와 그때까지의 기록 수
 let here = world();
 let there: World | null = null; // 다른 쪽 세상
 let now = 0; // 지금 보고 있는 시각(ms)
@@ -62,7 +66,7 @@ let playing = false, speed = SPEED, last = 0, gliding = 0;
 let brisk = false; // 창을 쓰는 프로그램처럼 할 일이 있을 때는 힘껏, 없을 때는 제 속도로 돌린다
 let rested = 0; // 멈춰 선 진짜 시각
 let exeName = '', exeData = new Uint8Array();
-let view: 'pick' | 'log' | 'case' | 'what' | 'net' | 'tree' | 'ask' = 'pick';
+let view: 'pick' | 'log' | 'case' | 'what' | 'net' | 'tree' | 'ask' | 'twin' = 'pick';
 const guest = new Windows($('guest'), touch);
 let focus: { id: number; bad: boolean } | null = null;
 
@@ -70,7 +74,7 @@ let focus: { id: number; bad: boolean } | null = null;
 
 function pick() {
   stopAll();
-  core = null; st = null; view = 'pick'; here = world(); there = null; now = 0; focus = null;
+  core = null; st = null; view = 'pick'; here = world(); there = twin = null; now = 0; focus = null;
   document.body.dataset.state = 'pick';
   guest.clear();
   sides();
@@ -101,7 +105,7 @@ async function own(f: File) {
 
 async function start(exe: Uint8Array, name: string, quick = false) {
   stopAll();
-  here = world(); there = null; now = 0; focus = null; brisk = quick; speed = brisk ? 1 : SPEED;
+  here = world(); there = twin = null; now = 0; focus = null; brisk = quick; speed = brisk ? 1 : SPEED;
   const c = await Core.open();
   const r = c.boot(exe, `${HOME}Desktop\\${name}`, [...items.map((i): [string, Uint8Array] => [i.path, i.data]), MARK], guest.fit());
   exeName = name; exeData = exe as Uint8Array<ArrayBuffer>;
@@ -273,7 +277,7 @@ function show() {
     else t.body!.textContent = new TextDecoder().decode(b).replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '·').replace(/\n+/g, ' ');
   }
   const known = new Set(tiles.map((t) => t.id));
-  const fresh = st.files.filter((f) => !known.has(f.id) && f.path !== MARK[0] && !f.path.startsWith('C:\\Windows\\') && !f.path.endsWith('\\' + exeName));
+  const fresh = st.files.filter((f) => !known.has(f.id) && !here.given.has(f.id) && f.path !== MARK[0] && !f.path.startsWith('C:\\Windows\\') && !f.path.endsWith('\\' + exeName));
   const k = fresh.map((f) => f.id + ':' + f.ver).join();
   if (k !== freshKey) {
     freshKey = k;
@@ -364,7 +368,7 @@ function head(again = false) {
   if (!s) return;
   const end = here.ending ?? (resting() ? { kind: 'idle' as const, until: null } : null), busy = !end || (playing && !resting());
   // 창 위에서 마우스만 움직여도 여기로 온다. 달라진 것이 없으면 누르던 단추를 갈아 끼우지 않는다.
-  const k = [here.fork, busy, end?.kind, here.rows.length, here.reports.size, !!there].join();
+  const k = [here.fork, busy, end?.kind, here.rows.length, here.reports.size, !!there, twin?.count].join();
   if (k === headKey && s.childElementCount && !again) return;
   headKey = k;
   if (busy) {
@@ -409,7 +413,9 @@ function head(again = false) {
   }
   const sly = asks(here.events).filter((a) => !a.common);
   if (!left) {
-    if (sly.length && !hurt.length && !gone.length && !lost.length && !altered()) kids.push(el('p', 'note', '다만 이 프로그램은 누가 들여다보고 있는지 확인했어요. 그 답을 보고 얌전한 척했을 수도 있어요.'));
+    const real = here.fork === null && ['exit', 'wait', 'idle'].includes(end.kind), old = twin?.count === here.count;
+    const doubt = real && !old && sly.length && !hurt.length && !gone.length && !lost.length && !altered();
+    if (doubt) kids.push(el('p', 'note', '다만 이 프로그램은 누가 들여다보고 있는지 확인했어요. 그 답을 보고 얌전한 척했을 수도 있어요.'), button('답을 바꿔 다시 켜 보기', 'main', disguise));
     const more = el('div', 'more');
     if (net.length && !(gone.length && !hurt.length)) more.append(button('', '', outside));
     if (more.lastElementChild) more.lastElementChild.append(el('b', gone.length ? 'bad' : '', gone.length ? `${tally(gone)}의 내용도 밖으로 나갔어요` : '인터넷에 말을 걸었어요'), el('span', '', gone.length ? '어디로 무엇을 보냈는지 보기' : '파일 내용을 보낸 적은 없어요. 무슨 말을 했는지 보기'));
@@ -429,12 +435,17 @@ function head(again = false) {
       b.append(el('b', 'bad', `분석 중인지 ${sly.length}가지로 확인했어요`), el('span', '', `${[...new Set(sly.map((a) => a.group))].join(', ')}. 무엇을 물었는지 보기`));
       more.append(b);
     }
+    if (real && !doubt) {
+      const b = button('', '', disguise);
+      b.append(el('b', '', old ? '답을 바꿔 다시 켠 결과' : '얌전한 척하는지 시험해 보기'), el('span', '', old ? TWIN[twin!.t.verdict][0] : '사람이 쓰는 PC, 분석하는 PC처럼 답을 바꿔 다시 켜 봐요'));
+      more.append(b);
+    }
     if (more.childElementCount) kids.push(more);
     const lack = lacks(here.events);
     if (lack.length) kids.push(el('p', 'note', `가짜 윈도우에 아직 없는 기능 ${lack.length}가지(${lack.slice(0, 3).join(', ')}${lack.length > 3 ? ' 등' : ''})는 실패했다고 답했어요. 진짜 PC에서는 다르게 움직였을 수도 있어요.`));
     if (here.fork === null && here.events.length) kids.push(el('div', 'jumps', button('분석 보고서 저장', 'jump', () => keep(facts())), button('인쇄', 'jump', () => print(facts()))));
   }
-  if (here.fork !== null && there) kids.push(button('원래 일어난 일과 비교하기', 'link', compare));
+  if (here.fork !== null && there) kids.push(button('원래 일어난 일과 비교하기', 'link', versus));
   s.replaceChildren(...kids.filter((k): k is Node => !!k));
 }
 /** 가짜 윈도우가 못 해서 실패라고 답한 함수들의 이름 */
@@ -446,7 +457,7 @@ function facts() {
   const last = core!.state();
   const now = new Map(tiles.map((t) => { const f = last.files.find((f) => f.id === t.id); return [t.id, f ? core!.file(f.path) : null] as const; }));
   const f = { name: exeName, exe: exeData, end: here.ending ?? { kind: 'idle' as const, until: null }, ms: here.front, at, items: tiles.map((t) => ({ item: t.item, after: now.get(t.id) ?? null, hit: touched().find((x) => x.t === t)?.e ?? null })),
-    events: here.events, rows: here.rows, reports: here.reports, state: last, wrapped, lacks: lacks(here.events),
+    events: here.events, rows: here.rows, reports: here.reports, state: last, wrapped, lacks: lacks(here.events), twin: twin?.count === here.count ? twin.t : null,
     open: here.events.filter((e) => e.kind === '풀림').slice(0, 5).flatMap((e) => { const u = core!.unpacked(e.i); return u ? [{ e, u }] : []; }) };
   show();
   return f;
@@ -692,8 +703,9 @@ function wary() {
 
 /** 두 세상을 오가는 단추. 갈라진 세상이 있을 때만 보인다. */
 function sides() {
-  document.body.dataset.world = here.fork === null ? 'real' : 'saved';
+  document.body.dataset.world = here.fork === null ? 'real' : here.face ? 'masked' : 'saved';
   $('worlds').hidden = !there;
+  $('worlds').lastElementChild!.textContent = here.face || there?.face ? '답을 바꿨다면' : '그때 막았다면';
   $('worlds').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(!i === (here.fork === null))));
 }
 function cross() {
@@ -725,25 +737,31 @@ function altered(): number {
 }
 /** ms부터 원래 파일을 지키게 하고 같은 프로그램을 다시 돌린다. */
 function block(ms: number) {
+  part(ms, 0, '막고 다시 돌리는 중이에요', `${sec(ms)}부터 원래 있던 사진과 문서를 아무도 못 바꾸게 하고, 같은 프로그램을 똑같이 켰어요.`);
+}
+/** 원래 세상에서 갈라져 나온 세상을 끝까지 보여 준다. face가 있으면 답을 바꾼 세상, 없으면 ms부터 막은 세상이다. */
+function part(ms: number, face: number, title: string, lead: string) {
   if (here.fork !== null) cross(); // 언제나 원래 세상에서 갈라져 나온다
   stopAll();
   here.safe ??= intact();
   const real = here;
-  core!.branch(ms >= here.front ? st!.frontier : here.clock.toN(ms));
+  if (face) { core!.mask(face); core!.run(1); } // 답은 첫 명령 앞에서 바뀐다
+  else core!.branch(ms >= here.front ? st!.frontier : here.clock.toN(ms));
   there = real;
-  here = { ...world(), fork: ms };
+  here = { ...world(), fork: ms, face };
   view = 'what'; focus = null;
   take();
+  if (face) here.given = new Set(st!.files.map((f) => f.id));
   now = here.front;
   stale();
   sides();
   document.body.dataset.state = 'busy';
-  $('panel').replaceChildren(el('h2', 'ok', '막고 다시 돌리는 중이에요'), el('p', 'lead', `${sec(ms)}부터 원래 있던 사진과 문서를 아무도 못 바꾸게 하고, 같은 프로그램을 똑같이 켰어요.`));
-  // 너무 빨라서 못 보고 지나가지 않게 1초쯤에 걸쳐 보여 준다.
-  const pace = Math.max(1, (real.front - ms) / 60), limit = real.front + 3000;
+  $('panel').replaceChildren(el('h2', face ? '' : 'ok', title), el('p', 'lead', lead));
+  // 너무 빨라서 못 보고 지나가지 않게 1초쯤에 걸쳐 보여 준다. 답을 바꾼 세상은 얼마나 길지 몰라 걸음을 정해 둔다.
+  const pace = Math.max(1, (real.front - ms) / 60, face && 90), limit = face ? Infinity : real.front + 3000;
   let goal = now;
   const step = () => {
-    goal += pace;
+    goal = Math.max(goal, face && here.front) + pace;
     const until = performance.now() + 24;
     let more = true;
     while (more && here.front < goal && performance.now() < until) {
@@ -757,20 +775,80 @@ function block(ms: number) {
     rested = performance.now();
     here.safe = intact();
     show();
-    compare();
+    versus();
   };
   last = requestAnimationFrame(step);
 }
+const versus = () => (here.face || there?.face ? unmasked() : compare());
+/** 끝에 남은 파일을 조각 그림으로. 망가진 것에는 가위표 */
+const side = (name: string, w: World, n: number, ...more: Kid[]) => el('div', 'side', el('header', '', el('b', '', name), el('span', '', `${tiles.length}개 중 ${n}개가 그대로`)),
+  el('div', 'cells', ...tiles.map((t) => {
+    const c = el('i', w.safe!.has(t.id) ? '' : 'lost', t.item.photo ? thumb(t.item) : el('i', 'page'));
+    c.title = t.item.label + (w.safe!.has(t.id) ? ' 그대로' : ' 망가짐');
+    return c;
+  })), ...more);
+
+// ---- 답을 바꿔 다시 켜기 ----
+
+function disguise() {
+  if (!core) return;
+  if (here.fork !== null) cross();
+  stopAll();
+  if (twin?.count === here.count) { reveal(); return; }
+  view = 'twin'; focus = null;
+  document.body.dataset.state = 'busy';
+  const c = core, count = here.count, line = el('ol', 'turns'), names = ['평소대로 답하기', '사람이 쓰는 PC처럼 답하기', '분석하는 PC처럼 답하기'];
+  let done = 0, was: number | null = null;
+  const paint = () => line.replaceChildren(...[...names, ...(done > 2 ? [`무엇을 보고 그랬는지 답을 하나씩 바꿔 보기${done > 3 ? ` (${done - 2}번째)` : ''}`] : [])].map((n, i) => el('li', i < Math.min(done, 3) ? 'done' : i === Math.min(done, 3) ? 'now' : '', n)));
+  const leave = () => { c.twinClose(); document.body.dataset.state = 'on'; };
+  $('panel').replaceChildren(el('h2', '', '답을 바꿔 다시 켜 보는 중이에요'), el('p', 'lead', '숨는 프로그램은 누가 들여다보는지 먼저 물어봐요. 같은 프로그램을 처음부터 다시 켜고, 물어볼 때 하는 답만 바꿔 볼게요. 창에서 누른 것도 그대로 따라 눌러요.'), line,
+    button('그만두기', 'link', () => { leave(); log(); show(); }));
+  paint();
+  c.twinOpen();
+  const step = () => {
+    if (core !== c || view !== 'twin') return;
+    const until = performance.now() + 24;
+    while (performance.now() < until) {
+      const r = c.twinStep(200_000);
+      if ('verdict' in r) { leave(); twin = { t: r, count }; reveal(); return; }
+      if (was !== null && was !== r.bits) { done++; paint(); }
+      was = r.bits;
+    }
+    last = requestAnimationFrame(step);
+  };
+  last = requestAnimationFrame(step);
+}
+/** 판정이 나왔다. 숨긴 것이 있으면 그 세상을 눈앞에서 다시 돌려 보여 준다. */
+function reveal() {
+  const v = twin!.t.verdict;
+  if (v === 'Posed') part(0, HUMAN, '사람이 쓰는 PC처럼 답하는 중이에요', '마우스가 움직이고, 열어 본 문서가 많은 평범한 PC인 척하고 있어요. 왼쪽을 보세요.');
+  else if (v === 'Shy') part(0, LAB, '분석하는 PC처럼 답하는 중이에요', '디버거와 분석 도구가 켜져 있는 PC인 척하고 있어요. 왼쪽을 보세요.');
+  else unmasked();
+}
+function unmasked() {
+  if (!twin) return;
+  view = 'twin'; focus = null;
+  const { verdict: v, why, alone } = twin.t, mask = here.face ? here : there?.face ? there : null, real = here.fork === null ? here : there!;
+  const did = (w: World) => el('p', '', [`밖으로 보냄 ${w.events.filter((e) => e.kind === '보냄').length}번`, `켠 프로그램 ${w.crew.length - 1}개`].join(' · '));
+  const asked = (bits: number[]) => el('div', 'faces', ...FACES.filter(([b]) => bits.includes(b)).map(([, q, a, b]) => el('div', '', el('b', '', q), el('span', '', el('s', '', a), el('em', '', b)))));
+  const head = why.length === 1 ? { Posed: '이 답을 보고 숨었어요', Shy: '이 답을 보면 그만둬요' } : alone ? { Posed: '', Shy: '이 가운데 하나만 보여도 그만둬요' } : { Posed: '이 답을 모두 바꿔야 본모습이 나와요', Shy: '이 답이 모두 보이면 그만둬요' };
+  $('panel').replaceChildren(
+    button('← 전체 기록', 'link', () => { log(); show(); }),
+    el('h2', v === 'Posed' ? 'bad' : v === 'Same' ? 'ok' : '', TWIN[v][0]), el('p', 'lead', TWIN[v][1]),
+    ...(mask ? [side('평소대로 답했을 때', real, real.safe!.size, did(real)), side(v === 'Posed' ? '사람이 쓰는 PC처럼 답했을 때' : '분석하는 PC처럼 답했을 때', mask, mask.safe!.size, did(mask))] : []),
+    ...(why.length ? [el('h3', '', v === 'Posed' || v === 'Shy' ? head[v] : '이 답에 따라 달라졌어요'), asked(why)] : []),
+    ...(v === 'Posed' ? [button('본모습 들여다보기', 'main', () => { if (!here.face) cross(); log(); show(); })] : []),
+    el('details', 'usual', el('summary', '', `바꿔 본 답 ${FACES.length}가지 모두 보기`), asked(FACES.map((f) => f[0]))),
+    el('p', 'note', v === 'Same' ? '안전하다는 뜻은 아니에요. 여기서 바꾸지 않는 것, 이를테면 정해진 날짜나 회사 이름을 보고 숨으면 알 수 없어요. 창에서 아직 누르지 않은 단추가 하는 일도 모르니, 눌러 본 다음 다시 시험해 보세요.' : '답 말고는 모두 똑같이 두고 돌렸어요. 그래서 달라진 것은 그 답 때문이에요.'),
+  );
+  $('panel').scrollTop = 0;
+  show();
+}
+
 function compare() {
   if (here.fork === null || !there) return;
   view = 'what'; focus = null;
   const real = there, ms = here.fork, a = real.safe!.size, b = here.safe!.size, saved = b - a, tried = here.events.filter((e) => e.kind === '막음');
-  const side = (name: string, w: World, n: number) => el('div', 'side', el('header', '', el('b', '', name), el('span', '', `${tiles.length}개 중 ${n}개가 그대로`)),
-    el('div', 'cells', ...tiles.map((t) => {
-      const c = el('i', w.safe!.has(t.id) ? '' : 'lost', t.item.photo ? thumb(t.item) : el('i', 'page'));
-      c.title = t.item.label + (w.safe!.has(t.id) ? ' 그대로' : ' 망가짐');
-      return c;
-    })));
   $('panel').replaceChildren(
     button('← 전체 기록', 'link', () => { log(); show(); }),
     el('h2', saved > 0 ? 'ok' : '', saved > 0 ? `${saved}개를 지켰어요` : a === tiles.length ? '막지 않아도 멀쩡했어요' : '이때는 이미 늦었어요'),
@@ -833,14 +911,14 @@ function draw() {
   $('film').replaceChildren(...film);
   const marks = here.rows.filter((r) => r.kind in PINS).filter((r, i, l) => l.findIndex((x) => x.kind === r.kind) === i)
     // 막은 자리의 이름표와 겹치면 감춘다.
-    .filter((r) => here.fork === null || Math.abs(((r.ms - here.fork) / all) * $('track').clientWidth) > 100);
+    .filter((r) => here.fork === null || here.face || Math.abs(((r.ms - here.fork) / all) * $('track').clientWidth) > 100);
   const pins: { ms: number; kinds: string[] }[] = [];
   for (const m of marks) {
     const p = pins[pins.length - 1];
     if (p && ((m.ms - p.ms) / all) * $('track').clientWidth < 90) p.kinds.push(m.kind);
     else pins.push({ ms: m.ms, kinds: [m.kind] });
   }
-  const cut = here.fork === null ? null : el('div', 'cut', el('span', here.fork > all * 0.85 ? 'flip' : '', '여기부터 막음'));
+  const cut = here.fork === null || here.face ? null : el('div', 'cut', el('span', here.fork > all * 0.85 ? 'flip' : '', '여기부터 막음'));
   if (cut) cut.style.left = pos(here.fork!);
   $('pins').replaceChildren(...(cut ? [cut] : []), ...pins.map((m) => {
     const p = button(m.kinds.map((k) => PINS[k]).join(', '), 'pin' + (m.ms > all * 0.85 ? ' flip' : ''), () => glide(m.ms + 0.01));
@@ -915,7 +993,7 @@ function reply(id: number) {
 $('worlds').querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => {
   if (!i === (here.fork === null)) return;
   cross();
-  if (here.fork === null) log(); else compare();
+  if (here.fork === null) log(); else versus();
   show();
 }));
 $('guard').addEventListener('click', () => block(now));

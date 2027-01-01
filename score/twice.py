@@ -23,6 +23,8 @@ WANT = {1: ("Posed", {M}), 2: ("Posed", {"메모리가 16GB"}), 3: ("Posed", {"C
         **{w: ("Same", set()) for w in range(30, 35)}}
 # C#판(score/probe/Pose.cs)
 NET = {1: ("Posed", {"CPU가 8개"}), 2: ("Posed", {"켠 지 사흘이 지남"}), 3: ("Posed", {"최근에 연 문서가 많음"}), 4: ("Shy", {B}), 5: ("Shy", {T}), 6: ("Shy", {V}), 30: ("Same", set())}
+# 첫 화면의 견본 가운데 숨는 것은 하나뿐이다
+SAMPLES = {"fortune": ("Posed", {M, "최근에 연 문서가 많음"})}
 CSC, LIB = next(pathlib.Path("/usr/lib/dotnet/sdk").glob("*/Roslyn/bincore/csc.dll")), "/usr/lib/mono/4.5"
 res = []
 with tempfile.TemporaryDirectory() as t:
@@ -32,13 +34,14 @@ with tempfile.TemporaryDirectory() as t:
     for w, h in ((w, h) for h in ("x86", "x64") for w in NET):
         jobs.append((w, h, "C#", f"{t}/{h}cs{w}.exe"))
         subprocess.run(["dotnet", CSC, "-nologo", "-noconfig", "-nostdlib", "-optimize+", f"-platform:{h}", f"-d:W{w}", *[f"-r:{LIB}/{x}.dll" for x in ("mscorlib", "System", "System.Core")], f"-out:{jobs[-1][3]}", TOP / "score/probe/Pose.cs"], check=True, capture_output=True)
+    jobs += [("견본", s, "", str(TOP / f"web/public/samples/{s}.exe")) for s in ("fortune", "locker", "backup", "clock", "courier", "relay", "packed", "winlock", "album", "window")]
     out = subprocess.run([TOP / "core/target/release/twice", *[j[3] for j in jobs]], capture_output=True, text=True, check=True).stdout.splitlines()
 for (w, h, o, _), l in zip(jobs, out, strict=True):
-    r, want = json.loads(l), (NET if o == "C#" else WANT)[w]
+    r, want = json.loads(l), (SAMPLES.get(h, ("Same", set())) if w == "견본" else (NET if o == "C#" else WANT)[w])
     # 얌전한 척한 것은 평소에 멀쩡하던 사진 6장이 망가져야 하고, 숨은 것은 평소에 망가지던 6장이 멀쩡해야 한다. 원래 세상은 그대로여야 한다
     hurt = [len(x) for x in r["hurt"]]
-    ok = r["verdict"] == want[0] and set(r["why"]) == want[1] and r["kept"] and (want[0] == "Same" or hurt == ([0, 6, 0] if want[0] == "Posed" else [6, 6, 0]))
-    res.append(dict(way=w, how=[h, o], want=want[0], ok=ok, ms=r["ms"]))
+    ok = r["verdict"] == want[0] and set(r["why"]) == want[1] and r["kept"] and (want[0] == "Same" and hurt[0] == hurt[1] == hurt[2] or hurt == ([0, 7, 0] if w == "견본" else [0, 6, 0] if want[0] == "Posed" else [6, 6, 0]))
+    res.append(dict(way=w, how=[h, o], want=want[0], why=sorted(want[1]), ok=ok, ms=r["ms"]))
     if not ok:
         print("틀림", w, h, o, r["verdict"], r["why"], hurt, r["kept"])
 n = lambda v: f"{sum(r['ok'] for r in v)}/{len(v)}"

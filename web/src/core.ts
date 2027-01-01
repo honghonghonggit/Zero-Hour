@@ -33,6 +33,9 @@ export type Unpacked = {
   before: [number, string][]; after: [number, string][]; calls: string[]; words: string[]; maps: [string, string];
 };
 
+/** 답을 바꿔 다시 돌린 결과. why는 바꾸자 달라진 답들(win/face.rs의 비트) */
+export type Twin = { verdict: 'Posed' | 'Shy' | 'Other' | 'Same'; why: number[]; /** why 가운데 하나만 바꿔도 달라지는가 */ alone: boolean };
+
 type Exports = {
   memory: WebAssembly.Memory;
   alloc(n: number): number; out_len(): number; boot(p: number, n: number): number;
@@ -40,6 +43,7 @@ type Exports = {
   state(): number; events(from: number): number; file(p: number, n: number): number; investigate(i: number): number; unpacked(i: number): number;
   input(wait: number, msg: number, w: number, l: number): void; windows(): number; pixels(i: number): number;
   branch(n: number): void; swap(): void; follow(steps: number): number;
+  mask(face: number): void; twin_open(): void; twin_close(): void; twin_step(steps: number): number;
 };
 
 /** 파일 하나로 묶은 판(scripts/single.mjs)에서는 본체와 견본이 페이지 안에 들어 있다. */
@@ -89,6 +93,12 @@ export class Core {
   pixels(i: number): Uint8Array { return this.bytes(this.x.pixels(i)); }
   /** n번째 명령부터 원래 파일을 지키는 세상을 갈라내고 그쪽으로 간다. */
   branch(n: number) { this.x.branch(n); }
+  /** 분석 중인지 묻는 말에 다르게 답하는 세상을 갈라내고 그쪽으로 간다. */
+  mask(face: number) { this.x.mask(face); }
+  /** 답을 바꿔 가며 다시 돌려 견주기. 끝날 때까지 step을 되풀이해 부른다. */
+  twinOpen() { this.x.twin_open(); }
+  twinClose() { this.x.twin_close(); }
+  twinStep(steps: number): Twin | { bits: number } { return this.json(this.x.twin_step(steps)); }
   /** 원래 세상과 갈라져 나온 세상을 오간다. */
   swap() { this.x.swap(); }
   /** 갈라져 나온 세상을 원래 세상에서 사람이 누른 대로 따라 돌린다. 더 할 일이 없으면 거짓 */

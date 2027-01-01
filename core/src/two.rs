@@ -62,47 +62,99 @@ pub struct Twice {
     /// 평소, 사람이 쓰는 PC처럼, 분석하는 PC처럼
     pub lives: [Life; 3],
     /// 얌전한 척했으면 이 답들을 함께 바꿔야 본모습이 나온다. 들키자 숨었으면 이 가운데 하나만 보아도 숨는다
-    pub why: Vec<&'static str>,
+    pub why: Vec<(u32, &'static str)>,
+    /// why 가운데 하나만 바꿔도 달라지는가. 아니면 모두 함께 바꿔야 한다
+    pub alone: bool,
 }
 
-/// m은 끝까지 돌린 가짜 PC다. 맨 처음으로 되돌려 놓아도 되는 사본을 쓴다. live는 갈라진 세상을 끝까지 돌린다.
-pub fn twice(m: &Machine, mut live: impl FnMut(&mut Machine)) -> Twice {
-    let mut start = m.clone();
-    start.seek(0);
-    let first = originals(&start);
-    let mut go = |bits: u32| {
-        let mut w = m.disguised(bits);
-        live(&mut w);
-        life(&w, &first)
-    };
-    // 평소의 답도 같은 길로 다시 돌린다. 세 번이 답 말고는 모두 같은 조건이어야 견줄 수 있다
-    let usual = go(0);
-    let (human, lab) = (go(face::HUMAN), go(face::LAB));
-    let more = |a: &Life, b: &Life| !a.hurt.is_subset(&b.hurt) || a.deeds.difference(&b.deeds).any(heavy);
-    let (verdict, set) = if more(&human, &usual) {
-        (Verdict::Posed, face::HUMAN)
-    } else if more(&usual, &lab) {
-        (Verdict::Shy, face::LAB)
-    } else if human != usual {
-        (Verdict::Other, face::HUMAN)
-    } else if lab != usual {
-        (Verdict::Other, face::LAB)
-    } else {
-        (Verdict::Same, 0)
-    };
-    let changed = if set == face::HUMAN { &human } else { &lab };
-    let bits = || face::WORDS.iter().map(|w| w.0).filter(|b| set & b != 0);
-    // 숨는 데에는 하나만 들켜도 충분할 때가 많다. 그래서 하나씩만 바꿔 본다
-    let mut need = if verdict == Verdict::Shy { bits().filter(|b| go(*b) == *changed).sum() } else { 0 };
-    if need == 0 {
-        // 하나씩 되돌려 보며 꼭 필요한 것만 남긴다
-        need = set;
-        for bit in bits() {
-            if go(need & !bit) == *changed {
-                need &= !bit;
+/// 갈라진 세상을 조금 돌리고 더 볼 것이 있는지 답한다. 창을 띄운 채 깜빡이기만 하는 프로그램은 끝이 없으므로,
+/// 원래 돌린 만큼(end)은 꼭 가고, 그 뒤로는 한동안 바깥에 남는 일이 없으면 그만 본다.
+/// 잠은 빨리 감으므로 오래 자고 일어나는 것도 10분까지는 기다린다.
+pub fn more(w: &mut Machine, end: u64, steps: u64) -> bool {
+    w.run(steps);
+    if w.frontier >= end + 1_000_000_000 || w.unasked() {
+        return false;
+    }
+    let last = w.events.iter().rev().find(|e| !matches!(e.kind, "잠" | "시계")).map_or((0, 0), |e| (e.n, e.ms));
+    let quiet = w.frontier > last.0 + 60_000_000 || w.k.ms(w.frontier) > last.1 + 600_000;
+    !(w.frontier > end && quiet) && w.unattended()
+}
+/// 답을 바꾼 세상을 하나씩 살아 보며 판정에 다가간다. 화면은 사이사이에 그림을 그려야 해서 조금씩 나누어 돌린다.
+pub struct Twin {
+    start: Machine,
+    end: u64,
+    first: BTreeMap<u32, (String, Vec<u8>)>,
+    lives: BTreeMap<u32, Life>,
+}
+impl Twin {
+    /// m은 끝까지 돌린 가짜 PC다. 맨 처음으로 되돌려 놓아도 되는 사본을 쓴다.
+    pub fn new(m: &Machine) -> Twin {
+        let mut start = m.clone();
+        start.seek(0);
+        Twin { end: m.frontier, first: originals(&start), start, lives: BTreeMap::new() }
+    }
+    pub fn world(&self, bits: u32) -> Machine {
+        self.start.disguised(bits)
+    }
+    pub fn live(&self, w: &mut Machine, steps: u64) -> bool {
+        more(w, self.end, steps)
+    }
+    pub fn learn(&mut self, bits: u32, m: &Machine) {
+        self.lives.insert(bits, life(m, &self.first));
+    }
+    /// 지금까지 살아 본 것으로 판정한다. 모자라면 다음에 살아 볼 얼굴을 준다.
+    pub fn judge(&self) -> Result<Twice, u32> {
+        let go = |bits: u32| self.lives.get(&bits).ok_or(bits);
+        // 평소의 답도 같은 길로 다시 돌린다. 세 번이 답 말고는 모두 같은 조건이어야 견줄 수 있다
+        let (usual, human, lab) = (go(0)?, go(face::HUMAN)?, go(face::LAB)?);
+        let worse = |a: &Life, b: &Life| !a.hurt.is_subset(&b.hurt) || a.deeds.difference(&b.deeds).any(heavy);
+        let (verdict, set) = if worse(human, usual) {
+            (Verdict::Posed, face::HUMAN)
+        } else if worse(usual, lab) {
+            (Verdict::Shy, face::LAB)
+        } else if human != usual {
+            (Verdict::Other, face::HUMAN)
+        } else if lab != usual {
+            (Verdict::Other, face::LAB)
+        } else {
+            (Verdict::Same, 0)
+        };
+        let changed = if set == face::HUMAN { human } else { lab };
+        let bits = || face::WORDS.iter().map(|w| w.0).filter(|b| set & b != 0);
+        let mut need = 0;
+        // 숨는 데에는 하나만 들켜도 충분할 때가 많다. 그래서 하나씩만 바꿔 본다
+        if verdict == Verdict::Shy {
+            for b in bits() {
+                if go(b)? == changed {
+                    need |= b;
+                }
+            }
+        }
+        let alone = need != 0;
+        if need == 0 {
+            // 하나씩 되돌려 보며 꼭 필요한 것만 남긴다
+            need = set;
+            for b in bits() {
+                if go(need & !b)? == changed {
+                    need &= !b;
+                }
+            }
+        }
+        let alone = alone || need.count_ones() == 1;
+        Ok(Twice { alone, verdict, lives: [usual.clone(), human.clone(), lab.clone()], why: face::WORDS.iter().filter(|w| need & w.0 != 0).copied().collect() })
+    }
+}
+/// 한 번에 끝까지
+pub fn twice(m: &Machine) -> Twice {
+    let mut t = Twin::new(m);
+    loop {
+        match t.judge() {
+            Ok(r) => return r,
+            Err(bits) => {
+                let mut w = t.world(bits);
+                while t.live(&mut w, 5_000_000) {}
+                t.learn(bits, &w);
             }
         }
     }
-    let why = face::WORDS.iter().filter(|w| need & w.0 != 0).map(|w| w.1).collect();
-    Twice { verdict, lives: [usual, human, lab], why }
 }

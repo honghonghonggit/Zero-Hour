@@ -11,6 +11,7 @@ if command -v i686-w64-mingw32-gcc >/dev/null; then
   $M samples/locker.c -o web/public/samples/locker.exe -ladvapi32
   $M -DKEY=1 -DCIPHER=2 samples/locker.c -o web/public/samples/clock.exe -ladvapi32
   $M -DWINDOW samples/locker.c -o web/public/samples/window.exe -ladvapi32 -lcomctl32 -lgdi32
+  $M samples/fortune.c -o web/public/samples/fortune.exe -ladvapi32
   $M samples/backup.c -o web/public/samples/backup.exe
   $M -DSTORY samples/relay.c -o web/public/samples/relay.exe -ladvapi32
   $M -DWRAP samples/winlock.c -o web/public/samples/winlock.exe -ladvapi32 -lbcrypt

@@ -266,6 +266,42 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('한 줄을 누르면 그 순간으로', (await p.locator('.ask').count()) === 4);
     require('fs').rmSync(exe);
   };
+  // 얌전한 척하는 견본: 평소에는 조용하고, 답을 바꾸면 본모습이 나오고, 거기서 범인까지 찾는다
+  const fortune = async () => {
+    const p = await open(1440, 900), clean = await pixels(p), h2 = () => p.textContent('#panel h2');
+    await run(p, '오늘의 운세');
+    await p.waitForSelector('.sum .main');
+    ok('얌전한 척: 평소에는 아무것도 안 망가짐', (await h2()) === '망가진 파일이 없어요' && (await pixels(p)) === clean);
+    await shot(p, '27-fortune');
+    await p.click('.sum .main');
+    await p.waitForSelector('.turns'); await p.waitForTimeout(150); await shot(p, '28-turns');
+    await p.waitForSelector('.side', { timeout: 60000 });
+    ok('얌전한 척: 답을 바꾸면 들킴', (await h2()) === '얌전한 척하고 있었어요' && !(await p.locator('#fresh .file').count()) && (await p.locator('.side').nth(0).locator('.lost').count()) === 0 && (await p.locator('.side').nth(1).locator('.lost').count()) === 11);
+    ok('얌전한 척: 무엇을 보고 숨었는지', (await p.locator('#panel > .faces b').allTextContents()).join() === '마우스가 움직이나,최근에 연 문서가 있나');
+    await shot(p, '29-posed');
+    await p.click('#panel .main');
+    await p.click('.sum .main');
+    await still(p);
+    ok('얌전한 척: 본모습에서 범인을 찾음', /잠근 순간을 찾았어요/.test(await h2()) && (await p.locator('.code .hit').count()) === 1);
+    await shot(p, '30-posed-culprit');
+    await p.click('#worlds button:first-child');
+    await still(p);
+    ok('얌전한 척: 원래 세상은 그대로', (await pixels(p)) === clean && (await h2()) === '망가진 파일이 없어요');
+    await p.locator('.more button', { hasText: '다시 켠 결과' }).click();
+    await p.waitForSelector('.side', { timeout: 60000 });
+    ok('얌전한 척: 결과를 다시 볼 수 있음', (await h2()) === '얌전한 척하고 있었어요');
+  };
+  // 숨기는 것이 없는 프로그램은 휴대폰에서
+  const honest = async () => {
+    const p = await open(390, 844);
+    await run(p, '사진 백업');
+    await p.locator('.more button', { hasText: '얌전한 척하는지' }).click();
+    await p.waitForFunction(() => /똑같이 움직였어요/.test(document.querySelector('#panel h2')?.textContent ?? ''), null, { timeout: 60000 });
+    ok('숨기지 않는 프로그램은 답을 바꿔도 같다고 함', /안전하다는 뜻은 아니에요/.test(await p.textContent('#panel')) && !(await p.locator('.side').count()));
+    await p.click('.usual summary');
+    ok('휴대폰에서 바꾼 답 목록이 넘치지 않음', (await p.evaluate(() => document.documentElement.scrollWidth)) === 390 && (await p.locator('.usual .faces > div').count()) === 11);
+    await p.screenshot({ path: `${out ?? '/tmp'}/31-honest.png`, fullPage: true });
+  };
   // C#으로 만든 창: 글자를 치고 단추를 누르고 닫는다
   const netwin = async () => {
     let exe;
@@ -286,7 +322,9 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('.NET 창: 단추를 누르면 인사함', (await live()) !== typed);
     await shot(p, '21-netwin');
   };
-  await Promise.all([net(), album(), wary(), netlock(), netwin(), locker(), backup(), phone(), windowed(), courier(), relay(), winlock(), packed(), long()]);
+  const all = { net, album, wary, fortune, honest, netlock, netwin, locker, backup, phone, windowed, courier, relay, winlock, packed, long };
+  // 셋째 인자로 이름을 골라 그것만 눌러 볼 수 있다
+  await Promise.all(Object.entries(all).filter(([n]) => !process.argv[3] || process.argv[3].split(',').includes(n)).map(([, f]) => f()));
   await b.close();
   process.exit(bad ? 1 : 0);
 })();

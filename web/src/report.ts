@@ -2,7 +2,7 @@
 // 화면이 이미 알아낸 것만 옮겨 적는다. 새로 짐작하는 말은 넣지 않는다.
 import type { Facts } from './main';
 import { hhmmss, sec } from './clock';
-import { asks, because } from './asked';
+import { asks, because, FACES, TWIN } from './asked';
 import type { Report, Source } from './core';
 import { el, type Kid } from './dom';
 import { drawBmp, H, nice, W } from './files';
@@ -103,6 +103,7 @@ async function build(f: Facts): Promise<string> {
     el('pre', '', ...u.after.map(([a, x], i) => (i ? `  ${addr(a)}  ${x}\n` : el('b', '', `▶ ${addr(a)}  ${x}\n`))))]));
   const ask = asks(f.events).sort((a, b) => +a.common - +b.common);
   if (ask.length) kids.push(el('h2', '', '분석 중인지 확인한 것'), table(['갈래', '때', '확인한 것'], ask.map((a) => row('', a.group, t(a.e.n), el('div', '', a.common ? a.what : el('b', '', a.what), el('div', '', [because(a), a.common && '멀쩡한 프로그램도 흔히 하는 확인'].filter(Boolean).join(' · ')))))));
+  if (f.twin) kids.push(el('h2', '', '답을 바꿔 다시 켜 본 결과'), el('p', '', `${TWIN[f.twin.verdict].join('. ')}${f.twin.why.length ? ` 달라지게 한 답: ${FACES.filter(([b]) => f.twin!.why.includes(b)).map(([, q, a, b]) => `${q}(${a} → ${b})`).join(', ')}.` : ''}`));
   if (net.length) kids.push(el('h2', '', '인터넷으로 한 일'), table(['받은 곳', '때', '한 일'], net.flatMap((d) => (d.list.length ? told(d).map(({ e, load }) => row(load?.files.length ? 'bad' : '', `${d.to} (${port(d.to)})`, t(e.n), el('b', '', saying(e, load)))) : [row('', `${d.to} (${port(d.to)})`, '', '잇기만 했어요')])).slice(0, 80)), el('p', 'note', '받은 곳은 모두 가짜 PC 속의 가짜 서버입니다. 진짜 인터넷으로는 아무것도 나가지 않았습니다.'));
   if (all.length > 1) kids.push(el('h2', '', '이어서 켜진 프로그램'), table(['프로그램', '켜진 때', '명령'], tree(all).map(({ i, deep }) => {
     const x = explain(all, i), name = el('b', '', `${'　'.repeat(deep)}${deep ? '└ ' : ''}${procName(all, i)}`);

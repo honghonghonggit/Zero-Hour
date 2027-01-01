@@ -1,6 +1,7 @@
 //! 브라우저와 주고받는 문. 글자와 JSON을 메모리에 놓고 길이를 알려 주는 단순한 약속만 쓴다.
 use crate::machine::{Machine, Setup};
 use crate::slice;
+use crate::two::{self, Twin};
 use crate::mem::loc;
 use crate::win::{advapi, Input, Origin, Stop, DIR};
 use std::cell::RefCell;
@@ -13,6 +14,8 @@ struct App {
     other: Option<Machine>,
     /// 지금 m이 갈라져 나온 쪽인가
     alt: bool,
+    /// 답을 바꿔 돌려 보는 중인 것과 지금 돌고 있는 세상
+    twin: Option<(Twin, Option<(u32, Machine)>)>,
     out: Vec<u8>,
 }
 thread_local!(static APP: RefCell<App> = RefCell::default());
@@ -86,7 +89,7 @@ pub unsafe extern "C" fn boot(p: *mut u8, n: usize) -> *const u8 {
             Ok(m) => format!("{{\"ok\":true,\"long\":{}}}", m.k.long).into_bytes(),
             Err(e) => format!("{{\"ok\":false,\"why\":{}}}", q(e)).into_bytes(),
         };
-        (a.m, a.other, a.alt) = (r.ok(), None, false);
+        (a.m, a.other, a.alt, a.twin) = (r.ok(), None, false, None);
         a.out.as_ptr()
     })
 }
@@ -128,11 +131,58 @@ pub extern "C" fn input(wait: u32, msg: u32, w: u32, l: u32) {
 /// n번째 명령부터 원래 파일을 지키는 세상을 갈라내고 그쪽으로 간다. 원래 세상은 그대로 남는다.
 #[no_mangle]
 pub extern "C" fn branch(n: f64) {
+    part(|m| m.guarded_from(n as u64));
+}
+/// 분석 중인지 묻는 말에 다르게 답하는 세상을 갈라내고 그쪽으로 간다.
+#[no_mangle]
+pub extern "C" fn mask(face: u32) {
+    part(|m| m.disguised(face));
+}
+/// 언제나 원래 세상에서 갈라져 나온다.
+fn part(f: impl FnOnce(&Machine) -> Machine) {
     APP.with_borrow_mut(|a| {
         let from = if a.alt { a.other.take() } else { a.m.take() };
-        a.m = from.as_ref().map(|m| m.guarded_from(n as u64));
+        a.m = from.as_ref().map(f);
         (a.other, a.alt) = (from, true);
     });
+}
+/// 답을 바꿔 다시 돌려 견주기를 시작한다.
+#[no_mangle]
+pub extern "C" fn twin_open() {
+    APP.with_borrow_mut(|a| {
+        let real = if a.alt { &a.other } else { &a.m };
+        a.twin = real.as_ref().map(|m| (Twin::new(m), None));
+    });
+}
+#[no_mangle]
+pub extern "C" fn twin_close() {
+    APP.with_borrow_mut(|a| a.twin = None);
+}
+/// 조금 더 돌린다. 끝났으면 판정을, 아니면 지금 돌리는 얼굴을 준다.
+#[no_mangle]
+pub extern "C" fn twin_step(steps: f64) -> *const u8 {
+    APP.with_borrow_mut(|a| {
+        a.out = b"null".to_vec();
+        let Some((t, now)) = &mut a.twin else { return a.out.as_ptr() };
+        if let Some((bits, m)) = now {
+            if !t.live(m, steps as u64) {
+                t.learn(*bits, m);
+                *now = None;
+            }
+        }
+        if now.is_none() {
+            match t.judge() {
+                Ok(r) => {
+                    let why: Vec<String> = r.why.iter().map(|w| w.0.to_string()).collect();
+                    a.out = format!("{{\"verdict\":\"{:?}\",\"why\":[{}],\"alone\":{}}}", r.verdict, why.join(","), r.alone).into_bytes();
+                    return a.out.as_ptr();
+                }
+                Err(bits) => *now = Some((bits, t.world(bits))),
+            }
+        }
+        a.out = format!("{{\"bits\":{}}}", now.as_ref().unwrap().0).into_bytes();
+        a.out.as_ptr()
+    })
 }
 /// 두 세상을 오간다.
 #[no_mangle]
@@ -148,13 +198,15 @@ pub extern "C" fn swap() {
 /// 더 할 일이 없거나, 원래 세상에서 답한 적 없는 알림창이 뜨면 0
 #[no_mangle]
 pub extern "C" fn follow(steps: f64) -> u32 {
-    let mut more = false;
-    reply(|m| {
+    APP.with_borrow_mut(|a| {
+        let end = a.other.as_ref().map_or(0, |m| m.frontier);
+        let Some(m) = &mut a.m else { return 0 };
+        if m.k.face != 0 {
+            return two::more(m, end, steps as u64) as u32; // 판정할 때와 같은 데까지 보여 준다
+        }
         m.run(steps as u64);
-        more = !m.unasked() && m.unattended();
-        vec![]
-    });
-    more as u32
+        (!m.unasked() && m.unattended()) as u32
+    })
 }
 /// 창 목록
 #[no_mangle]
