@@ -79,8 +79,8 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     GetCurrentProcess 0 |_| Ok(INVALID);
     GetCurrentThread 0 |_| Ok(INVALID - 1);
     GetCurrentProcessId 0 |x| Ok(x.k.pid());
-    ZhAsked 3 |_| Ok(0);
-    IsDebuggerPresent 0 |_| Ok(0);
+    ZhAsked 3 super::face::asked;
+    IsDebuggerPresent 0 |x| Ok(x.k.wears(super::face::DEBUGGER) as u32);
     GetEnvironmentStringsA 0 os::env_block::<false>;
     GetEnvironmentStrings 0 os::env_block::<false>;
     GetEnvironmentStringsW 0 os::env_block::<true>;
@@ -131,8 +131,8 @@ pub const K32: &[Api] = apis! { "kernel32.dll";
     FlsGetValue 1 |x| { let a = slot(x)?; let v = x.cell_at(a)?; x.give_cell(v) };
     FlsSetValue 2 |x| { let a = slot(x)?; let v = x.a64(1)?; x.put_cell(a, v)?; Ok(TRUE) };
     // 시계
-    GetTickCount 0 |x| { x.ret_from = Origin::Clock; x.event("시계", "", "GetTickCount".into()); Ok((x.ms() + UPTIME) as u32) };
-    GetTickCount64 0 |x| { x.ret_from = Origin::Clock; let v = x.ms() + UPTIME; x.give(v) };
+    GetTickCount 0 |x| { x.ret_from = Origin::Clock; x.event("시계", "", "GetTickCount".into()); Ok((x.ms() + x.k.uptime()) as u32) };
+    GetTickCount64 0 |x| { x.ret_from = Origin::Clock; let v = x.ms() + x.k.uptime(); x.give(v) };
     // 쉬는 동안(slept)도 흘러야 한다. 명령 수만 답했더니 "8초만 기다리자"를 이 시계로 재는 프로그램이 영영 기다렸다.
     QueryPerformanceCounter 1 |x| { let v = x.n + x.k.slept * PER_MS; x.put(x.a(0)?, &v.to_le_bytes(), Origin::Clock)?; Ok(TRUE) };
     QueryPerformanceFrequency 1 |x| { x.put(x.a(0)?, &(PER_MS * 1000).to_le_bytes(), Origin::Other)?; Ok(TRUE) };
@@ -953,7 +953,8 @@ pub fn version_ex(x: &mut Ctx, min: u32) -> R {
 }
 fn system_info(x: &mut Ctx) -> R {
     let (arch, kind) = if x.k.long { (9, 8664) } else { (0, 586) };
-    x.lay(x.a(0)?, "ddpppdddd", &[arch, 4096, 0x10000, 0x7ffe_ffff, 1, 1, kind, 0x10000, 6])?;
+    let many = x.k.wears(super::face::CPUS);
+    x.lay(x.a(0)?, "ddpppdddd", &[arch, 4096, 0x10000, 0x7ffe_ffff, if many { 0xff } else { 1 }, if many { 8 } else { 1 }, kind, 0x10000, 6])?;
     Ok(0)
 }
 fn std_handle(x: &mut Ctx) -> R {

@@ -19,6 +19,7 @@ pub mod seh;
 pub mod shape;
 pub mod state;
 pub mod user;
+pub mod face;
 pub mod probe;
 pub mod watch;
 
@@ -57,6 +58,8 @@ pub enum Input {
     Msg(u32, u32, u32),
     /// 이때부터 원래 있던 파일을 지킨다("그때 막았다면")
     Guard,
+    /// 분석 중인지 묻는 말에 다르게 답한다(face.rs). 맨 처음에만 들어온다
+    Face(u32),
 }
 
 #[derive(Clone, Debug, PartialEq)]

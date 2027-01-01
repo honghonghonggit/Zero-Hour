@@ -36,7 +36,7 @@ pub struct Probe {
 /// 이름에 이 글자가 들면 가상 PC가 남기는 흔적이다(소문자)
 const MACHINE: &[&str] = &["vbox", "virtualbox", "vmware", "vmhgfs", "vmmouse", "vmtools", "vmrawdsk", "qemu", "virtio", "parallels tools", "prl_", "xenbus", "xenservice", "hyper-v", "virtual machine\\guest", "sbiedll", "sandboxie", "cuckoo", "joebox"];
 /// 분석하는 사람이 쓰는 도구
-const TOOL: &[&str] = &["ollydbg", "x32dbg", "x64dbg", "windbg", "immunitydebugger", "obsidiangui", "\\\\.\\sice", "\\\\.\\ntice", "wireshark", "procmon", "processhacker"];
+pub const TOOL: &[&str] = &["ollydbg", "x32dbg", "x64dbg", "windbg", "immunitydebugger", "obsidiangui", "\\\\.\\sice", "\\\\.\\ntice", "wireshark", "procmon", "processhacker"];
 /// 켜진 프로그램 목록에서 찾을 만한 이름. 실행 파일에 그대로 적혀 있는지 본다
 const NAMES: &[&str] = &["vmtoolsd.exe", "vmwaretray.exe", "vmwareuser.exe", "vmacthlp.exe", "vboxservice.exe", "vboxtray.exe", "qemu-ga.exe", "prl_tools.exe", "prl_cc.exe", "xenservice.exe", "vmsrvc.exe", "vmusrvc.exe", "sbiesvc.exe", "joeboxcontrol.exe", "joeboxserver.exe",
     "ollydbg.exe", "x32dbg.exe", "x64dbg.exe", "windbg.exe", "ida.exe", "ida64.exe", "idaq.exe", "idaq64.exe", "immunitydebugger.exe", "wireshark.exe", "dumpcap.exe", "fiddler.exe", "procmon.exe", "procmon64.exe", "procexp.exe", "procexp64.exe", "processhacker.exe", "pestudio.exe", "tcpview.exe"];
@@ -103,7 +103,7 @@ type Found = (&'static str, String, String, bool);
 
 impl Ctx<'_> {
     /// 프로그램에 든 코드가 스스로 한 일인가. 윈도우 DLL이 제 일을 하다가 부른 것은 아니다.
-    fn by_own(&self, at: u32) -> bool {
+    pub fn by_own(&self, at: u32) -> bool {
         if self.k.modules.iter().any(|m| at.wrapping_sub(m.base) < m.size && m.path.get(..11).is_some_and(|p| p.eq_ignore_ascii_case("c:\\windows\\"))) {
             return false;
         }

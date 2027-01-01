@@ -104,7 +104,7 @@ impl Machine {
         }
         let mut m = Mem::new();
         let mut k = Kernel::new();
-        for d in ["C:\\Windows\\System32", "C:\\Zero-Hour\\Temp", "C:\\Zero-Hour\\Desktop", "C:\\Zero-Hour\\AppData", "C:\\Zero-Hour\\Documents", "C:\\Zero-Hour\\Photos", "C:\\Program Files\\Common Files"] {
+        for d in ["C:\\Windows\\System32", "C:\\Zero-Hour\\Temp", "C:\\Zero-Hour\\Desktop", "C:\\Zero-Hour\\AppData", "C:\\Zero-Hour\\AppData\\Microsoft\\Windows\\Recent", "C:\\Zero-Hour\\Documents", "C:\\Zero-Hour\\Photos", "C:\\Program Files\\Common Files"] {
             k.mkdirs(d);
         }
         for (b, names) in crate::pe::TOOLS {
@@ -221,7 +221,7 @@ impl Machine {
                     t.switch(from, self.k.cur, self.mem.space());
                 }
                 // 차례가 돌아올 때마다 벽시계를 맞춘다. 되감아도 같은 명령에서 같은 값이 되게 여기서만 한다.
-                process::clock(&mut self.mem, self.k.ms(self.n));
+                process::clock(&mut self.mem, self.k.ms(self.n), self.k.uptime());
             }
             self.k.resched = false;
             let mut lim = to.min(self.k.turn).min(next);
@@ -334,11 +334,15 @@ impl Machine {
                         Op::Peb => win::probe::peb(x, &i),
                         _ => win::probe::table(x, ["sldt", "str", "", "", "", "", "", "", "sgdt", "sidt", "", "", "smsw"].get(i.ext as usize).copied().unwrap_or("")),
                     });
+                    let leaf = self.cpu.r32(EAX);
                     let i = if i.op == Op::Peb { cpu::decode::Insn { op: Op::Mov, ..i } } else { i };
                     if let Err(e) = cpu::step(&mut self.cpu, &mut self.mem, t, &i) {
                         if let Some(s) = self.trap(e) {
                             return Some(s);
                         }
+                    }
+                    if i.op == Op::Cpuid && self.k.wears(win::face::CPUID) {
+                        win::face::cpuid(&mut self.cpu, leaf);
                     }
                     if self.k.probe.near.0 > 0 {
                         self.n += 1;
@@ -440,6 +444,7 @@ impl Machine {
             }
             Input::Tick(ms) => self.nap(ms as u64),
             Input::Guard => self.k.guard = true,
+            Input::Face(v) => win::face::put_on(&mut self.k, &mut self.mem, v, self.n),
             v => self.give(v),
         }
     }
@@ -626,6 +631,13 @@ impl Machine {
 
     /// n번째 명령에서 갈라져 나온 다른 세상. 그때부터 원래 있던 파일을 지킨다.
     pub fn guarded_from(&self, n: u64) -> Machine {
+        self.fork(n, Input::Guard)
+    }
+    /// 분석 중인지 묻는 말에 다르게 답하는 가짜 PC에서 처음부터 다시 산다. 사람이 하던 대로 누르는 것은 같다.
+    pub fn disguised(&self, face: u32) -> Machine {
+        self.fork(0, Input::Face(face))
+    }
+    fn fork(&self, n: u64, v: Input) -> Machine {
         let mut m = self.clone();
         m.seek(n);
         m.later = m.inputs[m.k.inputs_used..].iter().filter(|i| !matches!(i.1, Input::Tick(_))).map(|i| (self.ms_at(i.0), i.1)).collect();
@@ -639,7 +651,7 @@ impl Machine {
         m.wrote.split_off(&m.n); // 갈라진 뒤는 다른 역사다
         m.wrote.retain(|_, w| w.0 <= m.n);
         (m.frontier, m.end) = (m.n, None);
-        m.input(Input::Guard);
+        m.input(v);
         m
     }
     /// n번째 명령의 가짜 시각(ms). 잠든 시간은 일지에 남아 있다.

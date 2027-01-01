@@ -534,7 +534,7 @@ int API DestroyWindow(u32 h) {
 // ---- 창 찾기 ----
 
 u32 API FindWindowExW(u32 p, u32 after, const wch *c, const wch *n) {
-  if (c && !IS_ID(c)) ZhAsked(3, 0, c);
+  if (c && !IS_ID(c) && ZhAsked(3, 0, c)) return 0x30a12; // 본체가 분석 도구의 창이 있는 척하라고 한 때
   if (n && *n) ZhAsked(3, 0, n);
   Wnd *w = p ? W(p) : desk;
   if (!w) return 0;

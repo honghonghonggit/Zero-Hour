@@ -379,6 +379,19 @@ fn main() {
         let l = format!("{}\t켬\t\t\n{l}", a[2]);
         std::fs::OpenOptions::new().append(true).create(true).open(p).and_then(|mut f| std::io::Write::write_all(&mut f, l.as_bytes())).unwrap();
     }
+    // ZH_TWICE에 파일 자리를 주면 답을 바꿔 다시 돌려 견준 것을 덧붙인다. 너무 오래 도는 것은 건너뛰었다고 적는다
+    if let Ok(p) = std::env::var("ZH_TWICE") {
+        let (end, sec) = (m.frontier, t.elapsed().as_secs_f64());
+        let l = if end > 400_000_000 { format!("{}\t건너뜀\t\t\n", a[2]) } else {
+            let r = zero_hour::two::twice(&m, |w: &mut Machine| while w.frontier < end + end / 4 {
+                w.run(5_000_000);
+                if !w.unattended() { break; }
+            });
+            let gap = |i: usize, j: usize| r.lives[i].deeds.difference(&r.lives[j].deeds).take(4).map(|d| format!("{} {}", d.0, d.1)).collect::<Vec<_>>().join(", ");
+            format!("{}\t{:?}\t{}\t늘어난 것: {} / 준 것: {} / {} {sec:.1}초\n", a[2], r.verdict, r.why.join(", "), gap(1, 0), gap(0, 2), gap(0, 1))
+        };
+        std::fs::OpenOptions::new().append(true).create(true).open(p).and_then(|mut f| std::io::Write::write_all(&mut f, l.as_bytes())).unwrap();
+    }
     let sec = t.elapsed().as_secs_f64();
     use std::io::Write;
     std::io::stdout().write_all(&m.k.out).unwrap();

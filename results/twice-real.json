@@ -1,0 +1,45 @@
+[
+ {
+  "set": "명령줄 32비트",
+  "programs": 101,
+  "count": {
+   "Same": 101
+  },
+  "hits": []
+ },
+ {
+  "set": "명령줄 64비트",
+  "programs": 85,
+  "count": {
+   "Same": 84,
+   "건너뜀": 1
+  },
+  "hits": []
+ },
+ {
+  "set": "창 프로그램",
+  "programs": 113,
+  "count": {
+   "Same": 110,
+   "Other": 1,
+   "Shy": 2
+  },
+  "hits": [
+   [
+    "EraserDrop.exe",
+    "Shy",
+    "디버거가 붙어 있음"
+   ],
+   [
+    "Workrave.exe",
+    "Other",
+    "방금 누가 마우스나 글쇠를 만졌음"
+   ],
+   [
+    "XenonPortableW.exe",
+    "Shy",
+    "디버거가 붙어 있음"
+   ]
+  ]
+ }
+]

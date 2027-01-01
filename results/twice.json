@@ -1,0 +1,942 @@
+[
+ {
+  "way": 1,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 365
+ },
+ {
+  "way": 2,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 358
+ },
+ {
+  "way": 3,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 356
+ },
+ {
+  "way": 4,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 357
+ },
+ {
+  "way": 5,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 366
+ },
+ {
+  "way": 6,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 358
+ },
+ {
+  "way": 7,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 358
+ },
+ {
+  "way": 8,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 299
+ },
+ {
+  "way": 9,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 288
+ },
+ {
+  "way": 10,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 288
+ },
+ {
+  "way": 11,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 290
+ },
+ {
+  "way": 12,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 288
+ },
+ {
+  "way": 13,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 600
+ },
+ {
+  "way": 14,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 288
+ },
+ {
+  "way": 15,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 260
+ },
+ {
+  "way": 30,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 181
+ },
+ {
+  "way": 31,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 70
+ },
+ {
+  "way": 32,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 181
+ },
+ {
+  "way": 33,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 70
+ },
+ {
+  "way": 34,
+  "how": [
+   "i686",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 76
+ },
+ {
+  "way": 1,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 231
+ },
+ {
+  "way": 2,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 231
+ },
+ {
+  "way": 3,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 232
+ },
+ {
+  "way": 4,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 231
+ },
+ {
+  "way": 5,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 231
+ },
+ {
+  "way": 6,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 231
+ },
+ {
+  "way": 7,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 234
+ },
+ {
+  "way": 8,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 210
+ },
+ {
+  "way": 9,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 181
+ },
+ {
+  "way": 10,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 183
+ },
+ {
+  "way": 11,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 181
+ },
+ {
+  "way": 12,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 182
+ },
+ {
+  "way": 13,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 494
+ },
+ {
+  "way": 14,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 182
+ },
+ {
+  "way": 15,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 174
+ },
+ {
+  "way": 30,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 109
+ },
+ {
+  "way": 31,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 31
+ },
+ {
+  "way": 32,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 108
+ },
+ {
+  "way": 33,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 30
+ },
+ {
+  "way": 34,
+  "how": [
+   "i686",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 36
+ },
+ {
+  "way": 1,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 364
+ },
+ {
+  "way": 2,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 363
+ },
+ {
+  "way": 3,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 363
+ },
+ {
+  "way": 4,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 362
+ },
+ {
+  "way": 5,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 365
+ },
+ {
+  "way": 6,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 400
+ },
+ {
+  "way": 7,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 364
+ },
+ {
+  "way": 8,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 305
+ },
+ {
+  "way": 9,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 296
+ },
+ {
+  "way": 10,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 297
+ },
+ {
+  "way": 11,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 295
+ },
+ {
+  "way": 12,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 298
+ },
+ {
+  "way": 13,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 699
+ },
+ {
+  "way": 14,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 295
+ },
+ {
+  "way": 15,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 267
+ },
+ {
+  "way": 30,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 186
+ },
+ {
+  "way": 31,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 71
+ },
+ {
+  "way": 32,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 186
+ },
+ {
+  "way": 33,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 70
+ },
+ {
+  "way": 34,
+  "how": [
+   "x86_64",
+   "-O0"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 77
+ },
+ {
+  "way": 1,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 214
+ },
+ {
+  "way": 2,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 213
+ },
+ {
+  "way": 3,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 214
+ },
+ {
+  "way": 4,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 214
+ },
+ {
+  "way": 5,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 214
+ },
+ {
+  "way": 6,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 213
+ },
+ {
+  "way": 7,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 214
+ },
+ {
+  "way": 8,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 201
+ },
+ {
+  "way": 9,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 168
+ },
+ {
+  "way": 10,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 166
+ },
+ {
+  "way": 11,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 167
+ },
+ {
+  "way": 12,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 169
+ },
+ {
+  "way": 13,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 487
+ },
+ {
+  "way": 14,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 166
+ },
+ {
+  "way": 15,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 162
+ },
+ {
+  "way": 30,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 101
+ },
+ {
+  "way": 31,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 33
+ },
+ {
+  "way": 32,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 99
+ },
+ {
+  "way": 33,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 32
+ },
+ {
+  "way": 34,
+  "how": [
+   "x86_64",
+   "-O2"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 38
+ },
+ {
+  "way": 1,
+  "how": [
+   "x86",
+   "C#"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 2546
+ },
+ {
+  "way": 2,
+  "how": [
+   "x86",
+   "C#"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 2548
+ },
+ {
+  "way": 3,
+  "how": [
+   "x86",
+   "C#"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 2778
+ },
+ {
+  "way": 4,
+  "how": [
+   "x86",
+   "C#"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 2114
+ },
+ {
+  "way": 5,
+  "how": [
+   "x86",
+   "C#"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 2163
+ },
+ {
+  "way": 6,
+  "how": [
+   "x86",
+   "C#"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 2131
+ },
+ {
+  "way": 30,
+  "how": [
+   "x86",
+   "C#"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 1361
+ },
+ {
+  "way": 1,
+  "how": [
+   "x64",
+   "C#"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 2544
+ },
+ {
+  "way": 2,
+  "how": [
+   "x64",
+   "C#"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 2535
+ },
+ {
+  "way": 3,
+  "how": [
+   "x64",
+   "C#"
+  ],
+  "want": "Posed",
+  "ok": true,
+  "ms": 2769
+ },
+ {
+  "way": 4,
+  "how": [
+   "x64",
+   "C#"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 2119
+ },
+ {
+  "way": 5,
+  "how": [
+   "x64",
+   "C#"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 2171
+ },
+ {
+  "way": 6,
+  "how": [
+   "x64",
+   "C#"
+  ],
+  "want": "Shy",
+  "ok": true,
+  "ms": 2134
+ },
+ {
+  "way": 30,
+  "how": [
+   "x64",
+   "C#"
+  ],
+  "want": "Same",
+  "ok": true,
+  "ms": 1355
+ }
+]

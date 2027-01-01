@@ -40,6 +40,7 @@ python3 bcl/build.py    # C#으로 쓴 기본 기능을 core/assets/bcl.dll로 �
 python3 bcl/missing.py  # 진짜 .NET의 표와 견주어 빠진 것 찾기
 python3 score/culprit-net.py   # .NET의 원본 파일, 판정, 열쇠, 함수 이름을 맞히는지 채점(6분쯤)
 python3 score/probe.py  # 분석 중인지 확인한 것을 알아채는지 채점(30초쯤)
+python3 score/twice.py  # 답을 바꿔 다시 돌려 얌전한 척을 알아보는지 채점(1분쯤)
 score/clr.sh            # .NET만 채점. all.sh에도 들어 있다
 python3 -I score/clr/apps/fetch.py /tmp/net2          # 공개 .NET 프로그램 받기
 python3 -I score/clr/apps/run.py /tmp/net2            # 공개 프로그램 채점. --save clr-apps로 결과를 적는다
@@ -64,5 +65,6 @@ core/target/release/zh trace a.exe               # 부른 윈도우 함수 전�
 core/target/release/zh gui a.exe 각본.txt 그림   # 창을 각본대로 누르고 화면 찍기
 ZH_NET=1 core/target/release/zh events a.exe     # 가짜 인터넷을 이어서 돌리기
 core/target/release/whatif a.exe 40              # 40개 순간에서 막아 보기
+core/target/release/twice a.exe                  # 답을 바꿔 다시 돌려 얌전한 척했는지 견주기
 ```
 안 본 문제는 `score/apps/run.py 폴더 --held`, `score/gui/run.py 폴더/x 결과.json --held`, `score/gui/run.py /tmp/wild 결과.json --from score/gui/wild-b.txt --blind`로 재고, 합계만 본다.

@@ -295,7 +295,9 @@ static void switch_app(Queue *q, int on) {
   if (q->focus) { u32 f = q->focus; q->focus = 0; if (W(f)) SendMessageW(f, 8, 0, 0); }
   present();
 }
+static u32 touched; // 사람이 마지막으로 마우스나 글쇠를 만진 때
 static void cook(Queue *q, Raw r) {
+  if (r.m != 0x1c) touched = ZhMs();
   if (r.m == 0x1c) { switch_app(q, r.w); return; }
   if (r.m >= 0x100 && r.m <= 0x109) {
     u32 vk = r.w & 255, sys = 0, bits = 1 | r.l & 0x1ff0000;
@@ -499,7 +501,7 @@ i16 API GetKeyState(int k) { k &= 255; return (keys[k] & 0x80 ? 0x8000 : 0) | ke
 i16 API GetAsyncKeyState(int k) { while (fetch(mine(), 0)); return keys[k & 255] & 0x80 ? 0x8000 : 0; }
 int API GetKeyboardState(u8 *p) { memcpy(p, keys, 256); return 1; }
 int API SetKeyboardState(const u8 *p) { memcpy(keys, p, 256); return 1; }
-int API GetCursorPos(Pt *p) { ZhAsked(1, __builtin_return_address(0), 0); *p = mouse; return 1; }
+int API GetCursorPos(Pt *p) { u32 at = ZhAsked(1, __builtin_return_address(0), 0); *p = at ? (Pt){LO(at), HI(at)} : mouse; return 1; }
 int API SetCursorPos(int x, int y) { mouse = (Pt){x, y}; return 1; }
 int API GetCursorInfo(struct { u32 size, flags; uptr shape; Pt at; } *p) { p->flags = 1; p->shape = cursor_now; p->at = mouse; return 1; }
 int API TrackMouseEvent(Track *p) {
@@ -564,7 +566,7 @@ void API mouse_event(u32 f, int dx, int dy, u32 d, u32 x) {
 }
 u32 API SendInput(u32 n, const u8 *at, int size) { for (u32 i = 0; i < n; i++, at += PICK(28, 40)) { u32 kind = *(u32 *)at; const u32 *p = (u32 *)(at + sizeof(void *)); if (kind == 0) mouse_event(p[3], p[0], p[1], p[2], 0); else if (kind == 1) { if (p[1] & 4) { if (!(p[1] & 2)) inject(0x102, p[0] >> 16, 0); } else keybd_event(p[0], 0, p[1], 0); } } return n; }
 int API BlockInput(int b) { return 1; }
-int API GetLastInputInfo(u32 *p) { ZhAsked(2, __builtin_return_address(0), 0); p[1] = ZhMs(); return 1; }
+int API GetLastInputInfo(u32 *p) { p[1] = ZhAsked(2, __builtin_return_address(0), (wch *)touched); return 1; }
 u32 API GetDoubleClickTime(void) { return 500; }
 int API SetDoubleClickTime(u32 t) { return 1; }
 int API SwapMouseButton(int s) { return 0; }

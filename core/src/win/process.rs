@@ -189,6 +189,7 @@ fn settle(m: &mut Mem, k: &mut Kernel, s: Birth, tid: u32) -> Result<(), String>
     for (i, v) in [k.os.0, k.os.1, k.os.2, 2, if window { 2 } else { 3 }, 5, 1].into_iter().enumerate() {
         w(m, PEB + k.pick(at::VERSION) + 4 * i as u32, v);
     }
+    super::face::dress(k, m);
     // PEB의 뒤쪽 빈 곳에 칸 지도(크기와 비트의 주소)와 DLL 자물쇠를 둔다. ntdll을 직접 쓰는 프로그램이 가져다 쓴다
     m.poke(PEB + 0xf00, &k.laid("dp", &[64, PEB + k.pick(at::SLOT_BITS)]));
     cell(k, m, PEB + k.pick(at::SLOT_MAP), PEB + 0xf00);
@@ -805,6 +806,9 @@ pub fn list(x: &Ctx) -> Vec<(u32, u32, String, u32, u32, u32)> {
     if x.k.procs[0].parent == PROMPT {
         v.push((PROMPT, EXPLORER, "cmd.exe".into(), 1, 8, 2900));
     }
+    if x.k.wears(super::face::TOOLS) {
+        super::face::RUNNING.iter().for_each(|(id, n)| v.push((*id, EXPLORER, n.to_string(), 4, 8, 9000)));
+    }
     for (i, p) in x.k.procs.iter().enumerate().filter(|p| x.k.running(p.0)) {
         let threads = x.k.threads.iter().filter(|t| t.proc == i && t.state != TState::Dead).count() as u32;
         v.push((p.pid, p.parent, base(&p.path).to_string(), threads, 8, x.m.pages(i as u32) * 4));
@@ -899,7 +903,12 @@ pub fn information(x: &mut Ctx) -> R {
             x.k.laid("dppdpp", &[p.exit.unwrap_or(259), PEB, 1, 8, p.pid, p.parent])
         }
         // 디버거가 붙어 있는가, 64비트 위에서 도는 32비트인가
-        7 | 26 => x.k.cell_bytes(0),
+        7 => x.k.cell_bytes(if x.k.wears(super::face::DEBUGGER) { u32::MAX } else { 0 }),
+        26 => x.k.cell_bytes(0),
+        // 디버거와 이어진 손잡이, 디버거 없이 켜졌다는 깃발
+        0x1e if x.k.wears(super::face::DEBUGGER) => x.k.cell_bytes(0x5c),
+        0x1e => return Ok(0xc000_0353),
+        0x1f => (!x.k.wears(super::face::DEBUGGER) as u32).to_le_bytes().to_vec(),
         _ => return Ok(0xc000_0003),
     };
     if (n as usize) < b.len() {
@@ -975,11 +984,12 @@ fn shared_page(m: &mut Mem, os: (u32, u32, u32), x64: bool) {
     w(0x2e8, 0x4_0000);
     let dir: Vec<u8> = "C:\\Windows\0".encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
     m.poke(WALL + 0x30, &dir);
-    clock(m, 0);
+    clock(m, 0, super::kernel::UPTIME);
 }
 /// 벽시계를 맞춘다: 켜진 뒤 흐른 시간, 지금 시각, 눈금 수. 세 토막(아래, 위, 위)으로 적는 것은 진짜와 같다.
-pub fn clock(m: &mut Mem, ms: u64) {
-    let up = (ms + super::kernel::UPTIME) * 10_000;
+/// booted는 프로그램을 켜기 전까지 PC가 켜져 있던 시간이다.
+pub fn clock(m: &mut Mem, ms: u64, booted: u64) {
+    let up = (ms + booted) * 10_000;
     let mut put = |o: u32, v: u64| {
         let (lo, hi) = ((v as u32).to_le_bytes(), ((v >> 32) as u32).to_le_bytes());
         m.poke(WALL + o, &[lo, hi, hi].concat());

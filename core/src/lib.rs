@@ -10,6 +10,7 @@ pub mod pe;
 pub mod slice;
 mod unwind;
 pub mod text;
+pub mod two;
 pub mod unpack;
 pub mod web;
 pub mod win;

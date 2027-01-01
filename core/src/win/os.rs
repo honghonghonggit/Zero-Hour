@@ -86,14 +86,14 @@ pub const OS: &[Api] = apis! { "kernel32.dll";
     SetThreadStackGuarantee 1 |_| Ok(TRUE);
     SetThreadExecutionState 1 |_| Ok(0x8000_0000);
     SetThreadDescription 2 |_| Ok(0);
-    CheckRemoteDebuggerPresent 2 |x| { x.put32(x.a(1)?, 0)?; Ok(TRUE) };
+    CheckRemoteDebuggerPresent 2 |x| { x.put32(x.a(1)?, x.k.wears(super::face::DEBUGGER) as u32)?; Ok(TRUE) };
     GetComputerNameExW 3 |x| { let (p, cap) = (x.a(1)?, x.a(2)?); let have = x.m.read(cap, 4)?; let n = x.out_s::<true>(p, have, COMPUTER)?; x.put32(cap, n)?; if n >= have { return Ok(x.err(234)); } Ok(TRUE) };
     GetModuleHandleExA 3 module_ex::<false>;
     GetModuleHandleExW 3 module_ex::<true>;
     GetProductInfo 5 |x| { x.put32(x.a(4)?, 1)?; Ok(TRUE) };
     // 메모리
-    GlobalMemoryStatus 1 |x| { let v = [8 + 6 * x.k.cell(), 25, 0x4000_0000, 0x3000_0000, 0x7fff_f000, 0x6000_0000, 0x7ffe_0000, 0x7000_0000]; x.lay(x.a(0)?, "ddpppppp", &v)?; Ok(0) };
-    GlobalMemoryStatusEx 1 |x| { let a = x.a(0)?; let v = [25, 0x4000_0000, 0, 0x3000_0000, 0, 0x7fff_f000, 0, 0x6000_0000, 0, 0x7ffe_0000, 0, 0x7000_0000, 0, 0, 0]; for (i, v) in v.into_iter().enumerate() { x.put32(a + 4 + 4 * i as u32, v)?; } Ok(TRUE) };
+    GlobalMemoryStatus 1 |x| { let big = x.k.wears(super::face::MEMORY); let v = [8 + 6 * x.k.cell(), 25, if big { 0xffff_ffff } else { 0x4000_0000 }, if big { 0xffff_ffff } else { 0x3000_0000 }, 0x7fff_f000, 0x6000_0000, 0x7ffe_0000, 0x7000_0000]; x.lay(x.a(0)?, "ddpppppp", &v)?; Ok(0) };
+    GlobalMemoryStatusEx 1 |x| { let a = x.a(0)?; let big = x.k.wears(super::face::MEMORY); let v = [if big { 38 } else { 25 }, if big { 0 } else { 0x4000_0000 }, if big { 4 } else { 0 }, if big { 0x8000_0000 } else { 0x3000_0000 }, if big { 2 } else { 0 }, 0x7fff_f000, 0, 0x6000_0000, 0, 0x7ffe_0000, 0, 0x7000_0000, 0, 0, 0]; for (i, v) in v.into_iter().enumerate() { x.put32(a + 4 + 4 * i as u32, v)?; } Ok(TRUE) };
     GlobalReAlloc 3 |x| if x.a(2)? & 0x80 != 0 { x.a(0) } else { realloc(x, x.a(0)?, x.a(1)?, x.a(2)? & 0x40 != 0) };
     LocalReAlloc 3 |x| if x.a(2)? & 0x80 != 0 { x.a(0) } else { realloc(x, x.a(0)?, x.a(1)?, x.a(2)? & 0x40 != 0) };
     GlobalSize 1 |x| Ok(x.k.heap.size(x.a(0)?).unwrap_or(0));
@@ -311,7 +311,7 @@ fn volume<const W: bool>(x: &mut Ctx) -> R {
     Ok(TRUE)
 }
 fn disk_free(x: &mut Ctx) -> R {
-    for (i, v) in [(1, 8), (2, 512), (3, 0x0100_0000), (4, 0x0200_0000)] {
+    for (i, v) in if x.k.wears(super::face::DISK) { [(1, 8), (2, 512), (3, 0x04b0_0000), (4, 0x0800_0000)] } else { [(1, 8), (2, 512), (3, 0x0100_0000), (4, 0x0200_0000)] } {
         if x.a(i)? != 0 {
             x.put32(x.a(i)?, v)?;
         }
@@ -319,7 +319,7 @@ fn disk_free(x: &mut Ctx) -> R {
     Ok(TRUE)
 }
 fn disk_free_ex(x: &mut Ctx) -> R {
-    for (i, v) in [(1, 64u64 << 30), (2, 128 << 30), (3, 64 << 30)] {
+    for (i, v) in if x.k.wears(super::face::DISK) { [(1, 300u64 << 30), (2, 512 << 30), (3, 300 << 30)] } else { [(1, 64u64 << 30), (2, 128 << 30), (3, 64 << 30)] } {
         if x.a(i)? != 0 {
             x.put(x.a(i)?, &v.to_le_bytes(), Origin::Other)?;
         }
@@ -686,7 +686,7 @@ pub fn system_information(x: &mut Ctx) -> R {
             v.iter().for_each(|h| b.extend(x.k.laid("pppdddd", &[0, x.k.pid(), *h, 0x1f_ffff, 0, 0, 0])));
         }
         0x15 => b = vec![0; 36],
-        0x23 => b = vec![0, 1], // 커널 디버거 없음
+        0x23 => { let on = x.k.wears(super::face::DEBUGGER) as u8; b = vec![on, 1 - on] } // 커널 디버거 없음
         0x67 => words(&mut b, &[8, 1]), // 드라이버 서명 확인 켜짐
         _ => return Ok(0xc000_0003),
     }

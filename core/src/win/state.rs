@@ -188,6 +188,8 @@ pub struct Kernel {
     /// 원래 있던 파일을 지키는 중인가. 번호가 born보다 작은 것이 원래 있던 파일이다.
     pub guard: bool,
     pub born: u32,
+    /// 분석 중인지 묻는 말에 어떻게 답할 것인가(face.rs). 0이면 평소대로
+    pub face: u32,
     /// 화면의 크기
     pub screen: (u32, u32),
     pub exe: String,
@@ -360,6 +362,7 @@ impl Kernel {
             raise: false,
             guard: false,
             born: 0,
+            face: 0,
             screen: (1024, 768),
             exe: String::new(),
             cwd: "C:\\Zero-Hour".into(),

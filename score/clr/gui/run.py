@@ -44,8 +44,6 @@ def one(r):
     (d / 'home').mkdir()
     env = {'PATH': os.environ['PATH'], 'HOME': str(d / 'home'), 'LANG': 'en_US.UTF-8', 'DISPLAY': ':96'}
     out['mono'] = go(['unshare', '-rn', 'python3', '-Ic', LO], 40, cwd=d / 'mono', env=env)
-    (T / 'look.s').write_text(f'wait {MS + 20000}\n')
-    (T / 'self.s').write_text(f'wait {MS}\ntree\nshot 1\n')
     out['zh'] = go([ZH, 'gui', d / 'zh/zh-look.exe', T / 'look.s', d / 'l_'], 110)
     self = go([ZH, 'gui', ROOT / folder / exe, T / 'self.s', d / 's_'], 110)
     for k, v in {**out, 'self': self}.items():
@@ -65,6 +63,9 @@ def one(r):
 seen, unseen = [[l.split('\t') for l in part.splitlines() if l and l[0] != '#'] for part in (HERE / 'apps.txt').read_text().split('# 안 본 문제\n')]
 rows = unseen if held else [r for r in seen if not names or r[0] in names]
 subprocess.run(['mcs', '-langversion:latest', '-platform:x86', '-r:System.Windows.Forms', '-r:System.Drawing', f"-out:{T / 'look.exe'}", HERE / 'look.cs'], check=True)
+# 여러 개를 함께 돌리는 동안 다시 쓰면 빈 각본을 읽는 수가 있다
+(T / 'look.s').write_text(f'wait {MS + 20000}\n')
+(T / 'self.s').write_text(f'wait {MS}\ntree\nshot 1\n')
 xv = subprocess.Popen(['Xvfb', ':96', '-screen', '0', '1024x768x24'], stderr=subprocess.DEVNULL)
 try:
     with cf.ThreadPoolExecutor(4) as ex:
