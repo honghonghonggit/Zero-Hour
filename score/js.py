@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """자바스크립트 실행기를 공개 언어 시험으로 잰다.  python3 -I score/js.py <받은 시험 폴더> [seen|all] [찾을 글자]
+                                         python3 score/js.py host   (윈도우 기능)
 
 시험(여기 싣지 않음. 받는 법은 docs/RUN.md):
   5.1   ECMAScript 5.1 공식 시험 test262의 언어 부분(ch06~ch14). mozjs52 꾸러미에 든 것
@@ -10,6 +11,17 @@
 """
 import atexit, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
+if sys.argv[1:2] == ['host']: # 윈도우 기능. 가짜 PC에서 돈 결과를 손으로 확인해 둔 답(host.txt)과 견준다
+    top = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); zh = next((a for a in sys.argv[2:] if a != '--show'), 0) or top + '/core/target/release/zh'
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(t + '/w'); os.makedirs(t + '/o'); shutil.copy(top + '/score/js/host.js', t + '/w')
+        r = subprocess.run([zh, 'app', top + '/core/assets/cscript.exe', t + '/w', t + '/o', '-', '900000000', '//Nologo host.js one two'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=dict(os.environ, ZH_NET='1')).stdout.decode('utf8', 'replace').splitlines()
+    want = open(top + '/score/js/host.txt', encoding='utf8').read().splitlines() if os.path.exists(top + '/score/js/host.txt') else []
+    bad = [(a, b) for a, b in zip(r, want) if a != b]
+    for a, b in bad: print('나온 것', a[:150], '| 답', b[:150])
+    o = {'same': sum(a == b for a, b in zip(r, want)), 'all': max(len(r), len(want))}; print(o); json.dump(o, open(top + '/results/js-host.json', 'w'))
+    if '--show' in sys.argv: print('\n'.join(r))
+    sys.exit()
 root = os.path.abspath(sys.argv[1]); what = sys.argv[2] if len(sys.argv) > 2 else 'all'; pat = sys.argv[3] if len(sys.argv) > 3 else ''
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 A = root + '/src/mozjs-52.9.1/js/src/tests'; B = root + '/src/firefox-68.6.0/js/src/tests/test262'
@@ -56,7 +68,7 @@ def one(t):
 if what == 'pc': # 가짜 PC 안에서 돈 결과가 리눅스에서 돈 것과 글자 하나까지 같은가. 시험을 고르게 뽑아 본다
 
     zh = sys.argv[4] if len(sys.argv) > 4 else here + '/core/target/release/zh'; step = int(pat or 20)
-    mine = [(['-old'], [f]) for f in sorted(walk(here + '/score/js'))]
+    mine = [(['-old'], [f]) for f in sorted(walk(here + '/score/js')) if not f.endswith('/host.js')]  # 윈도우 기능은 리눅스에 없다
     pick = mine + [(['-es5'], t[2]) for t in sorted(tests, key=lambda t: hashlib.sha1(t[1][len(root):].encode()).digest())[::step]]
     def both(i):
         mode, files = pick[i]; d = f'{tmp}/{i}'; os.makedirs(d + '/w'); os.makedirs(d + '/o')
@@ -65,7 +77,7 @@ if what == 'pc': # 가짜 PC 안에서 돈 결과가 리눅스에서 돈 것과 
         try:
             a = subprocess.run([js] + (mode if mode == ['-old'] else []) + names, cwd=d + '/w', stdout=subprocess.PIPE, timeout=20)
             b = subprocess.run([zh, 'app', here + '/core/assets/cscript.exe', d + '/w', d + '/o', '-', '9000000000', ' '.join((mode if mode == ['-es5'] else []) + names)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=25)
-            r = (a.returncode, a.stdout) == (b.returncode, b.stdout)
+            r = (a.returncode, a.stdout) == (b.returncode, b.stdout.replace(b'C:\\t\\', b'')) # 윈도우는 오류에 전체 경로를 적는다
             if not r: print(files[-1], a.returncode, b.returncode, a.stdout[-150:], '|', b.stdout[-150:])
         except subprocess.TimeoutExpired: r = None; print(files[-1], 'timeout')
         shutil.rmtree(d); return r

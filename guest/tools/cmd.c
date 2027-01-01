@@ -276,6 +276,7 @@ static void external(wchar_t *s, int wait) {
   wchar_t name[1024], path[MAX_PATH], *p = s; int q = 0, k = 0; while (*p && k < 1023 && (q || !wcschr(L" \t/,;=", *p))) { if (*p == '"') q = !q; else name[k++] = *p; p++; } name[k] = 0; if (!k) return;
   if (!locate(name, path)) { grumble(L"'%ls' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n", name); code = 9009; return; }
   wchar_t *x = wcsrchr(path, '.'); if (x && (!_wcsicmp(x, L".bat") || !_wcsicmp(x, L".cmd")) && wait) { int up = batch != NULL; play(path, p, NULL); if (up && wait == 1) { batch->at += strlen(batch->at); leave_batch = 1; } return; }
+  if (x && !_wcsicmp(x, L".js")) { HMODULE m = LoadLibraryW(L"shell32.dll"); int (WINAPI *open)(HWND, const wchar_t *, const wchar_t *, const wchar_t *, const wchar_t *, int) = (void *)GetProcAddress(m, "ShellExecuteW"); while (*p == ' ') p++; code = open(NULL, NULL, path, p, NULL, 1) > 32 ? 0 : 1; return; } // 스크립트는 셸이 실행기를 찾아 켠다
   HANDLE h = launch(_wcsdup(s), path, wait ? 0 : 16); if (wait && (batch || !is_gui(path) || wait == 3)) finish(h); else if (h) CloseHandle(h), code = 0;
 }
 static void do_start(wchar_t *s) {

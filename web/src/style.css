@@ -99,6 +99,7 @@ h2 + .lead { margin-top: -4px; }
 .card { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; padding: 3px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .card:hover { border-color: var(--ink); }
 .card .exe { grid-row: span 2; width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(#1f7a80 0 11px, #e3efee 11px); border: 1px solid #1f7a80; align-self: center; }
+.card .exe.js { background: repeating-linear-gradient(#0000 0 4px, #c9a14a 4px 6px) 7px 8px / 20px 20px no-repeat, #fff6dd; border-color: #c9a14a; }
 .card b { font-size: 15.5px; }
 .card span { font-size: 13.5px; color: var(--soft); line-height: 1.45; }
 .drop { display: grid; gap: 4px; border: 1.5px dashed #b9ae9d; border-radius: 12px; padding: 11px 14px; cursor: pointer; }
@@ -145,6 +146,7 @@ time { font: 12.5px var(--mono); color: var(--soft); }
 .code code span { color: #857a6c; margin-right: 12px; }
 .code .hit { background: #ff6a4d; color: #210d08; font-weight: 700; }
 .code .hit span { color: #6d1c0c; }
+.code.lines code span { display: inline-block; min-width: 2.4em; text-align: right; }
 .same { font-weight: 650; font-size: 14.5px; }
 
 .row.out b { color: #b04a06; }

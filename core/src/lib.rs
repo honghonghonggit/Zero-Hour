@@ -7,6 +7,7 @@ pub mod cpu;
 pub mod machine;
 pub mod mem;
 pub mod pe;
+pub mod script;
 pub mod slice;
 mod unwind;
 pub mod text;

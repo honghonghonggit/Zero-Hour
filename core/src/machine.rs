@@ -99,13 +99,15 @@ pub struct Setup {
 impl Machine {
     pub fn new(exe: &[u8], mut s: Setup) -> Result<Machine, String> {
         // 자바스크립트 파일은 저 혼자 돌지 않는다. 진짜 윈도우처럼 실행기(guest/script)를 켜고 파일 이름을 넘긴다
-        let host = crate::pe::TOOLS.iter().find(|t| t.1 == "cscript").unwrap().0;
+        // 화면이 있으면 두 번 누른 것처럼 wscript로(말을 창으로 한다), 없으면 명령줄의 cscript로
+        let wscript = crate::pe::wscript();
+        let (host, name) = if s.screen.is_some() { (&wscript[..], "wscript") } else { (crate::pe::CSCRIPT, "cscript") };
         let exe = if !exe.starts_with(b"MZ") && s.exe_path.to_lowercase().ends_with(".js") {
             if s.cwd.is_empty() {
                 s.cwd = win::parent(&s.exe_path).into();
             }
             s.args = format!("\"{}\" {}", s.exe_path, s.args).trim_end().into();
-            s.files.push((std::mem::replace(&mut s.exe_path, "C:\\Windows\\System32\\cscript.exe".into()), exe.to_vec()));
+            s.files.push((std::mem::replace(&mut s.exe_path, format!("C:\\Windows\\System32\\{name}.exe")), exe.to_vec()));
             host
         } else {
             exe
@@ -125,6 +127,7 @@ impl Machine {
                 k.place(&format!("C:\\Windows\\System32\\{n}.exe"), b.clone(), 0x20, 0);
             }
         }
+        k.place("C:\\Windows\\System32\\wscript.exe", Rc::new(wscript.clone()), 0x20, 0);
         for d in &s.dirs {
             k.mkdirs(d);
         }

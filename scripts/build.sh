@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 (cd core && cargo build --release --lib --target wasm32-unknown-unknown)
 mkdir -p web/public/samples
 cp core/target/wasm32-unknown-unknown/release/zero_hour.wasm web/public/
+cp samples/js/parcel.js web/public/samples/
 if command -v i686-w64-mingw32-gcc >/dev/null; then
   M="i686-w64-mingw32-gcc -Os -s -mwindows -finput-charset=UTF-8 -Wl,--no-insert-timestamp"
   $M samples/locker.c -o web/public/samples/locker.exe -ladvapi32

@@ -21,7 +21,7 @@ static int locate_file(const wch *f, const wch *dir, wch *o) {
   }
   return 0;
 }
-static const wch *const RUNS[] = {L".exe", L".com", L".scr", L".pif", L".bat", L".cmd", NULL}, *const TEXTS[] = {L".txt", L".log", L".ini", L".inf", L".md", L".csv", L".xml", L".json", NULL};
+static const wch *const RUNS[] = {L".exe", L".com", L".scr", L".pif", L".bat", L".cmd", NULL}, *const JS[] = {L".js", NULL}, *const TEXTS[] = {L".txt", L".log", L".ini", L".inf", L".md", L".csv", L".xml", L".json", NULL};
 /** 32보다 크면 성공. 켠 프로그램의 손잡이는 *proc에 */
 static u32 open_it(const wch *verb, const wch *file, const wch *args, const wch *dir, int show, uptr *proc) {
   wch f[600], path[600]; u32 si[PICK(17, 26)] = {sizeof si}; Made pi; if (proc) *proc = 0;
@@ -33,14 +33,14 @@ static u32 open_it(const wch *verb, const wch *file, const wch *args, const wch 
   if (verb && *verb && lstrcmpiW(verb, L"open") && lstrcmpiW(verb, L"runas") && lstrcmpiW(verb, L"edit") && lstrcmpiW(verb, L"explore")) { SetLastError(1155); return 31; }
   if (!locate_file(f, dir, path)) { ZhNoOpen(f); SetLastError(2); return 2; }
   if (attr_of(path) & 16) return 42; // 폴더 창은 띄우지 않는다
-  int note = one_of(path, TEXTS);
-  if (!note && !one_of(path, RUNS)) { ZhNoOpen(path); SetLastError(1155); return 31; }
-  int k = lenw(path) + (args ? lenw(args) : 0) + 24; wch *line = alloc(2 * k), *p = line;
+  int note = one_of(path, TEXTS), js = one_of(path, JS);
+  if (!note && !js && !one_of(path, RUNS)) { ZhNoOpen(path); SetLastError(1155); return 31; }
+  int k = lenw(path) + (args ? lenw(args) : 0) + 48; wch *line = alloc(2 * k), *p = line;
   if (note) { put_text(p, L"notepad.exe ", 13); p += 12; put_text(p, path, 600); }
-  else { *p++ = '"'; put_text(p, path, 600); p += lenw(path); *p++ = '"'; *p = 0; if (args && *args) { *p++ = ' '; put_text(p, args, lenw(args) + 1); } }
+  else { if (js) { put_text(p, L"wscript.exe ", 13); p += 12; } *p++ = '"'; put_text(p, path, 600); p += lenw(path); *p++ = '"'; *p = 0; if (args && *args) { *p++ = ' '; put_text(p, args, lenw(args) + 1); } }
   si[PICK(11, 15)] = 1; si[PICK(12, 16)] = show;
   if (verb && !lstrcmpiW(verb, L"runas")) ZhElevate();
-  int ok = CreateProcessW(note ? L"C:\\Windows\\System32\\notepad.exe" : path, line, NULL, NULL, 0, 0, NULL, dir && *dir && attr_of(dir) != ~0u ? dir : NULL, si, &pi);
+  int ok = CreateProcessW(note ? L"C:\\Windows\\System32\\notepad.exe" : js ? L"C:\\Windows\\System32\\wscript.exe" : path, line, NULL, NULL, 0, 0, NULL, dir && *dir && attr_of(dir) != ~0u ? dir : NULL, si, &pi);
   release(line);
   if (!ok) { u32 e = GetLastError(); return e == 2 || e == 3 || e == 5 ? e : e == 193 ? 11 : 8; }
   CloseHandle(pi.thread); if (proc) *proc = pi.proc; else CloseHandle(pi.proc);
@@ -55,5 +55,5 @@ typedef struct { u32 size, mask; uptr wnd; const void *text[4]; int show; uptr d
 int API ShellExecuteExW(Exec *s) { uptr h; s->done = open_it(s->text[0], s->text[1], s->text[2], s->text[3], s->show, &h); if (s->mask & 0x40) s->proc = h; else if (h) CloseHandle(h); return s->done > 32; }
 int API ShellExecuteExA(Exec *s) { Exec t = *s; for (int i = 0; i < 4; i++) t.text[i] = s->text[i] ? wide(s->text[i]) : NULL; int r = ShellExecuteExW(&t); s->done = t.done; if (s->mask & 0x40) s->proc = t.proc; for (int i = 0; i < 4; i++) release((void *)t.text[i]); return r; }
 int API ShellExecuteEx(Exec *s) { return ShellExecuteExA(s); }
-u32 API FindExecutableW(const wch *file, const wch *dir, wch *out) { wch p[600]; if (!locate_file(file, dir, p)) return 2; if (one_of(p, RUNS)) put_text(out, p, 260); else if (one_of(p, TEXTS)) put_text(out, L"C:\\Windows\\System32\\notepad.exe", 260); else return 31; return 42; }
+u32 API FindExecutableW(const wch *file, const wch *dir, wch *out) { wch p[600]; if (!locate_file(file, dir, p)) return 2; if (one_of(p, RUNS)) put_text(out, p, 260); else if (one_of(p, JS)) put_text(out, L"C:\\Windows\\System32\\wscript.exe", 260); else if (one_of(p, TEXTS)) put_text(out, L"C:\\Windows\\System32\\notepad.exe", 260); else return 31; return 42; }
 u32 API FindExecutableA(const char *file, const char *dir, char *out) { wch o[600], *f = wide(file), *d = dir ? wide(dir) : NULL; u32 r = FindExecutableW(f, d, o); if (r > 32) { char *t = narrow(o); int i = 0; do out[i] = t[i]; while (t[i++]); release(t); } release(f); release(d); return r; }

@@ -77,9 +77,10 @@ struct Obj {
   u8 thin, lenro, ctor;       // 흩어진 배열인가, length를 못 바꾸나, new로 부를 수 있나
   union {
     V v;                      // 감싼 값, 날짜
-    struct { Native fn; Fn *f; Scope *sc; Obj *to; V *args; u32 n; } f; // to, args, n은 bind
+    struct { Native fn; const char *nm; Fn *f; Scope *sc; Obj *to; V *args; u32 n; } f; // to, args, n은 bind
     struct { Str *src; struct Re *re; u8 g, i, m; } re;
     struct { Scope *sc; i32 *map; u32 n; } args;
+    struct { const struct Kind *k; void *p; V v; } host; // 윈도우의 물건(host.h). p: C 쪽 자료, v: 함께 살아야 할 값
   } u;
 };
 enum { S_FN, S_WITH, S_CATCH, S_NAME, S_GLOBAL };
@@ -129,8 +130,16 @@ static NOINLINE void new_seg(int c) {
   if ((uintptr_t)s + SEG > g_high) g_high = (uintptr_t)s + SEG;
   for (u32 i = s->count; i--;) { Free *f = (Free *)(s->first + i * s->size); f->next = g_free[c]; g_free[c] = f; }
 }
+/// 칸의 크기를 갈림길로 고른다. 그냥 셈으로 고르면 "글의 길이 → 칸 → 그 뒤에 얻은 모든 칸의 주소"가 이어져서,
+/// 범인 찾기가 읽기만 한 파일의 내용이 상관없는 곳까지 흘렀다고 본다(넓게 보기는 주소까지 좇는다).
+static inline int pick_class(size_t n) {
+  int c = 0;
+#define C_(k) case k: c = k; __asm__ volatile("" : "+r"(c)); break;
+  switch ((n + 15) / 16) { C_(1) C_(2) C_(3) C_(4) C_(5) C_(6) C_(7) C_(8) C_(9) C_(10) C_(11) C_(12) C_(13) C_(14) C_(15) C_(16) }
+  return c;
+}
 static void *cell(int kind, size_t n) {
-  int c = (int)((n + 15) / 16);
+  int c = pick_class(n);
   if (g_since > g_limit) gc();
   if (!g_free[c]) new_seg(c);
   Free *f = g_free[c];
@@ -232,13 +241,15 @@ static void trace(void *p) {
     if (h->a == C_FUNCTION) { mark(o->u.f.sc); mark(o->u.f.to); for (u32 i = 0; i < o->u.f.n; i++) mark_v(o->u.f.args[i]); }
     else if (h->a == C_REGEXP) mark(o->u.re.src);
     else if (h->a == C_ARGS) mark(o->u.args.sc);
+    else if (h->a == C_HOST) mark_v(o->u.host.v);
     else mark_v(o->u.v);
   }
 }
+static void host_drop(Obj *o);
 static void drop(Head *h) {
   if (h->kind == K_STR) { Str *s = (Str *)h; if (s->s && s->s != s->in) free(s->s); }
   else if (h->kind == K_SCOPE) { Scope *s = (Scope *)h; if (s->v != s->in) free(s->v); }
-  else { Obj *o = (Obj *)h; free(o->p); free(o->ix); free(o->el); if (h->a == C_FUNCTION) free(o->u.f.args); else if (h->a == C_REGEXP) re_free(o->u.re.re); else if (h->a == C_ARGS) free(o->u.args.map); }
+  else { Obj *o = (Obj *)h; free(o->p); free(o->ix); free(o->el); if (h->a == C_FUNCTION) free(o->u.f.args); else if (h->a == C_REGEXP) re_free(o->u.re.re); else if (h->a == C_ARGS) free(o->u.args.map); else if (h->a == C_HOST) host_drop(o); }
 }
 __attribute__((no_sanitize_address)) static NOINLINE void scan(char *from) {
   for (uintptr_t *p = (uintptr_t *)((uintptr_t)from & ~(uintptr_t)(sizeof p - 1)); (char *)p < g_base; p++) {

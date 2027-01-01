@@ -66,6 +66,6 @@ P="i686-w64-mingw32-gcc -Os -s -w -finput-charset=UTF-8 -Wl,--no-insert-timestam
 $P -municode tools/tools.c tools/cmd.c -o ../core/assets/tools.exe &
 $P -mwindows tools/notepad.c -o ../core/assets/notepad.exe &
 # 자바스크립트 실행기. 깊이 들어가는 스크립트가 있어 스택을 넉넉히 잡는다
-${P/-Os/-O2} -municode -fno-strict-aliasing -Wl,--stack,8388608 script/main.c -o ../core/assets/cscript.exe &
+${P/-Os/-O2} -municode -fno-strict-aliasing -Wl,--stack,8388608 script/main.c -o ../core/assets/cscript.exe -lwinhttp -lshell32 -ladvapi32 -luser32 &
 wait_all
 ls -l ../core/assets ../core/assets64

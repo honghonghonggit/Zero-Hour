@@ -1215,7 +1215,8 @@ fn to_wide(x: &mut Ctx) -> R {
             (text::UTF8, 0xc2..=0xdf) => 2,
             (text::UTF8, 0xe0..=0xef) => 3,
             (text::UTF8, 0xf0..=0xf4) => 4,
-            (_, b) => 1 + (cp != text::UTF8 && text::lead(cp, b)) as usize,
+            // 짝이 안 맞는 바이트는 하나만 먹고 지나가기도 한다. 그것까지 둘로 세면 그 뒤의 내력이 한 바이트씩 밀린다
+            (_, b) => 1 + (cp != text::UTF8 && text::lead(cp, b) && i + 1 < src.len() && text::decode(cp, &src[i..i + 2], false).0.len() == 1) as usize,
         }
         .min(src.len() - i);
         for _ in 0..1 + (size == 4) as usize {

@@ -322,7 +322,45 @@ const ok = (name, v) => { console.log(v ? '통과' : '실패', name); bad += !v;
     ok('.NET 창: 단추를 누르면 인사함', (await live()) !== typed);
     await shot(p, '21-netwin');
   };
-  const all = { net, album, wary, fortune, honest, netlock, netwin, locker, backup, phone, windowed, courier, relay, winlock, packed, long };
+  const parcel = async () => {
+    const p = await open(1440, 900), clean = await pixels(p), t0 = Date.now();
+    await p.click('.card:has(b:text-is("택배 배송 조회.js"))');
+    await p.waitForSelector('.sum .main', { timeout: 100000 });
+    if (out) console.log(`스크립트 견본이 끝날 때까지 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
+    ok('스크립트 견본: 사진과 문서가 모두 잠김', (await p.textContent('.sum h2')) === '사진 8장과 문서 3개가 망가졌어요' && (await pixels(p)).split(',data:').every((c, i) => c !== clean.split(',data:')[i]));
+    ok('스크립트 견본: 메모장에 쪽지가 열림', (await p.locator('#guest canvas').count()) > 0);
+    await shot(p, '30-parcel-ruined');
+    await p.click('.sum .main');
+    await p.waitForTimeout(3000);
+    ok('스크립트 견본: 범인 함수의 이름을 짚음', (await p.textContent('.name b')) === 'mixBytes');
+    const src = fs.readFileSync(path.join(__dirname, '../samples/js/parcel.js'), 'utf8').split('\n'), hit = await p.textContent('.code .hit'), no = +/^\d+/.exec(hit)[0];
+    ok('스크립트 견본: 섞는 줄을 그대로 보여 줌', /\^ key\[/.test(src[no - 1]) && hit.slice(String(no).length).trim() === src[no - 1].trim());
+    ok('스크립트 견본: 열쇠는 Math.random', /Math\.random/.test(await p.textContent('.chain .key')));
+    await shot(p, '31-parcel-culprit');
+    await p.focus('#track'); await p.keyboard.press('Home');
+    ok('스크립트 견본: 되감으면 처음과 같음', (await pixels(p)) === clean);
+    await p.click('.main.calm');
+    await p.waitForSelector('.side', { timeout: 60000 });
+    ok('스크립트 견본: 첫 쓰기 때 막으면 11개를 모두 지킴', (await p.textContent('#panel h2')) === '11개를 지켰어요' && (await pixels(p)) === clean);
+  };
+  const script = async () => {
+    // 직접 넣은 평범한 스크립트. 사진을 세고 목록을 적은 다음 알림창을 띄운다
+    const js = path.join(os.tmpdir(), `zh-list-${process.pid}.js`);
+    fs.writeFileSync(js, `var f = new ActiveXObject('Scripting.FileSystemObject'), e = new Enumerator(f.GetFolder('C:\\\\Zero-Hour\\\\Photos').Files), n = 0, t = f.CreateTextFile('C:\\\\Zero-Hour\\\\Desktop\\\\list.txt', true);
+for (; !e.atEnd(); e.moveNext()) { t.WriteLine(e.item().Name + ' ' + e.item().Size); n++; }
+t.Close(); WScript.Echo('사진은 ' + n + '장이에요');`);
+    const p = await open(390, 844), clean = await pixels(p);
+    await p.setInputFiles('input[type=file]', js);
+    await p.waitForSelector('#dialog:not([hidden])', { timeout: 60000 });
+    ok('내 스크립트: 알림창이 뜸', /사진은 8장이에요/.test(await p.textContent('#dialog')));
+    await p.click('#dialog button');
+    await p.waitForSelector('.sum .ok, h2.ok', { timeout: 60000 });
+    ok('내 스크립트: 누명 없음', (await p.textContent('.sum h2')) === '망가진 파일이 없어요' && (await pixels(p)) === clean);
+    ok('내 스크립트: 휴대폰에서 옆으로 넘치지 않음', (await p.evaluate(() => document.documentElement.scrollWidth)) === 390);
+    await shot(p, '32-script');
+    fs.unlinkSync(js);
+  };
+  const all = { parcel, script, net, album, wary, fortune, honest, netlock, netwin, locker, backup, phone, windowed, courier, relay, winlock, packed, long };
   // 셋째 인자로 이름을 골라 그것만 눌러 볼 수 있다
   await Promise.all(Object.entries(all).filter(([n]) => !process.argv[3] || process.argv[3].split(',').includes(n)).map(([, f]) => f()));
   await b.close();

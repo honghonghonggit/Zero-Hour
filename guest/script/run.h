@@ -155,10 +155,10 @@ static V bin(int op, V a, V b) {
   }
 }
 static NOINLINE V ev_call(Node *n, Frame *f) {
-  Node *c = n->a; V self = UNDEF, fn; int k = 0, i = 0;
+  Node *c = n->a; V self = UNDEF, fn = UNDEF; int k = 0, i = 0; Str *hk = 0; // hk: 윈도우 물건의 이름을 부를 때 그 이름
   if (n->t == N_NEW) fn = ev(c, f);
-  else if (c->t == N_DOT) { self = ev(c->a, f); f->at = n; fn = dot(c, self); }
-  else if (c->t == N_IDX) { self = ev(c->a, f); V x = ev(c->b, f); f->at = n; fn = get_idx(self, x); }
+  else if (c->t == N_DOT) { self = ev(c->a, f); f->at = n; if (is_obj(self) && O(self)->h.a == C_HOST) hk = c->s; else fn = dot(c, self); }
+  else if (c->t == N_IDX) { self = ev(c->a, f); V x = ev(c->b, f); f->at = n; if (is_obj(self) && O(self)->h.a == C_HOST) hk = key(x); else fn = get_idx(self, x); }
   else if (c->t == N_ID && !near(c, f->sc)) {
     Prop *q = outer(c); if (q) { fn = q->v; goto call_it; }
     Ref r; if (!look(c, f->sc, &r)) { if (g_old) fail("TypeError", "Object expected"); no_name(c->s); }
@@ -170,7 +170,8 @@ call_it:
   for (Node *a = n->b; a; a = a->next) v[i++] = ev(a->a, f);
   f->at = n;
   if (n->t == N_NEW) return construct(fn, v, k);
-  if (!callable(fn)) { if (c->t == N_DOT || c->t == N_IDX) fail("TypeError", "Object doesn't support this property or method"); fail("TypeError", fn == UNDEF || fn == NUL ? "Object expected" : "Function expected"); }
+  if (hk) return host_call(O(self), hk, v, k);
+  if (!callable(fn)) { if (is_obj(fn) && O(fn)->h.a == C_HOST) return host_call(O(fn), 0, v, k); if (c->t == N_DOT || c->t == N_IDX) fail("TypeError", "Object doesn't support this property or method"); fail("TypeError", fn == UNDEF || fn == NUL ? "Object expected" : "Function expected"); }
   if (fn == g_eval && c->t == N_ID && str_is(c->s, "eval")) return k ? do_eval(v[0], f) : UNDEF;
   return call(fn, self, v, k);
 }
@@ -194,8 +195,17 @@ static NOINLINE V ev_del(Node *n, Frame *f) {
 /// 넣기, 더해 넣기, 하나 늘리기를 한곳에서. how: 0 넣기, 1 계산해 넣기, 2 앞에서 늘리기, 3 뒤에서 늘리기
 static NOINLINE V ev_set(Node *n, Frame *f, int how) {
   Node *t = n->a; V b = UNDEF, x = UNDEF, old = UNDEF, v; V *p = 0; Ref r; int found = 1;
-  if (t->t == N_ID) { p = near(t, f->sc); if (!p) { Prop *q = outer(t); if (q && how < 2) { old = q->v; v = ev(n->b, f); if (how) v = bin(n->op, old, v); q = outer(t); if (q) { q->v = v; return v; } oput(g_global, t->s, v); return v; } found = look(t, f->sc, &r); if (how) { if (!found) no_name(t->s); old = r.p ? *r.p : oget(r.o, t->s); } } else old = *p; }
-  else if (t->t == N_CALL) { ev(t, f); fail("ReferenceError", "Cannot assign to a function result"); }
+  if (t->t == N_ID) { p = near(t, f->sc); if (!p) { Prop *q = outer(t); if (q && how < 2) { old = q->v; v = ev(n->b, f); f->at = n; if (how) v = bin(n->op, old, v); q = outer(t); if (q) { q->v = v; return v; } oput(g_global, t->s, v); return v; } found = look(t, f->sc, &r); if (how) { if (!found) no_name(t->s); old = r.p ? *r.p : oget(r.o, t->s); } } else old = *p; }
+  else if (t->t == N_CALL) { // 윈도우의 물건은 부른 결과에 값을 넣을 수 있다: dict("a") = 1, env.Item("X") = "y"
+    Node *c = t->a; V o = c->t == N_DOT || c->t == N_IDX ? ev(c->a, f) : ev(c, f); Str *k = 0; int m = 0, i = 0;
+    if (c->t == N_DOT) k = c->s; else if (c->t == N_IDX) k = key(ev(c->b, f));
+    if (!is_obj(o) || O(o)->h.a != C_HOST) { ev(t, f); fail("ReferenceError", "Cannot assign to a function result"); }
+    for (Node *q = t->b; q; q = q->next) m++;
+    V *w = alloca((m + 1) * 8); for (Node *q = t->b; q; q = q->next) w[i++] = ev(q->a, f);
+    if (how) old = host_call(O(o), k, w, m);
+    w[m] = how == 0 ? ev(n->b, f) : how == 1 ? bin(n->op, old, ev(n->b, f)) : NUM(to_num(old) + (n->op ? 1 : -1));
+    f->at = n; host_put(O(o), k, w, m + 1); return how == 3 ? old : w[m];
+  }
   else {
     b = ev(t->a, f);
     if (t->t == N_IDX) { x = ev(t->b, f); if (is_none(b)) put_idx(b, x, UNDEF); if (!is_num(x)) x = VS(key(x)); }
@@ -203,7 +213,7 @@ static NOINLINE V ev_set(Node *n, Frame *f, int how) {
     if (how) old = t->t == N_DOT ? get_dot(b, t->s) : get_idx(b, x);
   }
   if (how == 0) v = ev(n->b, f);
-  else if (how == 1) v = bin(n->op, old, ev(n->b, f));
+  else if (how == 1) { v = ev(n->b, f); f->at = n; v = bin(n->op, old, v); }
   else { if (!is_num(old)) old = NUM(to_num(old)); v = is_int(old) && (i32)old != (n->op ? 2147483647 : -2147483647 - 1) ? INT((i32)old + (n->op ? 1 : -1)) : NUM(num_of(old) + (n->op ? 1 : -1)); }
   if (t->t == N_ID) { if (p) *near(t, f->sc) = v; else assign(t->s, &r, found, v); }
   else if (t->t == N_DOT) put_dot(b, t->s, v);
@@ -215,7 +225,7 @@ static NOINLINE V ev_chain(Node *n, Frame *f) { // a + b + c + … 수천 개를
   Node **st = k > 64 ? more(k * sizeof *st) : alloca(k * sizeof *st); int i = 0;
   for (Node *m = n; m->t == N_BIN; m = m->a) st[i++] = m;
   V v = ev(st[k - 1]->a, f);
-  while (i--) v = bin(st[i]->op, v, ev(st[i]->b, f));
+  while (i--) { V b = ev(st[i]->b, f); f->at = st[i]; v = bin(st[i]->op, v, b); }
   if (k > 64) free(st);
   return v;
 }
@@ -249,7 +259,7 @@ again:
     case N_BNOT: return INT(~to_i32(ev(n->a, f)));
     case N_TYPEOF: {
       Ref r; if (n->a->t == N_ID && !near(n->a, f->sc) && !look(n->a, f->sc, &r)) return VS(a_undefined);
-      v = ev(n->a, f);
+      v = ev(n->a, f); if (is_obj(v) && O(v)->h.a == C_HOST && host_odd(O(v))) return VS(A("unknown"));
       return VS(v == UNDEF ? a_undefined : A(is_num(v) ? "number" : is_str(v) ? "string" : is_bool(v) ? "boolean" : callable(v) ? "function" : "object"));
     }
     case N_DEL: return ev_del(n, f);

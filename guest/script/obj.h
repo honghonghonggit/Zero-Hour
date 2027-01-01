@@ -12,6 +12,11 @@ typedef struct Try { void *jb[5]; struct Try *up; Frame *fr; } Try;
 static Try *g_try; static V g_exc; static Frame *g_fr;
 static struct { Src *src; u32 pos; int syn; } g_where; // 마지막으로 던진 자리. 아무도 안 받으면 알려 준다
 
+typedef struct { const char *kind, *name; } Doing;
+static Doing g_doing; // 지금 일하고 있는 본디 함수의 이름. 범인 찾기가 되감은 순간에 읽는다(core/src/script.rs)
+static V host_call(Obj *o, Str *k, V *a, int n), host_get(Obj *o, Str *k), host_prim(Obj *o);
+static void host_put(Obj *o, Str *k, V *a, int n);
+static int host_odd(Obj *o); // 바이트 묶음처럼 스크립트가 속을 볼 수 없는 것인가
 static NOINLINE NORETURN void toss(V v) { g_exc = v; if (!g_try) { fputs("exception outside\n", stderr); exit(9); } g_fr = g_try->fr; __builtin_longjmp(g_try->jb, 1); }
 static NOINLINE NORETURN void throw_(V v) {
   g_where.src = g_errsrc; g_where.pos = g_errpos; g_where.syn = g_errsrc != 0; g_errsrc = 0;
@@ -69,6 +74,7 @@ static V call(V f, V self, V *a, int n);
 static int find(Obj *o, Str *k, D *d) { for (; o; o = o->proto) if (own(o, k, d)) return 1; return 0; }
 static V oget_(Obj *o, Str *k, V self) {
   D d;
+  if (o->h.a == C_HOST) return host_get(o, k);
   if (k->idx == ~0u && k != a_length && k != a_prototype) { // 별난 속성이 없는 이름은 표만 보면 된다
     for (; o; o = o->proto) { Prop *p = pfind(o, k); if (p) { if (p->fl & P_ACC) return is_obj(p->v) ? call(p->v, self, 0, 0) : UNDEF; return p->v; } }
     return UNDEF;
@@ -158,7 +164,7 @@ static Str *to_str(V v) {
 static Str *key(V v) { return atom(to_str(v)); }
 static V to_prim(V v, int hint) {
   if (!is_obj(v)) return v;
-  Obj *o = O(v); if (!hint) hint = o->h.a == C_DATE ? 2 : 1;
+  Obj *o = O(v); if (o->h.a == C_HOST) { v = host_prim(o); return is_obj(v) ? to_prim(v, hint) : v; } if (!hint) hint = o->h.a == C_DATE ? 2 : 1;
   for (int i = 0; i < 2; i++) { V f = oget(o, (hint == 2) ^ i ? a_toString : a_valueOf); if (is_obj(f) && O(f)->h.a == C_FUNCTION) { f = call(f, v, 0, 0); if (!is_obj(f)) return f; } }
   fail("TypeError", "Object doesn't support this property or method");
 }
@@ -256,6 +262,7 @@ static void def(Obj *o, Str *k, V v, u32 fl) { D d = {v, 0, 0, fl}; define(o, k,
 /// 8.12.5. self는 감싼 값이면 원래 값
 static NOINLINE int oput_(Obj *o, Str *k, V v, V self, int thr) {
   D d;
+  if (o->h.a == C_HOST) { host_put(o, k, &v, 1); return 1; }
   if (own(o, k, &d) && !(d.fl & P_ACC)) {
     if (!(d.fl & P_W) || !is_obj(self)) return reject(thr, "Object doesn't support this action");
     if (o->h.a == C_ARRAY && k == a_length) return set_len(o, v, thr);
@@ -325,14 +332,14 @@ static void fail(const char *kind, const char *msg) { throw_(VO(mk_err(kind, str
 static V run_fn(Obj *o, V self, V *a, int n);
 static V call(V f, V self, V *a, int n) {
   char here; if (&here < g_bottom) fail("RangeError", "Out of stack space");
-  if (!callable(f)) fail("TypeError", "Function expected");
+  if (!callable(f)) { if (is_obj(f) && O(f)->h.a == C_HOST) return host_call(O(f), 0, a, n); fail("TypeError", "Function expected"); }
   Obj *o = O(f);
   if (o->u.f.to) { // bind
     u32 k = o->u.f.n - 1; V *b = alloca((k + n) * 8 + 8); memcpy(b, o->u.f.args + 1, k * 8); memcpy(b + k, a, n * 8);
     if (g_new) { g_new = o->u.f.to; return call(VO(g_new), self, b, k + n); }
     return call(VO(o->u.f.to), o->u.f.args[0], b, k + n);
   }
-  if (o->u.f.fn) return o->u.f.fn(self, a, n); // 본디 함수는 g_new를 먼저 읽고 지운다
+  if (o->u.f.fn) { Doing was = g_doing; g_doing.kind = ""; g_doing.name = o->u.f.nm; V v = o->u.f.fn(self, a, n); g_doing = was; return v; } // 본디 함수는 g_new를 먼저 읽고 지운다
   g_new = 0;
   return run_fn(o, is_obj(self) ? self : is_none(self) ? VO(g_global) : VO(to_obj(self)), a, n);
 }
@@ -344,7 +351,7 @@ static V construct(V f, V *a, int n) {
   V r = call(VO(o), VO(s), a, n);
   return is_obj(r) ? r : VO(s);
 }
-static Obj *native(Native fn, const char *name, int len, int ctor) { Obj *o = mk(C_FUNCTION, P_function); o->u.f.fn = fn; o->u.f.f = 0; o->u.f.sc = 0; o->u.f.to = 0; o->u.f.args = 0; o->u.f.n = 0; o->ctor = ctor; padd(o, a_length, INT(len), g_old ? 0 : P_C); if (!g_old) padd(o, A("name"), VS(A(name)), P_C); return o; }
+static Obj *native(Native fn, const char *name, int len, int ctor) { Obj *o = mk(C_FUNCTION, P_function); o->u.f.fn = fn; o->u.f.nm = name; o->u.f.f = 0; o->u.f.sc = 0; o->u.f.to = 0; o->u.f.args = 0; o->u.f.n = 0; o->ctor = ctor; padd(o, a_length, INT(len), g_old ? 0 : P_C); if (!g_old) padd(o, A("name"), VS(A(name)), P_C); return o; }
 static void method(Obj *o, const char *name, Native fn, int len) { padd(o, A(name), VO(native(fn, name, len, 0)), P_W | P_C); }
 
 // ---- 견주기 ----

@@ -21,7 +21,7 @@ fn main() {
         f.1[i.parse::<usize>().unwrap()] ^= 1;
     }
     let slice = a.get(3).map_or(0, |x| x.parse().unwrap()); // 스레드를 얼마나 잘게 번갈아 돌릴지
-    let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.exe"), files, slice, net: true, ..Default::default() }).unwrap();
+    let mut m = Machine::new(&exe, Setup { exe_path: format!("{home}Desktop\\sample.{}", if exe.starts_with(b"MZ") { "exe" } else { "js" }), files, slice, net: true, ..Default::default() }).unwrap();
     m.every = a.get(2).map_or(100_000, |x| x.parse().unwrap()); // 저장 간격이 달라도 결과는 같아야 한다
     while m.n < 1_000_000_000 {
         m.run(10_000_000);

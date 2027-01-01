@@ -47,6 +47,8 @@ python3 -I score/clr/apps/run.py /tmp/net2            # 공개 프로그램 채�
 python3 -I score/clr/apps/run.py /tmp/net2 --held     # 보지 않는 묶음. 합계만 나온다
 python3 -I score/clr/gui/fetch.py /tmp/netgui/x       # 공개 .NET 창 프로그램 받기
 NETGUI_OUT=/tmp/netgui/o python3 -I score/clr/gui/run.py /tmp/netgui/x   # 창 프로그램 채점. --held와 --save는 위와 같다
+python3 score/js.py host                 # 스크립트가 쓰는 윈도우 기능(몇 초)
+python3 score/culprit-js.py              # 스크립트의 범인 찾기 채점(8분쯤)
 python3 -I score/js.py /tmp/t262          # 자바스크립트 실행기를 공개 언어 시험으로 채점(20초쯤). 받는 법은 아래
 python3 -I score/js.py /tmp/t262 seen 글자 # 보면서 고치는 반만, 이름에 글자가 든 것만
 python3 -I score/js.py /tmp/t262 pc 50    # 50개마다 하나씩 뽑아 가짜 PC 안에서 돌린 결과가 같은지 보기(1~2분)

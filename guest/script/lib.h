@@ -402,7 +402,8 @@ MATH(atan2, atan2(x, to_num(ARG(1)))) MATH(round, x != x || fabs(x) >= 450359962
 FN(math_pow) { double x = to_num(ARG(0)), y = to_num(ARG(1)); return NUM(y != y || (isinf(y) && fabs(x) == 1) ? NAN : pow(x, y)); }
 static V most(V *a, int n, int mx) { double r = mx ? -INFINITY : INFINITY; for (int i = 0; i < n; i++) { double x = to_num(a[i]); if (r != r) continue; if (x != x || (mx ? x > r : x < r) || (x == 0 && r == 0 && (mx ? signbit(r) : signbit(x)))) r = x; } return NUM(r); }
 FN(math_max) { return most(a, n, 1); } FN(math_min) { return most(a, n, 0); }
-static u64 g_seed; FN(math_random) { g_seed ^= g_seed << 13; g_seed ^= g_seed >> 7; g_seed ^= g_seed << 17; return DBL((double)(g_seed >> 11) / 9007199254740992.0); }
+static double now_ms(void);
+static u64 g_seed; FN(math_random) { if (!g_seed) { g_seed = (u64)now_ms(); g_seed = g_seed * 2654435761ull + 88172645463325252ull; } g_seed ^= g_seed << 13; g_seed ^= g_seed >> 7; g_seed ^= g_seed << 17; return DBL((double)(g_seed >> 11) / 9007199254740992.0); }
 
 // ---- 바깥 함수 ----
 FN(g_eval_) { return n ? do_eval(a[0], 0) : UNDEF; }

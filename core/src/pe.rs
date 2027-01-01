@@ -388,8 +388,17 @@ pub const TOOLS: &[(&[u8], &str)] = &[
         "cmd ping timeout attrib reg taskkill tasklist find findstr sort more where hostname whoami rundll32 regsvr32 vssadmin wbadmin bcdedit wmic net net1 sc schtasks icacls cacls takeown netsh wevtutil cipher shutdown chcp mode",
     ),
     (include_bytes!("../assets/notepad.exe"), "notepad"),
-    (include_bytes!("../assets/cscript.exe"), "cscript"),
+    (CSCRIPT, "cscript"),
 ];
+/// 자바스크립트 실행기(guest/script)
+pub const CSCRIPT: &[u8] = include_bytes!("../assets/cscript.exe");
+/// wscript는 cscript와 같은 파일인데 콘솔 프로그램이 아니라 창 프로그램이라고만 적혀 있다. 제 이름을 보고 말을 창으로 한다.
+pub fn wscript() -> Vec<u8> {
+    let mut b = CSCRIPT.to_vec();
+    let pe = u32::from_le_bytes(b[60..64].try_into().unwrap()) as usize;
+    b[pe + 92] = 2;
+    b
+}
 
 /// 여러 이름으로 불리는 C 라이브러리는 하나가 대신한다.
 pub fn builtin(name: &str, long: bool) -> Option<&'static (&'static str, &'static [u8])> {

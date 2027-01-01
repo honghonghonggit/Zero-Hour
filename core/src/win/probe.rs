@@ -104,6 +104,10 @@ type Found = (&'static str, String, String, bool);
 impl Ctx<'_> {
     /// 프로그램에 든 코드가 스스로 한 일인가. 윈도우 DLL이 제 일을 하다가 부른 것은 아니다.
     pub fn by_own(&self, at: u32) -> bool {
+        // 스크립트는 윈도우에 든 실행기가 대신 부른다. 실행기가 저를 차리는 동안 한 일은 뺀다
+        if crate::script::is_host(self.k) && self.k.modules.first().is_some_and(|m| at.wrapping_sub(m.base) < m.size) {
+            return crate::script::running(self.m, self.k);
+        }
         if self.k.modules.iter().any(|m| at.wrapping_sub(m.base) < m.size && m.path.get(..11).is_some_and(|p| p.eq_ignore_ascii_case("c:\\windows\\"))) {
             return false;
         }

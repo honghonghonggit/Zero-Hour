@@ -18,6 +18,7 @@ const SAYS: [RegExp, string, boolean?][] = [
   [/taskkill\b/i, '다른 프로그램을 강제로 끄는 명령이에요.', true],
   [/\breg(\.exe)?\s+add\b/i, '윈도우 설정을 바꾸는 명령이에요.'],
   [/\bping\b.*-n/i, '시간을 끌 때 쓰는 명령이에요.'],
+  [/\b[cw]script(\.exe)?\b/i, '윈도우에 든 실행기로 스크립트를 켰어요.'],
   [/\bnotepad(\.exe)?\b/i, '메모장으로 글을 열었어요.'],
   [/\bcmd(\.exe)?\b.*\/[ck]/i, '명령 프롬프트에 명령을 맡겼어요.'],
 ];

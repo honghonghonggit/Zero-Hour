@@ -25,6 +25,7 @@ const SAMPLES = [
   { file: 'courier.exe', name: '오늘의 날씨.exe', text: '날씨를 알려 준다는 프로그램' },
   { file: 'relay.exe', name: '사진 영상 만들기.exe', text: '다른 프로그램을 여럿 켜서 일을 시켜요' },
   { file: 'winlock.exe', name: '문서 정리 도우미.exe', text: '윈도우에 든 암호 기능을 쓰는 프로그램' },
+  { file: 'parcel.js', name: '택배 배송 조회.js', text: '메일에 붙어 온 것처럼 꾸민 스크립트. 메모장으로도 열리는 글인데 켜면 움직여요', brisk: true },
   { file: 'packed.exe', name: '사진 용량 줄이기.exe', text: '속을 압축해 둔 프로그램. 켜지면 스스로 풀려요' },
 ];
 const SPEED = 0.5, FAST = 8;
@@ -81,9 +82,9 @@ function pick() {
   $('again').hidden = true;
   $('exe').hidden = $('dialog').hidden = true;
   desk();
-  const drop = el('label', 'drop', el('b', '', '내 파일 넣어 보기'), el('span', '', 'exe 하나를 끌어다 놓거나 눌러서 고르세요. 32비트와 64비트 모두 돼요. 파일은 어디로도 보내지 않고 이 브라우저 안에서만 돌아가요.'));
+  const drop = el('label', 'drop', el('b', '', '내 파일 넣어 보기'), el('span', '', 'exe나 스크립트(js) 하나를 끌어다 놓거나 눌러서 고르세요. exe는 32비트와 64비트 모두 돼요. 파일은 어디로도 보내지 않고 이 브라우저 안에서만 돌아가요.'));
   const input = el('input');
-  input.type = 'file'; input.accept = '.exe';
+  input.type = 'file'; input.accept = '.exe,.js';
   input.addEventListener('change', () => input.files?.[0] && own(input.files[0]));
   drop.append(input);
   $('panel').replaceChildren(
@@ -91,7 +92,7 @@ function pick() {
     el('p', 'lead', '화면 속 PC는 진짜가 아닌 연습용이에요. 무엇을 켜도 내 컴퓨터에는 아무 일도 없어요.'),
     el('div', 'cards', ...SAMPLES.map((s) => {
       const b = button('', 'card', async () => start(new Uint8Array(await (await get('samples/' + s.file)).arrayBuffer()), s.name, s.brisk));
-      b.append(el('i', 'exe'), el('b', '', s.name), el('span', '', s.text));
+      b.append(el('i', /\.js$/.test(s.file) ? 'exe js' : 'exe'), el('b', '', s.name), el('span', '', s.text));
       return b;
     })),
     drop,
@@ -372,7 +373,7 @@ function head(again = false) {
   if (k === headKey && s.childElementCount && !again) return;
   headKey = k;
   if (busy) {
-    s.replaceChildren(el('h2', '', '지금 하고 있는 일'), el('p', 'lead', `${josa(exeName.replace(/\.exe$/i, ''), '이', '가')} 윈도우에 부탁한 일을 모두 적고 있어요.`));
+    s.replaceChildren(el('h2', '', '지금 하고 있는 일'), el('p', 'lead', `${josa(exeName.replace(/\.(exe|js)$/i, ''), '이', '가')} 윈도우에 부탁한 일을 모두 적고 있어요.`));
     return;
   }
   // 조사는 하나에 1초 가까이 걸릴 수 있어서 화면을 그리는 틈틈이 하나씩 한다.
@@ -541,8 +542,8 @@ function story(e: Ev, r: Report, t: Tile | undefined, at: number, mid: number) {
       k && el('li', 'key', el('header', '', el('time', '', sec(here.clock.toMs(k.n))), el('b', '', words!.title)), strip(c?.key || k.value, 'k'), el('p', '', words!.text), k.proc !== m.proc && all[k.proc] && all[m.proc] && el('p', '', `이 열쇠는 ‘${procName(all, k.proc)}’에서 태어나 ‘${procName(all, m.proc)}’에게 건네졌어요. 잠근 쪽은 ‘${procName(all, m.proc)}’이에요.`), jump('열쇠가 태어난 순간으로', here.clock.toMs(k.n))),
       el('li', 'mix', el('header', '', el('time', '', sec(here.clock.toMs(m.n))), el('b', '', c ? `${c.name} 방식으로 잠근 곳` : '열쇠와 내용을 섞은 곳')),
         m.name && el('div', 'name', el('span', '', '범인 함수'), el('b', '', m.name)),
-        el('div', 'code', ...m.around.slice(...around(m)).map(([a, x]) => el('code', a === m.eip ? 'hit' : '', el('span', '', a.toString(16).padStart(8, '0')), x))),
-        el('p', '', `${c ? ask(c.api, !!m.name) : josa(op(m.text), '이에요', '예요')}. ${m.name ? '함수 이름은 실행 파일에 적혀 있던 것이에요.' : `프로그램 속 ${m.func.toString(16).padStart(8, '0')} 번지에서 시작하는 함수 안에 있어요.`}`), jump('섞는 순간으로', here.clock.toMs(m.n))),
+        el('div', 'code' + (m.lines ? ' lines' : ''), ...m.around.slice(...around(m)).map(([a, x]) => el('code', a === m.eip ? 'hit' : '', el('span', '', m.lines ? `${a}` : a.toString(16).padStart(8, '0')), x))),
+        el('p', '', `${c ? ask(c.api, !!m.name) : josa(op(m.text), '이에요', '예요')}. ${m.lines ? `스크립트의 ${m.eip}째 줄이고, 함수 이름과 코드는 스크립트에 적힌 그대로예요.` : m.name ? '함수 이름은 실행 파일에 적혀 있던 것이에요.' : `프로그램 속 ${m.func.toString(16).padStart(8, '0')} 번지에서 시작하는 함수 안에 있어요.`}`), jump('섞는 순간으로', here.clock.toMs(m.n))),
       el('li', 'hurt', el('header', '', el('time', '', sec(at)), el('b', '', '원본 위에 덮어쓰기')),
         el('div', 'pair', el('span', '', '원래'), strip(r.before, 'o'), el('span', '', '바뀐 뒤'), strip(r.after, 'x')),
         el('p', '', readable(r.before) ? `“${readable(r.before)}…”로 시작하던 글이 알아볼 수 없는 값이 됐어요.` : '칸 하나가 1바이트예요. 열쇠와 섞여서 원래 값을 알아볼 수 없어요.'),

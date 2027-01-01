@@ -83,13 +83,13 @@ async function build(f: Facts): Promise<string> {
     return seen.has(id) || !seen.add(id) ? [] : [{ h, r }];
   });
   if (culprits.length) kids.push(el('h2', '', '누가, 언제, 무엇으로'), ...culprits.slice(0, 5).flatMap(({ h, r }): Kid[] => {
-    const k = born(r), m = r.mix, w = f.wrapped(h.hit!);
+    const k = born(r), m = r.mix, w = f.wrapped(h.hit!), at = (a: number) => (m?.lines ? String(a).padStart(4) : addr(a));
     return [el('dl', '',
       el('dt', '', '처음 망친 파일'), el('dd', '', nice(h.item.path), ' (', t(h.hit!.n), ')'),
-      ...(m ? [el('dt', '', '한 프로그램'), el('dd', '', procName(all, m.proc)), ...(m.name ? [el('dt', '', '함수 이름'), el('dd', 'mono', m.name)] : []), el('dt', '', '함수의 자리'), el('dd', 'mono', addr(m.func)), el('dt', '', '방식'), el('dd', '', r.cipher ? `윈도우 암호 함수 ${r.cipher.api}, ${r.cipher.name}` : `직접 만든 계산. ${op(m.text)}`)] : []),
+      ...(m ? [el('dt', '', '한 프로그램'), el('dd', '', procName(all, m.proc)), ...(m.name ? [el('dt', '', '함수 이름'), el('dd', 'mono', m.name)] : []), ...(m.lines ? [el('dt', '', '스크립트의 줄'), el('dd', '', `${m.eip}째 줄`)] : [el('dt', '', '함수의 자리'), el('dd', 'mono', addr(m.func))]), el('dt', '', '방식'), el('dd', '', r.cipher ? `윈도우 암호 함수 ${r.cipher.api}, ${r.cipher.name}` : `직접 만든 계산. ${op(m.text)}`)] : []),
       ...(k ? [el('dt', '', '열쇠'), el('dd', 'mono', r.cipher?.key || k.value), el('dt', '', '열쇠의 출처'), el('dd', '', `${key(k).title} (${sec(f.at(k.n))}, ${procName(all, k.proc)}${k.api ? ', ' + k.api : ''})`)] : []),
       ...(w ? [el('dt', '', '열쇠를 다시 잠금'), el('dd', '', `${w.name} 공개 열쇠로 잠가 파일 뒤에 붙였어요 (${sec(f.at(w.n))}). 위의 열쇠는 잠그기 전의 것입니다.`)] : [])),
-    m && el('pre', '', ...m.around.map(([a, x]) => (a === m.eip ? el('b', '', `▶ ${addr(a)}  ${x}\n`) : `  ${addr(a)}  ${x}\n`)))];
+    m && el('pre', '', ...m.around.map(([a, x]) => (a === m.eip ? el('b', '', `▶ ${at(a)}  ${x}\n`) : `  ${at(a)}  ${x}\n`)))];
   }));
   kids.push(el('h2', '', '원래 있던 파일'), table(['파일', '처음과 끝', '결과', '처음 바뀐 때'], f.items.map(({ item, after, hit }) => {
     const r = hit && rep(hit.i), v = r && verdict(r);
@@ -138,7 +138,7 @@ async function build(f: Facts): Promise<string> {
 export async function keep(f: Facts) {
   const a = el('a'), url = URL.createObjectURL(new Blob([await build(f)], { type: 'text/html' }));
   a.href = url;
-  a.download = `${f.name.replace(/\.exe$/i, '')} 분석 보고서.html`;
+  a.download = `${f.name.replace(/\.(exe|js)$/i, '')} 분석 보고서.html`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

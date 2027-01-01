@@ -5,6 +5,7 @@
 //! 값이 곧장 이어지지 않으면 "주소를 고르는 데 쓴 값"까지 넣어 한 번 더 한다(RC4처럼 표를 쓰는 암호).
 use crate::cpu::{decode, disasm, Kind, Trace, API_BASE, ESP, LOCS, LOC_FLAGS};
 use crate::il::tell;
+use crate::script;
 use crate::machine::{Machine, Wrote};
 use crate::mem::{loc, Loc, FILES};
 use crate::win::crypt::Work;
@@ -310,8 +311,10 @@ pub struct Mix {
     pub eip: u32,
     pub func: u32,
     pub text: String,
-    /// .NET이면 C#에서 부르던 함수 이름
+    /// .NET이면 C#에서, 스크립트면 자바스크립트에서 부르던 함수 이름
     pub name: Option<String>,
+    /// 자바스크립트라 eip와 around의 번호가 주소가 아니라 줄 번호인가
+    pub lines: bool,
     /// 섞은 명령의 앞뒤. (주소, 글자)
     pub around: Vec<(u32, String)>,
     /// 이 명령이 섞은 횟수
@@ -476,6 +479,13 @@ fn ciphered(m: &mut Machine, n: u64, buf: Loc, len: u32) -> Report {
 
 /// 가짜 윈도우의 DLL이 속에서 부른 일(ZhRandom 따위)은 프로그램이 부른 윈도우 함수의 이름으로 바꿔 부른다.
 fn credit(m: &mut Machine, v: &mut [Source]) {
+    // 스크립트가 아는 이름은 윈도우 함수가 아니라 저가 부른 기능이다(ADODB.Stream.Read 따위)
+    for s in v.iter_mut().filter(|s| !s.api.is_empty() && !s.baked) {
+        m.seek(s.n);
+        if let Some(name) = script::doing(&m.mem, &m.k) {
+            s.api = name;
+        }
+    }
     for s in v.iter_mut().filter(|s| s.api.starts_with("Zh")) {
         if let Some((name, _)) = outer(m, s.n) {
             s.api = name;
@@ -485,6 +495,9 @@ fn credit(m: &mut Machine, v: &mut [Source]) {
 /// n번째 시점에 윈도우 안에 있을 때, 프로그램이 부른 윈도우 함수의 이름과 부른 명령의 자리를 스택에서 찾는다.
 fn outer(m: &mut Machine, n: u64) -> Option<(String, Loc)> {
     m.seek(n);
+    if let Some(name) = script::doing(&m.mem, &m.k) {
+        return Some((name, loc(m.k.proc as u32, m.cpu.eip)));
+    }
     if let Some(clr) = &m.k.clr {
         // .NET은 부른 메서드의 틀이 메모리에 줄지어 있다. 윈도우 함수는 클래스 라이브러리가 대신 부르기도 한다
         let f = tell::frames(&m.cpu, &m.mem, &m.k);
@@ -595,12 +608,13 @@ fn attempt(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> (Report, 
     rep.mixed = f.mixed;
     without(&mut rep.sources, &f.tables);
     rep.tables = f.tables;
-    if secret && f.mixed > 0.5 {
+    // 파일의 앞부분만 잠그고 나머지는 그대로 두는 것도 있다. 넓게 본 쪽은 어림이라 절반을 넘어야 믿는다
+    if secret && (f.mixed > 0.5 || !wide && f.mixed * len as f64 >= 256.0) {
         rep.verdict = Verdict::Locked;
         rep.mix = f.mix;
     } else if f.copied {
         rep.verdict = Verdict::Copied;
-    } else if baked && f.baked > 0.5 && f.mix_baked.is_some() && !wide {
+    } else if baked && (f.baked > 0.5 || f.baked * len as f64 >= 256.0) && f.mix_baked.is_some() && !wide {
         rep.verdict = Verdict::Scrambled;
         rep.mixed = f.baked;
         rep.mix = f.mix_baked;
@@ -667,7 +681,7 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
         rec.clear(m.epoch_start(e));
         m.retrace(e, if e == first { n } else { m.epoch_end(e) }, &mut rec);
         if e == first {
-            procs = m.k.procs.iter().map(|p| (p.born, p.image)).collect();
+            procs = m.k.procs.iter().map(|p| (p.born, p.image, p.path.to_lowercase().ends_with("script.exe"))).collect();
         }
         let (mut api, mut turn) = (rec.apis.len(), rec.turns.len());
         live.space = rec.turns.last().map_or(rec.space, |t| t.space);
@@ -705,7 +719,11 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
     let mut left: BTreeMap<u32, Vec<Loc>> = BTreeMap::new();
     for (p, b) in live.mem.iter().filter(|p| p.0 >> 20 < FILES as u64) {
         let space = (p >> 20) as u32;
-        let Some(&(_, (base, size))) = procs.get(space as usize) else { continue };
+        let Some(&(_, (base, size), script)) = procs.get(space as usize) else { continue };
+        // 스크립트 실행기에 든 값은 스크립트를 쓴 사람의 것이 아니다
+        if script {
+            continue;
+        }
         for i in (0..4096u64).filter(|i| b[*i as usize / 64] >> (i & 63) & 1 == 1) {
             let a = p << 12 | i;
             if (a as u32).wrapping_sub(base) < size {
@@ -714,12 +732,17 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
         }
     }
     out.sources = found.into_values().collect();
+    let here = m.n;
+    written(m, &mut out.sources);
+    if m.n != here {
+        m.seek(here);
+    }
     out.sources.extend(poured);
     for (space, mut addrs) in left {
         addrs.sort_unstable();
         let mut dull = HashSet::default();
         // .NET에서는 글자를 하나씩 옮긴 줄들이 그렇게 보일 뿐이고, 한꺼번에 계산하는 명령은 없다
-        if !out.broad.is_empty() && m.k.clr.is_none() {
+        if !out.broad.is_empty() && m.k.clr.is_none() && (space as usize) < m.k.procs.len() {
             let here = m.k.proc;
             m.k.visit(&mut m.mem, space as usize);
             for &(a, n) in out.broad.iter().filter(|a| (a.0 >> 32) as u32 == space && addrs.binary_search(&a.0).is_ok()) {
@@ -738,6 +761,29 @@ fn backward(m: &mut Machine, n: u64, buf: Loc, len: u32, wide: bool) -> Back {
     }
     out
 }
+
+/// 실행기가 스크립트 파일을 읽은 것은 "원래 내용"을 읽은 것이 아니다. 거기서 온 것은 프로그램에 박힌 값으로 치고, 글자와 배열로 적어 둔 것만 남긴다.
+/// 스크립트가 나중에 저를 다시 읽은 것은 보통 파일을 읽은 것과 같다.
+fn written(m: &mut Machine, v: &mut Vec<Source>) {
+    for s in v.iter_mut() {
+        let Origin::File { path, .. } = &s.origin else { continue };
+        if !path.to_lowercase().ends_with(".js") {
+            continue;
+        }
+        let Some(e) = m.events.iter().find(|e| e.kind == "읽기" && e.path == *path && e.n == s.n).cloned() else { continue };
+        m.seek(s.n);
+        if !script::is_host(&m.k) || script::running(&m.mem, &m.k) {
+            continue;
+        }
+        m.seek(s.n + 1);
+        let keep = script::literals(&m.mem.read_bytes(e.buf, e.len).unwrap_or_default());
+        s.addrs.retain(|a| keep.get((*a as u32).wrapping_sub(e.buf) as usize) == Some(&true));
+        (s.baked, s.origin, s.api) = (true, Origin::Other, SCRIPT.into());
+    }
+    v.retain(|s| s.api != SCRIPT || !s.addrs.is_empty());
+}
+/// 스크립트에 적힌 값이라는 표시. 켜질 때부터 있던 것이 아니라 파일을 읽은 때에 생긴다.
+const SCRIPT: &str = "script";
 
 /// 풀린 순간에 이르렀다. 그 프로그램 안에 있던 것은 더 좇지 않고 박힌 값으로 친다.
 fn pour((n, space, base, size): (u64, u32, u32, u32), live: &mut Live, out: &mut Vec<Source>) {
@@ -945,6 +991,10 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
             first = first.min(s.n);
             continue;
         }
+        if s.baked && s.api == SCRIPT {
+            first = first.min(s.n);
+            continue;
+        }
         if s.baked {
             s.addrs.iter().for_each(|a| sh.set(*a, BAKED));
             first = first.min(s.n); // 켜지자마자 다른 곳(다른 프로그램)으로 옮겨 갔을 수도 있다
@@ -1011,6 +1061,9 @@ fn forward(m: &mut Machine, n: u64, buf: Loc, len: u32, b: &Back, wide: bool) ->
                         };
                         sh.set(o.addr + k as u64, t);
                     }
+                }
+                for s in b.sources.iter().filter(|s| s.n == r.n && s.api == SCRIPT) {
+                    s.addrs.iter().for_each(|a| sh.set(*a, BAKED));
                 }
                 api += 1;
             }
@@ -1111,6 +1164,9 @@ fn describe(m: &mut Machine, at: Loc, n: u64, count: u64) -> Mix {
     if let Some(x) = managed(m, proc, eip, n, count) {
         return x;
     }
+    if let Some(h) = script::here(&m.mem, &m.k).filter(|_| m.k.proc == proc as usize) {
+        return Mix { n, proc, eip: h.line, func: h.func, text: h.op.into(), name: Some(h.name), lines: true, around: h.around, count };
+    }
     let here = m.k.proc;
     m.k.visit(&mut m.mem, proc as usize);
     let func = m.calls.range(loc(proc, 0)..=at).next_back().map_or(eip, |f| *f as u32);
@@ -1129,7 +1185,7 @@ fn describe(m: &mut Machine, at: Loc, n: u64, count: u64) -> Mix {
     let k = all.iter().position(|x| x.0 == eip).unwrap_or(0);
     let around: Vec<_> = all.iter().skip(k.saturating_sub(4)).take(9).cloned().collect();
     let text = all.get(k).map_or(String::new(), |x| x.1.clone());
-    Mix { n, proc, eip, func, text, name: None, around, count }
+    Mix { n, proc, eip, func, text, name: None, lines: false, around, count }
 }
 /// .NET 코드라면 C# 함수 이름과 IL 명령으로 말한다. 클래스 라이브러리 안에서 섞였다면 그것을 부른 프로그램의 메서드가 범인이다.
 fn managed(m: &Machine, proc: u32, eip: u32, n: u64, count: u64) -> Option<Mix> {
@@ -1149,6 +1205,7 @@ fn managed(m: &Machine, proc: u32, eip: u32, n: u64, count: u64) -> Option<Mix> 
         func: w.m(who).body.as_ref().map_or(eip, |b| b.code),
         text: all.get(k).map_or(String::new(), |x| x.1.clone()),
         name: Some(tell::name(w, who)),
+        lines: false,
         around: all.iter().skip(k.saturating_sub(4)).take(9).cloned().collect(),
         count,
     })

@@ -1,0 +1,85 @@
+build: a\b|a\b|c:b|b|a\
+name C:\a\b.txt: b.txt|b|txt|C:\a|C:
+name C:\a\b.tar.gz: b.tar.gz|b.tar|gz|C:\a|C:
+name C:\a\: a|a||C:\|C:
+name C:\: ||||C:
+name a: a|a|||
+name a\b: b|b||a|
+name : ||||
+name .x: .x||x||
+name C:\a.b\c: c|c||C:\a.b|C:
+full: C:\y\z
+temp: true
+mkdir: hosttest
+mkdir again: ERR 800a003a
+mkdir deep: ERR 800a004c
+create: true
+create no over: ERR 800a003a
+size: 21
+size case: 21
+read: 1:one two|2:|3:|4:3.5|5:end
+readn: on|3|false|| two|true||2|12|true
+read past: ERR 800a003e
+append: 22
+open none: ERR 800a0035
+open make: 1
+unicode: 6 2 44032
+unicode auto: 44032
+write mode: ERR 800a0036
+wrong mode: ERR 800a0005
+closed: ERR 800a005b
+copy: 22
+copy no over: ERR 800a003a
+copy none: ERR 800a0035
+copy into: a.txt|b.txt|c.txt|u.txt
+move: false|true
+move over: ERR 800a003a
+files: 4 a.txt|b.txt|d.txt|u.txt / 1 sub
+file props: a.txt|C:\Zero-Hour\Temp\hosttest\a.txt|hosttest|C|0|C:\Zero-Hour\Temp\hosttest\a.txt
+file date: true
+rename: C:\Zero-Hour\Temp\hosttest\e.txtfalse
+attr: 1|0
+file copy: true
+copy folder: a.txt|b.txt|bb.txt|c.txt|u.txt
+move folder: false|true
+root: true|false
+get none: ERR 800a0035
+folder none: ERR 800a004c
+delete: 0
+delete none: ERR 800a0035
+delete folder none: ERR 800a004c
+folder file: 3
+drive: C|C:|2|true|true|true|false
+args few: ERR 800a01c2
+no member: ERR 800a01b6
+special: c:\windows|c:\windows\system32
+dict: 5|5|two|false|true|num|str|a,B,c,1,1|5,two,3,num,str|4|a|c|1|1|0
+dict dup: ERR 800a01c9
+dict none: ERR 800a802b
+dict read makes: undefined|1
+dict fold: true|1
+dict key: false|1
+dict plus: 5
+expand: c:\windows|%nope%
+env: v1v1[]
+reg: text|43|def|80070002
+run: 7
+run file: hi
+run none: ERR 80070002
+cwd: C:\Zero-Hour\Temp\hosttest|C:\Zero-Hour\Temp\hosttest\x.y
+exec: out/second/3
+exec line: l1|l2
+link: truea b
+stream text: 7
+stream back: 2 44032
+stream bin: 7 2 unknown
+stream closed: ERR 800a0e78
+xml b64: aGVsbG8=unknown
+script: host.js|2|2|one|two|true
+arg range: ERR 800a0009
+activex none: ERR 800a01ad
+create none: ERR 80020009
+types: object|object|object|true|false
+bracket: true
+network: true
+clean: false

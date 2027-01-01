@@ -924,6 +924,7 @@ pub fn information(x: &mut Ctx) -> R {
 pub const PROCESS: &[Api] = apis! { "kernel32.dll";
     ZhSurf 1 |x| { let u = x.s::<true>(x.a(0)?)?; x.event("주소 열기", &u, "인터넷 주소를 열려고 함. 가짜 PC에는 브라우저가 없음".into()); Ok(0) };
     ZhElevate 0 |x| { x.k.raise = true; x.event("권한", "", "관리자 권한".into()); Ok(0) };
+    ZhNoObject 1 |x| { let f = x.s::<true>(x.a(0)?)?; x.event("없는 기능", &f, "스크립트가 찾은 물건이 가짜 PC에 없음".into()); Ok(0) };
     ZhNoOpen 1 |x| { let f = x.s::<true>(x.a(0)?)?; x.event("실행 시도", &f, "가짜 PC에 이 파일을 열 프로그램이 없음".into()); Ok(0) };
     CreateProcessA 10 create::<false>;
     CreateProcessW 10 create::<true>;

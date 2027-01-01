@@ -7,6 +7,7 @@ static wchar_t *load(const wchar_t *p) {
   DWORD n = GetFileSize(h, NULL), k; if (n > 4 << 20) n = 4 << 20; unsigned char *b = calloc(1, n + 2); ReadFile(h, b, n, &k, NULL); CloseHandle(h); wchar_t *w = malloc(2 * n + 2);
   if (n > 1 && b[0] == 0xff && b[1] == 0xfe) { memcpy(w, b + 2, n - 2); w[n / 2 - 1] = 0; return w; }
   int skip = n > 2 && b[0] == 0xef && b[1] == 0xbb ? 3 : 0, c = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (char *)b + skip, n - skip, w, n); // 표시가 없으면 UTF-8로 읽어 보고, 안 맞으면 옛 한글 표로 읽는다
+  if (!c) c = MultiByteToWideChar(949, MB_ERR_INVALID_CHARS, (char *)b + skip, n - skip, w, n); // 한글 윈도우의 옛 글
   if (!c) c = MultiByteToWideChar(CP_ACP, 0, (char *)b + skip, n - skip, w, n); w[c] = 0; free(b); return w;
 }
 static wchar_t *lines(wchar_t *s) { int n = 0; for (wchar_t *p = s; *p; p++) n += *p == '\n'; wchar_t *o = malloc(2 * (wcslen(s) + n + 1)), *q = o; for (wchar_t *p = s; *p; p++) { if (*p == '\n' && (p == s || p[-1] != '\r')) *q++ = '\r'; *q++ = *p; } *q = 0; return o; }

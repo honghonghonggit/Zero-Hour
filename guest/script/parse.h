@@ -13,7 +13,7 @@ struct Node {
 };
 typedef struct { u16 *s; u32 n; Str *name; } Src;
 struct Fn {
-  Str *name, **names;
+  Str *name, *hint, **names; // hint: 이름 없는 함수를 처음 담은 변수나 속성의 이름. 범인을 부를 때만 쓴다
   u32 n, cap, np; // 이름 있는 칸의 수, 그중 매개변수
   Node *decls, **last, *body;
   u8 uses_args, has_eval, kind, inner; // kind: 0 함수, 1 프로그램, 2 eval. inner: 안에 함수가 있나
@@ -44,6 +44,7 @@ static V ev(Node *n, struct Frame *f);
 static int truthy(V v);
 static struct Frame *cc_frame(void);
 
+static void hint(Node *f, Node *to) { if (f && f->t == N_FN && !f->fn->name) f->fn->hint = to->t == N_ID || to->t == N_DOT || to->t == N_PROP ? to->s : 0; }
 static NORETURN void bad(P *p, const char *m) { g_errpos = p->at; g_errsrc = p->src; fail("SyntaxError", m); }
 /// 나무는 프로그램이 끝날 때까지 지우지 않는다
 static Node *node(P *p, int t) { static Node *pool; static u32 left; if (!left) { pool = more(sizeof(Node) * 256); left = 256; } Node *n = pool++; left--; n->t = t; n->pos = p->at; return n; }
@@ -237,7 +238,7 @@ static Node *e_object(P *p) {
   while (!ISP('}')) {
     Node *n = node(p, N_PROP); int from = p->at; int id = p->t == T_ID && p->esc != 1; Str *s = prop_name(p); next(p);
     if (id && !ISP(':') && (str_is(s, "get") || str_is(s, "set")) && !g_old) { n->op = str_is(s, "get") ? 1 : 2; n->s = prop_name(p); next(p); n->b = node(p, N_FN); n->b->fn = func(p, from, n->op, 0); n->b->op = 1; }
-    else { n->s = s; want(p, ':', "Expected ':'"); n->b = e_assign(p, 1); }
+    else { n->s = s; want(p, ':', "Expected ':'"); n->b = e_assign(p, 1); hint(n->b, n); }
     // 같은 이름을 값과 함수로 섞어 쓰면 읽을 때 틀린 것이다
     for (Node *q = o->a; q; q = q->next) if (q->s == n->s && (!q->op != !n->op || (n->op && q->op == n->op))) bad(p, "Duplicate property");
     *t = n; t = &n->next;
@@ -332,7 +333,7 @@ static Node *e_assign(P *p, int in) {
   static const struct { u32 p; u8 op; } t[] = {{P2('+', '='), B_ADD}, {P2('-', '='), B_SUB}, {P2('*', '='), B_MUL}, {P2('/', '='), B_DIV}, {P2('%', '='), B_MOD}, {P3('<', '<', '='), B_SHL}, {P3('>', '>', '='), B_SHR}, {P4('>', '>', '>', '='), B_USHR}, {P2('&', '='), B_AND}, {P2('^', '='), B_XOR}, {P2('|', '='), B_OR}};
   Node *a = e_binary(p, 0, in), *n;
   if (ISP('?')) { n = node(p, N_COND); next(p); n->a = a; n->b = e_assign(p, 1); want(p, ':', "Expected ':'"); n->c = e_assign(p, in); return n; }
-  if (ISP('=')) { target(p, a); n = node(p, N_ASG); next(p); n->a = a; n->b = e_assign(p, in); return n; }
+  if (ISP('=')) { target(p, a); n = node(p, N_ASG); next(p); n->a = a; n->b = e_assign(p, in); hint(n->b, a); return n; }
   if (p->t == T_P) for (int i = 0; i < LEN(t); i++) if (t[i].p == p->p) { target(p, a); n = node(p, N_ASGOP); n->op = t[i].op; next(p); n->a = a; n->b = e_assign(p, in); return n; }
   return a;
 }
@@ -346,7 +347,7 @@ static Node *s_var(P *p, int in) { // var 다음부터
     Node *d = node(p, N_DECL); d->a = node(p, N_ID); d->a->s = p->str; slot_of(p->fn, p->str, 1);
     if (str_is(p->str, "arguments")) p->fn->uses_args = 1;
     next(p);
-    if (ISP('=')) { next(p); d->b = e_assign(p, in); }
+    if (ISP('=')) { next(p); d->b = e_assign(p, in); hint(d->b, d->a); }
     *t = d; t = &d->next;
     if (!ISP(',')) return v;
     next(p);
