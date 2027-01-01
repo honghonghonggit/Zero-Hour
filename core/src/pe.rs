@@ -388,6 +388,7 @@ pub const TOOLS: &[(&[u8], &str)] = &[
         "cmd ping timeout attrib reg taskkill tasklist find findstr sort more where hostname whoami rundll32 regsvr32 vssadmin wbadmin bcdedit wmic net net1 sc schtasks icacls cacls takeown netsh wevtutil cipher shutdown chcp mode",
     ),
     (include_bytes!("../assets/notepad.exe"), "notepad"),
+    (include_bytes!("../assets/cscript.exe"), "cscript"),
 ];
 
 /// 여러 이름으로 불리는 C 라이브러리는 하나가 대신한다.

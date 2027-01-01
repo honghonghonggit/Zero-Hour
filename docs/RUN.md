@@ -47,10 +47,24 @@ python3 -I score/clr/apps/run.py /tmp/net2            # 공개 프로그램 채�
 python3 -I score/clr/apps/run.py /tmp/net2 --held     # 보지 않는 묶음. 합계만 나온다
 python3 -I score/clr/gui/fetch.py /tmp/netgui/x       # 공개 .NET 창 프로그램 받기
 NETGUI_OUT=/tmp/netgui/o python3 -I score/clr/gui/run.py /tmp/netgui/x   # 창 프로그램 채점. --held와 --save는 위와 같다
+python3 -I score/js.py /tmp/t262          # 자바스크립트 실행기를 공개 언어 시험으로 채점(20초쯤). 받는 법은 아래
+python3 -I score/js.py /tmp/t262 seen 글자 # 보면서 고치는 반만, 이름에 글자가 든 것만
+python3 -I score/js.py /tmp/t262 pc 50    # 50개마다 하나씩 뽑아 가짜 PC 안에서 돌린 결과가 같은지 보기(1~2분)
 python3 score/clr/run.py text file   # 이름을 골라 돌리기
 python3 scripts/unicode.py           # 글자 표(core/assets/unicode.bin, normal.bin) 다시 만들기
 ```
 `bcl/Cultures.cs`는 `bcl/tool/Cultures.cs`를 컴파일해 mono로 돌린 출력이다.
+
+자바스크립트 공개 언어 시험은 우분투 꾸러미의 소스에 든 것을 쓴다. 저장소에는 싣지 않는다.
+```
+mkdir -p /tmp/t262/src && cd /tmp/t262
+B=http://archive.ubuntu.com/ubuntu/pool   # main에 없으면 universe에 있다
+curl -fO $B/main/m/mozjs52/mozjs52_52.9.1.orig.tar.xz || curl -fO $B/universe/m/mozjs52/mozjs52_52.9.1.orig.tar.xz
+curl -fO $B/main/m/mozjs68/mozjs68_68.6.0.orig.tar.xz || curl -fO $B/universe/m/mozjs68/mozjs68_68.6.0.orig.tar.xz
+sha256sum *.xz   # 52: f9324a6724233ab15f10381fe13e635e89d725ef1e78025a0a7d36c58a84a0f9, 68: 7071e42b5bceba3c9e66c90452f672ce67cd4356260cd226b88caa6893c8a9dc
+tar xf mozjs52_52.9.1.orig.tar.xz -C src mozjs-52.9.1/js/src/tests
+tar xf mozjs68_68.6.0.orig.tar.xz -C src firefox-68.6.0/js/src/tests
+```
 
 화면을 브라우저로 눌러 보는 시험(playwright 필요):
 ```
@@ -60,7 +74,7 @@ node score/web.cjs      # 다른 터미널, 저장소 맨 위에서
 
 프로그램 하나를 자세히 볼 때(core에서 `cargo build --release` 뒤):
 ```
-core/target/release/zh events a.exe              # 한 일 목록
+core/target/release/zh events a.exe              # 한 일 목록. a.js를 주면 자바스크립트 실행기로 돌린다
 core/target/release/zh trace a.exe               # 부른 윈도우 함수 전부
 core/target/release/zh gui a.exe 각본.txt 그림   # 창을 각본대로 누르고 화면 찍기
 ZH_NET=1 core/target/release/zh events a.exe     # 가짜 인터넷을 이어서 돌리기

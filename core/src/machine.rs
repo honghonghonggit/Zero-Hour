@@ -97,7 +97,19 @@ pub struct Setup {
 }
 
 impl Machine {
-    pub fn new(exe: &[u8], s: Setup) -> Result<Machine, String> {
+    pub fn new(exe: &[u8], mut s: Setup) -> Result<Machine, String> {
+        // 자바스크립트 파일은 저 혼자 돌지 않는다. 진짜 윈도우처럼 실행기(guest/script)를 켜고 파일 이름을 넘긴다
+        let host = crate::pe::TOOLS.iter().find(|t| t.1 == "cscript").unwrap().0;
+        let exe = if !exe.starts_with(b"MZ") && s.exe_path.to_lowercase().ends_with(".js") {
+            if s.cwd.is_empty() {
+                s.cwd = win::parent(&s.exe_path).into();
+            }
+            s.args = format!("\"{}\" {}", s.exe_path, s.args).trim_end().into();
+            s.files.push((std::mem::replace(&mut s.exe_path, "C:\\Windows\\System32\\cscript.exe".into()), exe.to_vec()));
+            host
+        } else {
+            exe
+        };
         let img = Image::parse(exe)?;
         if img.dll {
             return Err("DLL은 혼자 실행할 수 없어요. 실행 파일(.exe)을 넣어 주세요".into());
