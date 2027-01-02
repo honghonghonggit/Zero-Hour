@@ -11,7 +11,7 @@ pub fn pc(exe: &[u8]) -> Machine {
         files.push((format!("{h}Photos\\{i}.bmp"), (0..40_000 + i * 777).map(|k| (k * (i + 3) >> 5) as u8).collect()));
     }
     files.push((format!("{h}Documents\\a.txt"), b"hello ".repeat(900)));
-    Machine::new(exe, Setup { exe_path: format!("{h}Desktop\\sample.{}", if exe.starts_with(b"MZ") { "exe" } else { "js" }), files, ..Default::default() }).unwrap()
+    Machine::new(exe, Setup { exe_path: format!("{h}Desktop\\sample.{}", crate::pe::tail_of(&exe)), files, ..Default::default() }).unwrap()
 }
 /// 사람 없이 끝까지 돌린다.
 pub fn finish(m: &mut Machine) {

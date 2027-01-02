@@ -102,12 +102,15 @@ impl Machine {
         // 화면이 있으면 두 번 누른 것처럼 wscript로(말을 창으로 한다), 없으면 명령줄의 cscript로
         let wscript = crate::pe::wscript();
         let (host, name) = if s.screen.is_some() { (&wscript[..], "wscript") } else { (crate::pe::CSCRIPT, "cscript") };
-        let exe = if !exe.starts_with(b"MZ") && s.exe_path.to_lowercase().ends_with(".js") {
+        // 엑셀 파일도 마찬가지로 엑셀 자리의 프로그램(guest/macro)이 연다
+        let book = crate::pe::is_book(&s.exe_path);
+        let (host, at) = if book { (crate::pe::EXCEL, crate::pe::EXCEL_AT.to_string()) } else { (host, format!("C:\\Windows\\System32\\{name}.exe")) };
+        let exe = if !exe.starts_with(b"MZ") && (book || s.exe_path.to_lowercase().ends_with(".js")) {
             if s.cwd.is_empty() {
                 s.cwd = win::parent(&s.exe_path).into();
             }
             s.args = format!("\"{}\" {}", s.exe_path, s.args).trim_end().into();
-            s.files.push((std::mem::replace(&mut s.exe_path, format!("C:\\Windows\\System32\\{name}.exe")), exe.to_vec()));
+            s.files.push((std::mem::replace(&mut s.exe_path, at), exe.to_vec()));
             host
         } else {
             exe
@@ -127,6 +130,8 @@ impl Machine {
                 k.place(&format!("C:\\Windows\\System32\\{n}.exe"), b.clone(), 0x20, 0);
             }
         }
+        k.mkdirs(win::parent(crate::pe::EXCEL_AT));
+        k.place(crate::pe::EXCEL_AT, Rc::new(crate::pe::EXCEL.to_vec()), 0x20, 0);
         k.place("C:\\Windows\\System32\\wscript.exe", Rc::new(wscript.clone()), 0x20, 0);
         for d in &s.dirs {
             k.mkdirs(d);
@@ -145,7 +150,8 @@ impl Machine {
         let mut env = process::environment(img.long);
         env.extend(s.env);
         env.sort_by_key(|e| e.0.to_lowercase());
-        let cmdline = if s.args.is_empty() { format!("\"{}\"", s.exe_path) } else { format!("{} {}", s.exe_path, s.args) };
+        let shown = if s.exe_path.contains(' ') && typed { format!("\"{}\"", s.exe_path) } else { s.exe_path.clone() };
+        let cmdline = if s.args.is_empty() { format!("\"{}\"", s.exe_path) } else { format!("{shown} {}", s.args) };
         k.stdin = Rc::new(s.stdin);
         k.born = k.next_file;
         k.net = s.net;

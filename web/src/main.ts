@@ -278,7 +278,7 @@ function show() {
     else t.body!.textContent = new TextDecoder().decode(b).replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '·').replace(/\n+/g, ' ');
   }
   const known = new Set(tiles.map((t) => t.id));
-  const fresh = st.files.filter((f) => !known.has(f.id) && !here.given.has(f.id) && f.path !== MARK[0] && !f.path.startsWith('C:\\Windows\\') && !f.path.endsWith('\\' + exeName));
+  const fresh = st.files.filter((f) => !known.has(f.id) && !here.given.has(f.id) && f.path !== MARK[0] && !f.path.startsWith('C:\\Windows\\') && !f.path.startsWith('C:\\Program Files\\Microsoft Office\\') && !f.path.endsWith('\\' + exeName));
   const k = fresh.map((f) => f.id + ':' + f.ver).join();
   if (k !== freshKey) {
     freshKey = k;

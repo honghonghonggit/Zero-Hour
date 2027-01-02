@@ -6,50 +6,12 @@
 #include <shlobj.h>
 #include <winhttp.h>
 
-// ---- 물건의 틀 ----
-// 이름은 대소문자를 가리지 않는다. 속성에 인자를 붙이거나(env("PATH")) 부른 결과에 값을 넣는 것(dict("a") = 1)도 된다.
-enum { CALL_ = 1, R = 2, W = 4, X = 8, DEF = 16 }; // 부르기, 읽기, 쓰기, 읽을 때 인자를 받음, 이름 없이 부르면 이것
-typedef V (*Member)(Obj *o, V *a, int n, int set); // put이면 마지막 인자가 넣을 값
-typedef struct { const char *name; Member fn; u8 fl, min; } Mem;
-typedef struct Kind { const char *name; const Mem *t; int n; void (*drop)(void *); } Kind;
-#define KIND(id, name, drop, ...) static const Mem m_##id[] = {__VA_ARGS__}; static const Kind K_##id = {name, m_##id, LEN(m_##id), drop}
-#define ME(id) static V id(Obj *o, V *a, int n, int set)
-#define DATA(o) ((o)->u.host.p)
-#define SLOT(o, i) (O((o)->u.host.v)->el[i])
+#include "kind.h"
 
-static NORETURN void fail_hr(u32 hr, Str *msg) {
-  Obj *e = mk(C_ERROR, P_error); padd(e, a_message, VS(msg), P_W | P_C); padd(e, A("description"), VS(msg), P_W | P_C); padd(e, A("number"), INT(hr), P_W | P_C); throw_(VO(e));
-}
-#define FAIL(hr, msg) fail_hr(hr, str8(msg))
-static NORETURN void no_member(void) { FAIL(0x800a01b6, "Object doesn't support this property or method"); }
-static NORETURN void bad_arg(void) { FAIL(0x800a0005, "Invalid procedure call or argument"); }
 static NORETURN void sysfail(u32 e) {
   if (e == ERROR_FILE_NOT_FOUND) FAIL(0x800a0035, "File not found"); if (e == ERROR_PATH_NOT_FOUND) FAIL(0x800a004c, "Path not found");
   if (e == ERROR_ACCESS_DENIED || e == ERROR_SHARING_VIOLATION || e == ERROR_DIR_NOT_EMPTY) FAIL(0x800a0046, "Permission denied"); if (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS) FAIL(0x800a003a, "File already exists"); bad_arg();
 }
-static Obj *host(const Kind *k, void *p, int slots) { Obj *o = mk(C_HOST, 0); o->u.host.k = k; o->u.host.p = p; o->u.host.v = slots ? VO(arr(slots)) : UNDEF; for (int i = 0; i < slots; i++) SLOT(o, i) = UNDEF; return o; }
-static int like(Str *k, const char *s) { u16 *c = chars(k); u32 i = 0; for (; i < k->len && s[i]; i++) if (c[i] != (u8)s[i] && ((c[i] | 32) != (s[i] | 32) || (c[i] | 32) - 'a' > 25u)) return 0; return i == k->len && !s[i]; }
-static const Mem *member(Obj *o, Str *k) { const Kind *t = o->u.host.k; for (int i = 0; i < t->n; i++) if (k ? like(k, t->t[i].name) : t->t[i].fl & DEF) return &t->t[i]; return 0; }
-static V enter(Obj *o, const Mem *m, V *a, int n, int set) {
-  Doing was = g_doing; g_doing.kind = o->u.host.k->name; g_doing.name = m->name;
-  if (n - set < m->min) FAIL(0x800a01c2, "Wrong number of arguments or invalid property assignment");
-  V v = m->fn(o, a, n, set); g_doing = was; return v;
-}
-/// k가 0이면 이름 없이 부른 것
-static V host_call(Obj *o, Str *k, V *a, int n) {
-  const Mem *m = member(o, k); if (!m) no_member();
-  if (m->fl & (CALL_ | X) || !n) { if (!(m->fl & (CALL_ | R))) no_member(); return enter(o, m, a, n, 0); }
-  V v = enter(o, m, 0, 0, 0); if (!is_obj(v) || O(v)->h.a != C_HOST) no_member(); return host_call(O(v), 0, a, n); // WScript.Arguments(0)
-}
-static V host_get(Obj *o, Str *k) { const Mem *m = member(o, k); if (!m || !(m->fl & R) || m->min) no_member(); return enter(o, m, 0, 0, 0); }
-static void host_put(Obj *o, Str *k, V *a, int n) {
-  const Mem *m = member(o, k); if (!m) no_member();
-  if (n > 1 && !(m->fl & X)) { V v = enter(o, m, 0, 0, 0); if (!is_obj(v) || O(v)->h.a != C_HOST) no_member(); host_put(O(v), 0, a, n); return; }
-  if (!(m->fl & W)) no_member(); enter(o, m, a, n, 1);
-}
-static int host_odd(Obj *o) { return !o->u.host.k->t->name; }
-static V host_prim(Obj *o) { const Mem *m = member(o, 0); if (!m || m->min || !(m->fl & R)) no_member(); return enter(o, m, 0, 0, 0); }
-
 /// 윈도우 함수에 넘길 글자. 가까운 몇십 번만 쓰고 돌려 쓴다
 static wchar_t *wide(Str *s) { static wchar_t *ring[32]; static int i; i = (i + 1) & 31; free(ring[i]); wchar_t *p = ring[i] = more(s->len * 2 + 2); memcpy(p, chars(s), s->len * 2); p[s->len] = 0; return p; }
 #define TXT(i) wide(to_str(a[i]))
@@ -135,7 +97,8 @@ KIND(dict, "Scripting.Dictionary", 0, {"Item", d_item, R | W | X | DEF, 1}, {"Ad
 
 // ---- 글 읽고 쓰기(TextStream) ----
 typedef struct { HANDLE h; u8 write, uni, pipe, eof, std; u16 *b; u32 n, at, line, col; u8 *raw; u32 rawn; } Ts;
-static void ts_drop(void *p) { Ts *t = p; if (t->h && !t->std) CloseHandle(t->h); free(t->b); free(t->raw); free(t); }
+static int g_tsopen; // 아직 닫지 않은 글 파일의 수
+static void ts_drop(void *p) { Ts *t = p; if (t->h && !t->std) CloseHandle(t->h), g_tsopen--; free(t->b); free(t->raw); free(t); }
 /// 한 토막 더 읽는다. 글자 가운데에서 잘린 바이트는 다음 토막에 붙인다
 static int ts_fill(Ts *t) {
   if (t->eof) return 0;
@@ -168,10 +131,10 @@ static void ts_out(Ts *t, Str *s) { u32 k; u8 *b = to_bytes(s, t->uni ? CS_UTF16
 ME(ts_write) { ts_out(ts(o, 1), to_str(a[0])); return UNDEF; }
 ME(ts_writeLine) { Buf b = {0}; if (n) putstr(&b, to_str(a[0])); put(&b, 13); put(&b, 10); ts_out(ts(o, 1), done(&b)); return UNDEF; }
 ME(ts_blank) { Buf b = {0}; for (i32 i = to_i32(a[0]); i-- > 0;) put(&b, 13), put(&b, 10); ts_out(ts(o, 1), done(&b)); return UNDEF; }
-ME(ts_close) { Ts *t = DATA(o); if (t->h && !t->std) CloseHandle(t->h); t->h = 0; return UNDEF; }
+ME(ts_close) { Ts *t = DATA(o); if (t->h && !t->std) CloseHandle(t->h), g_tsopen--; t->h = 0; return UNDEF; }
 KIND(text, "TextStream", ts_drop, {"Read", ts_read, CALL_, 1}, {"ReadAll", ts_all, CALL_}, {"ReadLine", ts_line, CALL_}, {"Skip", ts_skip, CALL_, 1}, {"SkipLine", ts_skipLine, CALL_}, {"Write", ts_write, CALL_, 1}, {"WriteLine", ts_writeLine, CALL_}, {"WriteBlankLines", ts_blank, CALL_, 1}, {"Close", ts_close, CALL_},
   {"AtEndOfStream", ts_eof, R}, {"AtEndOfLine", ts_eol, R}, {"Line", ts_lineno, R}, {"Column", ts_col, R});
-static V stream_of(HANDLE h, int write, int pipe, int std) { Ts *t = more(sizeof *t); t->h = h; t->write = write; t->pipe = pipe; t->std = std; t->line = t->col = 1; return VO(host(&K_text, t, 0)); }
+static V stream_of(HANDLE h, int write, int pipe, int std) { Ts *t = more(sizeof *t); t->h = h; t->write = write; t->pipe = pipe; t->std = std; g_tsopen += !std; t->line = t->col = 1; return VO(host(&K_text, t, 0)); }
 static V text_open(const wchar_t *p, int mode, int make, int over, int uni) { // mode: 1 읽기, 2 쓰기, 8 덧붙이기. uni: 0 아니오, -1 예, -2 알아서
   if (mode != 1 && mode != 2 && mode != 8) bad_arg();
   HANDLE h = CreateFileW(p, mode == 1 ? GENERIC_READ : GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, mode == 1 ? OPEN_EXISTING : mode == 2 ? (!make ? TRUNCATE_EXISTING : over ? CREATE_ALWAYS : CREATE_NEW) : make ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);

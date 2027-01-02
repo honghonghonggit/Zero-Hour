@@ -3,7 +3,13 @@ Scope *g_top;
 static Str *g_pins[4096]; static Str **g_pin = g_pins; static u32 g_pinn, g_pinc = 4096;
 void pin(Str *s) { if (g_pinn == g_pinc) { Str **q = more(g_pinc * 2 * sizeof *q); memcpy(q, g_pin, g_pinc * sizeof *q); g_pin = q; g_pinc *= 2; } g_pin[g_pinn++] = s; }
 static Obj *g_keep[32]; static int g_keepn;
+#ifdef VBA
+static void vb_roots(void);
+#endif
 static void mark_roots(void) {
+#ifdef VBA
+  vb_roots();
+#endif
   mark(g_global); mark(g_top); mark(g_last_in); mark(g_thrower); mark_v(g_exc); mark_v(g_eval);
   Obj *ps[] = {P_object, P_function, P_array, P_string, P_number, P_boolean, P_date, P_regexp, P_error}; for (int i = 0; i < 9; i++) mark(ps[i]);
   for (int i = 0; i < 6; i++) mark(P_errs[i]); for (int i = 0; i < g_keepn; i++) mark(g_keep[i]);

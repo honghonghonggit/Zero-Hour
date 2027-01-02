@@ -66,7 +66,7 @@ struct Str {
 typedef struct { Str *k; V v; Obj *set; u32 fl; } Prop;
 enum { P_W = 1, P_E = 2, P_C = 4, P_ACC = 8, P_DEAD = 16, P_ALL = 7 };
 typedef V (*Native)(V self, V *a, int n);
-enum { C_OBJECT, C_FUNCTION, C_ARRAY, C_STRING, C_NUMBER, C_BOOLEAN, C_DATE, C_REGEXP, C_ERROR, C_ARGS, C_MATH, C_JSON, C_GLOBAL, C_HOST };
+enum { C_OBJECT, C_FUNCTION, C_ARRAY, C_STRING, C_NUMBER, C_BOOLEAN, C_DATE, C_REGEXP, C_ERROR, C_ARGS, C_MATH, C_JSON, C_GLOBAL, C_HOST, C_BOX, C_INST, C_COLL, C_VARR, C_REC }; // C_BOX부터는 매크로 실행기(macro/)가 쓴다
 struct Obj {
   Head h; // a: 종류(C_…), b: 더 넣을 수 없나
   Obj *proto;
@@ -242,6 +242,10 @@ static void trace(void *p) {
     else if (h->a == C_REGEXP) mark(o->u.re.src);
     else if (h->a == C_ARGS) mark(o->u.args.sc);
     else if (h->a == C_HOST) mark_v(o->u.host.v);
+#ifdef VBA
+    else if (h->a == C_BOX) return; // 여덟 바이트를 그대로 담고 있어 값으로 읽으면 안 된다
+    else if (h->a > C_BOX) mark_v(o->u.host.v);
+#endif
     else mark_v(o->u.v);
   }
 }
@@ -249,7 +253,7 @@ static void host_drop(Obj *o);
 static void drop(Head *h) {
   if (h->kind == K_STR) { Str *s = (Str *)h; if (s->s && s->s != s->in) free(s->s); }
   else if (h->kind == K_SCOPE) { Scope *s = (Scope *)h; if (s->v != s->in) free(s->v); }
-  else { Obj *o = (Obj *)h; free(o->p); free(o->ix); free(o->el); if (h->a == C_FUNCTION) free(o->u.f.args); else if (h->a == C_REGEXP) re_free(o->u.re.re); else if (h->a == C_ARGS) free(o->u.args.map); else if (h->a == C_HOST) host_drop(o); }
+  else { Obj *o = (Obj *)h; free(o->p); free(o->ix); free(o->el); if (h->a == C_FUNCTION) free(o->u.f.args); else if (h->a == C_REGEXP) re_free(o->u.re.re); else if (h->a == C_ARGS) free(o->u.args.map); else if (h->a == C_HOST) host_drop(o); else if (h->a == C_VARR) free(o->u.host.p); }
 }
 __attribute__((no_sanitize_address)) static NOINLINE void scan(char *from) {
   for (uintptr_t *p = (uintptr_t *)((uintptr_t)from & ~(uintptr_t)(sizeof p - 1)); (char *)p < g_base; p++) {

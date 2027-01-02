@@ -47,6 +47,11 @@ python3 -I score/clr/apps/run.py /tmp/net2            # 공개 프로그램 채�
 python3 -I score/clr/apps/run.py /tmp/net2 --held     # 보지 않는 묶음. 합계만 나온다
 python3 -I score/clr/gui/fetch.py /tmp/netgui/x       # 공개 .NET 창 프로그램 받기
 NETGUI_OUT=/tmp/netgui/o python3 -I score/clr/gui/run.py /tmp/netgui/x   # 창 프로그램 채점. --held와 --save는 위와 같다
+python3 -I score/vba.py own              # 매크로 실행기를 직접 만든 시험으로 채점(몇 초)
+python3 -I score/vba.py lo /tmp/vb/libreoffice-24.2.7.2   # 리브레오피스의 VBA 시험으로. 받는 법은 아래
+/usr/bin/python3 score/vba.py office     # 직접 만든 시험을 리브레오피스의 답과 한 줄씩 견주기(soffice, python3-uno가 있어야 한다)
+/tmp/vb/venv/bin/python -I score/vba.py files /tmp/vb/poi   # 꺼낸 매크로를 olevba와 견주고 엑셀 파일을 가짜 PC에서 열어 보기(oletools가 깔린 파이썬으로)
+python3 samples/macro/pack.py 시험.xlsm ThisWorkbook.cls Module1.bas   # 글로 쓴 매크로를 엑셀 파일로 묶기
 python3 score/js.py host                 # 스크립트가 쓰는 윈도우 기능(몇 초)
 python3 score/culprit-js.py              # 스크립트의 범인 찾기 채점(8분쯤)
 python3 -I score/js.py /tmp/t262          # 자바스크립트 실행기를 공개 언어 시험으로 채점(20초쯤). 받는 법은 아래
@@ -84,3 +89,13 @@ core/target/release/whatif a.exe 40              # 40개 순간에서 막아 보
 core/target/release/twice a.exe                  # 답을 바꿔 다시 돌려 얌전한 척했는지 견주기
 ```
 안 본 문제는 `score/apps/run.py 폴더 --held`, `score/gui/run.py 폴더/x 결과.json --held`, `score/gui/run.py /tmp/wild 결과.json --from score/gui/wild-b.txt --blind`로 재고, 합계만 본다.
+
+## 매크로 시험 받기
+```
+mkdir -p /tmp/vb/poi && cd /tmp/vb
+curl -LO http://archive.ubuntu.com/ubuntu/pool/main/libr/libreoffice/libreoffice_24.2.7.orig.tar.xz   # sha256 f5e9b12cedea211d60fb7cce21bed80483c43321d81977dc76e01fedca4310e5
+tar xf libreoffice_24.2.7.orig.tar.xz --wildcards '*/basic/qa/*'
+curl -LO https://archive.apache.org/dist/poi/release/src/poi-src-5.2.5-20231118.tgz   # sha256 7e85dc8b90260db05033f51c617e4e25e55ef5d6adc6c02bc7126951b71148c6
+tar xf poi-src-5.2.5-20231118.tgz -C poi --wildcards '*/test-data/*'
+python3 -m venv venv && venv/bin/python -m pip install oletools
+```

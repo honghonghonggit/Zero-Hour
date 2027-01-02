@@ -1,0 +1,46 @@
+// 자바스크립트 실행기와 이름이 겹치는 것들. 두 실행기가 한 프로그램에 들어가므로 매크로 쪽의 이름을 바꿔 단다.
+#define P vb_P
+#define T_ID vb_T_ID
+#define T_NUM vb_T_NUM
+#define T_STRING vb_T_STRING
+#define T_OP vb_T_OP
+#define T_END vb_T_END
+#define T_EOL vb_T_EOL
+#define g_cc vb_g_cc
+#define need vb_need
+#define node vb_node
+#define ident vb_ident
+#define bin vb_bin
+#define args vb_args
+#define str_num vb_str_num
+#define invert vb_invert
+#define B_MOD vb_B_MOD
+#define B_NO vb_B_NO
+#define B_LOC vb_B_LOC
+#define B_FN vb_B_FN
+#define Ref vb_Ref
+#define ev vb_ev
+#define assign vb_assign
+#define seek vb_seek
+#define look vb_look
+#define Tok vb_Tok
+#define expr vb_expr
+#define stmt vb_stmt
+#define block vb_block
+#define VT_EMPTY vb_VT_EMPTY
+#define VT_NULL vb_VT_NULL
+#define VT_I2 vb_VT_I2
+#define VT_I4 vb_VT_I4
+#define VT_R4 vb_VT_R4
+#define VT_R8 vb_VT_R8
+#define VT_CY vb_VT_CY
+#define VT_DATE vb_VT_DATE
+#define VT_BSTR vb_VT_BSTR
+#define VT_BOOL vb_VT_BOOL
+#define VT_UI1 vb_VT_UI1
+#define VT_I8 vb_VT_I8
+#define bind vb_bind
+#define is_dir vb_is_dir
+#define file_of vb_file_of
+static u32 to_lower(u32 c) { return low1(c); }
+static u32 to_upper(u32 c) { return map_ch(UPPER, LEN(UPPER), c); }

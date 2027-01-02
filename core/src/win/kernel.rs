@@ -1442,7 +1442,7 @@ fn proc_address(x: &mut Ctx) -> R {
         Some(i) => API_BASE + 16 * i,
         // 있는지 보고 없으면 옛 방법을 쓰는 함수는 대개 아래의 DLL에 있다. 거기서는 없다고 하는 편이 낫고,
         // 그 밖의 DLL에서는 윈도우에 당연히 있는 줄 알고 찾는 것이라 "부르면 실패하는 함수"를 준다.
-        None if (x.k.packed || unpacking(x) || expected(&dll, &name)) && !dll.is_empty() => crate::pe::resolve(x.m, x.k, &dll, &name, &mut vec![]).map_err(Stop::Missing)?,
+        None if (x.k.packed || unpacking(x) || expected(&dll, &name) || crate::pe::via_ntdll(&dll, &name).is_some()) && !dll.is_empty() => crate::pe::resolve(x.m, x.k, &dll, &name, &mut vec![]).map_err(Stop::Missing)?,
         None => {
             x.event("없는 기능", &name, "그런 함수는 없다고 답함".into());
             x.err(127)

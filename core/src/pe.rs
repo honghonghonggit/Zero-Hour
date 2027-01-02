@@ -392,6 +392,17 @@ pub const TOOLS: &[(&[u8], &str)] = &[
 ];
 /// 자바스크립트 실행기(guest/script)
 pub const CSCRIPT: &[u8] = include_bytes!("../assets/cscript.exe");
+/// 엑셀 자리의 매크로 실행기(guest/macro)와 그 자리, 그리고 그것으로 여는 파일들
+pub const EXCEL: &[u8] = include_bytes!("../assets/excel.exe");
+pub const EXCEL_AT: &str = "C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE";
+/// 이름을 모르는 견본에 붙일 꼬리말. 앞머리만 보고 정한다
+pub fn tail_of(b: &[u8]) -> &'static str {
+    if b.starts_with(b"MZ") { "exe" } else if b.starts_with(b"PK") { "xlsm" } else if b.starts_with(&[0xd0, 0xcf, 0x11, 0xe0]) { "xls" } else { "js" }
+}
+pub fn is_book(name: &str) -> bool {
+    let n = name.to_lowercase();
+    [".xls", ".xlsm", ".xlsx", ".xlsb", ".xlt", ".xltm", ".xla", ".xlam"].iter().any(|e| n.ends_with(e))
+}
 /// wscript는 cscript와 같은 파일인데 콘솔 프로그램이 아니라 창 프로그램이라고만 적혀 있다. 제 이름을 보고 말을 창으로 한다.
 pub fn wscript() -> Vec<u8> {
     let mut b = CSCRIPT.to_vec();
@@ -632,6 +643,9 @@ pub fn export(m: &mut Mem, k: &mut Kernel, base: u32, name: &str, inits: &mut Ve
     ensure(m, k, &dll, inits)?;
     resolve(m, k, &dll, f, inits).map(Some)
 }
+pub fn via_ntdll(dll: &str, name: &str) -> Option<&'static str> {
+    (dll == "kernel32.dll" && matches!(name, "RtlMoveMemory" | "RtlFillMemory" | "RtlZeroMemory")).then_some("ntdll.dll")
+}
 /// 함수를 찾는다. 가짜 PC 안의 DLL → 본체의 표 → 둘 다 없으면 부르는 순간 이름을 밝히고 멈추는 자리.
 pub fn resolve(m: &mut Mem, k: &mut Kernel, dll: &str, name: &str, inits: &mut Vec<(u32, u32)>) -> Result<u32, String> {
     let base = k.modules.iter().find(|d| d.name == dll).map(|d| d.base);
@@ -646,6 +660,11 @@ pub fn resolve(m: &mut Mem, k: &mut Kernel, dll: &str, name: &str, inits: &mut V
     // shfolder.dll처럼 다른 DLL의 별명이면 본이름의 표에서 찾는다.
     if let Some(i) = win::find_api(builtin(dll, k.long).map_or(dll, |b| b.0), name) {
         return Ok(API_BASE + 16 * i);
+    }
+    // kernel32에도 있지만 일은 ntdll이 하는 함수들. 매크로가 Declare로 자주 부른다
+    if let Some(d) = via_ntdll(dll, name) {
+        ensure(m, k, d, inits)?;
+        return resolve(m, k, d, name, inits);
     }
     // ntdll에서 Zw…와 Nt…는 같은 함수의 두 이름이다.
     if let Some(f) = name.strip_prefix("Zw").filter(|_| dll == "ntdll.dll") {
