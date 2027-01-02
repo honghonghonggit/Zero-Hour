@@ -51,6 +51,9 @@ python3 -I score/vba.py own              # 매크로 실행기를 직접 만든 
 python3 -I score/vba.py lo /tmp/vb/libreoffice-24.2.7.2   # 리브레오피스의 VBA 시험으로. 받는 법은 아래
 /usr/bin/python3 score/vba.py office     # 직접 만든 시험을 리브레오피스의 답과 한 줄씩 견주기(soffice, python3-uno가 있어야 한다)
 /tmp/vb/venv/bin/python -I score/vba.py files /tmp/vb/poi   # 꺼낸 매크로를 olevba와 견주고 엑셀 파일을 가짜 PC에서 열어 보기(oletools가 깔린 파이썬으로)
+/tmp/vb/venv/bin/python -I score/cells.py /tmp/vb/poi all   # 엑셀 칸과 계산식(1분쯤). openpyxl과 xlrd가 깔린 파이썬으로
+python3 -I score/cells.py /tmp/vb/poi window core/target/release/zh 6   # 여섯 개마다 하나를 가짜 PC의 엑셀 창으로 열어 보기
+python3 samples/macro/quote.py web/public/samples/quote.xlsm   # 엑셀 견본 만들기(scripts/build.sh가 부른다)
 python3 samples/macro/pack.py 시험.xlsm ThisWorkbook.cls Module1.bas   # 글로 쓴 매크로를 엑셀 파일로 묶기
 python3 score/js.py host                 # 스크립트가 쓰는 윈도우 기능(몇 초)
 python3 score/culprit-js.py              # 스크립트의 범인 찾기 채점(8분쯤)

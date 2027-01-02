@@ -18,14 +18,15 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const SAMPLES = [
   { file: 'window.exe', name: '사진 정리 도우미.exe', text: '창이 떠요. 단추는 직접 눌러 보세요', brisk: true },
   { file: 'album.exe', name: '추억 앨범.exe', text: 'C#으로 만든 창이에요. 사진을 앨범으로 묶어 준대요', brisk: true },
+  { file: 'quote.xlsm', name: '견적서.xlsm', text: '속에 매크로를 숨긴 엑셀 파일', brisk: true },
+  { file: 'parcel.js', name: '택배 배송 조회.js', text: '메일에 붙어 온 것처럼 꾸민 스크립트 파일', brisk: true },
   { file: 'locker.exe', name: '사진 자동 정리.exe', text: '켜기만 하면 사진을 정리해 준다는 프로그램' },
   { file: 'clock.exe', name: '사진 자동 정리 2.exe', text: '위와 닮았지만 속이 조금 다른 프로그램' },
   { file: 'backup.exe', name: '사진 백업.exe', text: '사진과 문서를 다른 폴더에 복사해 준다는 프로그램' },
-  { file: 'fortune.exe', name: '오늘의 운세.exe', text: '운세를 보여 주고 끝난다는 프로그램. 정말 그게 다일까요?' },
+  { file: 'fortune.exe', name: '오늘의 운세.exe', text: '운세만 보여 준다는데, 정말 그게 다일까요?' },
   { file: 'courier.exe', name: '오늘의 날씨.exe', text: '날씨를 알려 준다는 프로그램' },
   { file: 'relay.exe', name: '사진 영상 만들기.exe', text: '다른 프로그램을 여럿 켜서 일을 시켜요' },
   { file: 'winlock.exe', name: '문서 정리 도우미.exe', text: '윈도우에 든 암호 기능을 쓰는 프로그램' },
-  { file: 'parcel.js', name: '택배 배송 조회.js', text: '메일에 붙어 온 것처럼 꾸민 스크립트. 메모장으로도 열리는 글인데 켜면 움직여요', brisk: true },
   { file: 'packed.exe', name: '사진 용량 줄이기.exe', text: '속을 압축해 둔 프로그램. 켜지면 스스로 풀려요' },
 ];
 const SPEED = 0.5, FAST = 8;
@@ -82,9 +83,9 @@ function pick() {
   $('again').hidden = true;
   $('exe').hidden = $('dialog').hidden = true;
   desk();
-  const drop = el('label', 'drop', el('b', '', '내 파일 넣어 보기'), el('span', '', 'exe나 스크립트(js) 하나를 끌어다 놓거나 눌러서 고르세요. exe는 32비트와 64비트 모두 돼요. 파일은 어디로도 보내지 않고 이 브라우저 안에서만 돌아가요.'));
+  const drop = el('label', 'drop', el('b', '', '내 파일 넣어 보기'), el('span', '', 'exe, 스크립트(js), 엑셀 파일(xlsx, xlsm, xls) 가운데 하나를 끌어다 놓거나 눌러서 고르세요. exe는 32비트와 64비트 모두 돼요. 파일은 어디로도 보내지 않고 이 브라우저 안에서만 돌아가요.'));
   const input = el('input');
-  input.type = 'file'; input.accept = '.exe,.js';
+  input.type = 'file'; input.accept = '.exe,.js,.xlsx,.xlsm,.xls';
   input.addEventListener('change', () => input.files?.[0] && own(input.files[0]));
   drop.append(input);
   $('panel').replaceChildren(
@@ -92,7 +93,7 @@ function pick() {
     el('p', 'lead', '화면 속 PC는 진짜가 아닌 연습용이에요. 무엇을 켜도 내 컴퓨터에는 아무 일도 없어요.'),
     el('div', 'cards', ...SAMPLES.map((s) => {
       const b = button('', 'card', async () => start(new Uint8Array(await (await get('samples/' + s.file)).arrayBuffer()), s.name, s.brisk));
-      b.append(el('i', /\.js$/.test(s.file) ? 'exe js' : 'exe'), el('b', '', s.name), el('span', '', s.text));
+      b.append(el('i', /\.js$/.test(s.file) ? 'exe js' : /\.xl/.test(s.file) ? 'exe xl' : 'exe'), el('b', '', s.name), el('span', '', s.text));
       return b;
     })),
     drop,

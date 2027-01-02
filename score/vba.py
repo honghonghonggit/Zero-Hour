@@ -49,7 +49,7 @@ def lo(src, which):
 
 
 ZH = os.path.join(ROOT, 'core/target/release/zh')
-MINE = ['t_num', 't_str', 't_date', 't_arr', 't_err', 't_algo', 't_flow', 'more']
+MINE = ['t_num', 't_str', 't_date', 't_arr', 't_err', 't_algo', 't_flow', 'more', 't_cells']
 
 
 def note(**kw):
@@ -93,7 +93,8 @@ def files(top, zh):
     def opened(p):
         try: o = subprocess.run([zh, 'events', p], capture_output=True, timeout=30)
         except subprocess.TimeoutExpired: return 0
-        return b'Some(Exit(0))' in o.stdout + o.stderr
+        t = o.stdout + o.stderr
+        return b' - Excel' in t and (b'Idle(' in t or b'Some(Exit(0))' in t)  # 창이 뜨고, 그 뒤로 죽지 않았다
     books = [p for p in every if re.search(r'\.(xls|xlsm|xlsb|xltm|xlt|xlam|xla)$', p)]
     with ThreadPoolExecutor(4) as ex: k = sum(ex.map(opened, books))
     note(files={'files': len(r), 'modules': sum(x[0] for x in r), 'same': sum(x[1] for x in r)}, opened=[k, len(books)])

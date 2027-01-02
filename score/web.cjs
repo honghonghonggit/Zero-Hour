@@ -360,7 +360,53 @@ t.Close(); WScript.Echo('사진은 ' + n + '장이에요');`);
     await shot(p, '32-script');
     fs.unlinkSync(js);
   };
-  const all = { parcel, script, net, album, wary, fortune, honest, netlock, netwin, locker, backup, phone, windowed, courier, relay, winlock, packed, long };
+  const quote = async () => {
+    const p = await open(1440, 900), clean = await pixels(p), t0 = Date.now();
+    await p.click('.card:has(b:text-is("견적서.xlsm"))');
+    await p.waitForSelector('#guest canvas', { timeout: 60000 });
+    await p.waitForTimeout(700);
+    await shot(p, '33-quote-open');
+    await p.waitForSelector('.sum .main', { timeout: 100000 });
+    if (out) console.log(`엑셀 견본이 끝날 때까지 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
+    ok('엑셀 견본: 사진과 문서가 모두 잠김', (await p.textContent('.sum h2')) === '사진 8장과 문서 3개가 망가졌어요');
+    ok('엑셀 견본: 엑셀과 메모장 창이 보임', (await p.locator('#guest canvas').count()) > 0);
+    await shot(p, '34-quote-ruined');
+    await p.click('.sum .main');
+    await p.waitForTimeout(3000);
+    await shot(p, '35-quote-culprit');
+    await p.focus('#track'); await p.keyboard.press('Home');
+    ok('엑셀 견본: 되감으면 처음과 같음', (await pixels(p)) === clean);
+    await p.click('.main.calm');
+    await p.waitForSelector('.side', { timeout: 60000 });
+    ok('엑셀 견본: 첫 쓰기 때 막으면 11개를 모두 지킴', (await p.textContent('#panel h2')) === '11개를 지켰어요' && (await pixels(p)) === clean);
+  };
+  const sheet = async () => {
+    // 직접 넣은 매크로 없는 엑셀 파일(.xlsx). 칸을 누르고 고쳐 보면 계산이 따라온다
+    const f = path.join(os.tmpdir(), `zh-sum-${process.pid}.xlsx`);
+    require('child_process').execFileSync('python3', ['-c', `import sys, zipfile; sys.path.insert(0, sys.argv[1]); from pack import book
+f = book([('ThisWorkbook', '', 0), ('Sheet1', '', 0)]); f.pop('xl/vbaProject.bin'); k = '<c r="A%d"><v>%d</v></c>'
+f['xl/worksheets/sheet1.xml'] = f['xl/worksheets/sheet1.xml'].replace('<sheetData/>', '<sheetData>' + ''.join('<row r="%d">' % r + k % (r, r * 10) + ('<c r="B1"><f>SUM(A1:A3)</f><v>60</v></c>' if r == 1 else '') + '</row>' for r in (1, 2, 3)) + '</sheetData>')
+z = zipfile.ZipFile(sys.argv[2], 'w'); [z.writestr(a, b) for a, b in f.items()]; z.close()`, path.join(__dirname, '../samples/macro'), f]);
+    const p = await open(1440, 900), clean = await pixels(p), live = () => p.evaluate(() => document.querySelector('#guest canvas').toDataURL());
+    await p.setInputFiles('input[type=file]', f);
+    await p.waitForSelector('#guest canvas', { timeout: 60000 });
+    await still(p);
+    const c = await p.locator('#guest canvas').first().boundingBox(), k = c.width / 880, was = await live();
+    await shot(p, '36-sheet');
+    await p.mouse.click(c.x + 80 * k, c.y + 190 * k); // A2. A1은 처음부터 골라져 있다
+    await still(p);
+    ok('내 엑셀 파일: 칸을 누르면 골라짐', (await live()) !== was);
+    await p.mouse.click(c.x + 80 * k, c.y + 168 * k); // A1
+    await still(p);
+    const picked = await live();
+    await p.keyboard.type('500'); await p.keyboard.press('Enter');
+    await still(p);
+    ok('내 엑셀 파일: 칸을 고치면 화면이 바뀜', (await live()) !== picked);
+    await shot(p, '37-sheet-typed');
+    ok('내 엑셀 파일: 내 파일은 그대로', (await pixels(p)) === clean);
+    fs.unlinkSync(f);
+  };
+  const all = { quote, sheet, parcel, script, net, album, wary, fortune, honest, netlock, netwin, locker, backup, phone, windowed, courier, relay, winlock, packed, long };
   // 셋째 인자로 이름을 골라 그것만 눌러 볼 수 있다
   await Promise.all(Object.entries(all).filter(([n]) => !process.argv[3] || process.argv[3].split(',').includes(n)).map(([, f]) => f()));
   await b.close();

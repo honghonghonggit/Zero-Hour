@@ -128,7 +128,7 @@ static N *postfix(P *p, N *x, int stmt) {
       }
       N *c = node(p, E_CALL, x, 0); c->pos = x->pos; p->i++; c->b = args(p, ')'); need(p, ')'); c->v = EMPTY; x = c; continue;
     }
-    if (isop(p, '.') && (!t->sp || !stmt) && p->t[p->i + 1].t == T_ID) { p->i++; N *c = node(p, E_DOT, x, 0); c->s = cur(p)->s; c->op = (u32)p->i; c->to = cur(p)->raw; p->i++; x = c; continue; }
+    if (isop(p, '.') && (!t->sp || !stmt) && p->t[p->i + 1].t == T_ID) { p->i++; if (cur(p)->op == '[') { N *d = node(p, E_DOT, x, 0), *c = node(p, E_CALL, d, 0), *k = node(p, E_CONST, 0, 0); d->s = A("range"); d->op = (u32)p->i; d->to = d->s; k->v = VS(cur(p)->raw); k->done = 1; c->b = k; c->v = EMPTY; p->i++; x = c; continue; } N *c = node(p, E_DOT, x, 0); c->s = cur(p)->s; c->op = (u32)p->i; c->to = cur(p)->raw; p->i++; x = c; continue; }
     if (isop(p, '!') && !t->sp && p->t[p->i + 1].t == T_ID) { p->i++; N *c = node(p, E_BANG, x, 0); c->v = VS(cur(p)->raw); p->i++; x = c; continue; }
     return x;
   }
@@ -149,7 +149,7 @@ static N *prim(P *p, int stmt) {
     if (str_is(t->s, "addressof")) { p->i++; x = node(p, E_ADDR, 0, 0); x->a = prim(p, 0); return x; }
     if (str_is(t->s, "typeof")) { p->i++; x = node(p, E_TYPEOF, 0, 0); x->a = postfix(p, prim(p, 0), 0); needw(p, "is"); x->s = typename_(p); return x; }
   }
-  x = node(p, E_NAME, 0, 0); x->s = t->s; x->to = t->raw; x->op = t->suf; p->i++; return postfix(p, x, stmt);
+  x = node(p, E_NAME, 0, 0); x->s = t->s; x->to = t->raw; x->op = t->suf; if (t->op == '[') x->slot = -2; p->i++; return postfix(p, x, stmt); // -2: [A1]처럼 꺾쇠로 적은 것
 }
 static int bin_op(P *p, int *lv) {
   Tok *t = cur(p); int o = -1;

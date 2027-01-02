@@ -44,3 +44,6 @@
 #define file_of vb_file_of
 static u32 to_lower(u32 c) { return low1(c); }
 static u32 to_upper(u32 c) { return map_ch(UPPER, LEN(UPPER), c); }
+
+#define Row sh_Row
+#define N_ sh_N_

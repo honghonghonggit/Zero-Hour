@@ -99,6 +99,7 @@ h2 + .lead { margin-top: -4px; }
 .card { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; padding: 3px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .card:hover { border-color: var(--ink); }
 .card .exe { grid-row: span 2; width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(#1f7a80 0 11px, #e3efee 11px); border: 1px solid #1f7a80; align-self: center; }
+.card .exe.xl { background: linear-gradient(#217346 0 0) 0 0 / 100% 8px no-repeat, linear-gradient(#a9cfb8 0 0) 50% 0 / 1px 100% no-repeat, linear-gradient(#a9cfb8 0 0) 0 19px / 100% 1px no-repeat, #f2faf5; border-color: #217346; }
 .card .exe.js { background: repeating-linear-gradient(#0000 0 4px, #c9a14a 4px 6px) 7px 8px / 20px 20px no-repeat, #fff6dd; border-color: #c9a14a; }
 .card b { font-size: 15.5px; }
 .card span { font-size: 13.5px; color: var(--soft); line-height: 1.45; }

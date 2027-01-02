@@ -11,21 +11,20 @@ static int is_dir(Str *s) { DWORD a = GetFileAttributesW(wide(s)); return a != I
 static int has_dir(Str *s) { Str *p = parent_of(wide(s)); return !p->len || is_dir(p); }
 static NORETURN void sys_err(void) { DWORD e = GetLastError(); verr(e == ERROR_FILE_NOT_FOUND ? 53 : e == ERROR_PATH_NOT_FOUND ? 76 : e == ERROR_ACCESS_DENIED || e == ERROR_SHARING_VIOLATION ? 70 : e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS ? 58 : 75); }
 void move_(Str *x, Str *y) { let_go(); if (GetFileAttributesW(wide(y)) != INVALID_FILE_ATTRIBUTES) verr(58); if (!MoveFileW(wide(x), wide(y))) sys_err(); }
-static void nap(double ms) { Sleep(ms > 2147483647.0 ? 2147483647u : (DWORD)ms); }
-static void idle(void) { }
+static void nap(double ms); static void idle(void); static void view_sync(int must); static HWND g_win; static Str *ask_box(Str *text, Str *head, Str *first); // view.h
 static void missing_(Str *s) { static void (WINAPI *miss)(const wchar_t *); if (!miss) miss = (void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "ZhNoObject"); if (miss) miss(wide(s)); }
 static Str *ext_user(void) { wchar_t b[260]; DWORD n = 260; return GetUserNameW(b, &n) ? WIDE(b) : a_empty; }
 static int g_test; // 언어 시험으로 켰나. 그때만 창 대신 글로 낸다
 static void say(Str *s) { HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE); DWORD k; u16 *p = chars(s); int n = WideCharToMultiByte(CP_UTF8, 0, p, s->len, 0, 0, 0, 0); char *b = more(n + 1); WideCharToMultiByte(CP_UTF8, 0, p, s->len, b, n, 0, 0); WriteFile(h, b, n, &k, 0); free(b); }
 static void dbg(Str *s) { if (g_test) say(s); } // 진짜 엑셀에서는 편집기의 직접 실행 창에만 보인다
-B_(f_msgbox) { if (!GIVEN(0)) verr(449); i32 b = GIVEN(1) ? cl(a[1]) : 0; Str *m = is_null(a[0]) ? (verr(94), a_empty) : cs(a[0]), *t = GIVEN(2) ? cs(a[2]) : str8("Microsoft Excel"); if (g_test) { Buf q = {0}; puts8(&q, "[msg] "); putstr(&q, m); put(&q, 10); say(done(&q)); return INT(1); } return INT(MessageBoxW(0, wide(m), wide(t), b)); }
-B_(f_inputbox) { missing_(str8("InputBox")); return VS(GIVEN(2) ? cs(a[2]) : a_empty); }
+B_(f_msgbox) { if (!GIVEN(0)) verr(449); i32 b = GIVEN(1) ? cl(a[1]) : 0; Str *m = is_null(a[0]) ? (verr(94), a_empty) : cs(a[0]), *t = GIVEN(2) ? cs(a[2]) : str8("Microsoft Excel"); if (g_test) { Buf q = {0}; puts8(&q, "[msg] "); putstr(&q, m); put(&q, 10); say(done(&q)); return INT(1); } view_sync(1); return INT(MessageBoxW(g_win, wide(m), wide(t), b)); }
+B_(f_inputbox) { Str *d = GIVEN(2) ? cs(a[2]) : a_empty; if (g_test) return VS(d); d = ask_box(GIVEN(0) ? cs(a[0]) : a_empty, GIVEN(1) ? cs(a[1]) : str8("Microsoft Excel"), d); return VS(d ? d : a_empty); }
 B_(f_shell) {
   let_go();
   Str *s = cs(a[0]); i32 show = GIVEN(1) ? cl(a[1]) : 2; STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = show; wchar_t *c = fresh(wide(s)); BOOL ok = CreateProcessW(0, c, 0, 0, 0, 0, 0, 0, &si, &pi); free(c); if (!ok) { DWORD e = GetLastError(); verr(e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? 53 : 5); } CloseHandle(pi.hThread); CloseHandle(pi.hProcess); return DBL(pi.dwProcessId);
 }
 B_(f_environ) { if (is_str(a[0])) { static wchar_t b[32768]; if (!GetEnvironmentVariableW(wide(S(a[0])), b, 32768)) return VS(a_empty); return VS(WIDE(b)); } i32 k = cl(a[0]); if (k < 1) verr(5); wchar_t *e = GetEnvironmentStringsW(), *p = e; for (; *p && (--k || *p == '='); p += wcslen(p) + 1); Str *s = *p ? WIDE(p) : a_empty; FreeEnvironmentStringsW(e); return VS(s); }
-B_(f_doevents) { MSG m; while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } return I2(0); }
+B_(f_doevents) { view_sync(1); MSG m; while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } return I2(0); }
 B_(f_command) { return VS(a_empty); } B_(f_appactivate) { missing_(str8("AppActivate")); return UNDEF; } B_(f_sendkeys) { missing_(str8("SendKeys")); return UNDEF; } B_(f_beep) { MessageBeep(0); return UNDEF; }
 #define REG_(k) cat(cat(cat(str8("Software\\VB and VBA Program Settings\\"), cs(a[0])), str8("\\")), cs(a[1]))
 B_(f_getsetting) { HKEY h; wchar_t b[4096]; DWORD z = sizeof b; Str *d = GIVEN(3) ? cs(a[3]) : a_empty; if (RegOpenKeyExW(HKEY_CURRENT_USER, wide(REG_()), 0, KEY_READ, &h)) return VS(d); LONG r = RegQueryValueExW(h, wide(cs(a[2])), 0, 0, (BYTE *)b, &z); RegCloseKey(h); return VS(r ? d : str16((u16 *)b, z / 2 ? z / 2 - 1 : 0)); }
@@ -45,8 +44,11 @@ static WIN32_FILE_ATTRIBUTE_DATA info_(V v) { WIN32_FILE_ATTRIBUTE_DATA d; if (!
 B_(f_filelen) { WIN32_FILE_ATTRIBUTE_DATA d = info_(a[0]); return INT(d.nFileSizeLow); } B_(f_getattr) { return INT(info_(a[0]).dwFileAttributes & 0x3f); } B_(f_setattr) { info_(a[0]); if (!SetFileAttributesW(wide(cs(a[0])), cl(a[1]))) verr(70); return UNDEF; }
 B_(f_filedate) { WIN32_FILE_ATTRIBUTE_DATA d = info_(a[0]); FILETIME l; SYSTEMTIME s; FileTimeToLocalFileTime(&d.ftLastWriteTime, &l); FileTimeToSystemTime(&l, &s); return mk_date(join_day(s.wYear, s.wMonth, s.wDay) + (s.wHour * 3600 + s.wMinute * 60 + s.wSecond) / 86400.0); }
 B_(f_getobject) { Obj *o = n > 1 ? make(cs(a[1])) : 0; if (!o) { missing_(GIVEN(0) ? cs(a[0]) : str8("GetObject")); verr(429); } return VO(o); }
-static V host_each(V v) { Obj *o = O(v); if (o->u.host.k == &K_list || o->u.host.k == &K_subs) return SLOT(o, 0); Obj *i = items_of(o), *l = arr(0); for (u32 k = 0; k < i->len; k++) push(l, from_h(i->el[k])); return VO(l); }
+static V host_each(V v) { Obj *o = O(v); if (o->u.host.k == &K_list || o->u.host.k == &K_subs) return SLOT(o, 0); V w = items_xl(o); if (w) return w; Obj *i = items_of(o), *l = arr(0); for (u32 k = 0; k < i->len; k++) push(l, from_h(i->el[k])); return VO(l); }
 static int keeps(Obj *o) { return o->u.host.k == &K_dict; }
+static Blob slurp(const wchar_t *p);
+static Blob read_all(Str *p) { let_go(); return slurp(wide(p)); } static Str *whole_path(Str *p) { return full_path(wide(p)); }
+static int write_all(Str *p, u8 *b, u32 n) { let_go(); HANDLE h = CreateFileW(wide(p), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); if (h == INVALID_HANDLE_VALUE) return 0; DWORD k; int ok = WriteFile(h, b, n, &k, 0) && k == n; CloseHandle(h); return ok; }
 #else
 static void let_go(void) {}
 #include <iconv.h>
@@ -68,6 +70,9 @@ B_(f_msgbox) { if (!GIVEN(0)) verr(449); if (is_null(a[0])) verr(94); Str *m = c
 NO_(f_inputbox) NO_(f_environ) NO_(f_command) NO_(f_getsetting) NO_(f_dir) NO_(f_curdir) B_(f_shell) { verr(53); } B_(f_doevents) { return I2(0); } B_(f_appactivate) { verr(5); } B_(f_sendkeys) { return UNDEF; } B_(f_beep) { return UNDEF; } B_(f_savesetting) { return UNDEF; } B_(f_delsetting) { return UNDEF; } B_(f_chdir) { return UNDEF; } B_(f_chdrive) { return UNDEF; }
 B_(f_mkdir) { if (mkdir(path8(cs(a[0])), 0777)) verr(75); return UNDEF; } B_(f_rmdir) { if (rmdir(path8(cs(a[0])))) verr(76); return UNDEF; } B_(f_kill) { if (unlink(path8(cs(a[0])))) verr(53); return UNDEF; } B_(f_filecopy) { verr(53); }
 B_(f_filelen) { struct stat t; if (stat(path8(cs(a[0])), &t)) verr(53); return INT(t.st_size); } B_(f_filedate) { verr(53); } B_(f_getattr) { struct stat t; if (stat(path8(cs(a[0])), &t)) verr(53); return INT(S_ISDIR(t.st_mode) ? 16 : 32); } B_(f_setattr) { return UNDEF; } B_(f_getobject) { verr(429); }
-static V host_each(V v) { Obj *o = O(v); if (o->u.host.k == &K_list || o->u.host.k == &K_subs) return SLOT(o, 0); verr(438); } static int keeps(Obj *o) { return 0; }
+static V host_each(V v) { Obj *o = O(v); if (o->u.host.k == &K_list || o->u.host.k == &K_subs) return SLOT(o, 0); V w = items_xl(o); if (w) return w; verr(438); } static int keeps(Obj *o) { return 0; }
+static Blob slurp(const char *p);
+static Blob read_all(Str *p) { return slurp(path8(p)); } static Str *whole_path(Str *p) { return p; } static int write_all(Str *p, u8 *b, u32 n) { FILE *f = fopen(path8(p), "wb"); if (!f) return 0; fwrite(b, 1, n, f); fclose(f); return 1; }
+static int text_w(Str *s, Style *t) { int w = 0; for (u32 i = 0; i < s->len; i++) w += chars(s)[i] > 255 ? 14 : 8; return w; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return floor(t.tv_sec * 1000.0 + t.tv_nsec / 1e6); }
 #endif

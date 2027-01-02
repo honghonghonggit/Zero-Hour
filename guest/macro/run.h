@@ -5,7 +5,7 @@ typedef struct { Frame f; Proc *p; Obj *inst; V **lp; Ty **lt; V last; int pc, c
 #define CUR ((VF *)g_fr)
 typedef V (*Bi)(V *a, int n); typedef struct { const char *n; Bi f; u8 min, max, typed; } Fb; // typed: 돌려주는 종류가 정해져 있나(넘침을 따질 때 쓴다)
 static const Fb *find_fn(Str *s); static int fn_args(const Fb *f, N *args, V *a); static int find_const(Str *s, V *v); // vlib.h
-static V g_app; static int app_has(Str *s); // app.h
+static V g_app; static int app_has(Str *s), doc_has(Mod *m, Str *s); // app.h
 static V new_named(Mod *from, Str *cls), host_each(V o); static V coll_do(Obj *o, Str *k, V *a, int n);
 static V ev(N *n); static int ref(N *n, Ref *r); static void assign(N *l, V v, int set); static V run_proc(Proc *p, Obj *inst, Ref *r);
 static Obj *g_kept, *g_sinks; static V keep(V v) { push(g_kept, v); return v; }
@@ -57,6 +57,8 @@ static void bind_name(Bd *b, N *n) {
   Mod *m = mod_of(s); if (m) { n->done = B_MOD; n->at = m; return; }
   for (u32 i = 0; i < g_modn; i++) { Rec *r = rec_of(&g_mods[i], s); if (r && r->pub == 2) { n->done = B_ENUM; n->at = r; return; } }
   V v; const Fb *f = find_fn(s); if (f) { n->done = B_FN; n->at = (void *)f; n->var = !f->typed && n->op != '$'; return; } if (find_const(s, &v)) { n->t = E_CONST; n->v = TAG(v) >= T_STR ? keep(v) : v; return; }
+  if (n->slot == -2) { N *f = more(sizeof *f), *c = more(sizeof *c); f->t = E_NAME; f->s = A("evaluate"); f->v = UNDEF; f->pos = n->pos; f->done = B_APP; f->var = 1; c->t = E_CONST; c->v = VS(n->to); c->pos = n->pos; c->done = 1; n->t = E_CALL; n->a = f; n->b = c; n->done = 1; n->var = 1; return; } // [A1]은 Evaluate("A1")과 같다
+  if (b->m->cls == 2 && doc_has(b->m, s)) { N *f = more(sizeof *f); f->t = E_NAME; f->s = A("me"); f->v = UNDEF; f->pos = n->pos; f->done = B_MOD; n->t = E_DOT; n->a = f; n->done = 1; n->var = 1; return; } // 시트의 모듈에서 그냥 적은 Range는 그 시트의 것이다
   if (app_has(s)) { n->done = B_APP; n->var = 1; return; } if (vba_ns(s)) { n->done = B_VBA; return; }
   n->done = B_UNDEF; n->var = 1;
 }
@@ -87,7 +89,8 @@ static void bind(Proc *p) {
 // ---- 식 ----
 static Ty T_VAR = {VT_VAR};
 static V val1(Ref *r) { V v = *r->p; if (v == NOTHING && r->ty && r->ty->isnew && r->ty->cls) v = *r->p = new_named(CUR ? CUR->p->in : 0, r->ty->cls); return v; }
-static int evargs(N *a, V *o, int max) { int n = 0; for (; a; a = a->next) { if (n == max) verr(450); N *x = a->t == E_BYVAL || a->t == E_NAMED ? a->a : a; V v = x->t == E_MISS ? MISSING : ev(x); o[n++] = v; } return n; }
+static Str *g_nm[32]; static V *g_nma; static int g_nmn; // 이름을 붙여 건넨 인자들의 이름. 바로 앞에서 모은 인자(g_nma)의 것이다
+static int evargs(N *a, V *o, int max) { int n = 0; N *all = a; int nm = 0; for (; a; a = a->next) { nm |= a->t == E_NAMED; if (n == max) verr(450); N *x = a->t == E_BYVAL || a->t == E_NAMED ? a->a : a; V v = x->t == E_MISS ? MISSING : ev(x); o[n++] = v; } g_nma = 0; if (nm) { g_nma = o; g_nmn = n; n = 0; for (a = all; a; a = a->next, n++) if (n < 32) g_nm[n] = a->t == E_NAMED ? a->s : 0; } return n; }
 static int count(N *a) { int n = 0; for (; a; a = a->next) n++; return n; }
 /// 배열에서 몇째 칸인가. 앞 차원이 먼저 돈다
 static V *cell_at(Obj *o, V *ix, int n) { Arr *a = ARRP(o); if (n != a->nd) verr(9); u32 at = 0, step = 1; for (int i = 0; i < n; i++) { i32 k = cl(ix[i]); u32 d = (u32)k - (u32)a->b[i].lo; if (k < a->b[i].lo || d >= a->b[i].n) verr(9); at += d * step; step *= a->b[i].n; } return &o->el[at]; }

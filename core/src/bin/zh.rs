@@ -364,6 +364,15 @@ fn main() {
         why(&mut m, a.get(3).map_or(3_000, |x| x.parse().unwrap()));
         limit = 0;
     }
+    // ZH_PROF=파일: 만 번마다 지금 명령의 자리를 적는다. 어느 함수가 오래 걸리는지 nm과 맞춰 본다
+    if let Ok(p) = std::env::var("ZH_PROF") {
+        let mut o = String::new();
+        while m.n < limit && m.end.is_none() {
+            m.run(10_007);
+            o += &format!("{:x}\n", m.cpu.eip);
+        }
+        std::fs::write(p, o).unwrap();
+    }
     while m.n < limit {
         m.run(5_000_000);
         if let Some(Stop::Wait(d)) = &m.end {

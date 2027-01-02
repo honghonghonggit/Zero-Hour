@@ -68,6 +68,6 @@ $P -mwindows tools/notepad.c -o ../core/assets/notepad.exe &
 # 자바스크립트 실행기. 깊이 들어가는 스크립트가 있어 스택을 넉넉히 잡는다
 ${P/-Os/-O2} -municode -fno-strict-aliasing -Wl,--stack,8388608 script/main.c -o ../core/assets/cscript.exe -lwinhttp -lshell32 -ladvapi32 -luser32 &
 # 엑셀 자리에 들어가는 매크로 실행기
-${P/-Os/-O2} -municode -mwindows -fno-strict-aliasing -Wl,--stack,8388608 macro/main.c -o ../core/assets/excel.exe -lwinhttp -lshell32 -ladvapi32 -luser32 &
+${P/-Os/-O2} -municode -mwindows -fno-strict-aliasing -Wl,--stack,8388608 macro/main.c -o ../core/assets/excel.exe -lwinhttp -lshell32 -ladvapi32 -luser32 -lgdi32 &
 wait_all
 ls -l ../core/assets ../core/assets64

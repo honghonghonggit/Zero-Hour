@@ -25,7 +25,7 @@ static void pack1(Bin *b, V v, Ty *t, int how, int in) {
   if (t->vt == VT_VAR) { u16 w = k; bput(b, &w, 2); } if (k == VT_BSTR) { u32 n; u8 *p = w_ansi(cs(v), &n); if (t->fix) { if (n > t->fix) n = t->fix; bput(b, p, n); while (n++ < t->fix) bput(b, " ", 1); } else if (how == M_MEM) { static u8 *ring[16]; static int ri; ri = (ri + 1) & 15; free(ring[ri]); ring[ri] = more(n + 260); memcpy(ring[ri], p, n); u32 q = (u32)(uintptr_t)ring[ri]; bput(b, &q, 4); } else { if (in) { u16 w = n; bput(b, &w, 2); } bput(b, p, n); } free(p); return; }
   if (k == VT_EMPTY || k == VT_NULL) return; u8 o[8]; num_bytes(v, k, o); bput(b, o, wsz(k));
 }
-static void pack(Bin *b, V v, Ty *t, int how, int in) { if (is_arr(v)) { Obj *o = O(v); for (u32 i = 0; i < o->len; i++) pack1(b, o->el[i], &ARRP(o)->ty, how, in); } else pack1(b, v, t, how, in); }
+static void pack(Bin *b, V v, Ty *t, int how, int in) { if (is_arr(v)) { Obj *o = O(v); if (ARRP(o)->ty.vt == VT_UI1) { u8 c[1024]; for (u32 i = 0; i < o->len;) { u32 k = 0; for (; k < 1024 && i < o->len; k++) c[k] = (u8)o->el[i++]; bput(b, c, k); } return; } for (u32 i = 0; i < o->len; i++) pack1(b, o->el[i], &ARRP(o)->ty, how, in); } else pack1(b, v, t, how, in); }
 typedef struct { const u8 *p; u32 n, at; File *f; } Un; // f가 있으면 파일에서 바로 읽는다
 static int take(Un *u, u8 *o, u32 n) { if (u->f) { u32 k = fgets_(u->f, o, n); if (k < n) memset(o + k, 0, n - k); return k == n; } if (u->at + n > u->n) { memset(o, 0, n); u->at = u->n; return 0; } memcpy(o, u->p + u->at, n); u->at += n; return 1; }
 static V unpack(Un *u, V old, Ty *t, int how, int in);
@@ -36,7 +36,7 @@ static V unpack1(Un *u, V old, Ty *t, int how, int in) {
   if (k == VT_BSTR) { u32 n = t->fix; if (!n && how == M_MEM) { take(u, o, 4); u32 q; memcpy(&q, o, 4); return q ? VS(ansi_w((u8 *)(uintptr_t)q, (u32)strlen((char *)(uintptr_t)q))) : old; } if (!n && in) { take(u, o, 2); n = o[0] | o[1] << 8; } else if (!n) n = S(old)->len; u8 *b = more(n + 1); take(u, b, n); Str *s = ansi_w(b, n); free(b); return VS(s); }
   take(u, o, wsz(k)); return bytes_num(o, k);
 }
-static V unpack(Un *u, V old, Ty *t, int how, int in) { if (is_arr(old)) { Obj *o = O(old); for (u32 i = 0; i < o->len; i++) o->el[i] = unpack1(u, o->el[i], &ARRP(o)->ty, how, in); return old; } return unpack1(u, old, t, how, in); }
+static V unpack(Un *u, V old, Ty *t, int how, int in) { if (is_arr(old)) { Obj *o = O(old); if (ARRP(o)->ty.vt == VT_UI1 && u->f) { u8 b[4096]; for (u32 i = 0; i < o->len;) { u32 k = o->len - i < 4096 ? o->len - i : 4096; take(u, b, k); for (u32 j = 0; j < k; j++) o->el[i++] = UI1(b[j]); } return old; } /* 사진 한 장이 수십만 바이트라 한 번에 읽는다 */ for (u32 i = 0; i < o->len; i++) o->el[i] = unpack1(u, o->el[i], &ARRP(o)->ty, how, in); return old; } return unpack1(u, old, t, how, in); }
 u32 sz_of(V v, int how) { Bin b = {0}; Ty t = {VT_REC}; t.rec = O(v)->u.host.p; pack(&b, v, &t, how, 0); free(b.p); return b.n; }
 
 // ---- 문장 ----

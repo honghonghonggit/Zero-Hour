@@ -22,8 +22,9 @@ static V from_h(V v) {
 static int keeps(Obj *o); // 값을 담아 두기만 하는 물건이면 종류를 잃지 않게 그대로 건넨다
 static V g_ctx; // 지금 부르는 물건에 그대로 건넨 값들을 쥐고 있을 자리
 static void let_go(void);
-static V h_do(Obj *o, Str *k, V *a, int n) { if (o->h.a != C_HOST) verr(438); if (!strcmp(o->u.host.k->name, "FileSystemObject") || !strcmp(o->u.host.k->name, "WScript.Shell")) let_go(); V *b = alloca(n * 8 + 8); int kp = keeps(o); for (int i = 0; i < n; i++) b[i] = kp && (i || (k && str_is(k, "add") && o->u.host.k->n < 3)) ? h_raw(a[i]) : to_h(a[i]); while (n && b[n - 1] == UNDEF && a[n - 1] == MISSING) n--; if (!member(o, k)) { char z[120]; snprintf(z, 120, "%s.%s", o->u.host.k->name, k ? name_of(k) : "(default)"); missing_(str8(z)); verr(438); } return from_h(host_call(o, k, b, n)); }
-static void h_put(Obj *o, Str *k, V *a, int n) { if (o->h.a != C_HOST) verr(438); V *b = alloca(n * 8 + 8); int kp = keeps(o); for (int i = 0; i < n; i++) b[i] = kp && i == n - 1 ? a[i] : to_h(a[i]); if (!member(o, k)) { char z[120]; snprintf(z, 120, "%s.%s", o->u.host.k->name, k ? name_of(k) : "(default)"); missing_(str8(z)); verr(438); } host_put(o, k, b, n); }
+static int is_raw(Obj *o); static V raw_do(Obj *o, Str *k, V *a, int n); static void raw_put(Obj *o, Str *k, V *a, int n); // range.h
+static V h_do(Obj *o, Str *k, V *a, int n) { if (o->h.a != C_HOST) verr(438); if (is_raw(o)) return raw_do(o, k, a, n); if (!strcmp(o->u.host.k->name, "FileSystemObject") || !strcmp(o->u.host.k->name, "WScript.Shell")) let_go(); V *b = alloca(n * 8 + 8); int kp = keeps(o); for (int i = 0; i < n; i++) b[i] = kp && (i || (k && str_is(k, "add") && o->u.host.k->n < 3)) ? h_raw(a[i]) : to_h(a[i]); while (n && b[n - 1] == UNDEF && a[n - 1] == MISSING) n--; if (!member(o, k)) { char z[120]; snprintf(z, 120, "%s.%s", o->u.host.k->name, k ? name_of(k) : "(default)"); missing_(str8(z)); verr(438); } return from_h(host_call(o, k, b, n)); }
+static void h_put(Obj *o, Str *k, V *a, int n) { if (o->h.a != C_HOST) verr(438); if (is_raw(o)) { raw_put(o, k, a, n); return; } V *b = alloca(n * 8 + 8); int kp = keeps(o); for (int i = 0; i < n; i++) b[i] = kp && i == n - 1 ? a[i] : to_h(a[i]); if (!member(o, k)) { char z[120]; snprintf(z, 120, "%s.%s", o->u.host.k->name, k ? name_of(k) : "(default)"); missing_(str8(z)); verr(438); } host_put(o, k, b, n); }
 
 // ---- Collection ----
 static Obj *coll_new(void) { Obj *o = mk(C_COLL, 0); o->u.host.p = 0; o->u.host.v = VO(arr(0)); o->el = more(8); o->ecap = 1; return o; }
@@ -63,29 +64,38 @@ ME(rx_exec) {
   Obj *l = host(&K_list, 0, 1); SLOT(l, 0) = VO(out); return VO(l);
 }
 ME(rx_test) { V rv = rx_of(o); Str *s = to_str(a[0]); return BOOL(re_exec(O(rv)->u.re.re, chars(s), s->len, 0)); }
-ME(rx_replace) { V b[2] = {rx_of(o), VS(to_str(a[1]))}; return string_replace(VS(to_str(a[0])), b, 2); }
+ME(rx_replace) { V b[2] = {rx_of(o), VS(cs(a[1]))}; return string_replace(VS(to_str(a[0])), b, 2); }
 KIND(rx, "VBScript.RegExp", 0, {"Pattern", rx_pat, R | W | DEF}, {"Global", rx_g, R | W}, {"IgnoreCase", rx_i, R | W}, {"Multiline", rx_m, R | W}, {"Execute", rx_exec, CALL_, 1}, {"Test", rx_test, CALL_, 1}, {"Replace", rx_replace, CALL_, 2});
 static Obj *rx_new(void) { Obj *r = host(&K_rx, 0, RX_N); SLOT(r, RX_PAT) = VS(a_empty); SLOT(r, RX_G) = SLOT(r, RX_I) = SLOT(r, RX_M) = FALSE_; return r; }
 
 // ---- Application ----
-// 칸과 시트는 15번에서 붙인다. 여기서는 매크로가 도는 데 필요한 것만 있다.
-static Str *g_bookpath, *g_bookname, *g_bookfull; static V g_errobj, g_book; static Obj *g_later; // g_later: OnTime으로 미룬 것
+ME(xl_self) { return g_app; }
+#include "sheet.h"
+#include "xls.h"
+#include "calc.h"
+static const Kind K_xl;
+#include "range.h"
+#include "shape.h"
+#include "write.h"
+// 칸과 시트에 대한 것(APPS)은 range.h에 있다.
+static V g_errobj; static Obj *g_later; // g_later: OnTime으로 미룬 것
 static V x_run(Str *what, V *a, int n);
 static Str *ext_user(void); static void nap(double ms);
-ME(xl_self) { return g_app; } ME(xl_err) { return g_errobj; } ME(xl_name) { return VS(str8("Microsoft Excel")); } ME(xl_version) { return VS(str8("16.0")); } ME(xl_os) { return VS(str8("Windows (32-bit) NT 10.00")); } ME(xl_build) { return INT(17328); } ME(xl_user) { return VS(ext_user()); } ME(xl_sep) { return VS(str8("\\")); } ME(xl_hwnd) { return INT(0x10010); }
+ME(xl_err) { return g_errobj; } ME(xl_name) { return VS(str8("Microsoft Excel")); } ME(xl_version) { return VS(str8("16.0")); } ME(xl_os) { return VS(str8("Windows (32-bit) NT 10.00")); } ME(xl_build) { return INT(17328); } ME(xl_user) { return VS(ext_user()); } ME(xl_sep) { return VS(str8("\\")); } ME(xl_hwnd) { return INT(0x10010); }
 ME(xl_bag) { Obj *m = O(SLOT(o, 0)); Str *k = A(g_doing.name); Prop *p = pfind(m, k); if (set) { if (p) p->v = a[0]; else padd(m, k, a[0], P_ALL); return UNDEF; } return p ? p->v : TRUE_; }
-ME(xl_book) { return g_book; } ME(xl_quit) { g_end = 1; verr_x(-1, a_empty, 0); }
-ME(xl_run) { return x_run(to_str(a[0]), a + 1, n - 1); }
-ME(xl_ontime) { Obj *e = arr(2); V t = from_h(a[0]); e->el[0] = DBL(is_str(t) ? boxd(cdate(t)) : cd(t)); e->el[1] = VS(to_str(a[1])); if (n > 3 && !truthy(a[3])) { for (u32 i = 0; i < g_later->len; i++) { Obj *q = O(g_later->el[i]); if (is_str(q->el[1]) && !text_cmp(S(q->el[1]), S(e->el[1]), 1)) { q->el[1] = UNDEF; return UNDEF; } } FAIL(1004, "Method 'OnTime' of object '_Application' failed"); } push(g_later, VO(e)); return UNDEF; }
-ME(xl_wait) { double t = cd(from_h(a[0])); if (is_str(a[0])) t = boxd(cdate(a[0])); double ms = (t - wall()) * DAY; if (t < 1) ms = (t - (wall() - floor(wall()))) * DAY; if (ms > 0) nap(ms); return TRUE_; }
-ME(xl_nop) { return UNDEF; } ME(xl_doc) { Str *s = to_str(a[0]); return str_is(s, "thisworkbook") || str_is(s, "thisdocument") || str_is(s, "현재_통합_문서") ? g_book : NUL; }
-ME(bk_path) { return VS(g_bookpath); } ME(bk_name) { return VS(g_bookname); } ME(bk_full) { return VS(g_bookfull); } ME(bk_saved) { static int on = 1; if (set) { on = truthy(a[0]); return UNDEF; } return BOOL(on); } ME(bk_nop) { return UNDEF; }
-KIND(book, "Workbook", 0, {"Name", bk_name, R}, {"Path", bk_path, R}, {"FullName", bk_full, R}, {"Saved", bk_saved, R | W}, {"Save", bk_nop, CALL_}, {"Close", bk_nop, CALL_}, {"Activate", bk_nop, CALL_});
+ME(xl_quit) { g_end = 1; verr_x(-1, a_empty, 0); }
+ME(xl_run) { return x_run(cs(a[0]), a + 1, n - 1); }
+ME(xl_ontime) { Obj *e = arr(2); V t = a[0]; e->el[0] = DBL(is_str(t) ? boxd(cdate(t)) : cd(t)); e->el[1] = VS(cs(a[1])); if (n > 3 && !truthy(a[3])) { for (u32 i = 0; i < g_later->len; i++) { Obj *q = O(g_later->el[i]); if (is_str(q->el[1]) && !text_cmp(S(q->el[1]), S(e->el[1]), 1)) { q->el[1] = UNDEF; return UNDEF; } } FAIL(1004, "Method 'OnTime' of object '_Application' failed"); } push(g_later, VO(e)); return UNDEF; }
+ME(xl_wait) { double t = is_str(a[0]) ? 0 : cd(a[0]); if (is_str(a[0])) t = boxd(cdate(a[0])); double ms = (t - wall()) * DAY; if (t < 1) ms = (t - (wall() - floor(wall()))) * DAY; if (ms > 0) nap(ms); return TRUE_; }
+ME(xl_nop) { return UNDEF; } /// 문서 모듈의 이름을 그 물건으로: 책이나 시트의 코드 이름
+ME(xl_doc) { Str *s = cs(a[0]); if (!g_this) return NUL; if (!text_cmp(s, g_this->code, 1) || like(s, "thisworkbook") || like(s, "thisdocument") || !text_cmp(s, str16(u"현재_통합_문서", 8), 1)) return book_obj(g_this); for (i32 i = 0; i < g_this->n; i++) if (!text_cmp(s, g_this->s[i]->code, 1)) return sheet_obj(g_this->s[i]); return NUL; }
+static int g_events(void) { Prop *p = pfind(O(SLOT(O(g_app), 0)), A("EnableEvents")); return !p || truthy(p->v); }
 #define BAG(s) {s, xl_bag, R | W}
-KIND(xl, "Application", 0, {"Application", xl_self, R}, {"Err", xl_err, R}, {"Erl", er_erl, R}, {"Name", xl_name, R | DEF}, {"Version", xl_version, R}, {"OperatingSystem", xl_os, R}, {"Build", xl_build, R}, {"UserName", xl_user, R}, {"PathSeparator", xl_sep, R}, {"Hwnd", xl_hwnd, R}, {"ThisWorkbook", xl_book, R}, {"ActiveWorkbook", xl_book, R}, {"ActiveDocument", xl_book, R}, {"Quit", xl_quit, CALL_}, {"Run", xl_run, CALL_, 1}, {"OnTime", xl_ontime, CALL_, 2}, {"Wait", xl_wait, CALL_, 1}, {"Calculate", xl_nop, CALL_}, {"zhdocument", xl_doc, CALL_, 1},
-  BAG("ScreenUpdating"), BAG("DisplayAlerts"), BAG("EnableEvents"), BAG("StatusBar"), BAG("Calculation"), BAG("Visible"), BAG("Cursor"), BAG("EnableCancelKey"), BAG("AutomationSecurity"), BAG("DisplayStatusBar"), BAG("DisplayFormulaBar"), BAG("DisplayFullScreen"), BAG("WindowState"), BAG("Interactive"), BAG("Caption"));
+KIND(xl, "Application", 0, {"Application", xl_self, R}, {"Err", xl_err, R}, {"Erl", er_erl, R}, {"Name", xl_name, R | DEF}, {"Version", xl_version, R}, {"OperatingSystem", xl_os, R}, {"Build", xl_build, R}, {"UserName", xl_user, R}, {"PathSeparator", xl_sep, R}, {"Hwnd", xl_hwnd, R}, {"ThisWorkbook", ap_this, R}, {"ActiveWorkbook", ap_actb, R}, {"ActiveDocument", ap_actb, R}, APPS, {"Quit", xl_quit, CALL_}, {"Run", xl_run, CALL_, 1}, {"OnTime", xl_ontime, CALL_, 2}, {"Wait", xl_wait, CALL_, 1}, {"Calculate", ap_calcf, CALL_}, {"zhdocument", xl_doc, CALL_, 1},
+  BAG("ScreenUpdating"), BAG("DisplayAlerts"), BAG("EnableEvents"), BAG("StatusBar"), BAG("Calculation"), BAG("Visible"), BAG("Cursor"), BAG("EnableCancelKey"), BAG("AutomationSecurity"), BAG("DisplayStatusBar"), BAG("DisplayFormulaBar"), BAG("DisplayFullScreen"), BAG("WindowState"), BAG("Interactive"), BAG("Caption"), BAG("AskToUpdateLinks"), BAG("EnableAnimations"), BAG("DisplayCommentIndicator"), BAG("ReferenceStyle"), BAG("CopyObjectsWithCells"), BAG("MaxChange"), BAG("Iteration"), BAG("SheetsInNewWorkbook"), BAG("DisplayScrollBars"), BAG("PrintCommunication"));
 static int app_has(Str *s) { static const char *const no[] = {"name", "version", "caption", "visible", "build"}; for (int i = 0; i < LEN(no); i++) if (str_is(s, no[i])) return 0; return is_obj(g_app) && !str_is(s, "zhdocument") && member(O(g_app), s) != 0; }
-static void app_open(void) { Obj *o = host(&K_xl, 0, 1); SLOT(o, 0) = VO(mk(C_OBJECT, 0)); g_app = keep(VO(o)); g_errobj = keep(VO(host(&K_err, 0, 0))); g_book = keep(VO(host(&K_book, 0, 0))); g_later = arr(0); keep(VO(g_later)); }
+static int doc_has(Mod *m, Str *s) { if (!is_obj(g_app) || str_is(s, "name") || str_is(s, "parent") || str_is(s, "type") || str_is(s, "application") || str_is(s, "index")) return 0; V a[1] = {VS(m->name)}, d = xl_doc(0, a, 1, 0); return is_obj(d) && member(O(d), s) != 0; }
+static void app_open(void) { Obj *o = host(&K_xl, 0, 1); SLOT(o, 0) = VO(mk(C_OBJECT, 0)); g_app = keep(VO(o)); g_errobj = keep(VO(host(&K_err, 0, 0))); g_later = arr(0); keep(VO(g_later)); }
 
 static V new_named(Mod *from, Str *cls) {
   Mod *m = mod_of(cls); if (m && m->cls) return m->cls == 2 ? VO(home(m)) : new_inst(m); if (str_is(cls, "collection")) return VO(coll_new());

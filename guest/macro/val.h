@@ -137,8 +137,12 @@ static V ccur(V v) { if (vt(v) == VT_CY) return v; if (vt(v) == VT_I8) { int64_t
 static V cint8(V v) { if (vt(v) == VT_I8) return v; double d = even(cd(v)); if (!(d >= -9.2233720368547758e18 && d < 9.2233720368547758e18)) verr(6); return mk_i8((int64_t)d); }
 static V fit(int t, double d) { switch (t) { case VT_UI1: if (!(d >= 0 && d <= 255)) verr(6); return UI1((u32)d); case VT_I2: if (!(d >= -32768 && d <= 32767)) verr(6); return I2((i32)d); case VT_I4: if (!(d >= -2147483648.0 && d <= 2147483647.0)) verr(6); return INT((i32)d); } return DBL(d); }
 static V csng(double d) { if (fabs(d) > 3.4028235677973366e38) verr(6); return mk_sgl(d); }
+// 정수끼리는 거의 모든 반복문이 지나는 길이라 실수를 거치지 않고 끝낸다. 넘치거나 0으로 나누면 아래의 느린 길이 판단한다
+static inline int small_rank(V v) { int t = vt(v); return t == VT_I4 ? 3 : t == VT_I2 ? 2 : t == VT_UI1 ? 1 : 0; }
+static inline int small_fit(int m, int64_t r, V *o) { if (m == 3) { if (r != (i32)r) return 0; *o = INT((i32)r); } else if (m == 2) { if (r != (int16_t)r) return 0; *o = I2((i32)r); } else { if (r != (u8)r) return 0; *o = UI1((u32)r); } return 1; }
 static V to_vt(V v, int t) {
   if (vt(v) == t) return v; if (vt(v) == VT_ERR && v != MISSING && t != VT_BSTR) v = INT((i32)v); // CInt(CVErr(5))는 5
+  if (small_rank(v)) { V o; if (t == VT_I4) return INT((i32)v); if ((t == VT_I2 || t == VT_UI1) && small_fit(t == VT_I2 ? 2 : 1, (i32)v, &o)) return o; }
   switch (t) {
     case VT_UI1: case VT_I2: case VT_I4: return fit(t, even(cd(v))); case VT_R4: return csng(cd(v)); case VT_R8: return DBL(cd(v)); case VT_CY: return ccur(v); case VT_DATE: return cdate(v); case VT_BSTR: return VS(cs(v)); case VT_BOOL: return BOOL(cb(v)); case VT_I8: return cint8(v); case VT_DEC: return mk_dec(cd(v));
   }
@@ -168,7 +172,10 @@ static V real(double d) { if (d - d) verr(6); return DBL(d); }
 static V whole(int t, double d, int var) { if (t == VT_UI1 && !(d >= 0 && d <= 255)) { if (!var) verr(6); t = VT_I2; } if (t == VT_I2 && !(d >= -32768 && d <= 32767)) { if (!var) verr(6); t = VT_I4; } if (t == VT_I4 && !(d >= -2147483648.0 && d <= 2147483647.0)) { if (!var) verr(6); return DBL(d); } return fit(t, d); }
 static V unobj(V v) { return vt(v) == VT_OBJ ? (v == NOTHING ? (verr(91), v) : plain(v)) : v; }
 static V arith(int op, V a, V b, int var) {
-  if (is_int(a) && is_int(b) && op <= O_MUL) { int64_t x = (i32)a, y = (i32)b, r = op == O_ADD ? x + y : op == O_SUB ? x - y : x * y; if (r == (i32)r) return INT(r); if (!var) verr(6); return DBL((double)r); }
+  int ka = small_rank(a), kb = small_rank(b); if (ka && kb && op != O_CAT && op != O_DIV && op != O_POW) {
+    int64_t r; i32 x = (i32)a, y = (i32)b; V o; int m = ka > kb ? ka : kb; if (op <= O_MUL) { r = op == O_ADD ? (int64_t)x + y : op == O_SUB ? (int64_t)x - y : (int64_t)x * y; if (small_fit(m, r, &o)) return o; if (m == 3) { if (!var) verr(6); return DBL((double)r); } }
+    else if ((op == O_IDIV || op == O_MOD) && y && y != -1) { if (small_fit(m, op == O_IDIV ? x / y : x % y, &o)) return o; }
+  }
   a = unobj(a); b = unobj(b); int s = vt(a), t = vt(b); if (op == O_CAT && (s == VT_NULL) != (t == VT_NULL)) return VS(s == VT_NULL ? cs(b) : cs(a)); if (s == VT_NULL || t == VT_NULL) return NUL;
   if (op == O_CAT) return VS(cat(cs(a), cs(b))); if (op == O_ADD && ((s == VT_BSTR && (t == VT_BSTR || t == VT_EMPTY)) || (t == VT_BSTR && s == VT_EMPTY))) return VS(cat(cs(a), cs(b)));
   int p = rank(s), q = rank(t), m = p > q ? p : q; double x = cd(a), y = cd(b);
@@ -195,7 +202,7 @@ static int text_cmp(Str *a, Str *b, int text) {
 }
 /// -1, 0, 1. 2면 Null이 끼었다. va, vb: 그쪽의 종류가 Variant인가
 static int compare(V a, V b, int va, int vb, int text) {
-  if (is_int(a) && is_int(b)) return (i32)a < (i32)b ? -1 : (i32)a > (i32)b; a = unobj(a); b = unobj(b); int s = vt(a), t = vt(b);
+  if (small_rank(a) && small_rank(b)) return (i32)a < (i32)b ? -1 : (i32)a > (i32)b; a = unobj(a); b = unobj(b); int s = vt(a), t = vt(b);
   if (s == VT_NULL || t == VT_NULL) return 2; if (s == VT_ERR || t == VT_ERR) { if (s == t) return (i32)a < (i32)b ? -1 : (i32)a > (i32)b; mism(); } if (s >= 0x2000 && s != (0x2000 | VT_UI1)) mism(); if (t >= 0x2000 && t != (0x2000 | VT_UI1)) mism();
   int ss = s == VT_BSTR || s >= 0x2000, ts = t == VT_BSTR || t >= 0x2000; if ((ss && ts) || (ss && t == VT_EMPTY) || (ts && s == VT_EMPTY)) return text_cmp(cs(a), cs(b), text);
   if (ss != ts && va && vb) return ss ? 1 : -1; // Variant끼리면 수가 글자보다 늘 작다

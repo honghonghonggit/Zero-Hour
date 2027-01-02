@@ -1,0 +1,26 @@
+{
+ "held": {
+  "cells": 791934,
+  "files": 374,
+  "formulas": 28555,
+  "opened": 345,
+  "right": 26949,
+  "same": 791932,
+  "slow": 2,
+  "unknown": 862,
+  "whole": 343,
+  "wrong": 744
+ },
+ "seen": {
+  "bad": 1,
+  "cells": 517489,
+  "files": 397,
+  "formulas": 73631,
+  "opened": 375,
+  "right": 73310,
+  "same": 517484,
+  "unknown": 176,
+  "whole": 373,
+  "wrong": 145
+ }
+}
